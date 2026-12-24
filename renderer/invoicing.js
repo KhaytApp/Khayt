@@ -2302,7 +2302,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     numbersFromMain,
     nextInvoiceNumbers,
     sweepUnnumbered,
-    knownComputer, adoptLinked, numberedTwiceText,
+    knownComputer, adoptSelf, adoptLinked, numberedTwiceText,
     allocateForNewJob,
     ensureNumberOnDisk, askClaimedNumbers, numberSync,
     reprintCreditNote,

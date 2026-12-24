@@ -30,7 +30,8 @@ test('every sequence replays step by step, and every due answer', () => {
     });
   }
   for (const c of V.turns) assert.equal(R.republishTurn(c), c.expect, c.name);
-  assert.equal(V.turns.length, 7);
+  for (const c of V.left) assert.equal(R.republishLeft(c), c.expect, c.name);
+  assert.deepEqual([V.turns.length, V.left.length, V.publishes.length, V.merges.length, V.phones.length], [9, 6, 6, 7, 4]);
   for (const d of V.due) assert.equal(R.republishDue(d.order, d.now), d.expect, d.name);
 });
 

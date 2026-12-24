@@ -1432,6 +1432,7 @@ function publishedPages() {
  */
 async function republishMovedPages(before) {
   const moved = [...publishedPages()].filter(([id, page]) => before.get(id) !== page).map(([id]) => id);
+  if (moved.length && typeof adoptSelf === 'function') await adoptSelf();
   const sent = [];
   let marked = false;
   for (const id of moved) {
@@ -1441,7 +1442,7 @@ async function republishMovedPages(before) {
       continue;
     }
     sent.push(id);
-    await republishPortalIfPublished(id);
+    await republishPortalIfPublished(id, { still: true });
   }
   if (marked) saveAll();
   return sent;
@@ -1457,7 +1458,7 @@ async function republishMovedPages(before) {
  * portal look (renderer/portal-watch.js) tries it again until it goes through: the page and the
  * `due` the cloud matches payments against must not stay on an old figure because one PUT failed.
  */
-function republishPortalIfPublished(orderId) {
+function republishPortalIfPublished(orderId, { still = false } = {}) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return Promise.resolve('skipped');
   // The guards are `lib/portal-refresh.js`'s now — published at all, a token to
@@ -1484,7 +1485,11 @@ function republishPortalIfPublished(orderId) {
     return Promise.resolve('skipped');
   }
   const c = settings.cloud || {};
-  if (typeof notePortalPage === 'function') notePortalPage(req.pubToken, true);
+  // This computer's page from here on, saved with the change that moved it (lib/portal-refresh.js publishedBy).
+  // `still`: nothing here changed the job, so its own mark stays as it is and nothing is written.
+  const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  const by = KhaytPortalRefresh.pageBy(order);
+  if (self && !(still && by && by.id === self)) settle(KhaytPortalRefresh.publishedBy(order, self, Date.now()));
   return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
@@ -1656,10 +1661,11 @@ async function publishOrderToCloudPortal(orderId) {
 
   const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
-  if (typeof notePortalPage === 'function') notePortalPage(pubToken, true);
   order.cloudPublished = true;
   // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
   for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
+  const self = typeof adoptSelf === 'function' ? await adoptSelf() : null;   // this computer's page now
+  if (self) Object.assign(order, KhaytPortalRefresh.publishedBy(order, self, Date.now()));
   saveAll(); // track so status changes auto-refresh the link
 
   const portalUrl = KhaytPortalOwner.portalUrl(c.url, pubToken);

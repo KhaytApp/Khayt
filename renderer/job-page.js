@@ -306,6 +306,8 @@
       // The cloud refused this job's portal page five times running: the customer may be seeing old
       // figures (lib/portal-refresh.js republishFailed). Publishing again from the portal sheet clears it.
       o.portalRepublishGaveUp === true ? html`<p class="jp-note jp-pav-excess">${t('jp.portal_not_updated')}</p>` : '',
+      // Another computer published it last, and without a shop name this one never sends it by itself.
+      typeof portalPageLeft === 'function' && portalPageLeft(o) ? html`<p class="jp-note jp-pav-excess">${t('jp.portal_other_computer')}</p>` : '',
       // The shop's own numbers, not the customer's: muted, under a rule.
       html`<div class="jp-money-rows is-shop">${[row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted'),
       // A product's labour and packaging, charged once at the order level.

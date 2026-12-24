@@ -34,17 +34,18 @@ test('page, by hand: what the page says after each', () => {
   assert.equal(by['not published'].moved, false);
 });
 
+const A = 'pc-aaaaaaaaaaaaaaaa', B = 'pc-bbbbbbbbbbbbbbbb';
 /** The window's real functions over a book, the cloud a recorder. */
-function win(printLog, { fail = false, mine = printLog.map((o) => o.trackingToken), name = 'Najd Prints' } = {}) {
+function win(printLog, { fail = false, self = A, name = 'Najd Prints', store = {} } = {}) {
   const sent = [], src = read('renderer/integrations.js');
   const ctx = {
     console: { error() {} }, sent, printLog, settings: V.ctx.settings, clients: [], KhaytPortalRefresh: R, Date,
-    localDateStr: () => '2026-12-24', shopField: (f) => (f === 'biz' ? name : ''), store: { 'khayt.portalPages.v1': JSON.stringify(mine) }, t: () => '', saved: 0, saveAll() { ctx.saved++; },
+    localDateStr: () => '2026-12-24', shopField: (f) => (f === 'biz' ? name : ''), store, knownComputer: () => self, adoptSelf: async () => self, t: () => '', saved: 0, saveAll() { ctx.saved++; },
     window: { hubAPI: { cloudPublish: async (r) => { sent.push(clone(r)); return fail ? { ok: false, status: 503 } : { ok: true }; } } },
   };
   ctx.localStorage = { getItem: (k) => ctx.store[k] || null, setItem: (k, v) => { ctx.store[k] = v; } };
   vm.createContext(ctx);
-  vm.runInContext(['function portalPageCtx() {', 'function publishedPages() {', 'async function republishMovedPages(before) {', 'function republishPortalIfPublished(orderId) {'].map((h) => fn(src, h)).join('\n')
+  vm.runInContext(['function portalPageCtx() {', 'function publishedPages() {', 'async function republishMovedPages(before) {', 'function republishPortalIfPublished(orderId, { still = false } = {}) {'].map((h) => fn(src, h)).join('\n')
     + '\n' + read('renderer/portal-watch.js'), ctx);
   return ctx;
 }
@@ -77,58 +78,117 @@ test('through Khayt Cloud: the job the phone marked is sent and the mark goes', 
 });
 const MIN = 60000;
 const T = Date.parse('2026-12-24T09:00:00Z');
+const by = (id, at = '2026-12-20T09:00:00.000Z') => ({ portalPageBy: { id, at } });
+const owed = (x) => [job('A', { portalRepublishOwed: true, ...x })];
+
+test('a shop with one computer never waits: after the update, after a failure, for an expired quote, with or without a name', async () => {
+  for (const name of ['Najd Prints', '']) {
+    const first = win(owed(), { name });                    // no field yet: every page before the update
+    assert.equal(await first.retryOwedRepublishes(T), 1);
+    assert.equal(first.sent[0].payload.shopName, name || 'Khayt');
+    assert.equal(first.printLog[0].portalPageBy.id, A);
+    const failed = win(owed(), { name, fail: true });
+    await failed.retryOwedRepublishes(T);
+    assert.equal(failed.printLog[0].portalRepublishTries, 1);
+    const again = win(clone(failed.printLog), { name });    // restarted, and the cloud answers
+    assert.equal(await again.retryOwedRepublishes(Date.now() + 2 * MIN), 1);
+    const quote = win([job('Q', { status: 'quote', quoteExpiresAt: '2026-12-01' })], { name });
+    assert.equal(await quote.republishExpiredQuotes('2026-12-24'), 1);
+    assert.equal(quote.printLog[0].portalExpiryPublished, '2026-12-01');
+  }
+});
+test('a phone\'s copy through Khayt Cloud, without the field, leaves the page with its computer', async () => {
+  const S = require('../lib/sync.js');
+  S.setScope('phone-page');
+  const book = { printLog: [job('A', { rev: 3, ...by(A) })], tombstones: [] };
+  S.seedIndex(book);
+  S.applyDeltas(book, { deltas: [{ collection: 'printLog', record: job('A', { rev: 4, status: 'printing', portalRepublishOwed: true }) }], tombstones: [] }, {});
+  const w = win(book.printLog);
+  assert.equal(await w.retryOwedRepublishes(T), 1);
+});
 test('two computers: the page\'s own computer sends it at once; the other waits, and never sends without a shop name', async () => {
-  const book = () => [job('A', { portalRepublishOwed: true })];
-  const own = win(book()), other = win(book(), { mine: [], name: 'Laptop' }), bare = win(book(), { mine: [], name: '' });
+  const own = win(owed(by(A))), other = win(owed(by(A)), { self: B, name: 'Laptop' }), bare = win(owed(by(A)), { self: B, name: '' });
   for (const w of [own, other, bare]) await w.retryOwedRepublishes(T);
   assert.deepEqual([own, other, bare].map((w) => w.sent.length), [1, 0, 0]);
-  assert.equal(own.sent[0].payload.shopName, 'Najd Prints');
   // The first one's copy arrives without the mark: nothing left for the other, however long it waits.
   other.printLog.splice(0, 1, clone(own.printLog[0]));
   await other.retryOwedRepublishes(T + 60 * MIN);
   assert.equal(other.sent.length, 0);
   // The first one is off: the other sends it after 15 minutes, the one without a name never.
-  const alone = win(book(), { mine: [], name: 'Laptop' });
+  const alone = win(owed(by(A)), { self: B, name: 'Laptop' });
   await alone.retryOwedRepublishes(T); await alone.retryOwedRepublishes(T + 14 * MIN);
   assert.equal(alone.sent.length, 0);
   await alone.retryOwedRepublishes(T + 15 * MIN);
-  assert.deepEqual([alone.sent.length, alone.portalPagesMine().length], [1, 1], 'and it is this computer\'s page now');
+  assert.deepEqual([alone.sent.length, alone.printLog[0].portalPageBy.id], [1, B], 'and it is this computer\'s page now');
+  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 14 * MIN), false, 'its own computer may still send it');
   await bare.retryOwedRepublishes(T + 600 * MIN);
   assert.equal(bare.sent.length, 0);
+  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 600 * MIN), true, 'the job page says so');
+  assert.equal(own.portalPageLeft(own.printLog[0], T + 600 * MIN), false);
+  assert.match(read('renderer/job-page.js'), /portalPageLeft\(o\) \? html`[^`]*jp\.portal_other_computer/);
   assert.equal(bare.printLog[0].portalRepublishOwed, true, 'still owed, for the computer whose page it is');
 });
-test('sent here, then owed again: the wait of a page that isn\'t this computer\'s starts anew', async () => {
-  const w = win([job('A', { portalRepublishOwed: true })], { mine: [] });
+test('the wait survives a restart, and starts anew once the page was sent', async () => {
+  const store = {};
+  await win(owed(by(A)), { self: B, store }).retryOwedRepublishes(T);
+  const later = win(owed(by(A)), { self: B, store });
+  await later.retryOwedRepublishes(T + 15 * MIN);
+  assert.equal(later.sent.length, 1);
+  const w = win(owed(by(A)), { self: B });
   await w.retryOwedRepublishes(T);
-  delete w.printLog[0].portalRepublishOwed; await w.retryOwedRepublishes(T + 5 * MIN);
+  delete w.printLog[0].portalRepublishOwed; w.endPortalWaits();
   w.printLog[0].portalRepublishOwed = true; await w.retryOwedRepublishes(T + 16 * MIN);
   assert.equal(w.sent.length, 0);
+  // A clock put back starts it again instead of never ending it.
+  await w.retryOwedRepublishes(T); await w.retryOwedRepublishes(T + 15 * MIN);
+  assert.equal(w.sent.length, 1);
+});
+test('an expired quote of another computer\'s page waits too, and is sent once', async () => {
+  const store = {}, q = () => [job('Q', { status: 'quote', quoteExpiresAt: '2026-12-01', ...by(A) })];
+  const w = win(q(), { self: B, store });
+  assert.equal(await w.republishExpiredQuotes('2026-12-24'), 0);
+  const key = Object.keys(JSON.parse(store['khayt.portalWait.v1']))[0];
+  store['khayt.portalWait.v1'] = JSON.stringify({ [key]: Date.now() - 15 * MIN });
+  const back = win(q(), { self: B, store });
+  back.endPortalWaits();
+  assert.equal(await back.republishExpiredQuotes('2026-12-24'), 1);
+  assert.equal(await back.republishExpiredQuotes('2026-12-24'), 0);
 });
 test('over Wi-Fi to a computer whose page it isn\'t: marked and saved for the one whose it is', async () => {
-  const w = win([job('A', { storePaidUnknown: true })], { mine: [], name: '' });
+  const w = win([job('A', { storePaidUnknown: true, ...by(A) })], { self: B, name: '' });
   const before = w.publishedPages();
   P.storeNotPaid(w.printLog[0]);
   assert.deepEqual(clone(await w.republishMovedPages(before)), []);
   assert.deepEqual([w.sent.length, w.printLog[0].portalRepublishOwed, w.saved], [0, true, 1]);
 });
 test('its own computer is off: the other sends it after its wait and has the page from then on', async () => {
-  const own = win([job('A')]), other = win([job('A', { portalRepublishOwed: true })], { mine: [], name: 'Laptop' });
+  const other = win(owed(by(A)), { self: B, name: 'Laptop' });
   await other.retryOwedRepublishes(T); await other.retryOwedRepublishes(T + 15 * MIN);
-  assert.equal(other.sent.length, 1);
-  // The first one comes back and takes the other's copy: the page is no longer its own.
-  own.printLog.splice(0, 1, clone(other.printLog[0]));
-  own.notePortalMerge(own.printLog);
-  assert.deepEqual([clone(own.portalPagesMine()), clone(other.portalPagesMine())], [[], ['tok-A']]);
-  for (const w of [own, other]) { w.printLog[0].portalRepublishOwed = true; await w.retryOwedRepublishes(T + 60 * MIN); }
-  assert.deepEqual([own.sent.length, other.sent.length], [0, 2]);
+  const own = win([{ ...clone(other.printLog[0]), portalRepublishOwed: true }]);
+  await own.retryOwedRepublishes(T + 60 * MIN);
+  assert.equal(own.sent.length, 0, 'the first one waits now');
 });
-test('whose page it is follows the last one to publish', async () => {
-  const w = win([job('A'), job('B'), job('C'), job('D')], { mine: ['tok-A', 'tok-B', 'tok-C'] });
-  // A came back changed by another computer, B only marked by a phone, C failed to send on another computer.
-  w.notePortalMerge([job('A', { status: 'printing' }), job('B', { portalRepublishOwed: true }), job('C', { portalRepublishOwed: true, portalRepublishTries: 1 })]);
-  assert.deepEqual(clone(w.portalPagesMine()), ['tok-B']);
-  await w.republishPortalIfPublished('D');
-  assert.deepEqual(clone(w.portalPagesMine()), ['tok-B', 'tok-D']);
+test('the name costs no write of its own: a page sent again for a phone\'s change writes nothing', async () => {
+  const S = require('../lib/sync.js');
+  const a = job('A', by(A)), b = job('A', by(B, '2026-12-24T09:00:00.000Z')), c = job('A');
+  assert.equal(S.fingerprint(a, 'printLog'), S.fingerprint(b, 'printLog'));
+  assert.equal(S.fingerprint(a, 'printLog'), S.fingerprint(c, 'printLog'));
+  assert.notEqual(S.fingerprint(a, 'clients'), S.fingerprint(c, 'clients'));
+  const w = win([job('A', { storePaidUnknown: true, ...by(A) })]);
+  const before = w.publishedPages();
+  P.storeNotPaid(w.printLog[0]);
+  assert.deepEqual(clone(await w.republishMovedPages(before)), ['A']);
+  assert.equal(w.saved, 0);
+});
+test('the name is not on the page, not in what the API lists, and not on a copied job', () => {
+  const o = job('A', by(A));
+  assert.equal(JSON.stringify(R.requestFor(o, V.ctx)).includes(A), false);
+  const L = require('../lib/lan-rest.js');
+  assert.equal(JSON.stringify(L.ordersList({ printLog: [o] }, {})).includes(A), false);
+  const D = require('../lib/record-duplicate.js');
+  assert.equal(JSON.stringify(D.jobInput(o, { settings: V.ctx.settings, clients: [], inventory: [] })).includes(A), false);
+  assert.equal(JSON.stringify(require('../lib/webhook-bus.js').statusPayload('order_created', o)).includes(A), false);
+  assert.equal(JSON.stringify(require('../lib/reprint.js').create ? require('../lib/reprint.js').create(o, { settings: V.ctx.settings, clients: [], inventory: [], orders: [o], now: T }) : {}).includes(A), false);
 });
 
 test('a phone may write the mark, and the Wi-Fi door keeps it', () => {

@@ -2619,7 +2619,7 @@ function cloudSyncDeps() {
       restoreGiftCardsAfterMerge(merged);
       // A phone away from the shop's Wi-Fi marks the page its change moved (`portalRepublishOwed`): published
       // now, not at the next portal look (renderer/portal-watch.js).
-      if (typeof notePortalMerge === 'function') notePortalMerge(printLog.filter((o) => o && ids.has(String(o.id))));
+      if (typeof endPortalWaits === 'function') endPortalWaits();   // a page its own computer sent meanwhile
       if (typeof retryOwedRepublishes === 'function' && printLog.some((o) => o && o.portalRepublishOwed === true && ids.has(String(o.id)))) {
         Promise.resolve().then(() => retryOwedRepublishes()).catch((e) => console.error('retryOwedRepublishes:', e));
       }

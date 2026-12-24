@@ -26,7 +26,7 @@ const dirs = [];
 const temp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-two-')); dirs.push(d); return d; };
 after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
-function cloud({ tieStamp = false } = {}) {
+function cloud({ tieStamp = false, full = {} } = {}) {
   let base = null; const chain = [];
   const head = () => (chain.length ? chain[chain.length - 1].rev : base ? base.rev : 0);
   return async ({ method, path: raw, body }) => {
@@ -39,15 +39,23 @@ function cloud({ tieStamp = false } = {}) {
       return clone({ status: 200, body: out });
     }
     if ((body.baseRev || 0) !== head()) return { status: 409, body: { rev: head() } };
+    if (full.on && /\/deltas$/.test(p)) return { status: 409, body: { rev: head(), compact: true } };   // the chain is full: the whole book, please
     const next = { rev: head() + 1, ciphertext: body.ciphertext };
     if (/\/deltas$/.test(p)) { chain.push(next); return { status: 200, body: { rev: next.rev, deltaCount: chain.length } }; }
-    base = next; chain.length = 0;
+    base = next; full.base = next; chain.length = 0;
     return { status: 200, body: { rev: next.rev } };
   };
 }
 
+/** lib/sync.js as 4.17.1 has it on this point: the page's publisher counts as content, and nothing carries it over. */
+function without(src) {
+  const out = src.replace("NO_EDIT = { printLog: new Set(['portalPageBy']) }", 'NO_EDIT = {}').replace('const by = keepPublisher(keepPublisher(arr[i], held), incoming);', 'const by = arr[i];');
+  assert.equal(out.length < src.length - 50, true, 'both places are there');
+  return out;
+}
+
 /** A computer with its own book, window code and folders. `diskFull`: the kept copies cannot be written. */
-function computer(server, start) {
+function computer(server, start, { older = false } = {}) {
   const pc = { book: clone(start), said: [], dir: temp(), diskFull: false };
   const g = { console: { log() {}, warn() {}, error() {}, info() {} }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, Date: FakeDate, URL, TextEncoder, TextDecoder };
   vm.createContext(g); g.window = vm.runInContext('globalThis', g); g.self = g.window;
@@ -55,10 +63,11 @@ function computer(server, start) {
   const load = (f) => {
     if (loaded.has(f)) return loaded.get(f).exports;
     const m = { exports: {} }; loaded.set(f, m);
-    vm.runInContext('(function(module,exports,require,__dirname,__filename){' + fs.readFileSync(f, 'utf8') + '\n})', g, { filename: f })(m, m.exports,
+    vm.runInContext('(function(module,exports,require,__dirname,__filename){' + (older && f.endsWith('lib/sync.js') ? without(fs.readFileSync(f, 'utf8')) : fs.readFileSync(f, 'utf8')) + '\n})', g, { filename: f })(m, m.exports,
       (r) => (r.startsWith('.') ? load(require.resolve(path.resolve(path.dirname(f), r))) : require(r)), path.dirname(f), f);
     return m.exports;
   };
+  pc.older = older;
   for (const f of ['sync.js', 'order-money.js', 'tax.js', 'order-new.js', 'order-payment.js', 'cloud-inbox.js']) load(path.join(ROOT, 'lib', f));
   const S = g.KhaytSync, sync = load(path.join(ROOT, 'renderer/cloud-sync.js'));
   const views = temp();
@@ -88,7 +97,7 @@ function computer(server, start) {
   S.seedIndex(pc.book);
   sync.configure(vm.runInContext('Object.assign(cloudSyncDeps(), { pullFirst: true })', g));
   Object.assign(pc, {
-    job: () => pc.book.printLog[0],
+    job: () => pc.book.printLog[0], stamp: save,
     send: () => sync.syncNow(), offline: false, pull: () => sync.pullMerge(), status: () => sync.status(),
     edit(f) { now += 60000; f(pc.job()); save(); },
     kept: () => fs.readdirSync(pc.dir).flatMap((f) => Losses.parse(fs.readFileSync(path.join(pc.dir, f), 'utf8')).losses),
@@ -357,4 +366,46 @@ test('a tie taken, and a computer reopened after it: an edit made on that copy r
     assert.deepEqual([...A.said, ...B.said], []);
     assert.deepEqual([A, B].map((x) => x.kept().length), kept);
   }
+});
+
+/* ---- who published the page last, beside a computer on 4.17.1 (lib/cloud-backend.js asServerHas) ---- */
+const PAGE = (id) => (o) => { o.portalPageBy = { id, at: new Date(now).toISOString() }; };
+async function besideOlder() {
+  now = START_MS;
+  const full = { on: false }, server = cloud({ full }), A = computer(server, BOOK), B = computer(server, BOOK, { older: true });
+  assert.equal((await A.send()).ok, true); await B.pull(); assert.equal((await B.send()).ok, true);
+  A.said.length = 0; B.said.length = 0;
+  // An edit elsewhere in the book, sent with every book in one piece.
+  const whole = async (pc) => { now += 60000; pc.book.products[0].notes += '!'; pc.stamp(); full.on = true; assert.equal((await pc.send()).ok, true); full.on = false; };
+  /** The job in the last whole book the cloud took. */
+  const sentJob = () => cryptoBox.decryptStore(full.base.ciphertext, DEK).printLog[0];
+  return { A, B, whole, sentJob };
+}
+test('a page published here and nothing else changed: the whole book tells the older computer of no replaced edit', async () => {
+  const { A, B, whole, sentJob } = await besideOlder();
+  A.edit((o) => { note('first')(o); PAGE('pc-a')(o); }); await A.send(); await B.pull();
+  const there = clone(B.job());
+  assert.equal(there.portalPageBy.id, 'pc-a');
+  now += 60000;
+  PAGE('pc-a')(A.job());                      // Publish on A: no edit, no new version
+  await whole(A); await B.pull(); await B.send();
+  assert.equal(B.book.products[0].notes.endsWith('!'), true, 'the whole book arrived');
+  assert.deepEqual([B.said, B.kept(), B.job()], [[], [], there]);
+  assert.deepEqual(sentJob(), there, 'the job went up as the cloud had it');
+  assert.equal(A.job().portalPageBy.at > there.portalPageBy.at, true);
+  assert.equal(A.job().portalPageBy.id, 'pc-a', 'and A still knows its own page');
+  // It goes along with the job's next change.
+  A.edit(note('from A')); await A.send(); await B.pull();
+  assert.deepEqual([B.job().notes, (B.job().portalPageBy || {}).id, B.said], ['from A', 'pc-a', []]);
+});
+test('a newer copy that came without the publisher keeps it here, and the whole book says nothing of it there', async () => {
+  const { A, B, whole, sentJob } = await besideOlder();
+  A.edit((o) => { note('one')(o); PAGE('pc-a')(o); }); await A.send();
+  await B.pull();
+  B.edit((o) => { note('two')(o); delete o.portalPageBy; }); await B.send();   // as a phone's older copy would
+  await A.pull();
+  assert.deepEqual([A.job().notes, A.job().portalPageBy.id], ['two', 'pc-a']);
+  for (const again of [1, 2]) { await whole(A); await B.pull(); await B.send(); assert.deepEqual([B.said, B.kept(), sentJob()], [[], [], B.job()], 'round ' + again); }
+  A.restart(); await A.pull(); await whole(A); await B.pull();
+  assert.deepEqual([B.said, B.kept(), A.job().portalPageBy.id], [[], [], 'pc-a']);
 });
