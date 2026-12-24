@@ -602,12 +602,21 @@
    * (`by`), or this computer (`self`): at once. Another one waits REPUBLISH_OTHERS_WAIT_MS from when it
    * first saw the page owed (`seenAt`), and never sends one without a shop name (`named`). Asked after
    * republishDue. Pure.
+   *
+   * A PHONE'S CHANGE (`phone`, owedByPhone) waits REPUBLISH_PHONE_WAIT_MS (Dev Hub, Dec 25): a payment taken on
+   * the phone while the publishing computer is off left the customer's page asking for money already paid.
    */
   const REPUBLISH_OTHERS_WAIT_MS = 15 * 60 * 1000;
+  const REPUBLISH_PHONE_WAIT_MS = 5 * 60 * 1000;
+  /** Owed with no failed try behind it: marked for a phone's change (a phone publishes nothing). A failed publish counts its tries. */
+  function owedByPhone(order) {
+    const o = order || {};
+    return o.portalRepublishOwed === true && !(Number(o.portalRepublishTries) > 0);
+  }
   function republishTurn(o) {
     const c = o || {};
     if (!c.by || c.by === c.self) return true;
-    return c.named === true && Number.isFinite(c.seenAt) && Number(c.now) - c.seenAt >= REPUBLISH_OTHERS_WAIT_MS;
+    return c.named === true && Number.isFinite(c.seenAt) && Number(c.now) - c.seenAt >= (c.phone === true ? REPUBLISH_PHONE_WAIT_MS : REPUBLISH_OTHERS_WAIT_MS);
   }
 
   /** An owed page nobody here will send: another computer's, its wait over, and no shop name to send it with. Same input. */
@@ -670,7 +679,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, republishTurn, republishLeft, publishedBy, pageBy, REPUBLISH_OTHERS_WAIT_MS, REPUBLISH_GIVE_UP_AFTER, requestFor, pageOf, pathFor, shippingFor,
+    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, republishTurn, republishLeft, publishedBy, pageBy, REPUBLISH_OTHERS_WAIT_MS, REPUBLISH_PHONE_WAIT_MS, owedByPhone, REPUBLISH_GIVE_UP_AFTER, requestFor, pageOf, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -1,7 +1,31 @@
 {
-  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. `turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed. `left`: republishLeft, the same input: the job page says the page wasn't updated and that publishing it here fixes it. `publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone's copy over Wi-Fi keeps the book's own, and is not stamped for it.",
+  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. `turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone's change: 5 minutes, not 15. `left`: republishLeft, the same input: the job page says the page wasn't updated and that publishing it here fixes it. `publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone's copy over Wi-Fi keeps the book's own, and is not stamped for it.",
   "giveUpAfter": 5,
   "othersWaitMs": 900000,
+  "phoneWaitMs": 300000,
+  "owedByPhone": [
+    {
+      "name": "marked, nothing tried: a phone's",
+      "order": {
+        "portalRepublishOwed": true
+      },
+      "expect": true
+    },
+    {
+      "name": "a publish that failed",
+      "order": {
+        "portalRepublishOwed": true,
+        "portalRepublishTries": 1,
+        "portalRepublishNextAt": 1796464800000
+      },
+      "expect": false
+    },
+    {
+      "name": "nothing owed",
+      "order": {},
+      "expect": false
+    }
+  ],
   "sequences": [
     {
       "name": "no answer: retried after 1 min",
@@ -886,6 +910,26 @@
       "expect": true
     },
     {
+      "name": "a phone's change on another computer's page, after 4:59",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "seenAt": 1796464800000,
+      "now": 1796465099999,
+      "phone": true,
+      "expect": false
+    },
+    {
+      "name": "a phone's change on another computer's page, after 5 min: sent",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "seenAt": 1796464800000,
+      "now": 1796465100000,
+      "phone": true,
+      "expect": true
+    },
+    {
       "name": "another computer's page and no shop name here: never",
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
@@ -922,6 +966,16 @@
       "seenAt": 1796464800000,
       "now": 1796465699999,
       "expect": false
+    },
+    {
+      "name": "a phone's change and no shop name, after 5 min: the shop is told",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "seenAt": 1796464800000,
+      "now": 1796465100000,
+      "phone": true,
+      "expect": true
     },
     {
       "name": "not seen owed",

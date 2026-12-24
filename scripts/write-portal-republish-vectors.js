@@ -52,6 +52,13 @@ const DUE = [
   { name: 'given up: not due (nothing owed)', order: { portalRepublishGaveUp: true }, now: T0, for: false },
 ];
 
+// Whose mark is it: a phone's change (a phone publishes nothing), or a publish that failed?
+const OWED_BY_PHONE = [
+  { name: 'marked, nothing tried: a phone\'s', order: { portalRepublishOwed: true }, for: true },
+  { name: 'a publish that failed', order: { portalRepublishOwed: true, portalRepublishTries: 1, portalRepublishNextAt: T0 }, for: false },
+  { name: 'nothing owed', order: {}, for: false },
+];
+
 // Whose turn it is once a page is due (`portalPageBy` on the job says who published it last).
 const A = 'pc-aaaaaaaaaaaaaaaa', B = 'pc-bbbbbbbbbbbbbbbb';
 const TURNS = [
@@ -62,6 +69,8 @@ const TURNS = [
   { name: 'another computer\'s page, just seen: not yet', by: B, self: A, named: true, seenAt: T0, now: T0, for: false },
   { name: 'another computer\'s page, still owed after 14:59', by: B, self: A, named: true, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
   { name: 'another computer\'s page, still owed after 15 min: sent', by: B, self: A, named: true, seenAt: T0, now: T0 + 15 * MIN, for: true },
+  { name: 'a phone\'s change on another computer\'s page, after 4:59', by: B, self: A, named: true, seenAt: T0, now: T0 + 5 * MIN - 1, phone: true, for: false },
+  { name: 'a phone\'s change on another computer\'s page, after 5 min: sent', by: B, self: A, named: true, seenAt: T0, now: T0 + 5 * MIN, phone: true, for: true },
   { name: 'another computer\'s page and no shop name here: never', by: B, self: A, named: false, seenAt: T0, now: T0 + 600 * MIN, for: false },
   { name: 'another computer\'s page, and this one doesn\'t know its own id: it waits', by: B, self: null, named: true, seenAt: T0, now: T0, for: false },
 ];
@@ -69,6 +78,7 @@ const TURNS = [
 const LEFT = [
   { name: 'another computer\'s page and no shop name, after 15 min: the shop is told', by: B, self: A, named: false, seenAt: T0, now: T0 + 15 * MIN, for: true },
   { name: 'the same, its wait not over: nothing said yet', by: B, self: A, named: false, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
+  { name: 'a phone\'s change and no shop name, after 5 min: the shop is told', by: B, self: A, named: false, seenAt: T0, now: T0 + 5 * MIN, phone: true, for: true },
   { name: 'not seen owed', by: B, self: A, named: false, seenAt: null, now: T0, for: false },
   { name: 'with a shop name it is sent, so nothing is said', by: B, self: A, named: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
   { name: 'its own page', by: A, self: A, named: false, seenAt: T0, now: T0 + 60 * MIN, for: false },
@@ -154,11 +164,13 @@ function build() {
       + 'A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after ' + R.REPUBLISH_GIVE_UP_AFTER
       + ' refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. '
       + '`after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. '
-      + '`turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed. '
+      + '`turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone\'s change: 5 minutes, not 15. '
       + '`left`: republishLeft, the same input: the job page says the page wasn\'t updated and that publishing it here fixes it. '
       + '`publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone\'s copy over Wi-Fi keeps the book\'s own, and is not stamped for it.',
     giveUpAfter: R.REPUBLISH_GIVE_UP_AFTER,
     othersWaitMs: R.REPUBLISH_OTHERS_WAIT_MS,
+    phoneWaitMs: R.REPUBLISH_PHONE_WAIT_MS,
+    owedByPhone: OWED_BY_PHONE.map(({ for: want, ...c }) => { same(c.name, R.owedByPhone(c.order), want); return { ...c, expect: want }; }),
     sequences,
     due,
     turns,

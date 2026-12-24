@@ -114,13 +114,20 @@ test('two computers: the page\'s own computer sends it at once; the other waits,
   other.printLog.splice(0, 1, clone(own.printLog[0]));
   await other.retryOwedRepublishes(T + 60 * MIN);
   assert.equal(other.sent.length, 0);
-  // The first one is off: the other sends it after 15 minutes, the one without a name never.
+  // The first one is off: the other sends a phone's change after 5 minutes, the one without a name never.
   const alone = win(owed(by(A)), { self: B, name: 'Laptop' });
-  await alone.retryOwedRepublishes(T); await alone.retryOwedRepublishes(T + 14 * MIN);
+  await alone.retryOwedRepublishes(T); await alone.retryOwedRepublishes(T + 4 * MIN);
   assert.equal(alone.sent.length, 0);
-  await alone.retryOwedRepublishes(T + 15 * MIN);
+  await alone.retryOwedRepublishes(T + 5 * MIN);
   assert.deepEqual([alone.sent.length, alone.printLog[0].portalPageBy.id], [1, B], 'and it is this computer\'s page now');
-  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 14 * MIN), false, 'its own computer may still send it');
+  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 4 * MIN), false, 'its own computer may still send it');
+  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 5 * MIN), true, 'a phone\'s change: said after 5 minutes');
+  // Its own computer tried and failed: that is no phone's change, and it keeps its 15 minutes.
+  const tried = win(owed({ ...by(A), portalRepublishTries: 1 }), { self: B, name: 'Laptop' });
+  await tried.retryOwedRepublishes(T); await tried.retryOwedRepublishes(T + 14 * MIN);
+  assert.equal(tried.sent.length, 0);
+  await tried.retryOwedRepublishes(T + 15 * MIN);
+  assert.equal(tried.sent.length, 1);
   await bare.retryOwedRepublishes(T + 600 * MIN);
   assert.equal(bare.sent.length, 0);
   assert.equal(bare.portalPageLeft(bare.printLog[0], T + 600 * MIN), true, 'the job page says so');

@@ -84,9 +84,17 @@ function portalPageTurn(order, now, why) {
   const waits = portalWaits();
   const key = (why || 'owed:') + order.id;
   // A start in the future is a clock that was put back.
-  if (by && by !== self && !(waits.get(key) <= now)) { waits.set(key, now); savePortalWaits(); }
+  const phone = key === 'owed:' + order.id && KhaytPortalRefresh.owedByPhone(order);
+  if (by && by !== self && !(waits.get(key) <= now)) { waits.set(key, now); savePortalWaits(); if (phone) lookAfterPhoneWait(); }
   return KhaytPortalRefresh.republishTurn({ by, self, named: !!(typeof shopField === 'function' && String(shopField('biz') || '').trim()),
-    seenAt: waits.get(key), now });
+    seenAt: waits.get(key), now, phone });
+}
+
+/** The look that sends a phone's change once its shorter wait is over: the ordinary one comes every 15 minutes. */
+let _phoneLook = null;
+function lookAfterPhoneWait() {
+  if (_phoneLook || typeof setTimeout !== 'function') return;
+  _phoneLook = setTimeout(() => { _phoneLook = null; checkPortalNow({ force: true }); }, KhaytPortalRefresh.REPUBLISH_PHONE_WAIT_MS + 2000);
 }
 
 /** The job page's line: this page wasn't updated, and only publishing it here will (lib/portal-refresh.js republishLeft). */
@@ -94,11 +102,12 @@ function portalPageLeft(order, now) {
   const o = order || {};
   if (o.cloudPublished !== true || o.portalRepublishGaveUp === true) return false;
   const waits = portalWaits();
-  const seen = [o.portalRepublishOwed === true ? waits.get('owed:' + o.id) : undefined,
+  const owedAt = o.portalRepublishOwed === true ? waits.get('owed:' + o.id) : undefined;
+  const seen = [owedAt,
     o.status === 'quote' && o.portalExpiryPublished !== o.quoteExpiresAt ? waits.get('expired:' + o.quoteExpiresAt + ':' + o.id) : undefined];
   const by = (KhaytPortalRefresh.pageBy(o) || {}).id, self = typeof knownComputer === 'function' ? knownComputer() : undefined;
   const named = !!(typeof shopField === 'function' && String(shopField('biz') || '').trim());
-  return seen.some((seenAt) => KhaytPortalRefresh.republishLeft({ by, self, named, seenAt, now: now || Date.now() }));
+  return seen.some((seenAt) => KhaytPortalRefresh.republishLeft({ by, self, named, seenAt, now: now || Date.now(), phone: seenAt === owedAt && KhaytPortalRefresh.owedByPhone(o) }));
 }
 
 /** Pages no longer owed (their own computer sent them): the next time one is, its wait starts anew. */
