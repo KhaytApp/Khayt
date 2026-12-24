@@ -7,3 +7,4 @@
 - In the job window, a part with a weight and no spool chosen no longer counts its filament as free either. Khayt names the part and waits for a spool or a price.
 - Choosing another spool for a product's part now takes that spool's price. The part kept the price of the spool before it.
 - A phone's job without parts and without a price now waits for a price too. An online order with a total of 0 counts as free only when the order says it is paid. A job whose price is still to be set isn't sent to ZATCA.
+- A customer who opens the quote link of a job without a price now reads that the price will follow, in your app's language or the one you write to them in. They used to see a total of 0 and an Approve button. On the customer portal, such a job no longer asks for a deposit or a payment.
