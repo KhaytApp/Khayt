@@ -37,7 +37,7 @@ final class InvoiceQrVectorTests: XCTestCase {
             if let vat = c["vat"] { settings["vat"] = vat }
             var job = try XCTUnwrap(object(c["job"]), name)
             let want = try XCTUnwrap(object(c["want"]), name)
-            func ask(_ sellerName: String) async throws -> KhaytEngine.InvoiceQr {
+            func ask(_ sellerName: String) async throws -> InvoiceQr {
                 try await engine.invoiceQr(order: .object(job), settings: settings, clients: list(root["clients"]),
                                            sellerName: sellerName, timestamp: stamp,
                                            total: number(c["total"]), vatAmount: number(c["vatAmount"]))
