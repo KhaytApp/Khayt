@@ -311,7 +311,17 @@ struct OrderToolsTests {
     @Test("a manual reprint is a billable linked job")
     func manualReprint() async throws {
         let engine = try KhaytEngine()
+        // A part whose cost can be worked out: a billable reprint is refused without one.
         var root = Self.book()
+        root["printLog"] = .array(Shop.rows(root, "printLog").map { row in
+            guard case .object(var o) = row, case .array(let parts)? = o["parts"] else { return row }
+            o["parts"] = .array(parts.map { p in
+                guard case .object(var part) = p else { return p }
+                part["spoolCost"] = .number(80); part["spoolWeight"] = .number(1000); part["printTime"] = .number(3)
+                return .object(part)
+            })
+            return .object(o)
+        })
         let made = try await Shop.linkReprint(&root, of: "ORD-1", orders: Shop.rows(root, "printLog"),
                                               reason: "manual", cost: "billable", engine: engine, now: Date())
         let newId = try #require(made.id)

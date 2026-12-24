@@ -79,6 +79,7 @@ async function exportAllCsv() {
 async function exportQuoteApprovalPage(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const bizName = shopName() || 'Khayt';
   const contactEmail = settings.email || '';

@@ -32,6 +32,7 @@ test('the shared vectors', () => {
     assert.deepEqual(marked.map((p) => p.uncosted === true), c.marked, c.why);
     marked.forEach((p, i) => (c.marked[i] ? assert.ok(!('baseCost' in p) && !('unitCost' in p), c.why) : assert.deepEqual(p, costed[i], c.why)));
   }
+  for (const c of V.needed) assert.deepEqual(clone(F.priceNeeded(c.job)), c.needed, c.why);
   for (const c of V.products) {
     assert.equal(F.labourOnly(c.product), c.labourOnly, c.why);
     assert.deepEqual(F.missing(c.product.parts), c.missing, c.why);
