@@ -99,6 +99,9 @@ struct LibraryItem: Decodable, Equatable, Hashable, Sendable, Identifiable {
     /// A new version the Mac has not measured yet (`figuresStaleFor`), as
     /// the phone's copy reads it.
     let figuresStale: Bool
+    /// How many files the print is made of, when there are several: its
+    /// weight and time are then not known (`lib/lan-library.js` itemOf).
+    let files: Int?
     /// The colours it was sliced with, as hex (`colors: [{hex, grams}]`).
     let colors: [String]
     /// How many times the printer changes filament during the print, and
@@ -125,7 +128,7 @@ struct LibraryItem: Decodable, Equatable, Hashable, Sendable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, folder, category, tags, material, ext, favorite, timesPrinted, lastPrinted, thumb,
-             estimable, printTimeMins, grams, plates, testedNotes, figuresStale, colors, fileType, swapCount, swapsKnown
+             estimable, printTimeMins, grams, plates, testedNotes, figuresStale, files, colors, fileType, swapCount, swapsKnown
     }
 
     private struct Swatch: Decodable {
@@ -154,6 +157,7 @@ struct LibraryItem: Decodable, Equatable, Hashable, Sendable, Identifiable {
         thumb = (try? c.decode(Bool.self, forKey: .thumb)) ?? false
         estimable = (try? c.decode(Bool.self, forKey: .estimable)) ?? false
         figuresStale = (try? c.decode(Bool.self, forKey: .figuresStale)) ?? false
+        files = (try? c.decode(Int.self, forKey: .files)).flatMap { $0 > 1 ? $0 : nil }
         // A recorded 0 is a slicer that measured nothing, not a free print.
         func positive(_ k: CodingKeys) -> Double? { (try? c.decode(Double.self, forKey: k)).flatMap { $0 > 0 ? $0 : nil } }
         printTimeMins = positive(.printTimeMins)

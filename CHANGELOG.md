@@ -7535,7 +7535,6 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 - **Pause, resume or stop a print, and send a job's file to a printer, from a paired phone**, on the shop's Wi-Fi or through Khayt Cloud. A phone starts a print only on an idle printer whose bed you said is clear since the printer last did anything. A Stop, Resume or start that arrives too late does nothing and says so, and the same send never starts twice.
 - **"Use this computer for cameras"** in Settings › Khayt Cloud. A phone away from the shop can watch a printer's camera through this computer. Pictures go only while someone is watching, sealed with the shop's key.
 - **"Duplicates"** beside Library Health in Print Files, and a "Compare" link on a model's "Same file as…" line.
-- A paired iPhone can list, raise and receive the shop's purchase orders.
 
 ### Changed
 - **Projects are no longer converted for Bambu printers with two nozzles** (H2D, H2D Pro, H2C, X2D), because Bambu Studio threw away the settings. Open the file in Bambu Studio and choose your printer there. Converting from these printers to others still works.
@@ -7606,7 +7605,6 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 - A printer's long file list sent to a phone through Khayt Cloud is cut to what Khayt Cloud accepts, and says how many files were left out, instead of not arriving.
 - Send to printer from a phone, on Windows and Linux: a paired phone on the shop's Wi-Fi can send a job's sliced file to a printer and start it, as it can with the Mac. The computer sends its own copy through the same checks as its own Send button; a print starts only on an idle printer whose bed was said clear, and a role whose "Send" is off in Roles ▸ Printers is refused.
 - Arabic: "Make no internet calls" now reads «عدم إجراء أي اتصال بالإنترنت», as on the Mac, on its switch and in every message that names it.
-- A paired iPhone can now be sent the shop's purchase orders and write them back, so it can list orders, raise one and Receive one. The desktop takes a phone's order, stock and expense; before, the order was dropped.
 
 ## [4.16.0] - 2026-12-21
 

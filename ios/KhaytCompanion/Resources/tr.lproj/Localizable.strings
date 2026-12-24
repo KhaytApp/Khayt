@@ -918,6 +918,7 @@
 "library.reason.not-found" = "Bu model artık kitaplıkta değil.";
 "quote.file.unreliable" = "Bu model, tahminin güvenilir olduğu aralığın dışında. Göndermeden önce rakamı kontrol edin.";
 "library.reason.not-configured" = "Önce bilgisayarda anında teklifi ayarlayın: tahmin için bir yazıcı ve bir filament.";
+"library.reason.several-files" = "Bu baskı %d dosyadan oluşuyor ve Khayt bunları henüz toplayamıyor. Hepsi için toplam ağırlığı ve süreyi girin.";
 "library.sample" = "Örnek dükkânda modelleri ölçecek bir Mac yok. Kayıtlı ağırlık ve süreden fiyatlamak için hesaplayıcıda açın.";
 "library.from_copy" = "Dükkândan uzakta: bu, kitaplığınızın son Khayt Cloud eşitlemesindeki hâli ve fiyatlar bu telefonda hesaplanıyor.";
 "library.priced_here" = "Fiyatlarınızla bu telefonda hesaplandı. Birden çok renkli bir model tek makaradan maliyetlendirilir, bu yüzden Mac’in rakamı biraz farklı olabilir.";

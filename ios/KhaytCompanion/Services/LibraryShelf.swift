@@ -124,6 +124,9 @@ final class LibraryShelf: @unchecked Sendable {
     /// The whole records asked for by id (a price, a licence), and nil for an
     /// id the copy does not hold.
     private var asked: (stamp: Stamp, rows: [String: JSONValue?])?
+    /// The models made of several files, and how many. Few, and read in one
+    /// pass: a price asks about every model opened.
+    private var several: (stamp: Stamp, files: [String: Int])?
 
     init() {
         for name in [UIApplication.didReceiveMemoryWarningNotification, UIApplication.didEnterBackgroundNotification] {
@@ -134,12 +137,12 @@ final class LibraryShelf: @unchecked Sendable {
     /// Let go of everything held. Queued, so a read already under way ends
     /// first and what it kept goes too.
     func drop() {
-        queue.async { self.held = nil; self.asked = nil }
+        queue.async { self.held = nil; self.asked = nil; self.several = nil }
     }
 
     #if DEBUG
     /// Tests: nothing of the shop's is kept in memory.
-    var isEmptyForTesting: Bool { queue.sync { held == nil && asked == nil } }
+    var isEmptyForTesting: Bool { queue.sync { held == nil && asked == nil && several == nil } }
     #endif
 
     /// One page of the book's copy; nil when there is none to read. Throws
@@ -152,11 +155,34 @@ final class LibraryShelf: @unchecked Sendable {
         }
     }
 
+    /// How many files the model is made of when that is several; 0 for one,
+    /// and for a model this version's copy does not hold
+    /// (`SeveralFiles.count`). The last version's copy lists no files.
+    func severalFiles(_ id: String, of book: CompanionBook) async throws -> Int {
+        try await run {
+            guard book.hasLibrary, let stamp = Stamp(book.libraryURL) else { self.several = nil; return 0 }
+            if self.several?.stamp != stamp {
+                guard let rows = book.library() else { return 0 }
+                self.noteSeveral(rows, stamp)
+            }
+            return self.several?.files[id] ?? 0
+        }
+    }
+
+    private func noteSeveral(_ rows: [JSONValue], _ stamp: Stamp) {
+        var files: [String: Int] = [:]
+        for row in rows {
+            let n = SeveralFiles.count(row)
+            if n > 0, let id = LibraryCopy.id(row) { files[id] = n }
+        }
+        several = (stamp, files)
+    }
+
     /// The whole records of these models, in the order asked.
     func rows(_ ids: [String], of book: CompanionBook) async throws -> [JSONValue] {
         guard !ids.isEmpty else { return [] }
         return try await run {
-            guard let stamp = Stamp(book.libraryURL) else { self.held = nil; self.asked = nil; return [] }
+            guard let stamp = Stamp(book.readableLibraryURL) else { self.held = nil; self.asked = nil; return [] }
             var known = self.asked?.stamp == stamp ? (self.asked?.rows ?? [:]) : [:]
             let wanted = Set(ids.filter { known[$0] == nil })
             if !wanted.isEmpty {
@@ -176,10 +202,11 @@ final class LibraryShelf: @unchecked Sendable {
 
     private func index(of book: CompanionBook) -> LibraryIndex? {
         // Before the read: a copy written meanwhile is a new stamp next time.
-        guard let stamp = Stamp(book.libraryURL) else { held = nil; asked = nil; return nil }
+        guard let stamp = Stamp(book.readableLibraryURL) else { held = nil; asked = nil; return nil }
         if let held, held.stamp == stamp { return held.index }
         held = nil
         guard let rows = book.library() else { return nil }
+        noteSeveral(rows, stamp)
         let index = LibraryIndex(LibraryCopy.items(rows))
         held = (stamp, index)
         return index

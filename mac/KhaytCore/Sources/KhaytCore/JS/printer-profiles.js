@@ -453,7 +453,20 @@ const NOTICE_EN = {
   own_gcode: 'This file had its own G-code, written for another printer. It is left out, because it could make this printer do the wrong thing. If you still need it, add it again in your slicer.',
   height_gcode: 'G-code typed in at a layer of this file was written for another printer, so it is left out. Height: {z} mm. The pauses and colour changes are kept.',
   flow_standard: 'The High Flow nozzle setting doesn\u2019t carry over to another printer, so it is set to Standard. If your nozzle is High Flow, choose it in your slicer.',
+  own_stops_kept: 'This file\u2019s own pauses and colour changes are kept, next to the pauses for changing filament.',
+  stop_joined: 'A pause in this file falls on or right next to the layer of a filament change, so the printer stops once for both: change the filament then too. Height: {z} mm.',
+  stop_lost: 'A colour change or G-code in this file falls on or right next to the layer of a filament change. A layer can hold only one, so it is left out. Height: {z} mm.',
+  stops_left_out: 'This file\u2019s own pauses and colour changes are left out, because its layer heights can\u2019t be read. Add them again in your slicer.',
+  swaps_close: 'Some filament changes are so close together that the printer may stop only once for them. Change all of those filaments at that stop. Heights: {z} mm.',
+  swaps_unread: 'The layer heights in this file can\u2019t be read, so Khayt can\u2019t tell whether two filament changes fall on the same layer. Check in your slicer\u2019s preview that the printer stops for each of them.',
+  stops_no_plate: 'Some pauses, colour changes or G-code in this file belong to no plate, so they are left out. If you need them, add them again in your slicer.',
+  heights_left_out: 'The variable layer heights in this file belong to no object on its plates, so they are left out. If you need them, set them again in your slicer.',
   tower_unclear: 'Khayt couldn\u2019t read where the prime tower stands on this plate. It may stand on the model. Check it in your slicer before you print.',
+  layout_kept: 'There is no room for the model and its prime tower in the middle of the new bed, so the model stays where it was. Check its place in your slicer before you print. Plate: {z}.',
+  layout_beside: 'The model doesn\u2019t fit on the new bed where it stood and would lie on another plate, so it is laid out beside the plates. Arrange it in your slicer before you print. Plate: {z}.',
+  layout_unread: 'Khayt couldn\u2019t measure the model, so it isn\u2019t moved to the middle of the new bed. Check its place in your slicer before you print. Plate: {z}.',
+  tower_beside: 'The prime tower may hang over the edge of the new bed. Check its place in your slicer before you print. Plate: {z}.',
+  gcode_expected: 'The slicer may ask about \u201cModified G-code\u201d when you open this file. That is expected: Khayt left out the old printer\u2019s filament code. You can continue.',
   filament_again: 'Choose your filament again in the slicer, so its fan and filter settings are right for this printer.',
 };
 
@@ -468,8 +481,8 @@ function prusaNotices(facts, target) {
 }
 
 /**
- * What had to change in the file itself (lib/mf-convert.js): 'purge_default', 'own_gcode', 'flow_standard', 'filament_again',
- * or 'height_gcode:5, 12.4' with the heights in mm.
+ * What had to change in the file itself (lib/mf-convert.js): 'purge_default', 'own_gcode', 'flow_standard', 'filament_again', 'gcode_expected',
+ * 'own_stops_kept', 'swaps_unread', 'stops_no_plate', 'heights_left_out', or with the heights in mm: 'height_gcode:5, 12.4', 'stop_joined:…', 'stop_lost:…', 'swaps_close:…', or 'layout_kept:2, 3', 'layout_beside:2', 'layout_unread:1' or 'tower_beside:1' with the plates.
  */
 function fileNotice(said) {
   const [code, z] = String(said).split(/:(.*)/s);

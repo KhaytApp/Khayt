@@ -33,7 +33,40 @@ enum LibraryCopy {
         // For the File type filter (`ModelFileType.type(of:)`): a model in an
         // archive, or linked from a folder, has a file without a `sourceFile`.
         "archiveMember", "externalPath",
+        // When it was added, for "Newest first"; its filament swaps.
+        "createdAt", "swapCount", "swapsKnown",
+        // The files it is made of, each cut down (`slimFile`).
+        "files",
     ]
+
+    /// What a file keeps, by name: what it is called and is, and the figures
+    /// of its own as the apps agreed them (Dec 23 2026; none is sent yet).
+    /// Nothing else, so no path, note or link added to a file later comes to
+    /// rest on the phone without anyone deciding it.
+    private static let fileTexts: Set<String> = [
+        "filename", "originalName", "ext", "kind", "figuresFrom", "filamentType",
+        // Figures whose hash is not the file's do not count.
+        "contentHash", "figuresFor",
+    ]
+    private static let fileNumbers: Set<String> = ["filamentGrams", "printTimeMins"]
+
+    /// One of a print's files, small. Nil for a row that is no file
+    /// (`lib/print-file-parts.js` isFile).
+    static func slimFile(_ row: JSONValue) -> JSONValue? {
+        guard case .object(let f) = row, SeveralFiles.name(row) != nil else { return nil }
+        var out = f.filter { key, value in
+            switch value {
+            case .string: fileTexts.contains(key)
+            case .number: fileNumbers.contains(key)
+            default: false
+            }
+        }
+        // A missing quantity counts as 1 and a wrong one makes the total not
+        // known, so a wrong one is never dropped: it is kept as `false`.
+        if let qty = f["qty"], qty != .null { if case .number = qty { out["qty"] = qty } else { out["qty"] = .bool(false) } }
+        if out["originalName"] == out["filename"] { out["originalName"] = nil }
+        return .object(out)
+    }
 
     /// Every model the Mac's library shows, slimmed. A model put aside on the
     /// Mac (`archivedAt`) is left out, as the Mac's own list and its
@@ -54,7 +87,7 @@ enum LibraryCopy {
     /// Only that job's models are read from the copy, and off the main actor.
     static func saleProblems(orderId: String, book: CompanionBook, now: Date) async -> [ModelLicence.SaleProblem] {
         let named = try? await OffMain.run { () -> [String] in
-            guard book.exists, book.hasLibrary, case .array(let rows)? = try book.read()["printLog"],
+            guard book.exists, book.showsLibrary, case .array(let rows)? = try book.read()["printLog"],
                   case .object(let order)? = rows.first(where: {
                       if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
                       return false
@@ -124,6 +157,9 @@ enum LibraryCopy {
         if case .object(let risk)? = o["riskAnalysis"], case .number(let a)? = risk["totalAreaMm2"], a > 0 {
             out["areaMm2"] = .number(a)
         }
+        if let files = o["files"] {
+            if case .array(let rows) = files { out["files"] = .array(rows.compactMap(slimFile)) } else { out["files"] = nil }
+        }
         return .object(out)
     }
 
@@ -165,7 +201,9 @@ enum LibraryCopy {
         // A new version the Mac has not measured yet: its figures and its
         // shape are the old file's, and the Mac sends none of them (#2077).
         let stale = figuresStale(row)
-        let parsed: [String: JSONValue] = stale ? [:] : { if case .object(let p)? = o["parsed"] { return p } else { return [:] } }()
+        // Nor the first file's as the whole print's.
+        let files = SeveralFiles.count(row)
+        let parsed: [String: JSONValue] = stale || files > 0 ? [:] : { if case .object(let p)? = o["parsed"] { return p } else { return [:] } }()
         var shaped: [String: JSONValue] = [:]
         for key in ["id", "folder", "category", "tags", "material", "favorite", "timesPrinted", "lastPrinted", "testedNotes"] {
             if let v = o[key] { shaped[key] = v }
@@ -202,7 +240,8 @@ enum LibraryCopy {
         }
         shaped["plates"] = .array(plates)
         let sliced = number(parsed["printTimeMins"]) != nil || number(parsed["filamentGrams"]) != nil
-        shaped["estimable"] = .bool(!stale && (sliced || mesh(text(o["geometryKey"])) != nil))
+        shaped["estimable"] = .bool(!stale && files == 0 && (sliced || mesh(text(o["geometryKey"])) != nil))
+        if files > 0 { shaped["files"] = .number(Double(files)) }
         if stale { shaped["figuresStale"] = .bool(true) }
         return .object(shaped)
     }
@@ -233,7 +272,7 @@ enum LibraryCopy {
 
     static func figures(_ row: JSONValue, plate: Int?, engine: KhaytEngine,
                         settings: [String: JSONValue], orders: [JSONValue]) async -> Figures? {
-        guard case .object(var o) = row, !figuresStale(row) else { return nil }
+        guard case .object(var o) = row, !figuresStale(row), SeveralFiles.count(row) == 0 else { return nil }
         // One plate: the record as the shared rule reads it, with that plate's
         // own figures in place of the whole file's — the Mac's `modelPart`.
         if let plate {
