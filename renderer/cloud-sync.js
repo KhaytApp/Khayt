@@ -183,7 +183,9 @@
   }
 
   /** Turn auto-sync off (called on lock / sign-out). */
-  function stop() {
+  function stop(why) {
+    // Signed out: the next shop doesn't inherit this one's refused copy, once nothing of it is owed any more.
+    if (why === 'signed-out' && !unwritten.length) someRefused = false;
     doneNow.clear(); saidNow.clear(); heldBack.clear(); owed = null;
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
@@ -396,6 +398,7 @@
     if (deps && typeof deps.keepLosses === 'function') { keeper = deps.keepLosses; tellKept = deps.onCopiesKept; }
     for (const l of losses) under.add(l);
     for (let i = 0; i < losses.length; i += A_FILE) {
+      if (going) { for (const l of losses.slice(i)) left.add(l); break; }   // sendOwed() has handed these over
       const some = losses.slice(i, i + A_FILE);
       let answer = null;
       for (const l of some) handed.add(l);
@@ -427,10 +430,11 @@
   const A_FILE = 500;   // lib/sync-losses.js MAX_LOSSES
   let writing = null;   // one at a time: a sync and a quit would write the same copy twice
   let merging = null;   // a merge's own write: what the disk refuses of it is owed only when it ends
+  let going = false;   // the window is going: sendOwed() has handed everything over, and nothing is written twice
   let someRefused = false;   // one of them is in no file, and never will be: "kept now" would not be true
   function writeOwed() {
     if (merging) return merging.then(writeOwed);
-    if (!unwritten.length) return Promise.resolve();
+    if (going || !unwritten.length) return Promise.resolve();
     writing = writing || (async () => {
       const some = unwritten.slice();
       const { left, refused } = await writeLosses(some);
@@ -443,7 +447,8 @@
   }
   /** The window is going and waits for nothing: every copy the host doesn't have yet is handed to it at once. */
   function sendOwed() {
-    if (!keeper) return;
+    if (!keeper || going) return;
+    going = true;
     const rest = [...new Set([...under, ...unwritten])].filter((l) => !handed.has(l));
     for (let i = 0; i < rest.length; i += A_FILE) { try { Promise.resolve(keeper(rest.slice(i, i + A_FILE))).catch(() => {}); } catch (e) { /* the window is going */ } }
   }
@@ -451,6 +456,7 @@
   async function writeMerged(losses, own) {
     const job = writeLosses(losses).then((r) => {
       for (const l of r.left) if (own.has(l)) unwritten.push(JSON.parse(JSON.stringify(l)));
+      if (r.refused) someRefused = true;
       return r;
     });
     const mine = merging = Promise.all([merging, job]);

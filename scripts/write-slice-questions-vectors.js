@@ -85,6 +85,7 @@ const cleaned = [
   ['a name that says no type gets the catalogue\'s', { 1: 'Zed Velvet' }, { 1: 'Zed Velvet (PLA)' }],
   ['nothing, spaces, a number: no answer for that head', { 0: '', 1: '  ', 2: 5, 3: null, 4: 'PETG' }, { 4: 'PETG' }],
   ['a head that can\'t be one', { '-1': 'PLA', 1.5: 'PLA', 64: 'PLA', x: 'PLA', 63: 'PLA' }, { 63: 'PLA' }],
+  ['a head is plain digits, nothing else', { '': 'PLA', ' 2': 'PLA', '3 ': 'PLA', '1e1': 'PLA', '0x10': 'PLA', '+4': 'PLA', '5.0': 'PLA', '\u0666': 'PLA', '007': 'PLA' }, { 7: 'PLA' }],
   ['a list is no answer', ['PLA'], null],
   ['no answer', null, null],
 ].map(([why, answer, want]) => ({ why, said: answer, want }));

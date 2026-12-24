@@ -1052,6 +1052,23 @@
    }
   },
   {
+   "why": "a head is plain digits, nothing else",
+   "said": {
+    "": "PLA",
+    " 2": "PLA",
+    "3 ": "PLA",
+    "1e1": "PLA",
+    "0x10": "PLA",
+    "+4": "PLA",
+    "5.0": "PLA",
+    "٦": "PLA",
+    "007": "PLA"
+   },
+   "want": {
+    "7": "PLA"
+   }
+  },
+  {
    "why": "a list is no answer",
    "said": [
     "PLA"

@@ -86,7 +86,7 @@ function computer(server, start, { older = false } = {}) {
   Object.defineProperty(g, 'settings', { get: () => pc.book.settings });
   const wire = async (f) => { try { return { ok: true, ...(await f()) }; } catch (e) { return { ok: false, error: String(e.message), status: e.status }; } };
   g.hubAPI = { cloudPush: (s) => wire(() => backend.push(clone(s))), cloudPull: () => wire(() => { if (pc.offline) throw new Error('offline'); return backend.pull(); }), cloudCommitView: async (i) => backend.commitView(i), cloudDiscardPull: async (i) => backend.discardPull(i),
-    syncKeepLosses: async (l) => { if (pc.whileWriting) await pc.whileWriting(); if (pc.diskFull) throw new Error('disk full'); if (pc.refuses) l = l.map((x) => ({ ...x, recordId: 5 })); now += 1; return Losses.keepLosses(pc.dir, clone(l), { fs, path, now, seal: null, writePrivateSync: (F, p, b) => F.writeFileSync(p, b) }); } };
+    syncKeepLosses: async (l) => { if (pc.whileWriting) await pc.whileWriting(); if (pc.diskFull) throw new Error('disk full'); if (pc.refuses) l = l.map((x, i) => (pc.refuses === 'first' && i ? x : { ...x, recordId: 5 })); now += 1; return Losses.keepLosses(pc.dir, clone(l), { fs, path, now, seal: null, writePrivateSync: (F, p, b) => F.writeFileSync(p, b) }); } };
   const src = fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8');
   for (const f of src.match(/^(?:async )?function \w+\([\s\S]*?\n\}\n/gm)) if (!/^(async )?function (t|toast|saveAll|flushSave)\(/.test(f)) vm.runInContext(f, g);
   const at = src.indexOf('\nconst toldReplaced = {');
@@ -460,7 +460,8 @@ test('quitting, locking or closing the window while a merge still writes its cop
     if (way === 'the window closes') { A.sync.sendOwed(); await new Promise((r) => setImmediate(r)); assert.equal(A.kept().length, 700, 'the ones the host didn\'t have yet, without waiting'); }
     const quit = A.owed(); hold.go(); await quit;
     assert.equal(new Set(A.kept().map((l) => l.recordId)).size, 1200, way);
-    await sync;
+    await sync; A.sync.sendOwed(); await A.owed();
+    assert.equal(A.kept().length, 1200, `${way}: each once, also when the window lives on`);
   }
   // Written only after a lock: the notice goes too. With one the host refuses, "kept now" is never said.
   for (const bad of [false, true]) {
@@ -470,6 +471,20 @@ test('quitting, locking or closing the window while a merge still writes its cop
     await A.owed();
     assert.deepEqual([A.said.length, A.kept().length], bad ? [0, 0] : [1, 1]);
   }
+  // One merge: a row the host refuses is in its first file, and the disk is full at the second. What is owed is written
+  // later, and "kept now" still isn't said, for one copy is in no file. After a sign-out the next shop starts clean.
+  now = START_MS;
+  const server = cloud(), A = computer(server, many), B = computer(server, many);
+  await A.send(); await B.pull(); await B.send();
+  now += 60000; for (const o of A.book.printLog) o.notes = 'mine'; A.stamp();
+  for (const n of ['one', 'two']) { now += 60000; for (const o of B.book.printLog) o.notes = n; B.stamp(); }
+  await B.send();
+  A.refuses = 'first'; A.whileWriting = () => { A.whileWriting = () => { A.whileWriting = null; A.diskFull = true; }; };
+  await A.send(); A.refuses = false; A.diskFull = false; A.said.length = 0;
+  await A.owed();
+  assert.deepEqual([A.kept().length, A.said.length], [1199, 0]);
+  A.sync.stop('signed-out');
+  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8'), /async function signOutOfCloud\(\) \{\n[^\n]*KhaytCloudSync\.stop\('signed-out'\)/);
   const boot = fs.readFileSync(path.join(ROOT, 'renderer/app-boot.js'), 'utf8'), upd = fs.readFileSync(path.join(ROOT, 'renderer/update-ui.js'), 'utf8');
   assert.match(boot, /'pagehide', \(\) => \{[^}]*flushSave\(\)[\s\S]{0,120}sendOwed\(\)/);
   assert.match(upd, /'flushSave'\);[\s\S]*withTimeout\(KhaytCloudSync\.writeOwed\(\), 10_000[\s\S]*installUpdate/);

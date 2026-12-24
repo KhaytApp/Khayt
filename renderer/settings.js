@@ -3769,7 +3769,7 @@ let lastDeletionCode = null;   // the deletion code last drawn: a redraw only wh
  * since there is no cloud copy left to keep (#3193 review 3).
  */
 async function signOutOfCloud() {
-  if (window.KhaytCloudSync) window.KhaytCloudSync.stop(); // halt background auto-sync
+  if (window.KhaytCloudSync) window.KhaytCloudSync.stop('signed-out'); // halt background auto-sync
   await window.hubAPI.cloudLock();
   settings.cloud = Object.assign({}, settings.cloud, { enabled: false });
   saveAll();
