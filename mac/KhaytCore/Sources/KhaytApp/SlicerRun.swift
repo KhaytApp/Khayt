@@ -212,7 +212,7 @@ enum SlicerRun {
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
                            outDir: URL, heads: SlicerProject.HeadTarget? = nil,
-                           jobPrinter: String? = nil,
+                           jobPrinter: String? = nil, material: String? = nil,
                            home: String = FileManager.default.homeDirectoryForCurrentUser.path) async -> SlicerProject.Prepared {
         let asIs = SlicerProject.Prepared(model: model, problem: nil)
         let zipped = model.pathExtension.lowercased() == "3mf" ? (try? Zip.entries(of: model)) : nil
@@ -300,6 +300,25 @@ enum SlicerRun {
             }
             moved = xml
         }
+        // ── A PRINTER THAT REPORTS NO HEADS ──────────────────────────────
+        //
+        // The filament last used in the slicer, or the printer's default, came
+        // in whatever the job is made of: PETG went out with PLA's nozzle and
+        // bed (Dec 24). What it is made of is the project's own filament where
+        // its settings are replaced, else the job's; the same rule then picks
+        // for it, or refuses. Nothing known: chosen as before.
+        if want == nil, ["add-config", "replace-config", "stl"].contains(plan) {
+            var own: [KhaytEngine.ProjectFilament] = [], used = [0]
+            if plan == "replace-config", let config {
+                let xml = zipped.flatMap { Self.member(model, entries: $0, name: SlicerProject.modelSettingsMember) }
+                own = (try? await engine.projectFilaments(config)) ?? []
+                used = (try? await engine.usedFilaments(modelSettings: xml ?? "")) ?? [0]
+            }
+            let painted = !own.isEmpty && (zipped.map { Self.painted(model, entries: $0) } ?? false)
+            if let need = SliceMaterial.withoutHeads(plan: plan, filaments: own, used: used, painted: painted, job: material) {
+                want = .object(["filaments": .array([.object(["type": .string(need.type), "preset": .string(need.preset)])])])
+            }
+        }
         // WHICH printer (`printerFor`, the shared rule): the job's machine,
         // then the project's own printer, then the slicer's last one. A U1
         // project was sliced for whatever printer was last picked in the
@@ -314,7 +333,8 @@ enum SlicerRun {
         guard choice.ok, let machine = choice.machine, let process = choice.process,
               let filament = choice.filament else {
             return SlicerProject.Prepared(model: model, problem: choice.error,
-                                          stops: Self.stops(choice.code) || heads != nil)
+                                          stops: Self.stops(choice.code) || heads != nil,
+                                          key: choice.key, params: choice.params ?? [:])
         }
         if case .object(let o) = machine,
            let stop = bambu(["name", "printer_model"].compactMap({ if case .string(let name)? = o[$0] { name } else { nil } })) {
@@ -343,7 +363,8 @@ enum SlicerRun {
     /// The preset rule's refusals that mean "do not run the slicer": the
     /// printer's settings are there and unreadable, so its defaults would be
     /// used instead (`lib/slicer-presets.js`, as main.js stops on it).
-    nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" }
+    /// Or the slicer has none for the material: another's is never used instead.
+    nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" || code == "material-missing" }
 
     /// The program a 3MF says it was saved by, from the start of its model.
     static func application(_ model: URL, entries: [Zip.Entry]) -> String {

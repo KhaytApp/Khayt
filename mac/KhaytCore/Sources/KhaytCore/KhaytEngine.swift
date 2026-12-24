@@ -4624,6 +4624,9 @@ public actor KhaytEngine {
         public let ok: Bool
         public let code: String?
         public let error: String?
+        /// The refusal's sentence, when it has one of its own.
+        public let key: String?
+        public let params: [String: JSONValue]?
         public let machine: JSONValue?
         public let process: JSONValue?
         public let filament: JSONValue?

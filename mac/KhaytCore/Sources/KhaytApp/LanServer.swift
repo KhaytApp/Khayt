@@ -5342,8 +5342,13 @@ extension Shop {
         // its built-in defaults fail its own validation (#1778). It goes in as a
         // PROJECT carrying them, never with preset flags: Snapmaker Orca
         // segfaults on those (`SlicerRun.sliceInput`).
+        // Sliced as the material it is priced with: the spool the shop chose for quotes.
+        let spool = quote.text("filamentId")
+        let priced = spool.isEmpty ? nil : inventoryRows.lazy.compactMap { Shop.asObject($0) }.first { $0["id"] == .string(spool) }
+        var material: String?
+        if case .string(let name)? = priced?["material"] { material = name }
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
-                                               model: model, outDir: dir)
+                                               model: model, outDir: dir, material: material)
         // Not sliced for the slicer's default printer: no figures, and the
         // quote falls back to the estimate it would give with no slicer.
         if input.stops { return nil }

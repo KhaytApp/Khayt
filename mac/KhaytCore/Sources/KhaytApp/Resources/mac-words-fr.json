@@ -1601,6 +1601,7 @@
  "slicer.bambu_model": "Khayt ne peut pas trancher ce modèle avec Bambu Studio ni pour une imprimante Bambu Lab. Tranchez-le dans Bambu Studio. Vous pouvez l’envoyer de là, ou enregistrer le fichier tranché et l’envoyer depuis Khayt.",
  "slicer.bambu_project": "Bambu Studio ignorerait les réglages de ce projet, car un autre programme l’a enregistré. Ouvrez-le dans Bambu Studio, choisissez votre imprimante et tranchez-le là. Vous pouvez l’envoyer de là, ou enregistrer le fichier tranché et l’envoyer depuis Khayt.",
  "slicer.bed_cold": "Khayt n’a pas tranché ce fichier. Avec la plaque « {plate} », les réglages de {filament} laissent le plateau froid, alors que ce matériau a besoin d’un plateau chaud. Tranchez le fichier dans votre slicer et choisissez-y votre plaque.",
+ "slicer.no_material_profile": "Khayt n’a pas tranché ce fichier. Votre slicer n’a aucun profil {material} qui convienne à « {printer} ». Tranchez le fichier dans votre slicer.",
  "mac.losses_removed_n": "{n} enregistrements supprimés",
  "mac.losses_removed_n_one": "{n} enregistrement supprimé",
  "mac.losses_replaced": "Modifié ici, remplacé par la copie d’un autre appareil",

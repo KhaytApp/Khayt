@@ -129,6 +129,40 @@ import KhaytCore
         }
     }
 
+    @Test("the job's material decides the filament settings: another material's never stand in for it")
+    func material() async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let engine = try KhaytEngine()
+        let folder = s.root.appending(path: "Snapmaker Orca.app/Contents/Resources/profiles/Snapmaker/filament")
+        for type in ["PLA", "PETG"] {
+            try Data(#"{"type":"filament","name":"Khayt \#(type)","filament_type":["\#(type)"],"compatible_printers":["\#(Self.u1)"]}"#.utf8)
+                .write(to: folder.appending(path: "Khayt \(type).json"))
+        }
+        for (job, want) in [("PETG", "PETG"), ("PLA", "PLA"), ("ABS", nil), ("Moonstuff", nil)] as [(String, String?)] {
+            let input = await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: s.model, outDir: s.out, material: job, home: s.home)
+            #expect(input.stops == (want == nil), Comment(rawValue: job))
+            guard let want else {
+                #expect(input.key == "slicer.no_material_profile" && input.params["material"] == .string(job), Comment(rawValue: job))
+                continue
+            }
+            let entry = try #require(try Zip.entries(of: input.model).first { $0.name == "Metadata/project_settings.config" })
+            guard case .object(let made) = try JSONDecoder().decode(JSONValue.self, from: try Zip.data(of: entry, in: input.model)) else {
+                Issue.record("no settings"); return
+            }
+            #expect(made["filament_type"] == .array([.string(want)]), Comment(rawValue: job))
+        }
+        // Said by neither the job nor the file: chosen as before.
+        let input = await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
+        #expect(!input.stops, Comment(rawValue: input.key ?? ""))
+    }
+
+    @Test("Send and the LAN quote pass the material on")
+    @MainActor func passed() {
+        #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains("material: jobMaterial(jobId)"))
+        #expect(MenuCoverageTests.source("LanServer.swift").contains("outDir: dir, material: material)"))
+    }
+
     @Test("Send and the LAN quote check it BEFORE the slicer's arguments are built")
     @MainActor func checkedFirst() throws {
         for (file, after) in [("Shop+PrintPrep.swift", "if input.stops {"), ("LanServer.swift", "if input.stops { return nil }")] {

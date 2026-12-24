@@ -1601,6 +1601,7 @@
  "slicer.bambu_model": "Khayt no puede laminar este modelo con Bambu Studio ni para una impresora Bambu Lab. Lamínalo en Bambu Studio. Puedes enviarlo desde allí, o guardar el archivo laminado y enviarlo desde Khayt.",
  "slicer.bambu_project": "Bambu Studio ignoraría los ajustes de este proyecto, porque lo guardó otro programa. Ábrelo en Bambu Studio, elige tu impresora y lamínalo allí. Puedes enviarlo desde allí, o guardar el archivo laminado y enviarlo desde Khayt.",
  "slicer.bed_cold": "Khayt no laminó esto. Con la placa «{plate}», los ajustes de {filament} dejan la cama fría, y este material necesita una cama caliente. Lamina el archivo en tu laminador y elige allí tu placa.",
+ "slicer.no_material_profile": "Khayt no laminó esto. Tu laminador no tiene ningún perfil de {material} que sirva para «{printer}». Lamina el archivo en tu laminador.",
  "mac.losses_removed_n": "eliminó {n} registros",
  "mac.losses_removed_n_one": "eliminó {n} registro",
  "mac.losses_replaced": "Cambiado aquí, reemplazado por la copia de otro dispositivo",

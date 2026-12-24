@@ -53,14 +53,19 @@ extension Shop {
         let live = status?.loaded ?? []
         let count = max(status?.heads ?? 0, live.map { $0.slot + 1 }.max() ?? 0)
         guard count > 1 || !live.isEmpty else { return nil }
-        let material = jobId.flatMap { id in orders.first { $0.id == id } }.flatMap { job in
-            job.parts.lazy.map(\.material).first { !$0.isEmpty }
-        }
+        let material = jobMaterial(jobId)
         var templates: [String: String] = [:]
         for key in KhaytEngine.headCheckKeys { templates[key] = words.callIt(key) }
         return .init(loaded: live.map { .init(slot: $0.slot, hex: $0.hex, material: $0.material, runout: $0.runout) },
                      count: count, printer: machine.name, material: material,
                      lang: words.language, templates: templates)
+    }
+
+    /// What the job is made of, by its first part that says so.
+    func jobMaterial(_ jobId: String?) -> String? {
+        jobId.flatMap { id in orders.first { $0.id == id } }.flatMap { job in
+            job.parts.lazy.map(\.material).first { !$0.isEmpty }
+        }
     }
 
     /// The printer preset the target machine names, for `printerFor`'s first
@@ -124,7 +129,7 @@ extension Shop {
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
                                                model: model, outDir: dir,
                                                heads: headTarget(for: machine, jobId: jobId),
-                                               jobPrinter: jobPrinter(of: machine))
+                                               jobPrinter: jobPrinter(of: machine), material: jobMaterial(jobId))
         // The printer's heads cannot take this job (`KhaytEngine.headCheck`):
         // nothing is sliced or sent, and the shop is told why, in its words.
         if let said = input.said {

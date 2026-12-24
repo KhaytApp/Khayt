@@ -1,0 +1,1 @@
+- Mac: when Khayt slices a model itself, it takes only a filament profile of the material the job or the loaded head has. It could take PLA settings for PETG, ABS, ASA or TPU. If your slicer has no profile for the material, Khayt says so and slices nothing.
