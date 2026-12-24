@@ -72,7 +72,7 @@ public enum JobOrder {
             // A status that is there but is no word (a number, say) is an unknown one, not "none".
             let status: String?
             switch o["status"] {
-            case nil, .null?: status = nil
+            case nil, .null?, .string("")?: status = nil
             case .string(let s)?: status = s
             default: status = ""
             }
