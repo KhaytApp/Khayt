@@ -30,6 +30,19 @@
   const ShelfSale = global.KhaytShelfSale
     || (typeof require === 'function' ? require('./shelf-sale.js') : null);
 
+  /**
+   * The platform's total as the job's price. Both platforms' totals have the tax in them: Salla's
+   * `amounts.total` is its sub_total, shipping and `tax.amount` added up, Zid's `order_total` is its
+   * invoice's "Total Inc. VAT" (their docs' own examples, read Dec 24). A shop that adds tax on top keeps
+   * its price without it (priceOfPaid), or 115 paid was billed at 132.25. Every other shop: as sent.
+   */
+  function priceFrom(total, settings) {
+    const Job = global.KhaytStoreOrderJob
+      || (typeof require === 'function' ? require('./store-order-job.js') : null);
+    const price = Job ? Job.priceOfPaid(total, settings) : total;
+    return price === +(+total).toFixed(2) ? total : price;
+  }
+
   /** The platforms this answers for, and the label an order's title carries. */
   const PLATFORMS = { salla: 'Salla', zid: 'Zid' };
 
@@ -106,7 +119,7 @@
       client: StorefrontOrders.customerNameFrom(source, parsed),
       status: 'pending',
       date: ctx.day,
-      price: price === null ? 0 : price,
+      price: price === null ? 0 : priceFrom(price, settings),
       notes: StorefrontOrders.noteFor(source, ref),
       source,
     };

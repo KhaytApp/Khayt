@@ -333,8 +333,8 @@
    *
    * Tax: a line's `unitPrice` is the catalogue's price, which is what the
    * book's `price` holds (pre-tax on a shop that adds tax on top), so it is
-   * taken as it stands — the same as the Mac. A webhook order is not priced
-   * here at all: its price is the platform's own total (`storefront-webhook`).
+   * taken as it stands — the same as the Mac. A webhook order's lines are not
+   * priced here: its price is the platform's own total (`storefront-webhook`, by priceOfPaid).
    */
   function orderPrice(reading, payload, book) {
     const W = sibling('KhaytWebstoreOrder', './webstore-order.js');

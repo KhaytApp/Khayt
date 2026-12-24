@@ -1,5 +1,5 @@
 {
- "about": "lib/store-order-job.js priceOfPaid(paidTotal, settings) -> want.price, and askingPrice of a basket without line prices gives the same. want.bill: lib/order-money.js orderGrossRaw({ price, clientId, currency }, { settings, clients }). want.payment: lib/webstore-order.js paidTotal({ paidTotal }, { settings }). Written by scripts/write-store-paid-total-vectors.js, the wanted numbers by hand; do not edit.",
+ "about": "lib/store-order-job.js priceOfPaid(paidTotal, settings) -> want.price, and askingPrice of a basket without line prices gives the same. want.bill: lib/order-money.js orderGrossRaw({ price, clientId, currency }, { settings, clients }). want.payment: lib/webstore-order.js paidTotal({ paidTotal }, { settings }). `webhooks`: lib/storefront-webhook.js record(source, payload, { printLog: [], settings }, ctx) makes a job at want.price, in want.currency where given, waiting for a price where want.priceToSet. Written by scripts/write-store-paid-total-vectors.js, the wanted numbers by hand; do not edit.",
  "clients": [
   {
    "id": "US",
@@ -318,6 +318,469 @@
     "price": 0,
     "bill": 0,
     "payment": 0
+   }
+  }
+ ],
+ "webhooks": [
+  {
+   "why": "Salla, tax on top: 115 paid is a price of 100",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 115,
+       "currency": "SAR"
+      },
+      "tax": {
+       "percent": "15",
+       "amount": {
+        "amount": 15,
+        "currency": "SAR"
+       }
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "want": {
+    "price": 100,
+    "bill": 115
+   }
+  },
+  {
+   "why": "Salla, tax included: as sent",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 115,
+       "currency": "SAR"
+      },
+      "tax": {
+       "percent": "15",
+       "amount": {
+        "amount": 15,
+        "currency": "SAR"
+       }
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "want": {
+    "price": 115,
+    "bill": 115
+   }
+  },
+  {
+   "why": "Salla, not registered: as sent",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 115,
+       "currency": "SAR"
+      },
+      "tax": {
+       "percent": "0",
+       "amount": {
+        "amount": 0,
+        "currency": "SAR"
+       }
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false
+   },
+   "want": {
+    "price": 115,
+    "bill": 115
+   }
+  },
+  {
+   "why": "Salla, tax on top here and none there: the customer is never asked for more than they paid",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 115,
+       "currency": "SAR"
+      },
+      "tax": {
+       "percent": "0",
+       "amount": {
+        "amount": 0,
+        "currency": "SAR"
+       }
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "want": {
+    "price": 100,
+    "bill": 115
+   }
+  },
+  {
+   "why": "Salla, shipping in the total",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 126.5,
+       "currency": "SAR"
+      },
+      "tax": {
+       "percent": "15",
+       "amount": {
+        "amount": 16.5,
+        "currency": "SAR"
+       }
+      },
+      "shipping_cost": {
+       "amount": 10,
+       "currency": "SAR"
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "want": {
+    "price": 110,
+    "bill": 126.5
+   }
+  },
+  {
+   "why": "Salla in dollars, the shop has a rate",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 115,
+       "currency": "USD"
+      },
+      "tax": {
+       "percent": "15",
+       "amount": {
+        "amount": 15,
+        "currency": "SAR"
+       }
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    },
+    "exchangeRates": {
+     "USD": 3.75
+    }
+   },
+   "want": {
+    "price": 100,
+    "bill": 115,
+    "currency": "USD"
+   }
+  },
+  {
+   "why": "Zid, tax on top: its total is a text of many digits",
+   "source": "zid",
+   "payload": {
+    "order": {
+     "id": 5,
+     "code": "Z1",
+     "order_total": "115.00000000000000",
+     "currency_code": "SAR",
+     "products": []
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "want": {
+    "price": 100,
+    "bill": 115
+   }
+  },
+  {
+   "why": "Zid, tax included: as sent",
+   "source": "zid",
+   "payload": {
+    "order": {
+     "id": 5,
+     "code": "Z1",
+     "order_total": "115.00000000000000",
+     "currency_code": "SAR",
+     "products": []
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "want": {
+    "price": 115,
+    "bill": 115
+   }
+  },
+  {
+   "why": "Salla, a total no price reaches: a cent under, never over",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 100.01,
+       "currency": "SAR"
+      },
+      "tax": {
+       "percent": "15",
+       "amount": {
+        "amount": 13.04,
+        "currency": "SAR"
+       }
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "want": {
+    "price": 86.96,
+    "bill": 100
+   }
+  },
+  {
+   "why": "Salla, a free order",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 0,
+       "currency": "SAR"
+      },
+      "tax": {
+       "percent": "15",
+       "amount": {
+        "amount": 0,
+        "currency": "SAR"
+       }
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "want": {
+    "price": 0,
+    "bill": 0
+   }
+  },
+  {
+   "why": "Salla names no total: the price is still to be set",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "want": {
+    "price": 0,
+    "bill": 0,
+    "priceToSet": true
    }
   }
  ]

@@ -2,12 +2,14 @@
 /* What a store order's paid total becomes as the job's price: test/fixtures/store-paid-total-vectors.json. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const f of ['tax', 'pricing', 'currencies', 'order-money', 'webstore-order']) require(`../lib/${f}.js`);
+for (const f of ['tax', 'pricing', 'currencies', 'order-money', 'order-payment', 'webstore-order']) require(`../lib/${f}.js`);
 const J = require('../lib/store-order-job.js');
 const W = require('../lib/webstore-order.js');
 const M = require('../lib/order-money.js');
 const T = require('../lib/tax.js');
-const { cases, clients } = require('./fixtures/store-paid-total-vectors.json');
+const Pay = require('../lib/order-payment.js');
+const H = require('../lib/storefront-webhook.js');
+const { cases, clients, webhooks } = require('./fixtures/store-paid-total-vectors.json');
 
 for (const c of cases) test(c.why, () => {
   const { settings, paidTotal, want } = c;
@@ -19,6 +21,24 @@ for (const c of cases) test(c.why, () => {
   const job = { price: want.price, ...(c.clientId ? { clientId: c.clientId } : {}), ...(c.currency ? { currency: c.currency } : {}) };
   assert.equal(M.orderGrossRaw(job, { settings, clients }), want.bill);
   assert.equal(W.paidTotal(payload, { settings }), want.payment, 'the payment is recorded whole');
+});
+
+for (const c of webhooks) test(c.why, () => {
+  const { order } = H.record(c.source, c.payload, { printLog: [], settings: c.settings }, { id: 'w1', day: '2026-12-24', at: '2026-12-24T09:00:00.000Z' });
+  assert.equal(order.price, c.want.price);
+  assert.equal(order.currency, c.want.currency);
+  assert.equal(order.priceToSet, c.want.priceToSet);
+  assert.equal(order.paidAmount, undefined, 'a webhook records no payment');
+  assert.equal(M.orderGrossRaw(order, { settings: c.settings, clients }), c.want.bill);
+});
+
+test('the cent a bill can be under is settled, never owed back', () => {
+  const settings = { currency: 'SAR', tax: { mode: 'exclusive', rates: [{ id: 't', label: 'Tax', percent: 15 }] } };
+  for (const overpaidWrites of [false, true]) {
+    const job = { id: 'J', price: J.priceOfPaid(100.01, settings) };
+    const r = Pay.recordPayment(job, { amount: 100.01, method: 'other', paidAt: '2026-12-24' }, { settings, orders: [], clients: [], today: '2026-12-24', overpaidWrites });
+    assert.deepEqual([r.refused, r.notices, job.paymentStatus, Pay.owedBackOf(job, [job], { settings })], [undefined, [], 'paid', 0]);
+  }
 });
 
 test('whatever was paid, the bill is that or a cent under, never over', () => {

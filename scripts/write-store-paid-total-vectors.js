@@ -28,8 +28,26 @@ const cases = [
   C('one cent', onTop([15]), 0.01, 0.01, 0.01),
   C('nothing', onTop([15]), 0, 0, 0),
 ];
+// A signed Salla or Zid order: `total` is what the platform says the customer paid, the tax in it. price: the
+// job's. bill: price with the shop's tax. The webhook records no payment.
+const salla = (amount, x = {}, tax = 15) => ({ event: 'order.created', data: { reference_id: 'S1', amounts: { total: { amount, currency: 'SAR' }, tax: { percent: String(tax), amount: { amount: +(amount - amount / (1 + tax / 100)).toFixed(2), currency: 'SAR' } }, ...x }, items: [{ name: 'Mystery', quantity: 1 }] } });
+const zid = (total, x = {}) => ({ order: { id: 5, code: 'Z1', order_total: total, currency_code: 'SAR', products: [], ...x } });
+const H = (why, source, payload, settings, price, bill, x = {}) => ({ why, source, payload, settings, want: { price, bill, ...x } });
+const webhooks = [
+  H('Salla, tax on top: 115 paid is a price of 100', 'salla', salla(115), onTop([15]), 100, 115),
+  H('Salla, tax included: as sent', 'salla', salla(115), included, 115, 115),
+  H('Salla, not registered: as sent', 'salla', salla(115, {}, 0), none, 115, 115),
+  H('Salla, tax on top here and none there: the customer is never asked for more than they paid', 'salla', salla(115, {}, 0), onTop([15]), 100, 115),
+  H('Salla, shipping in the total', 'salla', salla(126.5, { shipping_cost: { amount: 10, currency: 'SAR' } }), onTop([15]), 110, 126.5),
+  H('Salla in dollars, the shop has a rate', 'salla', salla(115, { total: { amount: 115, currency: 'USD' } }), { ...onTop([15]), exchangeRates: { USD: 3.75 } }, 100, 115, { currency: 'USD' }),
+  H('Zid, tax on top: its total is a text of many digits', 'zid', zid('115.00000000000000'), onTop([15]), 100, 115),
+  H('Zid, tax included: as sent', 'zid', zid('115.00000000000000'), included, 115, 115),
+  H('Salla, a total no price reaches: a cent under, never over', 'salla', salla(100.01), onTop([15]), 86.96, 100),
+  H('Salla, a free order', 'salla', salla(0), onTop([15]), 0, 0),
+  H('Salla names no total: the price is still to be set', 'salla', { event: 'order.created', data: { reference_id: 'S1', items: [{ name: 'Mystery', quantity: 1 }] } }, onTop([15]), 0, 0, { priceToSet: true }),
+];
 const out = {
-  about: 'lib/store-order-job.js priceOfPaid(paidTotal, settings) -> want.price, and askingPrice of a basket without line prices gives the same. want.bill: lib/order-money.js orderGrossRaw({ price, clientId, currency }, { settings, clients }). want.payment: lib/webstore-order.js paidTotal({ paidTotal }, { settings }). Written by scripts/write-store-paid-total-vectors.js, the wanted numbers by hand; do not edit.',
-  clients, cases,
+  about: 'lib/store-order-job.js priceOfPaid(paidTotal, settings) -> want.price, and askingPrice of a basket without line prices gives the same. want.bill: lib/order-money.js orderGrossRaw({ price, clientId, currency }, { settings, clients }). want.payment: lib/webstore-order.js paidTotal({ paidTotal }, { settings }). `webhooks`: lib/storefront-webhook.js record(source, payload, { printLog: [], settings }, ctx) makes a job at want.price, in want.currency where given, waiting for a price where want.priceToSet. Written by scripts/write-store-paid-total-vectors.js, the wanted numbers by hand; do not edit.',
+  clients, cases, webhooks,
 };
 fs.writeFileSync(path.join(__dirname, '../test/fixtures/store-paid-total-vectors.json'), JSON.stringify(out, null, 1) + '\n');
