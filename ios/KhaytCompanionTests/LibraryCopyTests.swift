@@ -50,6 +50,8 @@ final class LibraryCopyTests: XCTestCase {
         now["clients"] = .array([.object(["id": .string("C"), "rev": .number(2), "name": .string("Sarah")])])
         now["printFiles"] = .array([.object(slim)])
         now["tombstones"] = .array([.object(["collection": .string("printFiles"), "id": .string("N"), "rev": .number(2)])])
+        XCTAssertEqual(BookReader.neverSentEdits(local: now, server: before), ["printFiles"], "said to a developer")
+        XCTAssertEqual(BookReader.neverSentEdits(local: before, server: before), [])
         let out = try await BookReader.outbox(engine, local: now, server: before)
         XCTAssertEqual(BookReader.sentKeys(of: out), ["clients/C"], "the customer goes, the library does not")
     }

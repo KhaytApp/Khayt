@@ -313,6 +313,23 @@ final class FinishedJobStockTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    /// The cloud refused what waits for its size (`TooLargeHold`): the shop's
+    /// own Wi-Fi takes it in parts, and is never made to wait for that.
+    func testWhatTheCloudFoundTooLargeStillGoesOnTheShopsWiFi() async throws {
+        try book.replace(with: shop(1000, rev: 1), scope: nil)
+        _ = try await BookWriter(book: book).setOrderStatus(orderId: "J-1", to: "completed", engine: try KhaytEngine())
+        let api = client()
+        let baseline = try XCTUnwrap(book.baseline())
+        let waiting = try await BookReader.outbox(try KhaytEngine(), local: try book.read(), server: baseline)
+        let batch = TooLargeHold.Batch(shopId: "shop_1", waiting)
+        api.tooLargeHold.wasRefused(batch, rev: 1)
+        XCTAssertFalse(api.tooLargeHold.mayTry(batch, rev: 1))
+        StaleMac.replies = [(200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(StaleMac.posted.count, 1)
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
     /// Stale every time: it stops, says so, and has taken the grams once.
     func testItStopsAndSaysSoWhenTheSpoolKeepsChanging() async throws {
         try book.replace(with: shop(1000, rev: 1), scope: nil)

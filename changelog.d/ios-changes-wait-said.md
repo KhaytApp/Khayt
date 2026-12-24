@@ -1,3 +1,4 @@
 - **iPhone: changes that can't reach Khayt Cloud are said at the top of the screen**, with what to do: open Khayt on a computer and let it sync. Until now only the Khayt Cloud page in Settings explained it.
 - **iPhone: when more is waiting than Khayt Cloud takes at once, the phone says so** in plain words: it stays on the phone, nothing is lost, and on the shop's Wi-Fi it goes in parts. Until now a raw server message showed in Settings.
 - **iPhone: dates in Arabic sentences no longer turn round** (a licence's last day, a payment's due day, a job's new due date).
+- **iPhone: changes too large for Khayt Cloud no longer upload again and again**. The phone tries again after 15 minutes, after an edit, or when you tap Sync now.

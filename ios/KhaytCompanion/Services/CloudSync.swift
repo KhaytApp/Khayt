@@ -62,6 +62,8 @@ struct CloudSync {
     /// The most sealed bytes the cloud takes as one change: three quarters of
     /// its database's 16 MB statement (khayt-cloud `changeRoom`).
     var oneChangeLimit = 12 * 1024 * 1024
+    /// Keeps a batch the cloud refused for its size from going up every round.
+    var tooLargeHold = TooLargeHold()
     /// Edits replaced with the cloud's copy, by name (no Mac to judge them).
     var notKeptNamed: ([BookReader.Dropped]) -> Void = { _ in }
     /// The edits a push held back for the Mac (empty when none).
@@ -808,6 +810,9 @@ struct CloudSync {
             }
             if macPaired { withheldForMac(stale) }
             guard !payload.isEmpty else { return (s, macPaired && !stale.isEmpty ? .needsTheMac : .nothingToSend) }
+            // Refused for its size a moment ago, and nothing has changed since.
+            let batch = TooLargeHold.Batch(shopId: s.shopId, payload)
+            guard tooLargeHold.mayTry(batch, rev: base) else { return (s, .tooLarge) }
             // The cloud may hold these edits from here (#3376 3): no Undo.
             // Not marked, not sent: the edits wait for the next round.
             let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: payload))
@@ -827,14 +832,18 @@ struct CloudSync {
                 // A withheld edit keeps the rev it was made from, so the Mac still sees it stale.
                 try book.markSynced(sending, keepingNotesOf: macPaired ? stale : [])
                 s.seenRev = sent.rev
+                tooLargeHold.clear()
                 return (s, .sent(count: sent.count, rev: sent.rev))
             } catch CloudWriter.Failure.moved where !movedOnce {
                 movedOnce = true
                 (s, pulled) = try await pull(s)
                 if case .refused(let why) = pulled { return (s, .refused(why)) }
             } catch CloudWriter.Failure.chainFull, CloudWriter.Failure.notAccepted {
-                return (s, isTooLarge(payload) ? .tooLarge : .needsTheMac)
+                guard tooLargeHold.isTooLarge(batch, measure: { isTooLarge(payload) }) else { return (s, .needsTheMac) }
+                tooLargeHold.wasRefused(batch, rev: base)
+                return (s, .tooLarge)
             } catch CloudWriter.Failure.http(413, _) {
+                tooLargeHold.wasRefused(batch, rev: base)
                 return (s, .tooLarge)
             } catch CloudWriter.Failure.readOnly {
                 return (s, .readOnly)

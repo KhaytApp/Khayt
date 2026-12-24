@@ -136,11 +136,84 @@ final class CloudPushGrantTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 1, "nothing dropped")
 
         cloud.bodyTooLarge = false
-        _ = await api.syncThroughCloud()
+        _ = await api.syncThroughCloud(byHand: true)
         XCTAssertFalse(api.cloudNeedsComputer)
         XCTAssertFalse(api.cloudTooLarge)
         XCTAssertNil(api.cloudProblem)
         XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// A batch refused for its size, then rounds nobody asked for: it is not
+    /// uploaded again, and the line stays. (`TooLargeHold`)
+    private func refusedForSize() async throws -> (KhaytAPIClient, CloudSyncTests.FakeCloud) {
+        let (api, cloud) = try phone(macRole: nil, cloudRole: "manager")
+        cloud.bodyTooLarge = true
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 1)
+        for _ in 0..<3 { _ = await api.syncThroughCloud() }
+        XCTAssertEqual(pushes(cloud), 1, "the same batch went up again")
+        XCTAssertTrue(api.cloudTooLarge)
+        XCTAssertEqual(api.pendingCount, 1)
+        return (api, cloud)
+    }
+
+    func testTheSameTooLargeBatchGoesUpAgainOnlyAfterFifteenMinutes() async throws {
+        let (api, cloud) = try await refusedForSize()
+        defer { api.setCloudForTesting(nil) }
+        api.tooLargeHold.now = { Date().addingTimeInterval(14 * 60) }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 1)
+        api.tooLargeHold.now = { Date().addingTimeInterval(16 * 60) }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2)
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2, "and 15 minutes from that one")
+    }
+
+    func testAnEditSendsATooLargeBatchAtOnce() async throws {
+        let (api, cloud) = try await refusedForSize()
+        defer { api.setCloudForTesting(nil) }
+        // The same record again: as many changes wait as before.
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("shorter") }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2)
+    }
+
+    func testSyncNowSendsATooLargeBatchAtOnceAndOnlyOnce() async throws {
+        let (api, cloud) = try await refusedForSize()
+        defer { api.setCloudForTesting(nil) }
+        _ = await api.syncThroughCloud(byHand: true)
+        XCTAssertEqual(pushes(cloud), 2, "one press, one upload")
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2)
+    }
+
+    func testAMovedCloudGetsATooLargeBatchAtOnce() async throws {
+        let (api, cloud) = try await refusedForSize()
+        defer { api.setCloudForTesting(nil) }
+        var other = Self.shop
+        other["machines"] = .array([.object(["id": .string("M-1"), "name": .string("X1"), "rev": .number(1)])])
+        try cloud.setBase(other, rev: 2)
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2)
+    }
+
+    /// The hold is the cloud's alone: another shop starts afresh, and the size
+    /// of one batch is worked out once.
+    func testTheHoldIsForOneShopAndMeasuresOnce() {
+        let hold = TooLargeHold()
+        let row: JSONValue = .object(["collection": .string("clients"),
+                                      "record": .object(["id": .string("C-1"), "rev": .number(2)])])
+        let out = KhaytEngine.Outbox(deltas: [row], tombstones: [], cursor: .null, settingsDiffer: false)
+        let a = TooLargeHold.Batch(shopId: "a", out), b = TooLargeHold.Batch(shopId: "b", out)
+        var times = 0
+        for _ in 0..<3 { XCTAssertTrue(hold.isTooLarge(a) { times += 1; return true }) }
+        XCTAssertEqual(times, 1)
+        hold.wasRefused(a, rev: 1)
+        XCTAssertFalse(hold.mayTry(a, rev: 1))
+        XCTAssertTrue(hold.mayTry(b, rev: 1))
+        hold.now = { Date().addingTimeInterval(-3600) }
+        XCTAssertTrue(hold.mayTry(a, rev: 1), "a clock set back")
     }
 
     /// A phone its Mac revoked (paired by number, no role now) and one whose

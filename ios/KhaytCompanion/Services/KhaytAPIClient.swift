@@ -2581,8 +2581,21 @@ final class KhaytAPIClient: ObservableObject {
     /// changes twice or mark a send against a stale `seenRev`. A caller that
     /// arrives while a round is running waits for that round and gets its
     /// answer; an edit made meanwhile stays pending for the next one.
+    ///
+    /// `byHand`: "Sync now". A batch the cloud refused for its size goes up
+    /// again at once (`TooLargeHold`); every other round leaves it 15 minutes.
     @discardableResult
-    func syncThroughCloud() async -> CloudSync.Pushed? {
+    func syncThroughCloud(byHand: Bool = false) async -> CloudSync.Pushed? {
+        guard byHand else { return await sharedCloudRound() }
+        tooLargeHold.byHand = true
+        defer { tooLargeHold.byHand = false }
+        let result = await sharedCloudRound()
+        // It joined a round that had already left the batch out: one more.
+        guard result == .tooLarge, tooLargeHold.byHand, !Task.isCancelled else { return result }
+        return await sharedCloudRound()
+    }
+
+    private func sharedCloudRound() async -> CloudSync.Pushed? {
         // A floor phone (operator or viewer) keeps no book, from the cloud
         // either (D-P6 a). Every caller comes through here.
         guard settings.mayHoldBook else { return nil }
@@ -2609,6 +2622,8 @@ final class KhaytAPIClient: ObservableObject {
         }
         return await syncThroughCloud()
     }
+
+    let tooLargeHold = TooLargeHold()
 
     /// The round `syncThroughCloud` callers share while it runs.
     private var cloudRound: SharedRound<CloudSync.Pushed?>?
@@ -2642,6 +2657,7 @@ final class KhaytAPIClient: ObservableObject {
             sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
             sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
             sync.macPaired = settings.isMacLinked
+            sync.tooLargeHold = tooLargeHold
             sync.editsAreAMacs = !settings.isMacLinked && (settings.signedOutByMac || !settings.bookMacIdentity.isEmpty)
             sync.asksWhichShop = settings.isMacLinked && !isConfirmed(session)
             sync.withheldForMac = { [weak self] keys in self?.waitingForTheMac = keys.count }
@@ -3026,6 +3042,7 @@ final class KhaytAPIClient: ObservableObject {
         if lastSync?.route == .cloud { lastSync = nil }
         cloudNeedsComputer = false
         cloudTooLarge = false
+        tooLargeHold.clear()
     }
 
     /// Unpair, from Settings or the sample shop's banner: everything
