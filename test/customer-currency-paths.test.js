@@ -39,7 +39,7 @@ test('the call sites pass the customers', () => {
   assert.match(read('lib/portal-refresh.js'), /const pctx = \{ settings, clients: Array\.isArray\(c\.clients\) \? c\.clients : \[\], orders: c\.orders \};/);
   assert.match(read('lib/portal-refresh.js'), /paid: isPaid\(o, c\.settings, c\.orders, c\.clients\),/);
   assert.match(read('lib/lan-rest.js'), /P\.cashDue\(before, \{ settings, clients, orders: log \}\)/);
-  assert.match(read('lib/lan-rest.js'), /\{ settings, clients, today: todayOf\(ctx\), orders: log \}\)/);
+  assert.match(read('lib/lan-rest.js'), /\{ settings, clients, today: todayOf\(ctx\), now: nowOf\(ctx\), orders: log \}\)/);
   assert.equal((read('lib/order-edit.js').match(/settings: ctx\.settings, clients: ctx\.clients, orders: ctx\.orders/g) || []).length, 3);
   assert.match(read('lib/order-next-step.js'), /clients: Array\.isArray\(ctx\.clients\) \? ctx\.clients : \[\], orders: ctx\.orders/);
   assert.equal((read('renderer/job-page.js').match(/nextSteps\(o, \{ settings, clients, orders: printLog/g) || []).length, 2);
