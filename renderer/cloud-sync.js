@@ -423,6 +423,7 @@
       return r;
     } catch (e) {
       if (!at.merging) throw e;
+      console.error('cloud sync: the merge failed:', e);
       return { ok: false, error: String(e && e.message || e), status: null, code: 'MERGE_FAILED' };
     }
   }

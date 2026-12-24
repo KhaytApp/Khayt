@@ -4513,6 +4513,8 @@
   "cloud.accept_rollback": "信任云端的旧副本",
   "cloud.accept_rollback_q": "从现在起使用云端的旧副本吗？只有在你亲自恢复或重置了云端时才这样做。此后在这台电脑上做的更改会合并进来，不会丢失。",
   "cloud.went_backwards": "云端副本比这台电脑已见过的副本更旧，因此未应用。如果你是有意恢复云端，请信任旧副本。",
+  "cloud.merge_failed": "同步错误：云端副本未在更新",
+  "cloud.merge_failed_why": "Khayt 无法将云端内容与这台电脑的数据合并，因此暂时不发送任何内容。你的工作已保存在这台电脑上，Khayt 会继续重试。如果一直如此，请重启 Khayt。",
   "cloud.restored": "已从云端恢复",
   "cloud.snapshots": "快照历史",
   "cloud.snapshots_unavailable": "快照历史不可用",

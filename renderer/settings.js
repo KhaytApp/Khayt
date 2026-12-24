@@ -2883,47 +2883,56 @@ let _cloudStatusWired = false;
 function wireCloudSyncStatusOnce() {
   if (_cloudStatusWired || !window.KhaytCloudSync) return;
   _cloudStatusWired = true;
-  KhaytCloudSync.onStatus((s, detail) => {
-    const waits = document.getElementById('cloudNumbersStuck');
-    if (waits) waits.textContent = numbersStuckText('cloud.numbers_wait');
-    if (typeof paintJobNumberWaits === 'function') paintJobNumberWaits();
-    const badge = document.getElementById('cloudSyncStatus');
-    if (!badge) return;
-    badge.textContent = cloudSyncStatusLabel(s);
-    badge.style.color = (s === 'error' || s === 'offline' || s === 'held') ? 'var(--danger)'
-      : (s === 'synced' ? 'var(--success)' : 'var(--text-muted)');
-    // Say WHY it failed. The reason has always reached this callback and was
-    // thrown away, so a shop that had outgrown its plan saw a red "Sync error"
-    // with no cause and no next step, indefinitely — while the server had
-    // already said "Store exceeds your plan's size limit" in as many words.
-    // Hover text rather than inline: the badge sits in a sentence, and the
-    // reasons are sentences themselves.
-    // `window.`-qualified, not bare: Bed Ready loads this file but not
-    // cloud-sync.js, and a bare global read there is a ReferenceError. The
-    // module-parity test enforces exactly that, and caught this.
-    // A cloud that went backwards is refused until the shop decides; offer the
-    // one way out next to the badge (lib/cloud-revision-memory.js).
-    const accept = document.getElementById('btnCloudAcceptRollback');
-    if (accept) accept.style.display = (s === 'error' && detail && detail.code === 'CLOUD_WENT_BACKWARDS') ? '' : 'none';
-    // Khayt Cloud refused this device's sign-in (401): say so, and offer the one way back.
-    const signInAgain = s === 'error' && detail && detail.code === 'SIGN_IN_AGAIN';
-    const again = document.getElementById('btnCloudSignInAgain');
-    if (again) again.style.display = signInAgain ? '' : 'none';
-    if (signInAgain) badge.textContent = t('cloud.signin_needed');
-    // A shop waiting to be deleted (423), or deleted (401 after the date): said as that, once, in the
-    // block below the panel, never as "sign in again" (renderer/cloud-shop-data.js redraws it).
-    const delCode = s === 'error' && detail && (detail.code === 'SHOP_DELETING' || detail.code === 'SHOP_DELETED') ? detail.code : null;
-    if (delCode) badge.textContent = t(delCode === 'SHOP_DELETED' ? 'cloud.del.deleted' : 'cloud.del.readonly');
-    if (delCode && delCode !== lastDeletionCode && document.getElementById('cloudShopData')) renderCloudSettings();
-    lastDeletionCode = delCode;
-    const why = signInAgain ? t('cloud.signin_why')
-      : (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
-      ? (t('cloud.went_backwards') || 'The cloud copy is older than one this computer has already seen, so it was not applied. If you restored the cloud on purpose, trust the older copy.')
-      : (detail && detail.error)
-      || (s === 'error' && window.KhaytCloudSync ? window.KhaytCloudSync.error() : '');
-    if ((s === 'error' || s === 'offline') && why) badge.title = String(why);
-    else badge.removeAttribute('title');
-  });
+  KhaytCloudSync.onStatus(paintCloudSyncStatus);
+}
+/** The badge for a state. A settings page drawn again asks with the state alone: the reason is the last one. */
+function paintCloudSyncStatus(s, said) {
+  const detail = said && said.code ? said : Object.assign({}, said, { code: s === 'error' && window.KhaytCloudSync ? window.KhaytCloudSync.refusalCode() : null });
+  const waits = document.getElementById('cloudNumbersStuck');
+  if (waits) waits.textContent = numbersStuckText('cloud.numbers_wait');
+  if (typeof paintJobNumberWaits === 'function') paintJobNumberWaits();
+  const badge = document.getElementById('cloudSyncStatus');
+  if (!badge) return;
+  badge.textContent = cloudSyncStatusLabel(s);
+  badge.style.color = (s === 'error' || s === 'offline' || s === 'held') ? 'var(--danger)'
+    : (s === 'synced' ? 'var(--success)' : 'var(--text-muted)');
+  // Say WHY it failed. The reason has always reached this callback and was
+  // thrown away, so a shop that had outgrown its plan saw a red "Sync error"
+  // with no cause and no next step, indefinitely — while the server had
+  // already said "Store exceeds your plan's size limit" in as many words.
+  // Hover text rather than inline: the badge sits in a sentence, and the
+  // reasons are sentences themselves.
+  // `window.`-qualified, not bare: Bed Ready loads this file but not
+  // cloud-sync.js, and a bare global read there is a ReferenceError. The
+  // module-parity test enforces exactly that, and caught this.
+  // A cloud that went backwards is refused until the shop decides; offer the
+  // one way out next to the badge (lib/cloud-revision-memory.js).
+  const accept = document.getElementById('btnCloudAcceptRollback');
+  if (accept) accept.style.display = (s === 'error' && detail && detail.code === 'CLOUD_WENT_BACKWARDS') ? '' : 'none';
+  // Khayt Cloud refused this device's sign-in (401): say so, and offer the one way back.
+  const signInAgain = s === 'error' && detail && detail.code === 'SIGN_IN_AGAIN';
+  const again = document.getElementById('btnCloudSignInAgain');
+  if (again) again.style.display = signInAgain ? '' : 'none';
+  if (signInAgain) badge.textContent = t('cloud.signin_needed');
+  // The cloud answered and its data could not be merged: said in the shop's language, as the cloud copy
+  // stands still until it can be. The technical reason goes to the log (renderer/cloud-sync.js).
+  const mergeFailed = s === 'error' && detail && detail.code === 'MERGE_FAILED';
+  if (mergeFailed) badge.textContent = t('cloud.merge_failed');
+  // A shop waiting to be deleted (423), or deleted (401 after the date): said as that, once, in the
+  // block below the panel, never as "sign in again" (renderer/cloud-shop-data.js redraws it).
+  const delCode = s === 'error' && detail && (detail.code === 'SHOP_DELETING' || detail.code === 'SHOP_DELETED') ? detail.code : null;
+  if (delCode) badge.textContent = t(delCode === 'SHOP_DELETED' ? 'cloud.del.deleted' : 'cloud.del.readonly');
+  const newDeletion = !!delCode && delCode !== lastDeletionCode;
+  lastDeletionCode = delCode;   // before the redraw, which paints this badge again
+  if (newDeletion && document.getElementById('cloudShopData')) { renderCloudSettings(); return; }
+  const why = signInAgain ? t('cloud.signin_why')
+    : mergeFailed ? t('cloud.merge_failed_why')
+    : (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
+    ? (t('cloud.went_backwards') || 'The cloud copy is older than one this computer has already seen, so it was not applied. If you restored the cloud on purpose, trust the older copy.')
+    : (detail && detail.error)
+    || (s === 'error' && window.KhaytCloudSync ? window.KhaytCloudSync.error() : '');
+  if ((s === 'error' || s === 'offline') && why) badge.title = String(why);
+  else badge.removeAttribute('title');
 }
 
 /** Settings → Khayt Cloud: account sign-up / log-in / sync / restore (opt-in, E2E).
@@ -3833,6 +3842,8 @@ function renderCloudSettings() {
       </label>
       <p id="cloudCrossShopNote" style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:4px 0 0;">${t('cloud.cross_shop_note')}</p>`}
     ${cloudPlansHtml()}`;
+  // Drawn again: the badge says why, not only that (paintCloudSyncStatus).
+  if (connected && window.KhaytCloudSync) paintCloudSyncStatus(window.KhaytCloudSync.status());
 
   const result = (msg, color) => { const r = el.querySelector('#cloudResult'); if (r) { r.textContent = msg; r.style.color = color || 'var(--text-muted)'; } };
 

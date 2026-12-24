@@ -4513,6 +4513,8 @@
   "cloud.accept_rollback": "Confiar en la copia anterior de la nube",
   "cloud.accept_rollback_q": "¿Usar desde ahora la copia anterior de la nube? Hazlo solo si tú mismo restauraste o reiniciaste la nube. Los cambios hechos en este equipo desde entonces se combinan, no se pierden.",
   "cloud.went_backwards": "La copia de la nube es anterior a una que este equipo ya vio, así que no se aplicó. Si restauraste la nube a propósito, confía en la copia anterior.",
+  "cloud.merge_failed": "Error de sincronización: la copia de la nube no se está actualizando",
+  "cloud.merge_failed_why": "Khayt no pudo combinar lo que hay en la nube con los datos de este ordenador, así que por ahora no envía nada. Su trabajo está guardado en este ordenador y Khayt sigue intentándolo. Si esto no se resuelve, reinicie Khayt.",
   "cloud.restored": "Restaurado desde la nube",
   "cloud.snapshots": "Historial de instantáneas",
   "cloud.snapshots_unavailable": "Historial de instantáneas no disponible",
