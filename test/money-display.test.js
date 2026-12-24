@@ -88,8 +88,8 @@ test('both apps build the QR from riyals, not from the job-currency figures', ()
   // The desktop through lib/zatca-qr.js invoiceQr (test/invoice-qr.test.js), which asks qrAmounts.
   assert.match(inv, /ZatcaQr\(\)\.invoiceQr\(order, \{[\s\S]{0,160}total: _tax\.total, vatAmount: vatAmt \}\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/Invoice.swift');
-  assert.match(mac, /engine\.zatcaAmounts\(/);
-  assert.match(mac, /total: Self\.amount\(total\),\s+vatAmount: Self\.amount\(vat\)\)/);
+  // The Mac through the same shared rule, which asks qrAmounts itself.
+  assert.match(mac, /engine\.invoiceQr\([\s\S]{0,400}total: paper\.subtotal \+ paper\.taxTotal, vatAmount: paper\.taxTotal\)/);
   assert.match(read('mac/KhaytCore/Sources/KhaytCore/KhaytEngine.swift'), /KhaytZatcaQr\.qrAmounts\(ARG0, ARG1/);
 });
 
@@ -227,7 +227,7 @@ test('the reminder, the credit-note reference and the change-price dialog wear t
   assert.match(read('renderer/order-flows.js'), /Current Price:<\/strong> \$\{fmtJobPrice\(order\)\}/);
   assert.match(read('renderer/app-state.js'), /currency: unpriced \? '' : \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/WhatsApp.swift');
-  assert.match(mac, /"currency": job\.currency\.isEmpty \? currency : job\.currency/);
+  assert.match(mac, /"price": Money\.figure\(job\.price, in: code\), "currency": code/);
   assert.match(read('mac/KhaytCore/Sources/KhaytApp/EditJobSheet.swift'),
     /Money\.text\(job\.price, job\.currency\.isEmpty \? shop\.currency : job\.currency\)/);
 });
