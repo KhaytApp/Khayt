@@ -3634,6 +3634,8 @@ public actor KhaytEngine {
         public let missing: [String]
         /// The setup the figures were taken from, when one was used.
         public let setupName: String?
+        /// Above 0: this many files, so weight and time are not known (`SeveralFiles`).
+        public let files: Int
     }
 
     public func partFromFile(_ record: JSONValue, setupId: String? = nil) throws -> PartFromFile {
@@ -3650,6 +3652,7 @@ public actor KhaytEngine {
                 from: p.from || {},
                 missing: Array.isArray(p.missing) ? p.missing : [],
                 setupName: p.setup && p.setup.name ? String(p.setup.name) : null,
+                files: p.files > 0 ? Number(p.files) : 0,
               };
             })(ARG0)
             """,
@@ -3672,6 +3675,8 @@ public actor KhaytEngine {
         /// than leave zeros that look typed.
         public let missing: [String]
         public let setupName: String?
+        /// Above 0: this many files, so weight and time are not known (`SeveralFiles`).
+        public let files: Int
     }
 
     public func partFieldsFromFile(_ record: JSONValue, setupId: String? = nil) throws -> PartFields {
@@ -3682,6 +3687,7 @@ public actor KhaytEngine {
                 fields: p.fields || {},
                 missing: Array.isArray(p.missing) ? p.missing : [],
                 setupName: p.setup && p.setup.name ? String(p.setup.name) : null,
+                files: p.files > 0 ? Number(p.files) : 0,
               };
             })(ARG0)
             """,

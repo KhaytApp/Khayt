@@ -59,6 +59,7 @@ struct TypedNumberRatchetTests {
         "LivePrinterPublisher.swift": (1, "an HTTP Retry-After header"),
         "KhaytApp.swift": (2, "debug environment variables"),
         "LibraryMove.swift": (1, "an Int64 of free bytes, mapped"),
+        "Machine.swift": (1, "a printer's port, already a whole number in the book, mapped"),
     ]
 
     static let argument = #"(?:[^()]|\((?:[^()]|\([^()]*\))*\))*"#

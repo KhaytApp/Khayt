@@ -249,7 +249,9 @@ struct CloudSync {
         // scope predates the cut's day and meter snapshot (`scopeIsCurrent`):
         // a warm pull never rewrites the scope, so without this a phone signed
         // in to the cloud would keep the old one for good.
-        let warm = s.seenRev != nil && book.exists && book.hasLibrary && Self.scopeIsCurrent(book.scope())
+        // Not while the phone was just too full to keep the copy (`libraryWaits`).
+        let warm = s.seenRev != nil && book.exists
+            && (book.libraryWaits(at: now) || (book.hasLibrary && Self.scopeIsCurrent(book.scope())))
         let reply: CloudReader.Reply
         do {
             reply = try await CloudReader.pull(connection(s), token: s.token,
@@ -324,7 +326,12 @@ struct CloudSync {
                 PendingRoutes.clearAll()
                 lost = []
             } else {
-                lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+                do {
+                    lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+                } catch {
+                    if CompanionBook.isDiskFull(error) { book.noteLibrary(failedAt: now) }
+                    throw error
+                }
             }
             // "Use this shop instead": the book is another shop's now. Edits
             // the old shop did not keep are not this shop's to report, and
@@ -334,7 +341,14 @@ struct CloudSync {
             // pass over the whole book (a settled job is left as it is).
             await settleArrived(nil, now: now)
             let book = book
-            _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
+            do {
+                try await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
+                book.noteLibrary(failedAt: nil)
+            } catch {
+                // Only for a full disk: a write cut short in the background,
+                // or a sign-out, is asked for again next round.
+                if CompanionBook.isDiskFull(error) { book.noteLibrary(failedAt: now) }
+            }
             s.seenRev = reply.rev
             let records = CompanionAPIRecordCount.of(taken.store)
             SyncDiagnostics.record(.cloudWhole, records: records)
@@ -598,7 +612,9 @@ struct CloudSync {
     /// rebuild and rewrite all of it, whatever had changed.
     static func foldLibrary(_ payloads: [[String: JSONValue]], into book: CompanionBook, engine: KhaytEngine) async throws {
         let ids = LibraryCopy.touched(payloads)
-        guard !ids.isEmpty, let rows = try await OffMain.run({ book.library() }) else { return }
+        // Never into the last version's copy: written back under this one's
+        // name it would pass for whole, with the files of no print in it.
+        guard !ids.isEmpty, book.hasLibrary, let rows = try await OffMain.run({ book.library() }) else { return }
         let before = rows.filter { LibraryCopy.id($0).map(ids.contains) ?? false }
         let folded = try await engine.foldDeltas(base: ["printFiles": .array(before), "tombstones": .array([])],
                                                  deltas: payloads.map { within(["printFiles"], $0) })

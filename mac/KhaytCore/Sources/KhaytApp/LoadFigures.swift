@@ -153,7 +153,8 @@ enum LoadFigures {
     /// which, and of the area.
     static func meshInputs(_ files: [LibraryFile]) -> [(id: String, input: KhaytEngine.MeshInput)] {
         files.compactMap { file in
-            guard let mesh = file.mesh, mesh.volumeMm3 > 0 else { return nil }
+            // The mesh of a print of several files is its first file's (`SeveralFiles`).
+            guard file.severalFiles == 0, let mesh = file.mesh, mesh.volumeMm3 > 0 else { return nil }
             // The surface area where the shop has already paid for it — see
             // `Shop.priceMeshes`.
             var area = 0.0

@@ -425,7 +425,7 @@ struct LibraryItemPage: View {
         problemIsQuiet = true
         guard item.estimable || item.grams != nil else {
             answer = nil
-            problem = L10n.tr(item.figuresStale ? "library.stale" : "library.not_estimable")
+            problem = item.files.map(Self.severalFiles) ?? L10n.tr(item.figuresStale ? "library.stale" : "library.not_estimable")
             return
         }
         guard !api.isSampleShop else {
@@ -440,7 +440,7 @@ struct LibraryItemPage: View {
         do {
             let a = try await api.estimate(libraryId: item.id, qty: qty, plate: plate)
             answer = a
-            if !a.ok { problem = Self.reason(a.reason) }
+            if !a.ok { problem = Self.reason(a.reason, files: a.files) }
         } catch is CancellationError {
         } catch {
             answer = nil
@@ -448,8 +448,11 @@ struct LibraryItemPage: View {
         }
     }
 
-    static func reason(_ r: String?) -> String {
+    static func severalFiles(_ n: Int) -> String { L10n.format("library.reason.several-files", n) }
+
+    static func reason(_ r: String?, files: Int? = nil) -> String {
         switch r {
+        case "several-files" where (files ?? 0) > 1: return severalFiles(files ?? 0)
         case "no-file": return L10n.tr("library.reason.no-file")
         case "not-found": return L10n.tr("library.reason.not-found")
         case "not-configured": return L10n.tr("library.reason.not-configured")

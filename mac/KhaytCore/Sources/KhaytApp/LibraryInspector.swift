@@ -104,7 +104,7 @@ struct LibraryInspector: View {
                 // Only for something with a mesh to walk, and only while the
                 // slicer has not answered both: beside a slice's own time and
                 // weight a guess from the shape is a second, different number.
-                if let estimate = shop.estimates[file.id], !Self.slicerSaidAnything(file) { priced(estimate) }
+                if let estimate = shop.estimate(of: file), !Self.slicerSaidAnything(file) { priced(estimate) }
                 if file.sourceFile?.kind == "model" { risk(file) }
                 if let how = howItPrints(file) { how }
             }
@@ -898,7 +898,7 @@ struct ModelSummaryCard: View {
     /// A bundle's own estimate, said as one: "≈ 1 h 30 min · 45 g", only
     /// while the model has no slice of its own. Nil otherwise.
     static func bundleFiguresLine(_ file: LibraryFile, words w: Words) -> String? {
-        guard (file.parsed?.printTimeMins ?? 0) <= 0, (file.parsed?.filamentGrams ?? 0) <= 0,
+        guard file.severalFiles == 0, (file.parsed?.printTimeMins ?? 0) <= 0, (file.parsed?.filamentGrams ?? 0) <= 0,
               let b = file.bundleFigures else { return nil }
         var parts: [String] = []
         if let m = b.printTimeMins, m > 0 { parts.append("≈ " + PrintFigures.duration(minutes: m, w)) }
@@ -912,13 +912,13 @@ struct ModelSummaryCard: View {
     private var hours: Double? {
         if let h = summary?.hours { return h }
         if let m = file.parsed?.printTimeMins, m > 0 { return m / 60 }
-        return shop.estimates[file.id].map(\.hours).flatMap { $0 > 0 ? $0 : nil }
+        return shop.estimate(of: file).map(\.hours).flatMap { $0 > 0 ? $0 : nil }
     }
 
     private var grams: Double? {
         if let g = summary?.grams { return g }
         if let g = file.parsed?.filamentGrams, g > 0 { return g }
-        return shop.estimates[file.id].map(\.grams).flatMap { $0 > 0 ? $0 : nil }
+        return shop.estimate(of: file).map(\.grams).flatMap { $0 > 0 ? $0 : nil }
     }
 
     private var estimated: Bool {
@@ -956,7 +956,11 @@ struct ModelSummaryCard: View {
                     .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if file.figuresStale {
+            if file.severalFiles > 0 {
+                Text(shop.severalFilesText(file.severalFiles))
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if file.figuresStale {
                 Text(w.callIt("mac.li_figures_stale"))
                     .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)

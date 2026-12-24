@@ -133,7 +133,7 @@ struct EditPartSheet: View {
                 // Only where the part is linked to a library model AND that
                 // model has something to say. A button that answers "nothing to
                 // fill in" is a button that teaches people not to press it.
-                if let suggestion, suggestion.printWeight != nil || suggestion.printTime != nil {
+                if let suggestion, suggestion.printWeight != nil || suggestion.printTime != nil || suggestion.files > 0 {
                     fill(suggestion)
                 }
             }
@@ -228,18 +228,23 @@ struct EditPartSheet: View {
     @ViewBuilder private func fill(_ s: KhaytEngine.PartFromFile) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(said(s)).font(TypeScale.caption()).foregroundStyle(.secondary)
-                if !s.missing.isEmpty {
+                if s.files == 0 { Text(said(s)).font(TypeScale.caption()).foregroundStyle(.secondary) }
+                if s.files > 0 {
+                    Text(shop.severalFilesText(s.files)).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if !s.missing.isEmpty {
                     Text(s.missing.joined(separator: " · "))
                         .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
             }
             Spacer(minLength: 6)
-            Button(shop.words.callIt("mac.fill_from_file")) {
-                if let g = s.printWeight { grams = Self.number(g) }
-                if let h = s.printTime { hours = Self.number(h) }
+            if s.files == 0 {
+                Button(shop.words.callIt("mac.fill_from_file")) {
+                    if let g = s.printWeight { grams = Self.number(g) }
+                    if let h = s.printTime { hours = Self.number(h) }
+                }
+                .font(TypeScale.caption())
             }
-            .font(TypeScale.caption())
         }
         .padding(.top, 2)
     }
