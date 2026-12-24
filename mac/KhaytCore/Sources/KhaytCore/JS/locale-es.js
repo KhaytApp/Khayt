@@ -2810,6 +2810,7 @@
   "calc.saved_in_currency": "Se guarda como {amount} ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "No hay tipo de cambio para {code} en Ajustes ▸ Moneda, así que este trabajo se guarda en {base}",
   "calc.no_part_cost": "Aún sin precio: no hay coste para {parts}. Edita cada una, revisa el peso, el tiempo de impresión y las tarifas, o escribe un precio.",
+  "calc.spool_no_price": "Aún sin precio: {spools} no tiene precio en Inventario, así que no se conoce el coste de {parts}. Añade allí el precio del carrete, o escribe un precio aquí. Escribe 0 si es gratis.",
   "calc.price_from_product": "Precio del producto",
   "calc.price_from_product_clear": "Usar el precio calculado",
   "calc.price_product_ended": "El carrito cambió, así que el precio del producto ya no se aplica. Este es el precio calculado.",

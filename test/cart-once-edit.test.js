@@ -43,12 +43,12 @@ function cart() {
     // The real modules, so the rule's branch runs (money review: a sandbox
     // without them skipped it, and passed with the switch flipped).
     KhaytCalculatorCost: globalThis.KhaytCalculatorCost, KhaytOrderMoney: globalThis.KhaytOrderMoney,
-    KhaytPricing: globalThis.KhaytPricing, KhaytPartFromPrintFile: require('../lib/part-from-print-file.js'),
+    KhaytPricing: globalThis.KhaytPricing, KhaytPrintRates: require('../lib/print-rates.js'), inventory: [], KhaytPartFromPrintFile: require('../lib/part-from-print-file.js'),
     currentBuild: [], currentFixedCosts: { labourCost: 0, packagingCost: 0 },
     currentExtraMaterials: [], currentPriceTiers: [], currentColourLines: [], currentPurgeGrams: 0, currentConsumableLines: [],
   };
   vm.createContext(box);
-  vm.runInContext(['editingOnce', 'formPartMarked', 'formPerLine', 'calculateLivePartCost', 'snapshotPartFromForm', 'snapshotPartFromFormRaw', 'formHasPendingPart', 'uncostedInForm', 'filamentPriceBlank', 'uncostedInCart', 'addPart', 'removePart', 'editPart', 'syncFixedCosts', 'onceFixedCost']
+  vm.runInContext(['editingOnce', 'formPartMarked', 'formPerLine', 'calculateLivePartCost', 'snapshotPartFromForm', 'snapshotPartFromFormRaw', 'formHasPendingPart', 'uncostedInForm', 'filamentPriceBlank', 'unknownFilamentInForm', 'noCostText', 'uncostedInCart', 'addPart', 'removePart', 'editPart', 'syncFixedCosts', 'onceFixedCost']
     .map(fn).join('\n') + '\nthis.api = { editPart, addPart, removePart, calculateLivePartCost, onceFixedCost, syncFixedCosts };', box);
   // The product added as appendProductParts does: its parts marked, one group.
   const jp = PP.productJobParts(product, { inventory: [], settings });

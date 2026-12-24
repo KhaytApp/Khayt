@@ -233,14 +233,45 @@
   /** `{ spoolCost, spoolWeight }` from the part's spool in the book, as the job sheet reads it (without a tax the shop gets back), or {}. */
   function shelfPrice(part, opts) {
     const o = opts || {};
+    if (Array.isArray(part.colours) && part.colours.length) return {};   // several spools blended: not one spool's price
     const spool = part.filamentId && Array.isArray(o.inventory) ? o.inventory.find((s) => s && s.id === part.filamentId) : null;
-    if (!spool) return {};
+    return spool ? spoolPrice(spool, o.settings) : {};
+  }
+
+  /**
+   * What choosing this spool writes on a part: `{ spoolCost, spoolWeight }`, or {} when the book has no price
+   * for it. A 0 written there read as free filament, and the part was never named (Dev Hub, Dec 24).
+   */
+  function spoolPrice(spool, settings) {
     const req = (name, file) => global[name] || (typeof require === 'function' ? require(file) : null);
     const SE = req('KhaytSpoolEdit', './spool-edit.js'), T = req('KhaytTax', './tax.js');
     if (!SE) return {};
-    const tax = T ? T.profileFromSettings(o.settings || {}) : null;
+    const tax = T ? T.profileFromSettings(settings || {}) : null;
     const price = SE.netCost(spool, !!(tax && tax.rates && tax.rates.length));
     return price > 0 ? { spoolCost: price, spoolWeight: Math.max(1, +spool.spoolWeight || 1000) } : {};
+  }
+
+  /**
+   * The spools that leave these parts without a filament price, by name, each once: the part's own when the
+   * part says no price, and each extra colour's (`colourLines` as the form holds them, else `colours`),
+   * where the book has no price for the spool. For the message beside the parts' names.
+   */
+  function unpricedSpools(parts, opts) {
+    const o = opts || {};
+    const names = [];
+    const add = (id) => {
+      const s = id && Array.isArray(o.inventory) ? o.inventory.find((x) => x && x.id === id) : null;
+      if (!s || spoolPrice(s, o.settings).spoolCost) return;
+      const name = String(s.material || s.id);
+      if (!names.includes(name)) names.push(name);
+    };
+    for (const p of Array.isArray(parts) ? parts : []) {
+      if (!p || typeof p !== 'object') continue;
+      if (numeric(p.spoolCost) === null) add(p.filamentId);
+      const lines = Array.isArray(p.colourLines) && p.colourLines.length ? p.colourLines : p.colours;
+      for (const l of Array.isArray(lines) ? lines : []) if (l && +l.grams > 0) add(l.filamentId);
+    }
+    return names;
   }
 
   /** Is one of the seven rates not said on the part? */
@@ -252,7 +283,7 @@
    */
   const filledEntry = (names, id, at) => ({ id: id || null, at, fields: { ratesFilled: { from: null, to: names.join(', ') } } });
 
-  const api = { DEFAULTS, MAX_ELEC_RATE, ratesFor, defaultsFor, shopTariff, withRates, forCopy, missing, filledEntry };
-  Object.assign(global, { KhaytPrintRates: api });
+  const api = { DEFAULTS, MAX_ELEC_RATE, ratesFor, defaultsFor, shopTariff, withRates, forCopy, spoolPrice, unpricedSpools, missing, filledEntry };
+  global.KhaytPrintRates = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

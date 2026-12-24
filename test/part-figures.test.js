@@ -131,7 +131,7 @@ test('the job window: a new name gives an uncosted part no cost, a weight does',
     Object.assign(q('pName'), { value: form.name || old.name }); q('pGrams').value = String(form.grams || 0); q('pHours').value = '0'; q('pQty').value = String(form.qty || 1);
     const st = { parts: [old], editing: 0 };
     vm.runInNewContext(src.slice(at, src.indexOf('\n    }\n', at) + 6) + '\ntakeRow();', { st, q, global: globalThis, order: {}, lock: {}, num: Number, Math, Object, String,
-      t: (k) => k, filamentFields: () => ({}), costed: (p) => ({ ...p, baseCost: 74.25 }), drawParts() {}, refresh() {} });
+      t: (k) => k, filamentFields: () => ({}), costedHere: (p) => ({ ...p, baseCost: 74.25 }), drawParts() {}, refresh() {} });
     return [st.parts[0].name, st.parts[0].baseCost, st.gaveCost === true];
   };
   assert.deepEqual(run(link, { name: 'Lamp' }), ['Lamp', undefined, false]);

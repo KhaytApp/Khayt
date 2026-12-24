@@ -29,7 +29,7 @@ const slice = (file, name) => {
   return src.slice(at + 1, src.indexOf('\n}\n', at) + 3);
 };
 const CODE = [slice('order-flows.js', 'copyCarryFor'), slice('order-flows.js', 'reprintInCart'), slice('order-flows.js', 'freeReprintInCart'), slice('order-flows.js', 'saidLabourOnly'), slice('order-flows.js', 'duplicateOrder'),
-  slice('order-flows.js', 'logPrintOnce'), ...['syncFixedCosts', 'uncostedInForm', 'filamentPriceBlank', 'uncostedInCart', 'addPart'].map((n) => slice('build.js', n))].join('\n')
+  slice('order-flows.js', 'logPrintOnce'), ...['syncFixedCosts', 'uncostedInForm', 'filamentPriceBlank', 'unknownFilamentInForm', 'noCostText', 'uncostedInCart', 'addPart'].map((n) => slice('build.js', n))].join('\n')
   + '\nthis.api = { duplicateOrder, logPrintOnce, addPart, uncostedInCart };';
 
 /** The calculator, dirty from the job before, over a copy of `book`. */

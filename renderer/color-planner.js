@@ -202,6 +202,12 @@
     };
     part.unitCost = (typeof computePartBaseCost === 'function') ? computePartBaseCost(part) : totalCost;
     part.baseCost = part.unitCost * part.qty;
+    // A colour from a spool without a price: no cost, and the cart names the part (build.js uncostedInCart).
+    if ((typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode))
+      && KhaytPrintRates.unpricedSpools([part], { inventory: cands, settings }).length) {
+      part.uncosted = true;
+      delete part.spoolCost; delete part.unitCost; delete part.baseCost;
+    }
     part.id = (typeof uid === 'function') ? uid('PRT') : ('PRT-' + totalGrams + '-' + colours.length);
 
     if (!Array.isArray(currentBuild)) return;

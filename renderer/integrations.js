@@ -2628,7 +2628,7 @@ function trackShipment(trackingNumber, carrier) {
       const part = PR.withRates({
         id: uid('PRT'), name, qty,
         printWeight: ok(grams) ? +grams : 0, supportWeight: 0, printTime: ok(hours) ? +hours : 0,
-        spoolCost: spool.spoolCost, spoolWeight: spool.spoolWeight,
+        ...(spool.spoolCost > 0 ? { spoolCost: spool.spoolCost } : {}), spoolWeight: spool.spoolWeight,
         filamentId: spool.item ? spool.item.id : '',
         material: spool.item ? (spool.item.material || '') : '',
         extraMaterials: [],
@@ -2637,7 +2637,8 @@ function trackShipment(trackingNumber, carrier) {
       // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
       // A file with neither figure: labour alone would be its cost. It has none,
       // so the quote has no price (intakeQuotePrice) until the shop fills it in.
-      if (!ok(grams) && !ok(hours)) return part;
+      // Nor one with a weight and no price for its filament.
+      if ((!ok(grams) && !ok(hours)) || KhaytPartFromPrintFile.withoutMaterialPrice([part]).length) return part;
       part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
       return part;
     };

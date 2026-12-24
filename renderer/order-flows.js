@@ -140,7 +140,7 @@ async function logPrintOnce(asQuote = false) {
   const free = freeReprintInCart() && !asQuote;
   const noCost = free ? [] : uncostedInCart();
   if (noCost.length && String($('#priceOverride')?.value ?? '').trim() === '') {
-    toast(t('calc.no_part_cost', { parts: noCost.join(', ') }), 'error', 9000);
+    toast(noCostText(noCost), 'error', 9000);
     return;
   }
 
