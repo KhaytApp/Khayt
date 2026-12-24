@@ -9,7 +9,6 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 const book = (v) => ({ settings: { ...copy(v.settings || V.settings), enableVat: true, vatRate: 15 }, clients: copy(V.clients), machines: [], printLog: [] });
 const CTX = { nowMs: Date.UTC(2026, 11, 24, 12), tokens: { id: [1, 2, 3, 4], tracking: Array(16).fill(1), quoteApproval: Array(16).fill(2) } };
 const check = (r, want) => {
-  if (want.status) { assert.equal(r.status, want.status); assert.equal(r.store, undefined, 'nothing written'); return; }
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const o = r.store.printLog[0];
   assert.deepEqual({ price: o.price, currency: o.currency || null, fxRate: o.fxRate || null }, { price: want.price, currency: want.currency, fxRate: want.fxRate });

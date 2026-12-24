@@ -187,14 +187,16 @@
    }
   },
   {
-   "why": "not a currency: refused",
+   "why": "not a currency: read as the shop's, never refused",
    "send": {
     "price": 100,
     "currency": "$",
     "clientId": "US"
    },
    "want": {
-    "status": 400
+    "price": 26.67,
+    "currency": "USD",
+    "fxRate": 3.75
    }
   }
  ],
@@ -308,13 +310,16 @@
    }
   },
   {
-   "why": "not a currency: refused",
+   "why": "not a currency: read as the shop's, never refused",
    "send": {
     "price": 100,
     "currency": "riyal"
    },
    "want": {
-    "status": 400
+    "price": 100,
+    "currency": null,
+    "fxRate": null,
+    "shippingCost": 0
    }
   }
  ]

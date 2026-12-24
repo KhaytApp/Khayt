@@ -26,7 +26,7 @@ const create = [
   { why: 'typed in dollars for a customer in dollars, no rate', settings: noRates, send: { price: 100, currency: 'USD', clientId: 'US' }, want: { price: 100, currency: 'USD', fxRate: null } },
   { why: 'no price', send: { clientId: 'US' }, want: { price: 0, currency: 'USD', fxRate: 3.75 } },
   { why: 'lower case is read', send: { price: 100, currency: 'usd', clientId: 'US' }, want: { price: 100, currency: 'USD', fxRate: 3.75 } },
-  { why: 'not a currency: refused', send: { price: 100, currency: '$', clientId: 'US' }, want: { status: 400 } },
+  { why: 'not a currency: read as the shop\'s, never refused', send: { price: 100, currency: '$', clientId: 'US' }, want: { price: 26.67, currency: 'USD', fxRate: 3.75 } },
 ];
 // import: a phone's whole job (lib/lan-rest.js orderImport), already in its `currency` at its `fxRate`.
 const imported = [
@@ -37,7 +37,7 @@ const imported = [
   { why: 'in dollars without a rate, none here either', settings: noRates, send: { price: 26.67, currency: 'USD', clientId: 'US' }, want: { price: 26.67, currency: 'USD', fxRate: null, shippingCost: 0 } },
   { why: 'says no currency: the shop\'s, converted for the customer', send: { price: 100, clientId: 'US' }, want: { price: 26.67, currency: 'USD', fxRate: 3.75, shippingCost: 0 } },
   { why: 'an ordinary job: unchanged', send: { price: 100, clientId: 'SA', shippingCost: 10 }, want: { price: 100, currency: null, fxRate: null, shippingCost: 10 } },
-  { why: 'not a currency: refused', send: { price: 100, currency: 'riyal' }, want: { status: 400 } },
+  { why: 'not a currency: read as the shop\'s, never refused', send: { price: 100, currency: 'riyal' }, want: { price: 100, currency: null, fxRate: null, shippingCost: 0 } },
 ];
 fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'typed-price-vectors.json'),
   JSON.stringify({ note: 'Written by scripts/write-typed-price-vectors.js. Do not edit by hand.', settings, clients, create, import: imported }, null, 1) + '\n');

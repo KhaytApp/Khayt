@@ -534,6 +534,13 @@
       mode: profile.mode === 'exclusive' ? 'exclusive' : 'inclusive' };
   }
 
+  /** The symbol Khayt writes for a currency (lib/currencies.js); a sign it doesn't write proves nothing. */
+  function symbolFor(code) {
+    const C = global.KhaytCurrencies || (typeof require === 'function' ? (() => { try { return require('./currencies.js'); } catch (_) { return null; } })() : null);
+    const c = String(code || '').toUpperCase();
+    return (C && C.CURRENCIES && C.CURRENCIES[c] && C.CURRENCIES[c].symbol) || c;
+  }
+
   /**
    * The ZATCA QR a credit note carries, as the invoice's (renderer/invoicing.js renderInvoiceForOrder):
    * Phase 1, five tags. `ctx`: { settings (the invoice's issued settings), sellerName, vatNumber,
@@ -545,12 +552,6 @@
    * (missing seller or VAT number, no rate for a foreign currency), else `{ show, ok: true, fields }`
    * for lib/zatca-qr.js buildTLV. Phase 2 credit notes are not signed here (#3121).
    */
-  /** The symbol Khayt writes for a currency (lib/currencies.js); a sign it doesn't write proves nothing. */
-  function symbolFor(code) {
-    const C = global.KhaytCurrencies || (typeof require === 'function' ? (() => { try { return require('./currencies.js'); } catch (_) { return null; } })() : null);
-    const c = String(code || '').toUpperCase();
-    return (C && C.CURRENCIES && C.CURRENCIES[c] && C.CURRENCIES[c].symbol) || c;
-  }
   function creditNoteQr(order, note, ctx) {
     const c = ctx || {};
     // As issued (#3197 review 1): a note issued without its QR reprints without; one issued with it,

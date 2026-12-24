@@ -1,5 +1,6 @@
 - A price sent from a phone without a currency is read in your shop's currency and converted for the customer. 100 SAR for a customer you bill in dollars used to become 100 USD.
 - A job made on a phone and sent to the computer keeps its own currency and exchange rate.
+- An order sent with a currency Khayt can't read is saved in your shop's currency, and the job's internal notes say what was sent. An exchange rate far from your own isn't used, and the notes say so.
 - A Salla or Zid order paid in another currency says so on its job. 100 USD used to be entered as 100 of your shop's currency.
 - The orders CSV has a Currency column, because jobs can be in different currencies.
 - An online order keeps the currency the buyer paid in, even when the customer is billed in another one.

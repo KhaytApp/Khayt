@@ -1354,8 +1354,8 @@ computer converts at save, as the owner's phone does in its own book: 100 with `
 a USD customer at a rate of 3.75 is a job of 26.67 USD with `fxRate` 3.75; with no rate it
 stays 100 and the job is stamped SAR. Without the field, `price` is read as typed in the
 shop's own currency. A price typed in a currency the shop has no rate for keeps that
-currency on the job. Anything that is not a three-letter code is **400** `bad_currency`,
-and nothing is written. A price **edit** is in the job's own currency. Rules and examples:
+currency on the job. Anything that is not a three-letter code counts as the
+shop's currency, and the job's `internalNotes` say what was sent (never a 400). A price **edit** is in the job's own currency. Rules and examples:
 `lib/order-new.js` `typedPrice`, `test/fixtures/typed-price-vectors.json`. (Computers from
 before Dec 2026 ignore the field and take `price` as being in the job's currency.)
 
