@@ -1598,6 +1598,8 @@
  "mac.losses_put_back_failed": "Geri konulamadı:",
  "mac.losses_more": "Burada gösterilmeyen {n} kayıt daha var. Hepsi “Kopyaları Finder'da göster” ile açılır.",
  "mac.losses_removed": "Başka bir cihazda silindi",
+ "slicer.bambu_model": "Khayt bu modeli Bambu Studio ile ya da bir Bambu Lab yazıcısı için dilimleyemez. Bambu Studio’da dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
+ "slicer.bambu_project": "Bu projeyi başka bir program kaydettiği için Bambu Studio ayarlarını yok sayar. Bambu Studio’da açın, yazıcınızı seçin ve orada dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
  "mac.losses_removed_n": "{n} kayıt kaldırıldı",
  "mac.losses_removed_n_one": "{n} kayıt kaldırıldı",
  "mac.losses_replaced": "Burada değiştirildi, başka bir cihazın kopyasıyla değiştirildi",

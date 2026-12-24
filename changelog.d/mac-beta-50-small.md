@@ -1,0 +1,1 @@
+- Mac: Khayt no longer slices a model without settings itself for a Bambu Lab printer, or with Bambu Studio. It asks you to slice it in Bambu Studio. Since beta 44 such a slice came out without the printer's own start and end code, so slice files again that you made that way. A customer's quote then uses the estimate from the shape.

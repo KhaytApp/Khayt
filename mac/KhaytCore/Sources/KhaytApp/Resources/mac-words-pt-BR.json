@@ -1598,6 +1598,8 @@
  "mac.losses_put_back_failed": "Não foi possível recolocar:",
  "mac.losses_more": "Não mostrados aqui: mais {n}. Em “Mostrar as cópias no Finder” estão todos.",
  "mac.losses_removed": "Excluído em outro dispositivo",
+ "slicer.bambu_model": "O Khayt não pode fatiar este modelo com o Bambu Studio nem para uma impressora Bambu Lab. Fatie-o no Bambu Studio. Você pode enviá-lo de lá ou salvar o arquivo fatiado e enviá-lo pelo Khayt.",
+ "slicer.bambu_project": "O Bambu Studio ignoraria as configurações deste projeto, porque outro programa o salvou. Abra-o no Bambu Studio, escolha a sua impressora e fatie por lá. Você pode enviá-lo de lá ou salvar o arquivo fatiado e enviá-lo pelo Khayt.",
  "mac.losses_removed_n": "{n} registros removidos",
  "mac.losses_removed_n_one": "{n} registro removido",
  "mac.losses_replaced": "Alterado aqui, substituído pela cópia de outro dispositivo",

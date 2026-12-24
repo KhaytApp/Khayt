@@ -212,24 +212,36 @@ enum SlicerRun {
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
                            outDir: URL, heads: SlicerProject.HeadTarget? = nil,
-                           jobPrinter: String? = nil) async -> SlicerProject.Prepared {
+                           jobPrinter: String? = nil,
+                           home: String = FileManager.default.homeDirectoryForCurrentUser.path) async -> SlicerProject.Prepared {
         let asIs = SlicerProject.Prepared(model: model, problem: nil)
-        guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
-              (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
-        else { return asIs }
         let zipped = model.pathExtension.lowercased() == "3mf" ? (try? Zip.entries(of: model)) : nil
         let entries = zipped?.map(\.name)
         // A project's own settings, to tell one this slicer will refuse
         // (`foreignProject`): a BambuStudio project for a U1 with an H2D process.
         let config = Self.projectConfig(model, entries: zipped)
+        // For a Bambu, only a project Bambu Studio saved itself (`BambuSliceStop`), whatever the shop's own
+        // arguments and whoever signed the file. Asked again once the printer is chosen. Settings nobody could
+        // read count as none.
+        let asked = try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)
+        let needs = asked != false || config == nil
+        let application = needs ? "" : zipped.map { Self.application(model, entries: $0) } ?? ""
+        func bambu(_ printers: [String]) -> SlicerProject.Prepared? {
+            BambuSliceStop.reason(slicer: slicer.path, args: template, needsSettings: needs,
+                                  printers: printers + [jobPrinter ?? ""], application: application)
+                .map { SlicerProject.Prepared(model: model, problem: nil, stops: true, key: $0.key) }
+        }
+        if let stop = bambu([]) { return stop }
+        guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
+              (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
+        else { return asIs }
         let foreign = (try? await engine.foreignProject(config)) == true
-        guard (try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)) == true,
+        guard asked == true,
               let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
         else { return asIs }
         if plan == "unsupported" {
             return SlicerProject.Prepared(model: model, problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.")
         }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
         var isDir: ObjCBool = false
         guard let roots = (try? await engine.presetRoots(slicer: slicer.path, home: home))?
             .first(where: { FileManager.default.fileExists(atPath: $0.dir, isDirectory: &isDir) && isDir.boolValue })
@@ -304,6 +316,10 @@ enum SlicerRun {
             return SlicerProject.Prepared(model: model, problem: choice.error,
                                           stops: Self.stops(choice.code) || heads != nil)
         }
+        if case .object(let o) = machine,
+           let stop = bambu(["name", "printer_model"].compactMap({ if case .string(let name)? = o[$0] { name } else { nil } })) {
+            return stop
+        }
         let presets: JSONValue = want != nil ? .array(choice.filaments ?? [filament]) : filament
         var prepared = await SlicerProject.prepare(model, plan: plan, machine: machine, process: process,
                                                    filament: presets, colours: want != nil ? colours : nil,
@@ -316,6 +332,18 @@ enum SlicerRun {
     /// printer's settings are there and unreadable, so its defaults would be
     /// used instead (`lib/slicer-presets.js`, as main.js stops on it).
     nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" }
+
+    /// The program a 3MF says it was saved by, from the start of its model.
+    static func application(_ model: URL, entries: [Zip.Entry]) -> String {
+        guard let entry = entries.first(where: { $0.name.wholeMatch(of: /(?i)\/?3D\/3dmodel\.model/) != nil }) else { return "" }
+        var start = Data()
+        try? Zip.stream(entry, in: model) { chunk in
+            start.append(contentsOf: chunk)
+            return start.count < 65536
+        }
+        let head = String(decoding: start.prefix(65536), as: UTF8.self)
+        return head.firstMatch(of: /<metadata\s+name="Application"[^>]*>([^<]*)</).map { String($0.output.1) } ?? ""
+    }
 
     /// One text member of a 3MF, capped at 8 MB; nil when absent or unreadable.
     static func member(_ model: URL, entries: [Zip.Entry], name: String) -> String? {

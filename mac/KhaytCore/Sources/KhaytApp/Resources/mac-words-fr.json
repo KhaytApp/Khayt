@@ -1598,6 +1598,8 @@
  "mac.losses_put_back_failed": "Impossible de le remettre :",
  "mac.losses_more": "Non affichés ici : {n} de plus. « Afficher les copies dans le Finder » vous les montre tous.",
  "mac.losses_removed": "Supprimé sur un autre appareil",
+ "slicer.bambu_model": "Khayt ne peut pas trancher ce modèle avec Bambu Studio ni pour une imprimante Bambu Lab. Tranchez-le dans Bambu Studio. Vous pouvez l’envoyer de là, ou enregistrer le fichier tranché et l’envoyer depuis Khayt.",
+ "slicer.bambu_project": "Bambu Studio ignorerait les réglages de ce projet, car un autre programme l’a enregistré. Ouvrez-le dans Bambu Studio, choisissez votre imprimante et tranchez-le là. Vous pouvez l’envoyer de là, ou enregistrer le fichier tranché et l’envoyer depuis Khayt.",
  "mac.losses_removed_n": "{n} enregistrements supprimés",
  "mac.losses_removed_n_one": "{n} enregistrement supprimé",
  "mac.losses_replaced": "Modifié ici, remplacé par la copie d’un autre appareil",

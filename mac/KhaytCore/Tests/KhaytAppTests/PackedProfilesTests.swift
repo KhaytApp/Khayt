@@ -17,6 +17,81 @@ struct PackedProfilesTests {
         #expect(!SlicerRun.stops(""))
     }
 
+    /// The made-up slicer of `SlicerPresetsTests.tree`, as an app with its settings folder in a
+    /// home of its own, last used on `machine`; and a model that needs those settings.
+    static func shop(machine: String, folder: Bool = true) throws -> (root: URL, slicer: KhaytEngine.Slicer, home: String, model: URL, out: URL) {
+        let t = try SlicerPresetsTests.tree()
+        let files = FileManager.default
+        let resources = t.root.appending(path: "Snapmaker Orca.app/Contents/Resources")
+        try files.createDirectory(at: resources, withIntermediateDirectories: true)
+        try files.moveItem(at: t.bundled, to: resources.appending(path: "profiles"))
+        let home = t.root.appending(path: "home"), out = t.root.appending(path: "out")
+        try files.createDirectory(at: out, withIntermediateDirectories: true)
+        let settings = home.appending(path: "Library/Application Support/Snapmaker_Orca")
+        if folder {
+            try files.createDirectory(at: settings, withIntermediateDirectories: true)
+            try SlicerPresetsTests.conf(machine: machine).write(to: settings.appending(path: "Snapmaker_Orca.conf"), atomically: true, encoding: .utf8)
+        }
+        let model = t.root.appending(path: "part.stl")
+        try SlicerProjectTests.stl(SlicerProjectTests.triangles, at: model)
+        let slicer = try SlicerRunTests.slicer(t.root.path + "/Snapmaker Orca.app/Contents/MacOS/Snapmaker_Orca")
+        return (t.root, slicer, home.path, model, out)
+    }
+
+    static let u1 = "Snapmaker U1 (0.4 nozzle)"
+
+    @Test("a printer the slicer has settings for: the model goes in with them")
+    func goes() async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
+        #expect(!input.stops, Comment(rawValue: input.problem ?? ""))
+        #expect(input.model.lastPathComponent == "khayt-project.3mf")
+    }
+
+    @Test("for a Bambu Lab printer, by the job's printer or the one picked in the slicer")
+    func bambu() async throws {
+        let name = "Bambu Lab P1S 0.4 nozzle"
+        let s = try Self.shop(machine: name)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let bbl = s.root.appending(path: "Snapmaker Orca.app/Contents/Resources/profiles/BBL")
+        for (kind, file, json) in [
+            ("machine", name, #"{"printer_model":"Bambu Lab P1S","default_print_profile":"0.20mm @P1S","default_filament_profile":["PLA @P1S"]}"#),
+            ("process", "0.20mm @P1S", #"{"layer_height":"0.2","compatible_printers":["Bambu Lab P1S 0.4 nozzle"]}"#),
+            ("filament", "PLA @P1S", #"{"filament_type":["PLA"],"compatible_printers":["Bambu Lab P1S 0.4 nozzle"]}"#),
+        ] {
+            let dir = bbl.appending(path: kind)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try Data(json.utf8).write(to: dir.appending(path: file + ".json"))
+        }
+        let engine = try KhaytEngine()
+        for job in [nil, "Bambu Lab P9X"] as [String?] {
+            let input = await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: s.model, outDir: s.out, jobPrinter: job, home: s.home)
+            #expect(input.stops && input.key == "slicer.bambu_model", Comment(rawValue: job ?? "picked in the slicer"))
+        }
+    }
+
+    @Test("Bambu Studio gets only a project it saved itself, whatever the shop's arguments",
+          arguments: [("BambuStudio-01.10.02.76", false, "slicer.bambu_model"), ("BambuStudio-02.09.02.65", false, "slicer.bambu_model"),
+                      ("", false, "slicer.bambu_model"), ("OrcaSlicer-2.3.0", true, "slicer.bambu_project"),
+                      ("", true, "slicer.bambu_project"), ("BambuStudio-02.09.02.65", true, nil)] as [(String, Bool, String?)])
+    func studio(signed: String, settings: Bool, key: String?) async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let tag = signed.isEmpty ? "" : "<metadata name=\"Application\">\(signed)</metadata>"
+        var members = [ZipWrite.Member("3D/3dmodel.model", Data(("<model>" + tag + "<resources/></model>").utf8))]
+        if settings { members.append(ZipWrite.Member("Metadata/project_settings.config", Data(#"{"printer_model":"Bambu Lab P1S"}"#.utf8))) }
+        let model = s.root.appending(path: "a.3mf")
+        try ZipWrite.archive(members).write(to: model)
+        let engine = try KhaytEngine()
+        let studio = try SlicerRunTests.slicer("/Applications/BambuStudio.app/Contents/MacOS/BambuStudio")
+        for args in ["", "--slice 0 --outputdir {outdir} {model}"] {
+            let input = await SlicerRun.sliceInput(engine: engine, slicer: studio, template: args, model: model, outDir: s.out, home: s.home)
+            #expect(input.stops == (key != nil))
+            #expect(input.key == key)
+        }
+    }
+
     @Test("Send and the LAN quote check it BEFORE the slicer's arguments are built")
     @MainActor func checkedFirst() throws {
         for (file, after) in [("Shop+PrintPrep.swift", "if input.stops {"), ("LanServer.swift", "if input.stops { return nil }")] {
@@ -27,7 +102,7 @@ struct PackedProfilesTests {
             #expect(stop.upperBound <= argv.lowerBound)
         }
         // Said in the shop's language, not the lib's English.
-        #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains(#"words.callIt("slicer.packed_profiles")"#))
+        #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains(#"words.callIt(input.key ?? "slicer.packed_profiles", input.params)"#))
         // The refusal carries its code through to `stops`.
         #expect(MenuCoverageTests.source("SlicerRun.swift").contains("stops: Self.stops(choice.code)"))
     }

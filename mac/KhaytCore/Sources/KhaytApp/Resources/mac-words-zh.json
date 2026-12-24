@@ -1598,6 +1598,8 @@
  "mac.losses_put_back_failed": "无法放回：",
  "mac.losses_more": "另有 {n} 条未在此显示。点按“在‘访达’中显示副本”可查看全部。",
  "mac.losses_removed": "已在另一台设备上删除",
+ "slicer.bambu_model": "Khayt 无法使用 Bambu Studio 或为 Bambu Lab 打印机切片此模型。请在 Bambu Studio 中切片。你可以从那里发送，或保存切片后的文件，再从 Khayt 发送。",
+ "slicer.bambu_project": "此项目由其他软件保存，因此 Bambu Studio 会忽略其中的设置。请在 Bambu Studio 中打开，选择打印机，然后在那里切片。你可以从那里发送，或保存切片后的文件，再从 Khayt 发送。",
  "mac.losses_removed_n": "已移除 {n} 条记录",
  "mac.losses_removed_n_one": "已移除 {n} 条记录",
  "mac.losses_replaced": "已在此处更改，被另一台设备的副本替换",

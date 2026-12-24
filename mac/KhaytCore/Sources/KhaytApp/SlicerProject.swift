@@ -34,6 +34,9 @@ enum SlicerProject {
         /// slicer's own defaults, not the shop's printer — G-code that looks
         /// fine and is for the wrong machine. `problem` says why.
         var stops = false
+        /// The sentence for it, when it isn't the packed profiles'.
+        var key: String? = nil
+        var params: [String: JSONValue] = [:]
         /// Already in the shop's language: why the slice did not run (a
         /// printer's heads that cannot take this job — `KhaytEngine.headCheck`).
         var said: String? = nil
