@@ -110,7 +110,10 @@ struct Alpha58ReviewTests {
         let noWas = HeldPriceRow.figures(WebStorePriceChange(id: "P", name: "Vase", was: "", now: "48.5"),
                                          currency: "SAR")
         #expect(noWas == Money.text(48.5, "SAR"))
-        #expect(Self.source("WebStore.swift").contains("guard let product = await shop.productForEditing(change.id)"))
+        // Its Edit button opens the product, through the sheet's one `edit`.
+        let sheet = Self.source("WebStore.swift")
+        #expect(sheet.contains("edit(change.id)"))
+        #expect(sheet.contains("guard let product = await shop.productForEditing(id)"))
     }
 
     // MARK: 4. Only the prices that move

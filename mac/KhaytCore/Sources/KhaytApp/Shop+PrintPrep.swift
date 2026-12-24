@@ -286,17 +286,18 @@ extension Shop {
     /// `band`, or empty for a printer that does not mix. Returns how many
     /// converted; `each` hears every file's outcome as it lands.
     func convertBatch(_ files: [LibraryFile], targetId: String?, colourMode: String, into folder: URL,
-                      each: (String, Bool) -> Void) async -> Int {
+                      each: (String, _ whyNot: String?) -> Void) async -> Int {
         guard permitted("inventory", "create"), let engine else { return 0 }
         converting = true
         defer { converting = false }
         let target = convertTarget(targetId)
         let tag = String((targetId ?? "generic").filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(14))
         var ok = 0
-        var whyNot: String?
+        var failed: [(name: String, why: String)] = []
+        func left(_ file: LibraryFile, _ why: String) { failed.append((file.title, why)); each(file.id, why) }
         var outputs: [ConversionOutput] = []
         for file in files {
-            guard let source = modelFile(for: file) else { each(file.id, false); continue }
+            guard let source = modelFile(for: file) else { left(file, words.callIt("mac.not_found")); continue }
             var options = target
             if targetId == nil {
                 options["mode"] = .string("normalize")
@@ -324,13 +325,12 @@ extension Shop {
                     outputs.append(ConversionOutput(originalId: file.id, newId: added.id))
                 }
                 ok += 1
-                each(file.id, true)
+                each(file.id, nil)
             } catch let refusal as Converter.Failure {
-                whyNot = refusal.said(words)
-                each(file.id, false)
+                // A question nobody is asked here: said, with where it can be answered.
+                left(file, refusal.said(words) + (refusal.isQuestion ? " " + words.callIt("mac.cv_batch_alone") : ""))
             } catch {
-                whyNot = said(error)
-                each(file.id, false)
+                left(file, said(error))
             }
         }
         // The originals' photos and details onto the copies, one reload for all.
@@ -338,7 +338,7 @@ extension Shop {
         convertNote = words.callIt("conv.batch_done", [
             "ok": .string(Money.quantity(Double(ok), decimals: 0)),
             "total": .string(Money.quantity(Double(files.count), decimals: 0))])
-        if ok < files.count, let whyNot { convertProblem = whyNot }
+        if let why = Self.batchProblem(failed) { convertProblem = why }
         return ok
     }
 

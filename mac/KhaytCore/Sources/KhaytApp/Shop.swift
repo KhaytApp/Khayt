@@ -3684,6 +3684,9 @@ final class Shop {
     /// did not set: held, and shown for review instead (`heldPrices`). Kept
     /// across re-reads of the same book, which `resetWebStore` is not.
     var webStorePriceHold: [WebStorePriceChange] = []
+    /// Products the live store shows that an automatic publish would have taken out of it
+    /// (`leaving`): held, and shown for review. `now` is empty.
+    var webStoreLeaving: [WebStorePriceChange] = []
     var webStoreHoldBook: URL?
     /// Product id → the listed price the shop itself saved (product sheet, or
     /// a reviewed repair) since the store was last published.
@@ -4256,6 +4259,9 @@ final class Shop {
     /// What the last conversion had to say, and whether one is running.
     var convertNote: String?
     var convertProblem: String?
+    /// "Leave this out?", where a conversion would drop one of the file's own stops
+    /// (`runConversion`). A test answers it here; nothing else sets it.
+    @ObservationIgnored var askLeaveOutStops: (String, Words) -> Bool = { Shop.leaveOutStopsAlert($0, $1) }
     /// What finished conversions asked the shop to check (`ConversionWarnings`).
     var convertWarnings: [ConversionWarning] = []
     var converting = false

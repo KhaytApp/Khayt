@@ -172,7 +172,8 @@ extension Shop {
                 // must not re-cost itself at next year's filament prices.
                 "unitCost": .number(p.cost),
                 "baseCost": .number(p.cost * Double(max(1, p.qty))),
-            ]
+            ].filter { !p.uncosted || !["unitCost", "baseCost"].contains($0.key) }
+            // (One with no cost is saved with none, so Recalculate still names it.)
             for (key, value) in owned { row[key] = value }
             // What the customer agreed for this part, per unit. The cost above
             // is still the cost: the shared rule charges the agreed figure
@@ -1298,9 +1299,7 @@ extension Shop {
     func editPart(_ orderId: Order.ID, partId: String, _ now: EditPartSheet.Opened,
                   opened: EditPartSheet.Opened?, keepPrice: Bool = false) async -> Bool {
         guard now != opened else { return true }
-        let recost = opened.map {
-            $0.grams != now.grams || $0.hours != now.hours || $0.qty != now.qty || $0.spoolId != now.spoolId
-        } ?? true
+        let recost = Self.needsCost(rawPart(orderId, partId: partId), now, opened: opened)
         // Costed, and written, by the one call the sheet's preview makes — so
         // the figure on screen is the figure saved, and the spool fields the
         // cost was worked out from are the ones that land on the part.
@@ -1367,7 +1366,7 @@ extension Shop {
         let r = try await engine.applyJobEdit(
             order: order, fields: ["parts": .array(parts)], clients: clients, settings: settings,
             keepPrice: keepPrice, marginPct: await markupForAddedParts(order, settings: settings, engine: engine),
-            now: Date(), editId: uid("edit"), priceId: uid("edit"))
+            costUncosted: true, now: Date(), editId: uid("edit"), priceId: uid("edit"))
         guard r.ok else {
             throw MoveRefused(sentence: refusals[r.reason ?? ""] ?? refusals["unknown"]!, code: r.reason)
         }
@@ -1506,6 +1505,19 @@ extension Shop {
         return shown
     }
 
+    /// Does this edit work the part's cost out again? A part that never had one (a phone's
+    /// link) takes one on any edit, once it has a weight or a print time; before that a cost
+    /// would be the labour alone.
+    static func needsCost(_ raw: [String: JSONValue]?, _ now: EditPartSheet.Opened, opened: EditPartSheet.Opened?) -> Bool {
+        if let raw, !PartFigures.uncosted([.object(raw)]).isEmpty { return hasFigure(now) }
+        guard let opened else { return true }
+        return opened.grams != now.grams || opened.hours != now.hours || opened.qty != now.qty || opened.spoolId != now.spoolId
+    }
+
+    private static func hasFigure(_ now: EditPartSheet.Opened) -> Bool {
+        (TypedNumber.parse(now.grams) ?? 0) > 0 || (TypedNumber.parse(now.hours) ?? 0) > 0
+    }
+
     /// What an edited part will cost, worked out exactly as `editPart` saves
     /// it: the spool from `partCostSpool`, and the part's own rates (`raw`)
     /// beating the machine's. The sheet's preview calls THIS, so the price on
@@ -1513,6 +1525,7 @@ extension Shop {
     func partEditCost(raw: [String: JSONValue]?, _ now: EditPartSheet.Opened,
                       opened: EditPartSheet.Opened?) async -> (spool: Spool?, costed: KhaytEngine.CostedPart?) {
         let spool = Self.partCostSpool(now, opened: opened, raw: raw, spools: spools)
+        if let raw, !PartFigures.uncosted([.object(raw)]).isEmpty, !Self.hasFigure(now) { return (spool, nil) }
         let costed = await costedPart(spoolId: spool?.id, grams: TypedNumber.parse(now.grams) ?? 0,
                                       hours: TypedNumber.parse(now.hours) ?? 0, qty: now.qty,
                                       extra: raw ?? [:])

@@ -416,6 +416,20 @@ struct JobSheet: View {
         }
     }
 
+    /// The parts whose cost is labour alone, as the sheet stands: a weight or a time typed
+    /// here takes its part off the list.
+    private var labourOnly: [String] {
+        guard var order = Shop.asObject(shop.orderRow(subject.id) ?? .null) else { return [] }
+        order["parts"] = .array(parts.map { p in
+            var row = p.storedId.flatMap { shop.rawPart(subject.id, partId: $0, at: p.storedIndex) } ?? [:]
+            row["name"] = .string(p.name)
+            row["printWeight"] = .number(TypedNumber.parse(p.grams) ?? 0)
+            row["printTime"] = .number(TypedNumber.parse(p.hours) ?? 0)
+            return .object(row)
+        })
+        return PartFigures.labourOnlyParts(.object(order))
+    }
+
     // MARK: - Footer: the total, pinned
 
     private var footer: some View {
@@ -423,6 +437,11 @@ struct JobSheet: View {
             if let refusal {
                 Label(refusal, systemImage: "exclamationmark.circle")
                     .font(TypeScale.caption()).foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !labourOnly.isEmpty {
+                Label(shop.words.callIt("js.labour_only", ["parts": .string(labourOnly.joined(separator: ", "))]),
+                      systemImage: "exclamationmark.circle")
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .firstTextBaseline) {
