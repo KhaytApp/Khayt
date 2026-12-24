@@ -68,11 +68,15 @@ public enum InvoiceNumberOwed {
         return (awaitingApproval(o) && !hasNumber(o)) || owed(order, settings: settings)
     }
 
-    /// A cancelled job that began as a quote and never got its invoice number: it has no invoice,
-    /// so the accounts never get it. It is neither waiting nor sent.
+    /// A job that began as a quote (or on a phone) and was cancelled, or split into parts, before
+    /// it had an invoice number: it has no invoice, so the accounts never get it. It is neither
+    /// waiting nor sent. The desktop's `noInvoice` (lib/accounting-push.js).
     public static func hasNoInvoiceForAccounts(_ order: JSONValue, settings: [String: JSONValue]) -> Bool {
-        guard case .object(let o) = order, o["status"] == .string("cancelled"), !hasNumber(o) else { return false }
-        return beganAsQuote(o, settings: settings)
+        guard case .object(let o) = order, !hasNumber(o) else { return false }
+        var split = false
+        if o["status"] == .string("split"), case .array(let parts)? = o["splitInto"] { split = !parts.isEmpty }
+        guard split || o["status"] == .string("cancelled") else { return false }
+        return owedTo(o) != nil || beganAsQuote(o, settings: settings)
     }
 
     // MARK: - On arrival
