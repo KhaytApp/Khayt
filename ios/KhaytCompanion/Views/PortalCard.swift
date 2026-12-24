@@ -4,6 +4,9 @@ import SwiftUI
 /// it, answered from here.
 struct PortalCard: View {
     let token: String
+    /// False while the job's price is still to be set, or not read yet: the
+    /// customer would read 0 there. The messages stay.
+    let canShare: Bool
     /// The quote this page is for, when the job is one. Its link carries the
     /// price, so a share the sheet reports done stamps it sent
     /// (`quoteSharedAt`), as Send quote does — else the shared rule
@@ -25,7 +28,7 @@ struct PortalCard: View {
                     .font(.khayt(14.5, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(KhaytDesign.ink)
                 Spacer()
-                if let link = api.customerLink(token: token) {
+                if canShare, let link = api.customerLink(token: token) {
                     if quoteId != nil {
                         Button { sharingQuote = ShareItem(url: link) } label: {
                             Label(L10n.tr("portal.share"), systemImage: "square.and.arrow.up")

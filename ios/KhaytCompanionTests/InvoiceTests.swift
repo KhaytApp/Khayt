@@ -152,7 +152,7 @@ final class InvoiceTests: XCTestCase {
         }
         guard case .paper = try await r.invoice(orderId: "S-5003", language: "en") else { return XCTFail("a free job") }
         let rows = try await r.recentOrders()
-        XCTAssertEqual(rows.first { $0.id == "S-5001" }?.priceToSet, true)
+        XCTAssertEqual(rows.first { $0.id == "S-5001" }?.priceToSet?.on, true)
         XCTAssertNil(rows.first { $0.id == "S-5002" }?.price ?? nil, "never the shipping alone")
         XCTAssertNil(rows.first { $0.id == "S-5003" }?.priceToSet)
         XCTAssertEqual(rows.first { $0.id == "S-5003" }?.price, 0)

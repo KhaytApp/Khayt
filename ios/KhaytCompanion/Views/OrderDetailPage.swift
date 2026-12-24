@@ -50,6 +50,9 @@ struct OrderDetailPage: View {
     @State private var payment: BookWriter.PaymentState?
     /// The job's price is still to be set (`PriceToSet`), and by which parts.
     @State private var priceNeeded: [String]?
+    /// `priceNeeded` was read: until then nothing with a price is offered.
+    @State private var priceRead = false
+    private var hasPrice: Bool { priceRead && priceNeeded == nil }
     @State private var margin: BookWriter.JobMargin?
     @State private var currency: String?
     @State private var recordingPayment = false
@@ -185,7 +188,7 @@ struct OrderDetailPage: View {
     /// None while the price is still to be set: the customer would read 0
     /// there, and could accept it.
     private var customerLink: URL? {
-        guard priceNeeded == nil else { return nil }
+        guard hasPrice else { return nil }
         switch photoAccess {
         case .ready(let token)?, .viewOnly(let token)?: return api.customerLink(token: token)
         default: return nil
@@ -681,7 +684,7 @@ struct OrderDetailPage: View {
                 .buttonStyle(.plain)
         }
         // Accepted, not yet finished: a proforma to ask for payment with.
-        if priceNeeded == nil, BookReader.offersProforma(status: order.status), reversal?.voided != true {
+        if hasPrice, BookReader.offersProforma(status: order.status), reversal?.voided != true {
             Button { showingProforma = true } label: { InvoiceCard(proforma: true) }
                 .buttonStyle(.plain)
         }
@@ -731,9 +734,9 @@ struct OrderDetailPage: View {
             if settings.isFloorPhone {
                 // The customer's page is the customer's: not on a floor phone.
             } else if case .ready(let token)? = photoAccess {
-                PortalCard(token: token, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
+                PortalCard(token: token, canShare: hasPrice, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
             } else if case .viewOnly(let token)? = photoAccess {
-                PortalCard(token: token, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
+                PortalCard(token: token, canShare: hasPrice, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
             }
             // The shop's connectors: their buttons for a job, and their own
             // fields on it (read-only). Nothing is drawn without one.
@@ -843,7 +846,7 @@ struct OrderDetailPage: View {
         if !isQuote, !isCancelled {
             Button { showingInvoice = true } label: { Label(L10n.tr("invoice.open"), systemImage: "doc.text") }
         }
-        if priceNeeded == nil, BookReader.offersProforma(status: order.status), reversal?.voided != true {
+        if hasPrice, BookReader.offersProforma(status: order.status), reversal?.voided != true {
             Button { showingProforma = true } label: { Label(L10n.tr("proforma.open"), systemImage: "doc.text.below.ecg") }
             // Offered where a proforma is, as the Mac (`offersMilestones`):
             // owner and manager, with the book on this phone.
@@ -1024,9 +1027,11 @@ struct OrderDetailPage: View {
     }
 
     private func loadPayment() async {
+        // First, before anything waits: the page's offers follow it.
+        priceNeeded = api.priceNeeded(orderId: order.id)
+        priceRead = true
         currency = await api.orderCurrency(orderId: order.id)
         payment = await api.paymentState(orderId: order.id)
-        priceNeeded = api.priceNeeded(orderId: order.id)
         plan = await api.planLine(orderId: order.id)
         #if DEBUG
         // `-KhaytPlan sheet` with `-KhaytOpen order:<id>`: Figma 408:3 · B, for screenshots.
