@@ -19,7 +19,7 @@
  *
  * Field names are the book's: a plan row is `{hex, filamentId, grams}` and is
  * stored as `rec.colorPlan`; an inventory row's colour is `color`, its price
- * `cost` and its size `weight`.
+ * `cost` and its size `spoolWeight` (`weight` is what is left).
  */
 (function (global) {
   function KC() {
@@ -43,8 +43,9 @@
     return kc ? list.filter((it) => it && kc.hexToRgb(it.color)) : [];
   }
 
-  /** What one gram of this spool costs: its price over its size, never over zero. */
-  const costPerGram = (it) => (it ? (+it.cost || 0) / Math.max(1, +it.weight || 1) : 0);
+  /** What one gram of this spool costs: lib/print-rates.js gramPrice, the calculator's rule. */
+  const costPerGram = (it, settings) => (it ? (global.KhaytPrintRates
+    || (typeof require === 'function' ? require('./print-rates.js') : null)).gramPrice(it, settings) : 0);
 
   /**
    * The plan the planner opens on. Each colour keeps the spool the shop chose
@@ -84,8 +85,9 @@
    *
    * `deltaE` is null when the row has no spool. `overflow` is how many spools
    * do not fit in one AMS set and have to be swapped by hand.
+   * `settings`: the shop's, for the tax it gets back on a spool.
    */
-  function summarise(plan, cands) {
+  function summarise(plan, cands, settings) {
     const kc = KC();
     const pool = Array.isArray(cands) ? cands : [];
     const rows = (Array.isArray(plan) ? plan : []).map((p) => {
@@ -96,7 +98,7 @@
         hex: p.hex,
         filamentId: p.filamentId || '',
         grams,
-        cost: it ? costPerGram(it) * grams : null,
+        cost: it ? costPerGram(it, settings) * grams : null,
         deltaE: isFinite(de) ? de : null,
       };
     });

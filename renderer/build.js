@@ -336,11 +336,6 @@ function updateFailureRateHint() {
 
 /* computePartBaseCost, getActivePriceTier, computePartBreakdown — lib/calculator-cost.js */
 
-/** A spool's price per gram, on its full weight (not what is left on it). */
-function spoolCostPerGram(it) {
-  return it ? (+it.cost || 0) / Math.max(1, +it.weightTotal || +it.weight || 1000) : 0;
-}
-
 /**
  * The colours, purge and consumables on the form, applied to a part-shaped
  * object, the same way for the live price, the total and the saved part.
@@ -371,13 +366,15 @@ function applyPartExtras(snap) {
     perGram: Math.max(0, +snap.spoolCost || 0) / Math.max(1, +snap.spoolWeight || 1),
   }].concat(lines.map((l) => {
     const it = inv.find((i) => i.id === l.filamentId);
-    return { filamentId: l.filamentId, hex: (it && it.color) || '', grams: +l.grams, perGram: spoolCostPerGram(it) };
+    return { filamentId: l.filamentId, hex: (it && it.color) || '', grams: +l.grams, perGram: it ? KhaytPrintRates.gramPrice(it, settings) : 0 };
   })).filter((c) => c.grams > 0);
   const total = parts.reduce((t, c) => t + c.grams, 0);
   const colours = parts.map((c) => {
     const g = c.grams + (total > 0 ? purge * c.grams / total : 0);
     return { filamentId: c.filamentId, hex: c.hex, grams: Math.round(g * 10) / 10, cost: c.perGram * g };
   });
+  // The first colour's own price, for editPart: `spoolCost` becomes the colours' sum.
+  if (snap.spoolCost != null) Object.assign(snap, { mainSpoolCost: +snap.spoolCost, mainSpoolWeight: Math.max(1, +snap.spoolWeight || 1) });
   snap.colours = colours;
   snap.spoolCost = colours.reduce((t, c) => t + c.cost, 0);
   snap.spoolWeight = Math.max(1, colours.reduce((t, c) => t + c.grams, 0));
@@ -1081,7 +1078,7 @@ function addPart() {
     return;
   }
   const part = snapshotPartFromForm();
-  if (stillUncosted) { part.uncosted = true; delete part.unitCost; delete part.baseCost; if (noFilament || filamentPriceBlank()) delete part.spoolCost; }
+  if (stillUncosted) { part.uncosted = true; delete part.unitCost; delete part.baseCost; if (noFilament || filamentPriceBlank()) delete part.spoolCost; if (filamentPriceBlank()) delete part.mainSpoolCost; }
   // Its once-costs mark and group, as it had them (editingOnce).
   // Marked as it was costed (formPartMarked); an edited part keeps its group.
   const once = editingOnce();
@@ -1210,7 +1207,19 @@ function editPart(index) {
   // weight field (its printWeight is the blended total).
   currentColourLines = (part.colourLines || []).map((l) => ({ ...l }));
   currentPurgeGrams = +part.purgeGrams || 0;
-  if (part.mainWeight != null && currentColourLines.length) $('#printWeight').value = part.mainWeight || '';
+  if (part.mainWeight != null && currentColourLines.length) {
+    $('#printWeight').value = part.mainWeight || '';
+    // Its first colour's price, not the blend's, which priced it anew at every edit. A part saved before
+    // this was kept says it in its colours.
+    const main = (part.colours || [])[0];
+    if (part.mainSpoolCost != null) {
+      $('#spoolCost').value = part.mainSpoolCost;
+      $('#spoolWeight').value = part.mainSpoolWeight || '';
+    } else if (part.spoolCost != null && main && main.filamentId === (part.filamentId || '') && main.grams > 0) {
+      $('#spoolCost').value = +(main.cost / main.grams * 1000).toFixed(2);
+      $('#spoolWeight').value = 1000;
+    }
+  }
   if (part.purgeGrams && !currentColourLines.length) {
     // One filament: the purge was charged as support, so take it back out.
     $('#supportWeight') && ($('#supportWeight').value = Math.max(0, (+part.supportWeight || 0) - (+part.purgeGrams || 0)) || '');

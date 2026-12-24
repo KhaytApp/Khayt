@@ -3,3 +3,4 @@
 - Recalculate on an online order no longer prices only the pieces that were printed. When some pieces came off the shelf, all of them are priced. When a line has no price to go by, Recalculate says which one and changes nothing, and the job still waits for a price.
 - Copying a job after Recalculate no longer charges the labour twice for the parts it had left alone.
 - Recalculate on an online order gives the same price whether or not pieces came off the shelf, and the order's discount counts.
+- A second colour, the colour planner and extra materials priced filament by what was left on the spool, so a nearly empty spool made a quote far too high. All now use the spool's full size and, where your shop gets tax back, its price without tax. Saved quotes and jobs don't change.
