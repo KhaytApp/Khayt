@@ -227,6 +227,41 @@ final class InvoiceTests: XCTestCase {
         XCTAssertNotNil(image(part.html))
     }
 
+    /// Opening the invoice is what keeps the QR: written on the job, stamped,
+    /// and waiting to go to the shop's computer. Opened again, nothing is written.
+    func testOpeningTheInvoiceKeepsItsTaxQrForTheComputer() async throws {
+        _ = try reader { store in
+            guard case .object(var s)? = store["settings"] else { return }
+            s["enableZatca"] = .bool(true); s["vat"] = .string("300000000000003"); s["currency"] = .string("SAR")
+            store["settings"] = .object(s)
+            self.addOrder(&store, ["id": .string("S-4102"), "status": .string("completed"),
+                                   "invoiceNumber": .string("INV-2026-0102")])
+        }
+        let book = try XCTUnwrap(madeBook)
+        try book.markSynced(try book.read())
+        let settings = ConnectionSettings()
+        let saved = (settings.host, settings.pin, settings.isPaired, settings.isSampleShop, settings.pairedByCode)
+        defer { (settings.host, settings.pin, settings.isPaired, settings.isSampleShop, settings.pairedByCode) = saved }
+        settings.host = ""; settings.pin = ""; settings.isPaired = true; settings.isSampleShop = true; settings.pairedByCode = false
+        let api = KhaytAPIClient(settings: settings, book: book)
+        func job() throws -> [String: JSONValue] {
+            guard case .array(let rows)? = try book.read()["printLog"] else { return [:] }
+            for case .object(let o) in rows where o["id"] == .string("S-4102") { return o }
+            return [:]
+        }
+        guard case .paper = await api.invoice(orderId: "S-4102", proforma: false) else { return XCTFail("no paper") }
+        let kept = try job()
+        guard case .object(let qr)? = kept["invoiceQr"], case .string(let text)? = qr["text"] else {
+            return XCTFail("the QR is not on the job")
+        }
+        XCTAssertFalse(text.isEmpty)
+        XCTAssertEqual(kept["rev"], .number(2), "stamped as an edit")
+        let waiting = try await BookReader(book: book).pendingChanges()
+        XCTAssertEqual(waiting?.count, 1, "it goes to the shop's computer")
+        guard case .paper = await api.invoice(orderId: "S-4102", proforma: false) else { return XCTFail("no paper") }
+        XCTAssertEqual(try job(), kept)
+    }
+
     func testAPartialHistoryPrintsNoLoyaltyBadge() async throws {
         let base = SampleShop.scope()
         var held = base.collections
