@@ -5387,7 +5387,9 @@ extension Shop {
         let text: String? = await withCheckedContinuation { (done: CheckedContinuation<String?, Never>) in
             LanServer.measureQueue.async {
                 guard (try? SlicerRun.slice(sliceable, with: slicer, argv: argv, allowed: true, figuresOnly: true)) != nil,
-                      let gcode = SlicerRun.gcode(in: dir, expected: output) else {
+                      let gcode = SlicerRun.gcode(in: dir, expected: output),
+                      let made = try? Data(contentsOf: gcode, options: .mappedIfSafe),
+                      SlicerRun.keptStartCode(made, of: sliceable, slicer: slicer) else {
                     done.resume(returning: nil); return
                 }
                 done.resume(returning: try? SlicerRun.totalsText(of: gcode))

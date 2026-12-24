@@ -23,9 +23,9 @@ public enum StartCode {
         var none = false
         if case .null = c["machine_start_gcode"] ?? .null { none = !model.isEmpty || !text(c["printer_settings_id"]).isEmpty }
         // There but empty is the shop's own choice, except for a Bambu Lab: it would print without its
-        // own start (Dec 24 2026).
+        // own start (Dec 24 2026). So it would with only the one all Bambu Labs share.
         else if (model.isEmpty ? text(c["printer_settings_id"]) : model).prefixMatch(of: /(?i)Bambu ?Lab\b/) != nil,
-                code(c["machine_start_gcode"] ?? .null).replacing("\\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { none = true }
+                FileStart.lines(c["machine_start_gcode"]).isEmpty || FileStart.isGeneric(c["machine_start_gcode"]) { none = true }
         let missing: Problem? = none ? .missing : nil
         if model.isEmpty { return missing }   // a preset's name alone may be the shop's own word
         let named = ["print_settings_id", "default_print_profile", "print_compatible_printers"]

@@ -219,7 +219,9 @@ extension Shop {
     }
 
     nonisolated static func findingJSON(_ f: KhaytEngine.SendFinding) -> JSONValue {
-        .object(["code": .string(f.code), "severity": .string(f.severity)])
+        var row: [String: JSONValue] = ["code": .string(f.code), "severity": .string(f.severity)]
+        if let start = f.start { row["start"] = .string(start) }
+        return .object(row)
     }
 
     // MARK: - POST /api/printer/{machineId}/send

@@ -1,0 +1,2 @@
+- Mac: **A G-code file without a start code isn't sent to a printer any more, whoever made it.** Without one, the printer would start printing without heating up or homing first. For a Bambu Lab printer, a file with only a slicer's basic start code counts as having none. No tick lets it through: slice it again for the printer.
+- Mac: When Khayt slices a file, it checks that the start code of your printer's profile is in the finished file. If it isn't, the slicer didn't use your profile: Khayt doesn't send the file or take a customer's quote from its weight.

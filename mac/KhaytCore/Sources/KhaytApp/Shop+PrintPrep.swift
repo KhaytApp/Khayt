@@ -171,7 +171,7 @@ extension Shop {
                         done.resume(returning: .failure(.producedNothing(input.problem ?? ""))); return
                     }
                     // By the slicer's own name for it, which says the plate.
-                    let look = SlicerRun.look(at: gcode, of: input.model)
+                    let look = SlicerRun.look(at: gcode, of: input.model, slicer: slicer)
                     if let problem = look.problem {
                         done.resume(returning: .failure(problem)); return
                     }

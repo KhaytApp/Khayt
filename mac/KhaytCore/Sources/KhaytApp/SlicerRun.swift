@@ -56,6 +56,8 @@ enum SlicerRun {
         case refusedSettings
         /// The slice prints its prime tower beside the bed (`StartCode.towerOffBed`).
         case towerOffBed
+        /// The finished slice has another start code than the project the slicer was given (`FileStart.kept`).
+        case startCodeLost
         /// The finished slice could not be read, so not checked.
         case unreadSlice
         /// Objects of the plate that are not in the slice, and their names (`PlateObjects`).
@@ -74,6 +76,7 @@ enum SlicerRun {
             case .startCode(let problem): "The project's start code is \(problem.rawValue)."
             case .refusedSettings: "The slicer refused the project's settings."
             case .towerOffBed: "The prime tower would print outside the bed."
+            case .startCodeLost: "The finished slice doesn't have the start code of the printer's profile."
             case .objectsLeftOut(let n, let names): "The slicer left out \(n) object(s): \(names.joined(separator: ", "))"
             case .unreadSlice: "The finished slice could not be read."
             case .noSettings(let name): "\(name) has no printer settings to slice with."
@@ -95,6 +98,7 @@ enum SlicerRun {
             case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
             case .refusedSettings: words.callIt("mac.sf_settings_refused")
             case .towerOffBed: words.callIt("slicer.tower_off_bed")
+            case .startCodeLost: words.callIt("slicer.start_code_lost")
             case .objectsLeftOut(let n, let names):
                 ([words.callIt("slicer.objects_left_out", ["n": .string(words.numeral(n))])] + Self.few(names)).joined(separator: " ")
             case .unreadSlice: words.callIt("mac.sf_unread_slice")
@@ -453,16 +457,27 @@ enum SlicerRun {
 
     /// The slice of `model`, looked at before anything is sent. One that cannot be read is not
     /// sent: nobody looked at where it prints.
-    static func look(at gcode: URL, of model: URL) -> Look {
+    static func look(at gcode: URL, of model: URL, slicer: KhaytEngine.Slicer? = nil) -> Look {
         guard let made = try? Data(contentsOf: gcode, options: .mappedIfSafe) else { return Look(problem: .unreadSlice) }
         // No slicer's command line refuses a prime tower beside the bed.
         if StartCode.towerOffBed(made) { return Look(problem: .towerOffBed) }
         guard model.pathExtension.lowercased() == "3mf" else { return Look() }
+        if let slicer, !keptStartCode(made, of: model, slicer: slicer) { return Look(problem: .startCodeLost) }
         // Not readable: no reason to refuse, but it is said.
         guard let parts = try? plateParts(model) else { return Look(unsure: true) }
         let plate = gcode.lastPathComponent.firstMatch(of: /(?i)plate_([0-9]+)\.gcode$/).flatMap { Int($0.output.1) } ?? 1
         let found = PlateObjects.leftOut(gcode: made, settings: parts.settings, build: parts.build, plate: plate)
         return Look(problem: found.left > 0 ? .objectsLeftOut(found.left, found.names) : nil, unsure: found.unsure)
+    }
+
+    /// Whether the start code in the project the slicer was given is the one that came out. If not, the
+    /// slicer dropped the project's settings: the file is for no printer of the shop's, and its weight
+    /// and time are another profile's, so it is no quote either. A shop's own arguments that load
+    /// settings bring their own.
+    static func keptStartCode(_ gcode: Data, of model: URL, slicer: KhaytEngine.Slicer) -> Bool {
+        guard model.pathExtension.lowercased() == "3mf", StartCode.family(slicer: slicer.path) == .orca,
+              slicer.args.firstMatch(of: /--load-settings(?![A-Za-z0-9_-])/) == nil else { return true }
+        return FileStart.kept(projectConfig(model, entries: try? Zip.entries(of: model)), gcode: gcode)
     }
 
     /// A project's object list, and the `<build>` at the end of its model: the mesh before it may
