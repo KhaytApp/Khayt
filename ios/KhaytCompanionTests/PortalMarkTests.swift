@@ -78,7 +78,8 @@ final class PortalMarkTests: XCTestCase {
             var next = local
             guard case .array(var rows)? = next["printLog"], case .object(var job) = rows[0] else { return XCTFail("a job") }
             job["status"] = .string("cancelled"); rows[0] = .object(job); next["printLog"] = .array(rows)
-            XCTAssertTrue(persons ? try book.swap(from: local, to: next, as: BookEdit(.voidUndone, "J")) : try book.swap(from: local, to: next))
+            let done = try persons ? book.swap(from: local, to: next, as: BookEdit(.voidUndone, "J")) : book.swap(from: local, to: next)
+            XCTAssertTrue(done)
             XCTAssertEqual(try row(book)["portalRepublishOwed"], persons ? .bool(true) : nil)
         }
     }
