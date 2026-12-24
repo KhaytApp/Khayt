@@ -61,6 +61,45 @@ function portalWatchConfigured() {
   return !!(c.enabled && c.shopId);
 }
 
+/* ---- whose page is it (lib/portal-refresh.js republishTurn) ---- */
+const PORTAL_MINE_KEY = 'khayt.portalPages.v1';
+const PORTAL_MINE_MAX = 5000;
+const _portalSeenOwed = new Map();   // 'owed:' or 'expired:' and the job id → when this window first saw its page owed
+
+/** The pages this computer published last (link tokens, oldest first), or null when no note can be kept. */
+function portalPagesMine() {
+  try { const v = JSON.parse(localStorage.getItem(PORTAL_MINE_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return null; }
+}
+
+/** This computer published the page (or tried to), or another one did: noted here, never in the book. */
+function notePortalPage(token, mine) {
+  const held = portalPagesMine();
+  if (!held || !token || (mine ? held[held.length - 1] === token : !held.includes(token))) return;
+  const next = held.filter((x) => x !== token);
+  if (mine) next.push(token);
+  try { localStorage.setItem(PORTAL_MINE_KEY, JSON.stringify(next.slice(-PORTAL_MINE_MAX))); } catch (e) { /* no note: as before */ }
+}
+
+/** May this computer send the job's page now? Where no note can be kept, yes, as before. */
+function portalPageTurn(order, now, why) {
+  const held = portalPagesMine();
+  const mine = !held || held.includes(order.trackingToken);
+  const key = (why || 'owed:') + order.id;
+  if (!mine && !_portalSeenOwed.has(key)) _portalSeenOwed.set(key, now);
+  return KhaytPortalRefresh.republishTurn({ mine, named: !!(typeof shopField === 'function' && String(shopField('biz') || '').trim()),
+    seenAt: _portalSeenOwed.get(key), now });
+}
+
+/**
+ * Jobs a merge brought in: each copy came from another device. One that only a phone marked leaves the
+ * page this computer's; any other was made by a computer that publishes the page itself.
+ */
+function notePortalMerge(orders) {
+  for (const o of orders) {
+    if (o && o.cloudPublished === true && !(o.portalRepublishOwed === true && !o.portalRepublishTries)) notePortalPage(o.trackingToken, false);
+  }
+}
+
 /**
  * A published quote past its last day is republished ONCE (lib/portal-refresh.js
  * expiredQuotesToRepublish): its page and the `due` the cloud matches payments against must stop
@@ -71,11 +110,13 @@ async function republishExpiredQuotes(today) {
   if (typeof republishPortalIfPublished !== 'function') return 0;
   const due = KhaytPortalRefresh.expiredQuotesToRepublish(typeof printLog !== 'undefined' ? printLog : [],
     today || (typeof localDateStr === 'function' ? localDateStr() : ''));
+  const now = Date.now();
   let done = 0;
   for (const o of due) {
     // Through the SAME backoff as any republish (#3054 review): a quote already owed a retry waits for
     // its turn in retryOwedRepublishes, and one the cloud refused (given up) is not asked again here.
     if (o.portalRepublishOwed === true || o.portalRepublishGaveUp === true) continue;
+    if (!portalPageTurn(o, now, 'expired:' + o.quoteExpiresAt + ':')) continue;
     // Stamped ONLY when the cloud took it (#3049 review): a failed or skipped publish is tried again
     // on the next look, never marked done.
     if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
@@ -98,8 +139,12 @@ async function retryOwedRepublishes(now) {
   // Only those whose wait is over (lib/portal-refresh.js republishDue): a refusing cloud is not asked
   // on every look.
   const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && due(o));
+  // No longer owed (another computer sent it): the next time it is owed, the wait starts anew.
+  const still = new Set((typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.portalRepublishOwed === true).map((o) => 'owed:' + o.id));
+  for (const k of [..._portalSeenOwed.keys()]) if (k.startsWith('owed:') && !still.has(k)) _portalSeenOwed.delete(k);
   let done = 0;
   for (const o of owed) {
+    if (!portalPageTurn(o, at)) continue;   // another computer's page: its own turn first
     if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
     done++;
     // A quote past its last day that went through here is its expiry republish too.
@@ -163,5 +208,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => startPortalWatch());
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, PORTAL_WATCH_EVERY_MS };
+  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, notePortalPage, notePortalMerge, portalPagesMine, PORTAL_WATCH_EVERY_MS };
 }

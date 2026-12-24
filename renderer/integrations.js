@@ -1426,12 +1426,25 @@ function publishedPages() {
 /**
  * A phone's change was just read into the book: the phone publishes nothing itself, so each page it
  * changed (a payment, "it wasn't paid", a status) is published again here. `before` is publishedPages()
- * from before the read. One at a time; a failure is retried like any other. Resolves to the ids sent.
+ * from before the read. One at a time; a failure is retried like any other. A page another computer
+ * published last is only marked: that one sends it, or this one later (portal-watch.js portalPageTurn).
+ * Resolves to the ids sent.
  */
 async function republishMovedPages(before) {
   const moved = [...publishedPages()].filter(([id, page]) => before.get(id) !== page).map(([id]) => id);
-  for (const id of moved) await republishPortalIfPublished(id);
-  return moved;
+  const sent = [];
+  let marked = false;
+  for (const id of moved) {
+    const o = printLog.find((x) => x && x.id === id);
+    if (typeof portalPageTurn === 'function' && !portalPageTurn(o, Date.now())) {
+      if (o.portalRepublishOwed !== true) { o.portalRepublishOwed = true; marked = true; }
+      continue;
+    }
+    sent.push(id);
+    await republishPortalIfPublished(id);
+  }
+  if (marked) saveAll();
+  return sent;
 }
 
 /** Keep a published portal link current: re-publish when the order changes
@@ -1471,6 +1484,7 @@ function republishPortalIfPublished(orderId) {
     return Promise.resolve('skipped');
   }
   const c = settings.cloud || {};
+  if (typeof notePortalPage === 'function') notePortalPage(req.pubToken, true);
   return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
@@ -1642,6 +1656,7 @@ async function publishOrderToCloudPortal(orderId) {
 
   const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
+  if (typeof notePortalPage === 'function') notePortalPage(pubToken, true);
   order.cloudPublished = true;
   // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
   for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];

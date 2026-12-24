@@ -3678,7 +3678,7 @@ function renderAgedReceivables() {
           <td style="padding:5px 6px;">${escapeHtml(i.client||'—')}</td>
           <td style="padding:5px 6px;text-align:end;font-weight:600;">${fmtPrice(i.owed)}</td>
           <td style="padding:5px 6px;text-align:end;color:var(--text-muted);font-family:var(--font-num);">${escapeHtml(i.due || '—')}</td>
-          <td class="aged-days ${i.overdue === false || !(i.days > 0) ? 'is-wait' : 'is-late'}" style="padding:5px 6px;text-align:end;">${i.waits ? escapeHtml(t(i.waits)) : i.overdue === false ? escapeHtml(t('an.aged_not_yet_due')) : i.days}</td>
+          <td class="aged-days ${i.overdue === false || !(i.days > 0) ? 'is-wait' : 'is-late'}" style="padding:5px 6px;text-align:end;">${i.waits ? escapeHtml(t(i.waits) + (i.since ? ' · ' + t('ce.wab_since', { day: localDateStr(new Date(i.since)) }) : '')) : i.overdue === false ? escapeHtml(t('an.aged_not_yet_due')) : i.days}</td>
         </tr>`).join('')}</tbody>
       </table></div>`;
   });

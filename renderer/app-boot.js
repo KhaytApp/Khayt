@@ -1130,7 +1130,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const names = Array.isArray(payload && payload.collections) ? payload.collections.filter((n) => typeof n === 'string') : [];
     if (!names.length) return;
     try {
-      const pages = typeof publishedPages === 'function' ? publishedPages() : null;
+      const pages = typeof publishedPages === 'function' && names.some((n) => n === 'printLog' || n === 'clients') ? publishedPages() : null;
       if (await mergeCollectionsFromDisk(names)) renderAfterBookUpdate(names);
       // The customer's pages the phone's change moved are published again (renderer/integrations.js).
       if (pages) republishMovedPages(pages).catch((e) => console.error('republishMovedPages:', e));

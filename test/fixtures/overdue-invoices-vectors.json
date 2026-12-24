@@ -573,7 +573,34 @@
           "days": 0,
           "bucket": "0-30",
           "overdue": false,
-          "waits": "pay.store_unknown"
+          "waits": "pay.store_unknown",
+          "since": ""
+        }
+      ]
+    },
+    {
+      "name": "the store said when it was paid",
+      "today": "2026-12-14",
+      "order": {
+        "id": "w9",
+        "status": "delivered",
+        "date": "2026-08-01",
+        "price": 100,
+        "storePaidUnknown": true,
+        "storePaidAt": "2026-08-01T10:00:00Z"
+      },
+      "owed": 100,
+      "client": null,
+      "places": 2,
+      "expect": false,
+      "rows": [
+        {
+          "owed": 100,
+          "days": 0,
+          "bucket": "0-30",
+          "overdue": false,
+          "waits": "pay.store_unknown",
+          "since": "2026-08-01T10:00:00Z"
         }
       ]
     },
@@ -598,7 +625,8 @@
           "days": 0,
           "bucket": "0-30",
           "overdue": false,
-          "waits": "pay.store_reserved"
+          "waits": "pay.store_reserved",
+          "since": ""
         }
       ]
     },
@@ -626,7 +654,8 @@
           "days": 0,
           "bucket": "0-30",
           "overdue": false,
-          "waits": "pay.store_unknown"
+          "waits": "pay.store_unknown",
+          "since": ""
         }
       ]
     },
@@ -662,14 +691,16 @@
           "days": 0,
           "bucket": "0-30",
           "overdue": false,
-          "waits": "pay.store_unknown"
+          "waits": "pay.store_unknown",
+          "since": ""
         },
         {
           "owed": 500,
           "days": 0,
           "bucket": "0-30",
           "overdue": false,
-          "waits": "pay.store_unknown"
+          "waits": "pay.store_unknown",
+          "since": ""
         }
       ]
     },
@@ -692,7 +723,8 @@
           "days": 135,
           "bucket": "90+",
           "overdue": true,
-          "waits": ""
+          "waits": "",
+          "since": ""
         }
       ]
     },
@@ -717,7 +749,8 @@
           "days": 135,
           "bucket": "90+",
           "overdue": true,
-          "waits": ""
+          "waits": "",
+          "since": ""
         }
       ]
     },
@@ -741,7 +774,8 @@
           "days": 135,
           "bucket": "90+",
           "overdue": true,
-          "waits": ""
+          "waits": "",
+          "since": ""
         }
       ]
     },
@@ -765,7 +799,8 @@
           "days": 135,
           "bucket": "90+",
           "overdue": true,
-          "waits": ""
+          "waits": "",
+          "since": ""
         }
       ]
     }
