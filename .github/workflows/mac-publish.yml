@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # did this commit's Mac tests pass (scripts/check-release-branch.js)
 
 concurrency:
   group: mac-release
@@ -49,15 +50,21 @@ jobs:
         with:
           ref: ${{ inputs.sha || github.sha }}
           fetch-depth: 0
-      - name: The commit is on main
+      - name: The commit is on main, or is a tested release branch
         env:
+          GH_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
           [ -z "$SHA" ] && exit 0
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40-character commit"; exit 1; }
           git fetch -q origin main
-          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main — publish only what main holds"; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main && exit 0
+          # Or the head of a tested release/mac-<version> branch cut from the beta that is out.
+          # MAIN's copy of the check: the checkout above is the branch's own.
+          git show origin/main:scripts/check-release-branch.js > "$RUNNER_TEMP/check-release-branch.js"
+          said="$(node "$RUNNER_TEMP/check-release-branch.js" mac "$SHA" origin 2>&1 || true)"
+          [ "$said" = "may be released" ] || { echo "::error::${said:-$SHA is not on main} — publish only what main holds"; exit 1; }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
 

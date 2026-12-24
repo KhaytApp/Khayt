@@ -88,8 +88,16 @@ git -C "$REPO_DIR" fetch -q origin main
 # merge, so main need not stay frozen while a locked Mac waits to release
 # (beta.41 waited six hours for an unlock). Unset, it builds main as before.
 WHAT="${RELEASE_SHA:-origin/main}"
-git -C "$REPO_DIR" merge-base --is-ancestor "$WHAT" origin/main \
-  || fail "$WHAT is not on main — release only what main holds"
+# Or the head of a tested release/mac-<version> branch cut from the beta that is
+# out: scripts/check-release-branch.js, MAIN's copy, says yes or why not.
+if ! git -C "$REPO_DIR" merge-base --is-ancestor "$WHAT" origin/main; then
+  JUDGE="$(mktemp -d)"
+  git -C "$REPO_DIR" show origin/main:scripts/check-release-branch.js > "$JUDGE/check-release-branch.js" \
+    || fail "$WHAT is not on main — release only what main holds"
+  SAID="$(cd "$REPO_DIR" && node "$JUDGE/check-release-branch.js" mac "$WHAT" origin 2>&1 || true)"
+  rm -rf "$JUDGE"
+  [ "$SAID" = "may be released" ] || fail "${SAID:-$WHAT is not on main} — release only what main holds"
+fi
 if [ -d "$WT/.git" ] || [ -f "$WT/.git" ]; then
   git -C "$WT" checkout -q --detach "$WHAT"
   git -C "$WT" reset -q --hard "$WHAT"

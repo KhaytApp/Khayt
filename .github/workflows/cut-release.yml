@@ -39,7 +39,7 @@ on:
         required: true
         type: string
       commit:
-        description: 'Commit to tag. Blank = the tip of the default branch. Must be on the default branch either way.'
+        description: 'Commit to tag. Blank = the tip of the default branch. Must be on the default branch, or be the tested head of release/<version>.'
         required: false
         type: string
 
@@ -47,6 +47,7 @@ on:
 # repo, and is deliberately not given more.
 permissions:
   contents: read
+  actions: read   # did a release branch's tests pass (scripts/check-release-branch.js)
 
 jobs:
   cut:
@@ -150,14 +151,26 @@ jobs:
       # checks — `main` is protected by a ruleset with strict status checks, so
       # "is an ancestor of main" IS the statement "CI passed on this", and a
       # second check-run query here would only restate it less reliably.
-      - name: The commit must be on the default branch
+      #
+      # The one exception is an urgent patch cut from the version that is out: the
+      # tested head of release/<version>, judged by the DEFAULT BRANCH's copy of
+      # scripts/check-release-branch.js. It has to SAY yes: exit 0 is not enough.
+      - name: The commit must be on the default branch, or be a tested release branch
         env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
           SHA: ${{ steps.resolve.outputs.sha }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           if ! git merge-base --is-ancestor "$SHA" "origin/$DEFAULT_BRANCH"; then
-            echo "::error::$SHA is not an ancestor of $DEFAULT_BRANCH."
+            git show "origin/$DEFAULT_BRANCH:scripts/check-release-branch.js" > "$RUNNER_TEMP/check-release-branch.js"
+            SAID="$(node "$RUNNER_TEMP/check-release-branch.js" desktop "$SHA" origin 2>&1 || true)"
+            if [ "$SAID" = "may be released" ]; then
+              echo "$SHA is the tested head of release/$VERSION."
+              exit 0
+            fi
+            echo "::error::$SHA is not an ancestor of $DEFAULT_BRANCH. $SAID"
             echo "Releases are cut from the default branch, which is the only ref whose"
             echo "required checks are enforced. Merge it first."
             exit 1
