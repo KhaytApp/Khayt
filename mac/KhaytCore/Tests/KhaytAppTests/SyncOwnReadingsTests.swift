@@ -98,8 +98,9 @@ extension SendMergesFirstTests {
             try await StoreWriter.updateOffMain(.shipped, recordingDeletes: false) { root in
                 var figures: [String: [String: JSONValue]] = [:], ext: [String: String] = [:]
                 for i in 0..<20 {
+                    // `platesRead` as the reader always writes it (`mark`, KhaytEngine.slicerFigures).
                     figures["PF-\(i)"] = ["printTimeMins": .number(60), "filamentGrams": .number(20), "source": .string("slicer"),
-                                          "filamentCost": .number(4)]
+                                          "filamentCost": .number(4), "platesRead": .number(Shop.platesReadVersion)]
                     ext["PF-\(i)"] = "3mf"
                 }
                 Shop.applySlicerFigures(figures, extOf: ext, to: &root)
