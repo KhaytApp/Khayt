@@ -98,6 +98,8 @@ enum IntegrationWords {
                   "ar": "اختبار"],
         "mac.acct_no_number": ["en": "It has no invoice number yet.",
                                "ar": "ليس له رقم فاتورة بعد."],
+        "mac.acct_waits": ["en": "This invoice goes to your accounting system once the quote is accepted and has an invoice number.",
+                           "ar": "تُرسل هذه الفاتورة إلى نظام المحاسبة بعد قبول عرض السعر وحصوله على رقم فاتورة."],
         "mac.acct_https_only": ["en": "The accounting webhook needs an https:// address: it carries your secret.",
                   "ar": "يحتاج ويب هوك المحاسبة إلى عنوان https://: فهو يحمل سرّك."],
         "mac.acct_stuck": ["en": "Not in your books yet ({n})",

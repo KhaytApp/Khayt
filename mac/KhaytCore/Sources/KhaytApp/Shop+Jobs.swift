@@ -2441,6 +2441,7 @@ extension Shop {
             if let portal { await refresh(portal) }
         }
         if !webhooks.isEmpty { await fire(webhooks) }
+        await sendHeldInvoice(jobId)
     }
 
     /// Whether WhatsApp Cloud is the shop's provider, from the settings alone

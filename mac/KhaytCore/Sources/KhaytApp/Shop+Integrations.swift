@@ -682,7 +682,25 @@ extension Shop {
               decision.push else { return }
         if let problem = await pushAccounting(id) {
             moveProblem = words.callIt("acct.push_failed") + " — " + problem
+        } else if holdsInvoice(id) {
+            moveNotices.append(words.callIt("mac.acct_waits"))
         }
+    }
+
+    /// Whether this job's invoice was held back for want of a number.
+    private func holdsInvoice(_ id: Order.ID) -> Bool {
+        let o = orderRow(id).flatMap(Self.asObject)
+        return Self.plainString(o?["accountingPushError"]) == Self.noInvoiceNumberYet
+            && (Self.plainString(o?["accountingPushedAt"]) ?? "").isEmpty
+    }
+
+    /// A move may have accepted the quote and given it its number: what waited for that goes
+    /// now. Numbered any other way (a phone, the other app), the five-minute pass sends it.
+    func sendHeldInvoice(_ id: Order.ID) async {
+        guard holdsInvoice(id), let row = orderRow(id),
+              !InvoiceNumberOwed.accountsWait(row, settings: settingsDict),
+              outboundGate.verdict(.webhooks).allowed else { return }
+        await pushAccountingIfOwed(id)
     }
 
     /// Send every invoice whose last push failed — only those, so switching
@@ -723,7 +741,8 @@ extension Shop {
     func orderForAccounts(_ id: Order.ID) async -> JSONValue? {
         guard let order = orderRow(id) else { return nil }
         guard InvoiceNumberOwed.accountsWait(order, settings: settingsDict) else { return order }
-        await issueInvoiceNumberIfOwed(id)
+        // Asked quietly: the pass runs by itself, and must not tell a locked screen to sign in.
+        if lockAllows("orders", "edit") { await issueInvoiceNumberIfOwed(id) }
         guard let now = orderRow(id) else { return nil }
         guard InvoiceNumberOwed.accountsWait(now, settings: settingsDict) else { return now }
         // Said once: each launch would write the same mark again.

@@ -4168,6 +4168,7 @@
  "mac.hook_ev_ping": "Ping de test",
  "mac.acct_https_only": "Le webhook comptable a besoin d'une adresse https:// : il transporte votre secret.",
  "mac.acct_no_number": "Pas encore de numéro de facture.",
+ "mac.acct_waits": "Cette facture partira vers votre système comptable dès que le devis sera accepté et aura un numéro de facture.",
  "mac.acct_stuck": "Pas encore dans votre comptabilité ({n})",
  "mac.acct_retry": "Réessayer maintenant",
  "mac.summary_title": "Résumé par e-mail",

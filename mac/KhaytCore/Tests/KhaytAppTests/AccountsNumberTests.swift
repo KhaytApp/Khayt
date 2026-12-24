@@ -37,6 +37,10 @@ extension LibraryEditPerfTests {
             #expect(await shop.orderForAccounts("QUO-2026-0008") == nil)
             #expect(field("QUO-2026-0008", "accountingPushFailedAt") == failedAt, "said once, not at every launch")
 
+            // Nothing goes out while it still waits, whatever asks.
+            await shop.sendHeldInvoice("QUO-2026-0008")
+            #expect(field("QUO-2026-0008", "accountingPushFailedAt") == failedAt)
+
             // A job that never was a quote is its own number.
             #expect(await shop.orderForAccounts("INV-2026-0003") != nil)
             #expect(field("INV-2026-0003", "invoiceNumber").isEmpty)

@@ -4168,6 +4168,7 @@
  "mac.hook_ev_ping": "Ping de prueba",
  "mac.acct_https_only": "El webhook de contabilidad necesita una dirección https://: lleva tu secreto.",
  "mac.acct_no_number": "Aún no tiene número de factura.",
+ "mac.acct_waits": "Esta factura se enviará a tu sistema de contabilidad cuando se acepte el presupuesto y tenga número de factura.",
  "mac.acct_stuck": "Aún no están en tu contabilidad ({n})",
  "mac.acct_retry": "Reintentar ahora",
  "mac.summary_title": "Resumen por correo",

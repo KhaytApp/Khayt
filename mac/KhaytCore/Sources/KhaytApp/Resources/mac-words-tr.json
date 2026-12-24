@@ -4168,6 +4168,7 @@
  "mac.hook_ev_ping": "Test ping'i",
  "mac.acct_https_only": "Muhasebe webhook'u bir https:// adresine ihtiyaç duyar: gizli anahtarınızı taşır.",
  "mac.acct_no_number": "Henüz fatura numarası yok.",
+ "mac.acct_waits": "Teklif kabul edilip fatura numarası aldığında bu fatura muhasebe sisteminize gönderilir.",
  "mac.acct_stuck": "Henüz muhasebenizde değil ({n})",
  "mac.acct_retry": "Şimdi Yeniden Dene",
  "mac.summary_title": "E-posta özeti",
