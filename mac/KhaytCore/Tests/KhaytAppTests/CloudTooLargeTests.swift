@@ -176,6 +176,11 @@ import KhaytCore
         #expect(!hold(floor).mayTryAgain(rev: 7, now: now))
         #expect(!hold(floor, rev: nil).mayTryAgain(rev: 7, now: now))
         #expect(hold(86_400).mayTryAgain(rev: 7, now: now))
+        var request = hold(floor)
+        request.size = .init(reason: .body, bytes: 1)
+        #expect(!request.mayTryAgain(rev: 8, now: now), "another computer's book makes no room in one request")
+        request.at = now - .seconds(86_400)
+        #expect(request.mayTryAgain(rev: 8, now: now))
         #expect(hold(nil).mayTryAgain(rev: 7, now: now), "after a plan change")
     }
 }

@@ -147,10 +147,11 @@ enum AutoSync {
         }
 
         /// One try even with the same changes: the cloud holds something else by now, or a day has passed.
+        /// What another computer sent makes no room under the limit of one request (`body`): that one waits a day.
         func mayTryAgain(rev: Int, now: ContinuousClock.Instant = .now) -> Bool {
             guard wait(now: now) == .zero else { return false }
             guard let at else { return true }
-            return (cloudRev.map { $0 != rev } ?? false) || at.duration(to: now) >= .seconds(86_400)
+            return (size.reason != .body && cloudRev.map { $0 != rev } ?? false) || at.duration(to: now) >= .seconds(86_400)
         }
     }
 }
