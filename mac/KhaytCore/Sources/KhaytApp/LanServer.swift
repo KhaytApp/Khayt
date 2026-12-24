@@ -4984,11 +4984,16 @@ extension Shop {
             // the later one, whole, and the payment is gone — correctly by the
             // rule, and silently until now. Only what was REPLACED is kept
             // here: a delete made on the phone is the phone's to make.
-            losses = SyncLosses.compute(before: before, after: folded.store, conflicts: folded.conflicts)
-                .filter { $0.kind == .replaced }
-            losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
-                                                   already: Set(losses.map { $0.collection + ":" + $0.recordId }))
             var after = folded.store
+            // The phone's copy holds neither what this Mac read out of a model's file nor Meta's reports.
+            ModelReadings.keep(from: before, in: &after)
+            losses = SyncLosses.compute(before: before, after: after, conflicts: folded.conflicts)
+                .filter { $0.kind == .replaced }
+            losses += SyncLosses.staleReplacements(before: before, after: after, payload: guarded,
+                                                   already: Set(losses.map { $0.collection + ":" + $0.recordId }))
+            // And the other way: the phone's payment on a job this book holds a newer copy of.
+            losses += SyncLosses.overWifi(book: folded.store, payload: guarded, kept: SyncLosses.keptKeys(for: build.storeURL))
+            losses = SyncLosses.ownMoney(losses, before: before, after: after)
             // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): a number the book held is never
             // dropped by the phone's stale copy, and a job a phone made offline naming THIS Mac is
             // numbered here, on arrival, from this Mac's counter, inside this write.
@@ -5344,8 +5349,13 @@ extension Shop {
         // its built-in defaults fail its own validation (#1778). It goes in as a
         // PROJECT carrying them, never with preset flags: Snapmaker Orca
         // segfaults on those (`SlicerRun.sliceInput`).
+        // Sliced as the material it is priced with: the spool the shop chose for quotes.
+        let spool = quote.text("filamentId")
+        let priced = spool.isEmpty ? nil : inventoryRows.lazy.compactMap { Shop.asObject($0) }.first { $0["id"] == .string(spool) }
+        var material: String?
+        if case .string(let name)? = priced?["material"] { material = name }
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
-                                               model: model, outDir: dir)
+                                               model: model, outDir: dir, material: material)
         // Not sliced for the slicer's default printer: no figures, and the
         // quote falls back to the estimate it would give with no slicer.
         if input.stops { return nil }

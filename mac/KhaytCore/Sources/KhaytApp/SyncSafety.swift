@@ -327,9 +327,27 @@ enum RestoreGuard {
 struct SyncBaseline: Codable, Equatable {
     var shopId: String
     var revs: [String: Double]
+    /// `rev:content` of the copy of each record this Mac last sent (`held`). Absent before Dec 2026.
+    var sent: [String: String]? = nil
 
     static func url(for storeURL: URL) -> URL {
         storeURL.deletingLastPathComponent().appending(path: "sync-baseline.json")
+    }
+
+    /// Written by beta.48 or older, which called equal revs agreed whatever the copies held.
+    var countedTies: Bool { sent == nil }
+
+    /// The version both sides last agreed on, for a copy here that would replace `theirs`; nil when the
+    /// figure cannot be trusted for it.
+    func base(_ key: String, mine: [String: JSONValue], theirs: [String: JSONValue]) -> Double? {
+        guard let b = revs[key] else { return nil }
+        let their = BookRecords.rev(theirs)
+        return their <= b && (countedTies || their == BookRecords.rev(mine)) ? nil : b
+    }
+
+    /// The shop this book last exchanged anything with, whichever it is signed in to now.
+    static func lastShop(for storeURL: URL) -> String? {
+        (try? Data(contentsOf: url(for: storeURL))).flatMap { try? JSONDecoder().decode(SyncBaseline.self, from: $0) }?.shopId
     }
 
     static func load(for storeURL: URL, shopId: String) -> SyncBaseline {
@@ -353,13 +371,21 @@ struct SyncBaseline: Codable, Equatable {
         BookRecords.each(book) { c, id, o in
             let key = c + ":" + id
             let rev = BookRecords.rev(o)
-            if let them = theirs[key], BookRecords.rev(them) == rev {
+            // A copy that won a tie here was never sent: at the same rev, not agreed (R2, Dec 24).
+            if let them = theirs[key], BookRecords.rev(them) == rev, ReplacedByOurs.same(o, them, collection: c) {
                 next[key] = rev
-            } else if let was = revs[key] {
+            } else if let was = revs[key], theirs[key].map({ BookRecords.rev($0) == rev && was >= rev }) != true {
+                // Not when the cloud holds ANOTHER copy at this very rev and the figure says "agreed" on it:
+                // beta.48 noted ties by the number alone. Unknown is the truth, and counts as changed.
                 next[key] = was
             }
         }
-        return SyncBaseline(shopId: shopId, revs: next)
+        // Deleted here, still in the cloud: the delete has not gone up yet, and an edit from another device
+        // is told from the old copy by the version both last agreed on.
+        for key in BookRecords.tombstoneKeys(book) where next[key] == nil && theirs[key] != nil {
+            if let was = revs[key] { next[key] = was }
+        }
+        return SyncBaseline(shopId: shopId, revs: next, sent: (sent ?? [:]).filter { next[$0.key] != nil })
     }
 }
 
@@ -377,6 +403,9 @@ struct SyncLoss: Codable, Identifiable, Hashable {
         /// Never put back from here: taking it is the import sheet's, through
         /// the Mac's own rules, not a whole record written over the book's.
         case notImported
+        /// Another device's edit that this book's newer copy replaced. Never put back from here: it would
+        /// take this book's own edit out, and money is a question for the shop, not a record to restore.
+        case overTheirs
     }
     let kind: Kind
     let collection: String
@@ -385,8 +414,27 @@ struct SyncLoss: Codable, Identifiable, Hashable {
     let record: JSONValue
     /// What took its place, for `.replaced`.
     let replacedBy: JSONValue?
+    /// Payments and refunds the lost copy held and the winner lacks.
+    var money: [ReplacedByOurs.Money]? = nil
+    /// Names the lost edit, so it is kept and said once however often the cloud sends it.
+    var key: String? = nil
+    /// Kept on disk, but nothing to tell: a plain delete made on another device.
+    var quiet: Bool? = nil
 
-    var id: String { kind.rawValue + ":" + collection + ":" + recordId }
+    /// Another device's copy and this book's, at the same version: ours stays here, theirs in the cloud,
+    /// until the record is edited again.
+    var apart: Bool {
+        guard kind == .overTheirs, case .object(let a) = record, case .object(let b)? = replacedBy else { return false }
+        return BookRecords.rev(a) == BookRecords.rev(b)
+    }
+
+    /// Copies that differ only in what Khayt read out of a model's file or Meta reported (`ModelReadings`).
+    var onlyReadings: Bool {
+        guard kind == .replaced, case .object(let a) = record, case .object(let b)? = replacedBy else { return false }
+        return ModelReadings.only(a, b, in: collection)
+    }
+
+    var id: String { kind.rawValue + ":" + collection + ":" + recordId + (key.map { "#" + $0 } ?? "") }
 
     /// What a person would call it.
     var title: String {
@@ -447,8 +495,9 @@ enum SyncLosses {
                 // read from the book as it was.
                 let mine: JSONValue? = kind == nil ? was[key].map(JSONValue.object) : conflict["discarded"]
                 guard let mine else { continue }
-                out.append(SyncLoss(kind: .replaced, collection: c, recordId: id,
-                                    record: mine, replacedBy: now[key].map(JSONValue.object)))
+                let loss = SyncLoss(kind: .replaced, collection: c, recordId: id,
+                                    record: mine, replacedBy: now[key].map(JSONValue.object))
+                if !loss.onlyReadings { out.append(loss) }
                 seen.insert(key)
             }
         }
@@ -486,6 +535,7 @@ enum SyncLosses {
             let key = c + ":" + id
             guard !seen.contains(key), let mine = was[key], let theirs = now[key], mine != theirs else { continue }
             guard case .number(let myRev)? = mine["rev"], myRev > base else { continue }
+            guard !ModelReadings.only(mine, theirs, in: c) else { continue }
             out.append(SyncLoss(kind: .replaced, collection: c, recordId: id,
                                 record: .object(mine), replacedBy: .object(theirs)))
             seen.insert(key)
@@ -512,7 +562,8 @@ enum SyncLosses {
         let folder = url.deletingLastPathComponent()
         try PrivateFile.makeFolder(folder)
         let enc = JSONEncoder()
-        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        // For reading by eye while there are few of them; laid out like that, a large one is half spaces.
+        enc.outputFormatting = losses.count > 200 ? [.sortedKeys] : [.prettyPrinted, .sortedKeys]
         // WHOLE CUSTOMER RECORDS: this user's only.
         try PrivateFile.write(try enc.encode(File(at: StoreWriter.iso(now), losses: losses)), to: url)
         prune(folder: folder, now: now, keep: url)
@@ -525,7 +576,7 @@ enum SyncLosses {
     static let keepFiles = 200
 
     /// Drop kept copies older than `keepDays`, then the oldest beyond
-    /// `keepFiles`. `keep` is never dropped — it was just written.
+    /// `keepFiles`, quiet ones first. `keep` is never dropped — it was just written.
     static func prune(for storeURL: URL, now: Date = Date()) {
         prune(folder: directory(for: storeURL), now: now, keep: nil)
     }
@@ -540,15 +591,16 @@ enum SyncLosses {
             return (url, at)
         }.sorted { $0.1 > $1.1 }
         let oldest = now.addingTimeInterval(-keepDays * 86_400)
-        var kept = 0
-        for (url, at) in files {
-            let isNew = keep.map { $0.standardizedFileURL == url.standardizedFileURL } ?? false
-            if !isNew && (at < oldest || kept >= keepFiles) {
-                try? fm.removeItem(at: url)
-                continue
-            }
-            kept += 1
-        }
+        func isNew(_ url: URL) -> Bool { keep.map { $0.standardizedFileURL == url.standardizedFileURL } ?? false }
+        let young = files.filter { isNew($0.0) || $0.1 >= oldest }.map(\.0)
+        for (url, _) in files where !young.contains(url) { try? fm.removeItem(at: url) }
+        guard young.count > keepFiles else { return }
+        // Plain deletes made elsewhere (`quiet`) go first: many of them must not push out a copy the shop
+        // has yet to look at.
+        func isQuiet(_ url: URL) -> Bool { read(url)?.losses.allSatisfy { $0.quiet == true } ?? false }
+        let order = young.reversed().filter { !isNew($0) }
+        let quiet = order.filter(isQuiet)
+        for url in (quiet + order.filter { !quiet.contains($0) }).prefix(young.count - keepFiles) { try? fm.removeItem(at: url) }
     }
 
     static func read(_ url: URL) -> File? {
@@ -581,6 +633,7 @@ struct SyncLossNotice: Equatable {
     var files: [URL]
     var losses: [SyncLoss]
     var replaced: Int { losses.filter { $0.kind == .replaced }.count }
+    var overTheirs: [SyncLoss] { losses.filter { $0.kind == .overTheirs } }
     var removed: Int { losses.filter { $0.kind == .removed }.count }
     var keptDeleted: Int { losses.filter { $0.kind == .keptDeleted }.count }
     var notImported: Int { losses.filter { $0.kind == .notImported }.count }
