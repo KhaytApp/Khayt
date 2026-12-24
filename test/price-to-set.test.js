@@ -106,7 +106,7 @@ test('the desktop refuses and says why, before it writes or sends anything', () 
 test('priceNeeded: the shared cases, among them a price 4.0.0-beta.49 worked out from the parts', () => {
   // The case with store lines waits for the store-order half of the rule.
   const cases = require('./fixtures/price-needed-vectors.json').needed.filter((c) => !(c.job && c.job.storeLines));
-  assert.ok(cases.length >= 15);
+  assert.ok(cases.length >= 20);
   for (const c of cases) assert.deepEqual(F.priceNeeded(c.job), c.needed, c.why);
 });
 
