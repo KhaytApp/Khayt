@@ -33,6 +33,9 @@ const starts = [
   { why: 'homed twice: somebody added to it', gcode: FAULTY.replace('M109 S200\n', 'M109 S200\nG28 X Y\n'), start: null },
   { why: 'the start code all Bambu Labs share, in the settings the slicer repeats: exactly its 577 characters', gcode: `; printer_model = Bambu Lab P1S\n; machine_start_gcode = ${GENERIC}\nM190 S35\nG0 Z20 F9000\nG28\n${PRINT}`, start: 'generic' },
   { why: 'one of its lines changed: the shop\'s own', gcode: `; printer_model = Bambu Lab P1S\n; machine_start_gcode = ${GENERIC.replace('M109 S205;', 'M109 S230;')}\nM190 S35\nG28\n${PRINT}`, start: null },
+  { why: 'the basic one in a file that names its Bambu Lab, beside an M981 of the print settings: the repeated settings say it', gcode: `; printer_model = Bambu Lab P1S\nM190 S55\nM104 S220\n${BARE}M109 S220\nM981 S1 P20000\nM83\nG1 X10 Y10 E1\n; machine_start_gcode = G28 ; home all axes\\nG1 Z5 F5000 ; lift nozzle\\n\n`, start: 'bare' },
+  { why: 'a blank one: it heats by the slicer\'s own lines and never homes', gcode: `; printer_model = Bambu Lab P1S\nM190 S55\nM109 S220\nM981 S1 P20000\nM83\nG1 X10 Y10 E1\n; machine_start_gcode = \n; machine_end_gcode = M104 S0\n`, start: 'bare' },
+  { why: 'a blank one, and nothing heats or homes either', gcode: `${PRINT}; machine_start_gcode =\n; machine_end_gcode = G28\n`, start: 'none' },
   { why: 'heating to 0 is switching off', gcode: `M104 S0\nM140 S0\n${PRINT}`, start: 'none' },
   { why: 'comments do nothing', gcode: `; G28\n; M104 S200\n(START_PRINT)\n`.replace('(START_PRINT)\n', '') + PRINT, start: 'none' },
   { why: 'numbered lines, small letters, no spaces', gcode: 'N1 g28*18\nN2 m104s200\nN3 g1x10y10e1\n', start: null },
@@ -42,6 +45,9 @@ const starts = [
   { why: 'no extrusion as far as it was read: nothing is said', gcode: 'G90\nG1 X10 Y10\n', start: null },
   { why: 'an empty file: nothing is said', gcode: '', start: null },
 ];
+
+// Real ones: a made-up model sliced in Bambu Studio 2.9.2's own window, cut after the first extrusion, with the start code it repeats.
+for (const [name, gcode] of Object.entries(require('./bambu-window-starts.json'))) starts.push({ why: `Bambu Studio's own window: ${name}`, gcode, start: null });
 
 const P1S = { name: 'Left', printerModelName: 'Bambu Lab P1S', printerModel: 'bambu-p1s', bed: { x: 256, y: 256, z: 250 }, printerApi: { type: 'bambu' } };
 const ENDER = { name: 'Old one', printerModelName: 'Creality Ender-3', printerModel: 'creality-ender-3', bed: { x: 220, y: 220, z: 250 }, printerApi: { type: 'octoprint' } };
@@ -55,7 +61,7 @@ for (const route of ['window', 'phone', 'auto', 'own-slice']) {
 rule.push({ why: 'a tick made before the slice doesn\'t answer it', route: 'own-slice', sure: [], file: file('bare', []), machine: P1S, stopped: true });
 rule.push({ why: 'a Bambu Lab known only by how Khayt talks to it', route: 'window', file: file('bare', []), machine: { name: 'Left', printerApi: { type: 'bambu' } }, stopped: true });
 rule.push({ why: 'the bare one on another maker\'s printer: PrusaSlicer writes the same for a simple one', route: 'window', file: file('bare', []), machine: ENDER, stopped: false });
-rule.push({ why: 'the bare one, in a file that names its Bambu Lab: today\'s behaviour', route: 'window', file: file('bare', ['Bambu Lab P1S']), machine: P1S, stopped: false });
+rule.push({ why: 'the bare one, in a file that names its Bambu Lab', route: 'window', file: file('bare', ['Bambu Lab P1S']), machine: P1S, stopped: true });
 rule.push({ why: 'a file with its start', route: 'phone', file: file(null, ['Bambu Lab P1S']), machine: P1S, stopped: false });
 rule.push({ why: 'a file nobody read: nothing is said about its start', route: 'window', file: { name: 'part.gcode', read: false, startCode: 'none' }, machine: P1S, stopped: false });
 

@@ -275,9 +275,16 @@
    */
   const WORDS = { E: /E(-?\d*\.?\d+)/i, X: /X(-?\d*\.?\d+)/i, Y: /Y(-?\d*\.?\d+)/i, S: /S(-?\d*\.?\d+)/i, R: /R(-?\d*\.?\d+)/i };
   function fileStart(text, rest) {
-    const code = String(text || ''), SAID = /^; machine_start_gcode = (.*)$/m;
+    const code = String(text || ''), SAID = /^; machine_start_gcode =[ \t]*(.*)$/m;
     const kept = SAID.exec(code) || SAID.exec(String(rest || ''));
-    if (kept && repeatedLines(kept[1]).join('\n') === GENERIC_START) return 'generic';
+    const said = kept ? repeatedLines(kept[1]).join('\n') : null;
+    if (said === GENERIC_START) return 'generic';
+    const start = startOf(code);
+    // The settings the slicer repeats say it outright: blank, or the basic one, whatever else is in the file
+    // (a P1S file has an M981 of the print settings there, and heats by the slicer's own lines).
+    return start === null && (said === '' || said === BARE_START) ? 'bare' : start;
+  }
+  function startOf(code) {
     let e = 0, relative = false, homes = 0, starts = false, own = false, from = 0, bare = false, last = '';
     while (from < code.length) {
       let to = code.indexOf('\n', from);
