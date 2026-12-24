@@ -227,6 +227,7 @@
         ${field(t('js.shipping'), `<input type="number" min="0" step="any" data-js="shippingCost" value="${escapeHtml(String(+order.shippingCost || 0))}"${dis}>`)}
         <span class="js-field" aria-hidden="true"></span><span class="js-field" aria-hidden="true"></span>
       </div>
+      <p class="js-hint" data-js="labourOnly" role="status" hidden></p>
       <div data-js="loyalty"></div>
       <div class="js-hint">${escapeHtml(t('js.extra_charges'))}</div>
       <div class="js-parts" data-js="lines"></div>
@@ -349,7 +350,7 @@
     }
     const ctxOf = (extra) => Object.assign({
       now: Date.now(), id: uid('edit'), priceId: uid('edit'), settings, clients: list('clients'), nameOf: localName,
-      ids: st.parts.filter((p) => !p.id).map(() => uid('PRT')),
+      ids: st.parts.filter((p) => !p.id).map(() => uid('PRT')), costUncosted: st.gaveCost === true,
     }, extra || {});
     /** The rule's answer on a copy: the job as it would be, or why not. */
     function dryRun(extra) {
@@ -373,6 +374,8 @@
       if (v.step === 'markup' && ['price_fixed', 'bad_markup', 'ask_price'].includes(v.reason)) {
         return t({ price_fixed: 'js.markup_fixed', bad_markup: 'js.markup_bad', ask_price: 'js.markup_q' }[v.reason]);
       }
+      if (v.reason === 'nothing_to_price') return t('js.reprice_nothing', { price: priceText(+order.price || 0) });
+      if (v.reason === 'parts_uncosted') return t('js.reprice_uncosted', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
       if (v.step === 'business') return t(v.reason === 'invoice_issued' ? 'js.nb_invoice' : 'js.nb_locked');
       if (v.step === 'customer') return typeof oeCustomerReasonText === 'function' ? oeCustomerReasonText(v.reason) : t('js.refused_other');
       if (['name_only', 'delivered_part', 'no_parts'].includes(v.reason)) return t('js.refused_' + v.reason);
@@ -380,7 +383,15 @@
       return t('js.refused_other');
     }
 
+    function drawLabourOnly() {
+      const el = q('labourOnly');
+      const parts = global.KhaytPartFromPrintFile ? global.KhaytPartFromPrintFile.labourOnlyParts(Object.assign({}, order, { parts: st.parts })) : [];
+      el.hidden = !parts.length;
+      el.textContent = parts.length ? t('js.labour_only', { parts: parts.join(', ') }) : '';
+    }
+
     function drawParts() {
+      drawLabourOnly();
       q('partsHead').textContent = t('js.sec_parts', { n: st.parts.length });
       q('parts').innerHTML = st.parts.length ? st.parts.map((p, i) => {
         const g = +p.printWeight || 0;
@@ -532,7 +543,12 @@
           const filChanged = filId && filId !== old.filamentId;
           Object.assign(p, { printWeight: grams, printTime: hours, qty }, filChanged ? filamentFields(filId) : {});
           const moved = filChanged || grams !== (+old.printWeight || 0) || hours !== (+old.printTime || 0) || qty !== Math.max(1, +old.qty || 1);
-          if (moved) p = costed(p, order);
+          // A part that never had a cost (a phone's link) gets one here once it has a weight or a
+          // print time. Before that a cost would be the labour alone: a new name added 74.25.
+          const F = global.KhaytPartFromPrintFile;
+          const uncosted = !!F && F.uncosted([old]).length > 0;
+          if (uncosted && F.measured(p)) st.gaveCost = true;
+          if (uncosted ? F.measured(p) : moved) p = costed(p, order);
         }
         st.parts[st.editing] = p;
       }
