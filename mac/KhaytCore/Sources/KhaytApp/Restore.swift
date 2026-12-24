@@ -445,6 +445,8 @@ enum Restore {
     /// and which makes the next push a blob the server refuses with a 409:
     /// pull, merge, re-push, and the merge keeps the higher rev.
     static func forgetCloudView(for build: StoreReader.Build) {
+        // What this Mac saw of the linked files was said of the book that went.
+        LinkedSeen.forget(beside: build.storeURL)
         forgetCloudViewFiles(in: build.storeURL.deletingLastPathComponent().appending(path: "cloud-cache"))
     }
 
