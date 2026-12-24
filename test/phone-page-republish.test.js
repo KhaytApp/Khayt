@@ -114,14 +114,14 @@ test('two computers: the page\'s own computer sends it at once; the other waits,
   other.printLog.splice(0, 1, clone(own.printLog[0]));
   await other.retryOwedRepublishes(T + 60 * MIN);
   assert.equal(other.sent.length, 0);
-  // The first one is off: the other sends a phone's change after 5 minutes, the one without a name never.
+  // The first one is off: the other sends a phone's change after 5 minutes and its own extra, the one without a name never.
   const alone = win(owed(by(A)), { self: B, name: 'Laptop' });
-  await alone.retryOwedRepublishes(T); await alone.retryOwedRepublishes(T + 4 * MIN);
+  await alone.retryOwedRepublishes(T); await alone.retryOwedRepublishes(T + 5 * MIN + R.phoneExtraOf(B) - 1);
   assert.equal(alone.sent.length, 0);
-  await alone.retryOwedRepublishes(T + 5 * MIN);
+  await alone.retryOwedRepublishes(T + 5 * MIN + R.phoneExtraOf(B));
   assert.deepEqual([alone.sent.length, alone.printLog[0].portalPageBy.id], [1, B], 'and it is this computer\'s page now');
-  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 4 * MIN), false, 'its own computer may still send it');
-  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 5 * MIN), true, 'a phone\'s change: said after 5 minutes');
+  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 8 * MIN - 1), false, 'the others may still send it');
+  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 8 * MIN), true, 'a phone\'s change: said after 8 minutes');
   // Its own computer tried and failed: that is no phone's change, and it keeps its 15 minutes.
   const tried = win(owed({ ...by(A), portalRepublishTries: 1 }), { self: B, name: 'Laptop' });
   await tried.retryOwedRepublishes(T); await tried.retryOwedRepublishes(T + 14 * MIN);
@@ -167,6 +167,39 @@ test('over Wi-Fi to a computer whose page it isn\'t: marked and saved for the on
   P.storeNotPaid(w.printLog[0]);
   assert.deepEqual(clone(await w.republishMovedPages(before)), []);
   assert.deepEqual([w.sent.length, w.printLog[0].portalRepublishOwed, w.saved], [0, true, 1]);
+});
+test('over Wi-Fi: the wait of another computer\'s page runs from the phone\'s write, and one look is set for its end', async () => {
+  const w = win([job('A', { storePaidUnknown: true, ...by(A) }), job('B', { storePaidUnknown: true, ...by(A) })], { self: B });
+  const looks = [];
+  w.setTimeout = (go, ms) => { looks.push([go, ms]); return looks.length; };
+  const before = w.publishedPages();
+  for (const o of w.printLog) P.storeNotPaid(o);
+  await w.republishMovedPages(before);
+  assert.equal(looks.length, 1);
+  const want = 5 * MIN + R.phoneExtraOf(B) + 2000;
+  assert.ok(looks[0][1] <= want && looks[0][1] > want - 5000, String(looks[0][1]));
+  assert.deepEqual(Object.keys(JSON.parse(w.store['khayt.portalWait.v1'])), ['owed:A', 'owed:B']);
+});
+test('before it takes a page over it pulls once, and a page the others sent meanwhile is left alone', async () => {
+  const at = T + 5 * MIN + R.phoneExtraOf(B);
+  for (const [name, pull, sent] of [
+    ['sent elsewhere', (w) => { const o = clone(w.printLog[0]); delete o.portalRepublishOwed; w.printLog.splice(0, 1, o); return { ok: true }; }, 0],
+    ['nothing new', () => ({ ok: true }), 1],
+    ['the cloud can\'t be read', () => { throw new Error('offline'); }, 1],
+  ]) {
+    const w = win(owed(by(A)), { self: B });
+    let pulls = 0;
+    Object.assign(w, { setTimeout: () => 0, clearTimeout() {} });
+    w.KhaytCloudSync = { isOn: () => true, pullOnce: async () => { pulls += 1; assert.equal(await w.retryOwedRepublishes(at), 0, 'the merge asks again: not twice'); return pull(w); } };
+    await w.retryOwedRepublishes(T);
+    assert.equal(pulls, 0, 'not before the wait is over');
+    await w.retryOwedRepublishes(at);
+    assert.deepEqual([pulls, w.sent.length], [1, sent], name);
+  }
+  // Its own page needs no look at the others.
+  const own = win(owed(by(A)));
+  own.KhaytCloudSync = { isOn: () => true, pullOnce: async () => { throw new Error('asked'); } };
+  assert.equal(await own.retryOwedRepublishes(T), 1);
 });
 test('its own computer is off: the other sends it after its wait and has the page from then on', async () => {
   const other = win(owed(by(A)), { self: B, name: 'Laptop' });

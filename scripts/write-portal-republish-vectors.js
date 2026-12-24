@@ -69,20 +69,29 @@ const TURNS = [
   { name: 'another computer\'s page, just seen: not yet', by: B, self: A, named: true, seenAt: T0, now: T0, for: false },
   { name: 'another computer\'s page, still owed after 14:59', by: B, self: A, named: true, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
   { name: 'another computer\'s page, still owed after 15 min: sent', by: B, self: A, named: true, seenAt: T0, now: T0 + 15 * MIN, for: true },
-  { name: 'a phone\'s change on another computer\'s page, after 4:59', by: B, self: A, named: true, seenAt: T0, now: T0 + 5 * MIN - 1, phone: true, for: false },
-  { name: 'a phone\'s change on another computer\'s page, after 5 min: sent', by: B, self: A, named: true, seenAt: T0, now: T0 + 5 * MIN, phone: true, for: true },
   { name: 'another computer\'s page and no shop name here: never', by: B, self: A, named: false, seenAt: T0, now: T0 + 600 * MIN, for: false },
   { name: 'another computer\'s page, and this one doesn\'t know its own id: it waits', by: B, self: null, named: true, seenAt: T0, now: T0, for: false },
+  { name: 'a phone\'s change: a millisecond before 5 minutes and this computer\'s extra', by: B, self: A, named: true, seenAt: T0, now: T0 + 5 * MIN + 102190, phone: true, for: false },
+  { name: 'a phone\'s change: 5 minutes and this computer\'s extra: sent', by: B, self: A, named: true, seenAt: T0, now: T0 + 5 * MIN + 102191, phone: true, for: true },
+];
+// This computer's own part of the 3 minutes added to a phone's 5 (phoneExtraOf).
+const EXTRAS = [
+  { name: 'one computer', self: A, for: 102191 },
+  { name: 'another', self: B, for: 165887 },
+  { name: 'the Mac\'s kind of id', self: 'mac-0123456789abcdef', for: 8610 },
+  { name: 'not known', self: null, for: 4227 },
+  { name: 'beyond ASCII', self: 'pc-ورشة😀', for: 16752 },
 ];
 // The job page's line: owed, and nobody here will send it (republishLeft).
 const LEFT = [
   { name: 'another computer\'s page and no shop name, after 15 min: the shop is told', by: B, self: A, named: false, seenAt: T0, now: T0 + 15 * MIN, for: true },
   { name: 'the same, its wait not over: nothing said yet', by: B, self: A, named: false, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
-  { name: 'a phone\'s change and no shop name, after 5 min: the shop is told', by: B, self: A, named: false, seenAt: T0, now: T0 + 5 * MIN, phone: true, for: true },
   { name: 'not seen owed', by: B, self: A, named: false, seenAt: null, now: T0, for: false },
   { name: 'with a shop name it is sent, so nothing is said', by: B, self: A, named: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
   { name: 'its own page', by: A, self: A, named: false, seenAt: T0, now: T0 + 60 * MIN, for: false },
   { name: 'nobody known', by: null, self: A, named: false, seenAt: T0, now: T0 + 60 * MIN, for: false },
+  { name: 'a phone\'s change and no shop name: others may still send it', by: B, self: A, named: false, seenAt: T0, now: T0 + 8 * MIN - 1, phone: true, for: false },
+  { name: 'a phone\'s change and no shop name, after 8 minutes: the shop is told', by: B, self: A, named: false, seenAt: T0, now: T0 + 8 * MIN, phone: true, for: true },
 ];
 const at = (min) => new Date(T0 + min * MIN).toISOString();
 const by = (id, min) => ({ portalPageBy: { id, at: at(min) } });
@@ -170,6 +179,8 @@ function build() {
     giveUpAfter: R.REPUBLISH_GIVE_UP_AFTER,
     othersWaitMs: R.REPUBLISH_OTHERS_WAIT_MS,
     phoneWaitMs: R.REPUBLISH_PHONE_WAIT_MS,
+    phoneExtraMs: R.REPUBLISH_PHONE_EXTRA_MS,
+    phoneExtraOf: EXTRAS.map(({ for: want, ...c }) => { same(c.name, R.phoneExtraOf(c.self), want); return { ...c, ms: want }; }),
     owedByPhone: OWED_BY_PHONE.map(({ for: want, ...c }) => { same(c.name, R.owedByPhone(c.order), want); return { ...c, expect: want }; }),
     sequences,
     due,

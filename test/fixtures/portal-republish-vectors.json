@@ -3,6 +3,34 @@
   "giveUpAfter": 5,
   "othersWaitMs": 900000,
   "phoneWaitMs": 300000,
+  "phoneExtraMs": 180000,
+  "phoneExtraOf": [
+    {
+      "name": "one computer",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "ms": 102191
+    },
+    {
+      "name": "another",
+      "self": "pc-bbbbbbbbbbbbbbbb",
+      "ms": 165887
+    },
+    {
+      "name": "the Mac's kind of id",
+      "self": "mac-0123456789abcdef",
+      "ms": 8610
+    },
+    {
+      "name": "not known",
+      "self": null,
+      "ms": 4227
+    },
+    {
+      "name": "beyond ASCII",
+      "self": "pc-ورشة😀",
+      "ms": 16752
+    }
+  ],
   "owedByPhone": [
     {
       "name": "marked, nothing tried: a phone's",
@@ -910,26 +938,6 @@
       "expect": true
     },
     {
-      "name": "a phone's change on another computer's page, after 4:59",
-      "by": "pc-bbbbbbbbbbbbbbbb",
-      "self": "pc-aaaaaaaaaaaaaaaa",
-      "named": true,
-      "seenAt": 1796464800000,
-      "now": 1796465099999,
-      "phone": true,
-      "expect": false
-    },
-    {
-      "name": "a phone's change on another computer's page, after 5 min: sent",
-      "by": "pc-bbbbbbbbbbbbbbbb",
-      "self": "pc-aaaaaaaaaaaaaaaa",
-      "named": true,
-      "seenAt": 1796464800000,
-      "now": 1796465100000,
-      "phone": true,
-      "expect": true
-    },
-    {
       "name": "another computer's page and no shop name here: never",
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
@@ -946,6 +954,26 @@
       "seenAt": 1796464800000,
       "now": 1796464800000,
       "expect": false
+    },
+    {
+      "name": "a phone's change: a millisecond before 5 minutes and this computer's extra",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "seenAt": 1796464800000,
+      "now": 1796465202190,
+      "phone": true,
+      "expect": false
+    },
+    {
+      "name": "a phone's change: 5 minutes and this computer's extra: sent",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "seenAt": 1796464800000,
+      "now": 1796465202191,
+      "phone": true,
+      "expect": true
     }
   ],
   "left": [
@@ -966,16 +994,6 @@
       "seenAt": 1796464800000,
       "now": 1796465699999,
       "expect": false
-    },
-    {
-      "name": "a phone's change and no shop name, after 5 min: the shop is told",
-      "by": "pc-bbbbbbbbbbbbbbbb",
-      "self": "pc-aaaaaaaaaaaaaaaa",
-      "named": false,
-      "seenAt": 1796464800000,
-      "now": 1796465100000,
-      "phone": true,
-      "expect": true
     },
     {
       "name": "not seen owed",
@@ -1012,6 +1030,26 @@
       "seenAt": 1796464800000,
       "now": 1796468400000,
       "expect": false
+    },
+    {
+      "name": "a phone's change and no shop name: others may still send it",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "seenAt": 1796464800000,
+      "now": 1796465279999,
+      "phone": true,
+      "expect": false
+    },
+    {
+      "name": "a phone's change and no shop name, after 8 minutes: the shop is told",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "seenAt": 1796464800000,
+      "now": 1796465280000,
+      "phone": true,
+      "expect": true
     }
   ],
   "publishes": [

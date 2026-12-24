@@ -34,3 +34,19 @@ test('the paper itself: no VAT, then no QR box, no ZATCA line and the plain titl
   const old = render({ ...fresh, invoiceNumber: 'INV-2026-0001' }, { settings: off });
   assert.match(old, /class="qr-box"/, 'an issued invoice keeps its paper');
 });
+
+test('an invoice stamped `untaxed` prints plain; one 4.17.2 stamped without the mark keeps its title and code', () => {
+  const D = require('../lib/invoice-document.js');
+  const off = { ...SHOP, enableZatca: true, tax: undefined, enableVat: false }, on = { ...off, enableVat: true, vatRate: 15 };
+  const issued = (more) => {
+    const st = D.stampInvoiceTax({}, off, { newlyIssued: false }).invoiceTax;   // as 4.17.2 stamped it: no mark
+    assert.equal('untaxed' in st, false);
+    return { ...ORDER, invoiceNumber: 'INV-2026-0001', invoiceNum: undefined, invoiceType: 'simplified', invoiceTax: { ...st, ...more } };
+  };
+  for (const today of [off, on]) {
+    assert.doesNotMatch(render(issued({ untaxed: true }), { settings: today }), /class="qr-box"|ZATCA|implified/);
+    const old = render(issued(), { settings: today });
+    assert.match(old, /class="qr-box"/);
+    assert.match(old, /implified/);
+  }
+});
