@@ -441,6 +441,7 @@
     }
     const input = D.jobInput(deepCopy(original), {
       settings, inventory: list(cur, 'inventory'), consumables: list(cur, 'consumables'), clients, overheadPerHour,
+      rates: KhaytRates() ? KhaytRates().newJobPreset(list(cur, 'printers')) : null,   // the shop's own, where a part says none
     });
     // A job with no parts was priced by a typed figure (a phone's thin job),
     // which a copy never carries: it would be a new invoice for 0. Refused.
@@ -601,7 +602,7 @@
     for (const raw0 of Array.isArray(p.parts) ? p.parts : []) {
       const part = importPart(raw0);
       if (!part) return { status: 400, body: { error: 'A part of this job cannot be read.', code: 'bad_part' } };
-      const made = costImported(part, cur, settings, ctx && ctx.rates);
+      const made = costImported(part, cur, settings, (ctx && ctx.rates) || (KhaytRates() ? KhaytRates().newJobPreset(list(cur, 'printers')) : null));
       const own = part.spoolCost > 0 && part.baseCost > 0;
       if (!own && made.baseCost > 0 && KhaytRates().missing(part)) filled.push(PartFigures().nameOf(part, parts.length));
       parts.push(made);

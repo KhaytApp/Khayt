@@ -3180,7 +3180,7 @@ function duplicateOrder(orderId) {
   // totals each by its own once-cost mark (a hand part keeps its labour,
   // #2599), the order's once-costs carried, and a customer the book no longer
   // has dropped — the cart pointed at a deleted customer and looked linked.
-  const input = KhaytRecordDuplicate.jobInput(order, { settings, inventory, consumables, clients });
+  const input = KhaytRecordDuplicate.jobInput(order, { settings, inventory, consumables, clients, rates: newJobPresetRow() });
   // A copy is priced again. With no parts there is nothing to price: the cart
   // is left as it was. Parts with no cost of their own come into the cart
   // MARKED (`uncosted`): the cart names them and gives no price until they have
@@ -3192,7 +3192,7 @@ function duplicateOrder(orderId) {
   if (refused) {
     // With the shop's rates where the part names none, for the form to cost it by.
     input.parts = KhaytRecordDuplicate.markUncosted(order, input)
-      .map((p) => (p.uncosted ? KhaytPrintRates.withRates(p, { settings }) : p));
+      .map((p) => (p.uncosted ? KhaytPrintRates.withRates(p, { settings, preset: newJobPresetRow() }) : p));
   }
   const editBtn = $('#btnAddPart');
   if (editBtn && editBtn.dataset) delete editBtn.dataset.editingUncosted; // a part of the job copied before
@@ -3263,7 +3263,7 @@ function createLinkedReprint(original, reason, costMode) {
     ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
     : { labourCost: 0, packagingCost: 0 };
   const costed = (shop.parts || []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => {
-    const copy = { ...KhaytPrintRates.forCopy(p, { settings, inventory }), id: uid('PRT') };   // as lib/reprint.js input
+    const copy = { ...KhaytPrintRates.forCopy(p, { settings, inventory, preset: newJobPresetRow() }), id: uid('PRT') };   // as lib/reprint.js input
     // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
     // when the part is first added. Using the per-unit cost here re-quoted a duplicated
     // or reprinted order at 1/qty of its real cost while still printing every unit.
@@ -3279,7 +3279,7 @@ function createLinkedReprint(original, reason, costMode) {
   const refused = KhaytPartFromPrintFile.copyRefusal(original, costed);
   const uncosted = (refused && refused.parts) || [];
   currentBuild = KhaytPartFromPrintFile.copyMarked(original, costed)
-    .map(p => (p.uncosted ? KhaytPrintRates.withRates(p, { settings }) : p));
+    .map(p => (p.uncosted ? KhaytPrintRates.withRates(p, { settings, preset: newJobPresetRow() }) : p));
   const editBtn = $('#btnAddPart');
   if (editBtn && editBtn.dataset) delete editBtn.dataset.editingUncosted; // a part of the job copied before
   currentBuildFromProductId = original.productId || null;

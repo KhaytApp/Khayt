@@ -770,6 +770,7 @@ function wireEvents() {
   $('#machineAssign')?.addEventListener('change', (e) => {
     if (typeof applyMachineToCalculator === 'function') applyMachineToCalculator(e.target.value);
   });
+  $('#newJobsSwitch')?.addEventListener('change', (e) => toggleNewJobPreset(e.target.checked));
   $('#btnSavePreset')?.addEventListener('click', saveCurrentAsPreset);
   $('#btnDeletePreset')?.addEventListener('click', deleteCurrentPreset);
 

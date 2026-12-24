@@ -37,7 +37,7 @@
   // The book's arrays are top-level `let`s in the renderer, not window properties.
   const list = (name) => {
     try {
-      const v = { inventory: () => inventory, consumables: () => consumables, products: () => products, machines: () => machines, clients: () => clients, printLog: () => printLog }[name]();
+      const v = { printers: () => printers, inventory: () => inventory, consumables: () => consumables, products: () => products, machines: () => machines, clients: () => clients, printLog: () => printLog }[name]();
       return Array.isArray(v) ? v : [];
     } catch (_) { return []; }
   };
@@ -57,9 +57,9 @@
   }
 
   /** A part costed today, at the rates it is costed at everywhere else. */
-  function costed(part, order) {
+  function costed(part, order, preset) {
     const machine = list('machines').find((m) => m.id === (part.machineId || order.machineId));
-    const rated = PR() ? PR().withRates(part, { settings, machine }) : Object.assign({}, part);
+    const rated = PR() ? PR().withRates(part, { settings, machine, preset }) : Object.assign({}, part);
     // A product's part (and one edited from it) keeps `orderLevelCosts`, so it
     // is costed without the labour and packaging the ORDER carries (money
     // review of #2581, HIGH: a qty 1→2 took 164.04 to 379.33). A part added by
@@ -144,7 +144,24 @@
     };
     /** Costed in this sheet; one that comes out without a filament price holds Save back (unpricedHere). */
     const unpriced = new WeakSet();
-    const costedHere = (part, o) => { const p = costed(part, o); if (p.baseCost === null) unpriced.add(p); return p; };
+    // WHICH RATES PRICE THIS JOB (Figma 419:151): the preset marked for new jobs, or another picked here for
+    // this job only. A part added to a saved job starts with the marked one too.
+    let rates = PR() ? PR().newJobPreset(list('printers')) : null;
+    const ratesOpts = () => { const marked = PR().newJobPreset(list('printers'));
+      return [`<option value="">${escapeHtml(t('js.khayt_rates'))}</option>`].concat(list('printers').map((p) =>
+        `<option value="${escapeHtml(p.id)}"${rates && p.id === rates.id ? ' selected' : ''}>${escapeHtml(p === marked ? t('calc.new_jobs_option', { name: p.name || '' }) : (p.name || ''))}</option>`)).join(''); };
+    /** Another preset: the parts already here are worked out again at its rates. */
+    function pickRates(id) {
+      rates = list('printers').find((p) => p.id === id) || null;
+      st.parts = st.parts.map((p) => {
+        const bare = Object.assign({}, p);
+        for (const k of Object.keys(PR().DEFAULTS)) delete bare[k];
+        return costedHere(bare, order);
+      });
+      q('ratesHint').hidden = !st.parts.length;
+      drawParts(); refresh();
+    }
+    const costedHere = (part, o) => { const p = costed(part, o, rates); if (p.baseCost === null) unpriced.add(p); return p; };
     /** null, or why there is no price: parts costed here without a filament price, and no price typed or kept. */
     function unpricedHere() {
       const parts = st.parts.filter((p) => unpriced.has(p));
@@ -236,6 +253,8 @@
         <button type="button" class="btn" data-js="pAdd">${escapeHtml(t('js.add_part'))}</button>
       </div>` : `<p class="js-hint">${escapeHtml(t('js.parts_locked'))}</p>`}
       <h4 class="js-sec">${escapeHtml(t('js.sec_price'))}</h4>
+      ${isNew ? `${field(t('js.cost_rates'), `<select data-js="rates">${ratesOpts()}</select>`)}
+      <p class="js-hint" data-js="ratesHint" role="status" hidden>${escapeHtml(t('js.rates_again'))}</p>` : ''}
       <div class="js-row">
         ${isNew
           ? field(t('js.markup'), `<input type="number" min="0" step="any" data-js="margin" value="${escapeHtml(String(calcMarkup()))}">`)
@@ -649,7 +668,7 @@
      */
     async function reprice() {
       // The shelf: a part saved without the shop's rates is costed again with today's.
-      const ctx = ctxOf({ priceSeenOk: true, shelf: { inventory: list('inventory'), consumables: list('consumables') }, products: list('products'), overheadPerHour: typeof shopOverheadPerHour === 'function' ? shopOverheadPerHour() : undefined });
+      const ctx = ctxOf({ priceSeenOk: true, rates: PR() ? PR().newJobPreset(list('printers')) : null, shelf: { inventory: list('inventory'), consumables: list('consumables') }, products: list('products'), overheadPerHour: typeof shopOverheadPerHour === 'function' ? shopOverheadPerHour() : undefined });
       const mk = q('margin').value.trim();
       const req = mk !== '' && Number.isFinite(Number(mk)) ? { marginPct: Number(mk) } : {};
       const trial = JSON.parse(JSON.stringify(order));
@@ -746,6 +765,7 @@
         };
         modal.addEventListener('input', (e) => { syncLine(e.target); if (!e.target.closest('[data-js="addRow"]')) refresh(); else drawReady(); });
         modal.addEventListener('change', (e) => {
+          if (e.target.dataset && e.target.dataset.js === 'rates') { pickRates(e.target.value); return; }
           if (e.target.dataset && e.target.dataset.js === 'printingOn') { q('printingOnLine').innerHTML = printingOnLine(e.target.value); return; }
           if (!e.target.closest('[data-js="addRow"]')) refresh();
         });

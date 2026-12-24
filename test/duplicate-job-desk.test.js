@@ -52,7 +52,7 @@ function desk(book, overheadPerHour) {
     switchTab() {}, renderBuild() {}, renderExtraLines() {}, updateGrandTotal() {},
     formHasPendingPart: () => false, saveBuildDraft() {}, renderExtraMaterials() {}, renderColourLines() {}, renderConsumableLines() {}, renderPriceTiers() {},
     currentPriceTiers: [], calculateLivePartCost: () => 0, editingOnce: () => null, formPartMarked: () => false, formPerLine: () => false,
-    KhaytPricing: globalThis.KhaytPricing, KhaytPrintRates: globalThis.KhaytPrintRates, KhaytPartFromPrintFile: globalThis.KhaytPartFromPrintFile, allocateForNewJob: async () => null,
+    KhaytPricing: globalThis.KhaytPricing, KhaytPrintRates: globalThis.KhaytPrintRates, KhaytPartFromPrintFile: globalThis.KhaytPartFromPrintFile, allocateForNewJob: async () => null, newJobPresetRow: () => null,
     crypto: { getRandomValues: (b) => b.fill(7) }, NewOrderRules: () => N, localStorage: { removeItem() {} }, K: { CURRENT_BUILD: 'b' },
     shopOverheadPerHour: () => overheadPerHour,
     recordNewJob: (entry) => { saved.push(entry); },

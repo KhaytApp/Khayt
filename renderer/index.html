@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="css/library-duplicates.css" />
   <link rel="stylesheet" href="css/linked-folders.css" />
   <link rel="stylesheet" href="css/member-cameras.css" />
+  <link rel="stylesheet" href="css/new-jobs-preset.css" />
   <link rel="stylesheet" href="css/overpaid.css" />
   <link rel="stylesheet" href="css/phone-grant.css" />
   <link rel="stylesheet" href="css/quote-form-materials.css" />
@@ -413,6 +414,11 @@
             <button class="btn small" id="btnSavePreset" style="margin-bottom:1px;" data-i18n="calc.machine.save_preset">Save preset</button>
             <button class="btn small danger" id="btnDeletePreset" style="display:none; margin-bottom:1px;" data-i18n="calc.machine.del_preset">Delete</button>
           </div>
+          <label class="new-jobs-row" id="newJobsRow" hidden>
+            <span><strong data-i18n="calc.new_jobs">Use for new jobs</strong>
+              <small id="newJobsHint" data-i18n="calc.new_jobs_hint">New jobs start with these rates. Saved jobs and products don’t change.</small></span>
+            <input type="checkbox" role="switch" id="newJobsSwitch" aria-describedby="newJobsHint">
+          </label>
           <div class="preset-row" style="margin-top:8px;">
             <div style="flex:1;">
               <label data-i18n="tpl.job_label" style="margin-top:0;" for="jobTemplateSelect">Job template</label>

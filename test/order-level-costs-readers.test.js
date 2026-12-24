@@ -103,7 +103,7 @@ test('costedShare: no parts prices all of it (1); a 0-cost costed part beside ag
 // KhaytOrderMoney.addedPartMark.
 function sheetCosted() {
   const src = fs.readFileSync(require('path').join(__dirname, '..', 'renderer', 'job-sheet.js'), 'utf8');
-  const at = src.indexOf('  function costed(part, order) {');
+  const at = src.indexOf('  function costed(part, order, preset) {');
   const body = src.slice(at, src.indexOf('\n  }\n', at) + 5);
   const box = { global: globalThis, settings, list: () => [], PR: () => PRt, CC: () => CC, Math };
   vm.runInNewContext(body + '\nthis.costed = costed;', box);

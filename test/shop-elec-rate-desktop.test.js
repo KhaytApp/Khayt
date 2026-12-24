@@ -54,7 +54,8 @@ test('changing the shop price moves a calculator still showing the old one, or e
 test('the fallbacks, the AI draft and the settings form all use the shop price', () => {
   assert.doesNotMatch(buildSrc, /num\(\$\('#elecRate'\)\.value,\s*0\.18\)/, 'no hardcoded 0.18 fallback in the calculator');
   assert.doesNotMatch(read('renderer/inventory.js'), /num\(\$\('#elecRate'\)\.value,\s*0\.18\)/);
-  assert.match(buildSrc, /defaults: shopRateDefaults\(\)/);
+  assert.match(buildSrc, /defaults: newJobRates\(\)/);
+  assert.match(buildSrc, /function newJobRates\(\)[\s\S]{0,300}preset \}\) : shopRateDefaults\(\);/);
   const settingsSrc = read('renderer/settings.js');
   assert.match(settingsSrc, /elecRate: opt\('#set_elecRate'\)/, 'goes through KhaytSettingsEdit.apply, which deletes a blank');
   assert.match(settingsSrc, /seedCalcElecRate\(elecBefore\)/);

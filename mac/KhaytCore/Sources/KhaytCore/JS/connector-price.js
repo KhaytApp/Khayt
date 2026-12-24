@@ -195,7 +195,7 @@ function priceSlice(facts, ctx) {
   const pct = TX && prof.rates.length ? r2((TX.grossFactor(prof.rates) - 1) * 100) : 0;
   const tax = { name: String(prof.name || 'VAT'), percent: pct, included: pct > 0 && prof.mode === 'inclusive' };
   const want = f.preset.toLowerCase();
-  const preset = want ? (Array.isArray(c.printers) ? c.printers : []).find((p) => p && typeof p.name === 'string' && p.name.trim().toLowerCase() === want) : null;
+  const preset = want ? (Array.isArray(c.printers) ? c.printers : []).find((p) => p && typeof p.name === 'string' && p.name.trim().toLowerCase() === want) : PR.newJobPreset(c.printers);   // none named: the shop's rates for new jobs
   const part = PR.withRates(raw, { settings, preset: preset || undefined });
 
   const unitCost = CC.computePartBaseCost(part, { inventory: c.inventory || [], settings });

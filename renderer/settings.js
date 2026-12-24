@@ -2597,6 +2597,8 @@ function cloudSyncDeps() {
     // Only the jobs the merge applied (#3213 review), plus ONE first pass over the whole book per device
     // (a cut that arrived before this settle existed).
     afterMerge: (merged) => {
+      // A preset marked, switched off or deleted elsewhere ("Use for new jobs"): the list shows it, and says so once.
+      if (typeof renderPrinterPresets === 'function') renderPrinterPresets();
       const P = window.KhaytOrderPayment;
       if (!P || typeof P.settleAboveBill !== 'function' || typeof printLog === 'undefined') return;
       const ctx = { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: printLog, now: Date.now() };

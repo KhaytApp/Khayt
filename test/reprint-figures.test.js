@@ -65,6 +65,7 @@ function desk(products = [], more = {}) {
     recordNewJob: (entry, q, o) => { if (o && o.afterInsert) o.afterInsert(entry); saved.push(entry); },
     currentBuild: [], currentBuildFromProductId: null, currentClientId: null, currentExtraLines: [], currentComponents: [], currentAssemblyQty: 1,
     currentFixedCosts: { labourCost: 0, packagingCost: 0 }, pendingReprintMeta: null, pendingCopyCarry: null, ...more };
+  box.newJobPresetRow = () => null;
   vm.createContext(box);
   vm.runInContext(CODE, box);
   return { box, els, saved, said };

@@ -127,6 +127,24 @@ function shopRateDefaults() {
     : { wearRate: 0.75, powerDraw: 150, elecRate: 0.18, prepTime: 0.25, postTime: 0.5, laborRate: 90, failureRate: 10 };
 }
 
+/** What a new job's part is costed at: the preset marked "Use for new jobs", else the shop's default rates. */
+function newJobPresetRow() {
+  return (typeof KhaytPrintRates !== 'undefined' && typeof printers !== 'undefined') ? KhaytPrintRates.newJobPreset(printers) : null;
+}
+function newJobRates() {
+  const preset = newJobPresetRow();
+  return preset ? KhaytPrintRates.ratesFor({ settings: (typeof settings !== 'undefined' && settings) || {}, preset }) : shopRateDefaults();
+}
+/** The calculator opens on it, as if it had been chosen there. */
+function startWithNewJobPreset() {
+  const preset = newJobPresetRow();
+  const select = $('#printerPreset');
+  if (!preset || !select || select.value) return;
+  select.value = preset.id;
+  applyPreset(preset.id);
+  updateDeletePresetBtn();
+}
+
 /**
  * Put the shop's electricity price in the calculator, unless someone has typed
  * their own there. `prevDefault` is what the field would have held before (the
@@ -1550,17 +1568,53 @@ function renderCartBanner() {
 function renderPrinterPresets() {
   const select = $('#printerPreset');
   const prev = select.value;
-  select.innerHTML = [
+  const forNew = newJobPresetRow();
+  const html = [
     `<option value="">${escapeHtml(t('calc.machine.no_preset'))}</option>`,
-    ...printers.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
+    ...printers.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p === forNew ? t('calc.new_jobs_option', { name: p.name }) : p.name)}</option>`)
   ].join('');
+  if (select.dataset.drawn !== html) { select.innerHTML = html; select.dataset.drawn = html; }   // run after every sync: an open list stays open
   if (printers.find(p => p.id === prev)) select.value = prev;
   updateDeletePresetBtn();
+  newJobPresetGone(forNew);
+}
+
+/**
+ * SAID ONCE, on each computer: the preset it knew as "for new jobs" is gone or no longer marked (another
+ * computer deleted it, or switched it off), so new jobs cost Khayt's defaults again. Settings don't sync, so
+ * each computer remembers the last one itself.
+ */
+const NEW_JOBS_KEY = 'khayt.newJobPreset';
+function rememberNewJobPreset(row) {
+  try { if (row) localStorage.setItem(NEW_JOBS_KEY, String(row.name || '')); else localStorage.removeItem(NEW_JOBS_KEY); } catch (_) { /* no storage: nothing to say later */ }
+}
+function newJobPresetGone(now) {
+  let was = null;
+  try { was = localStorage.getItem(NEW_JOBS_KEY); } catch (_) { return; }
+  if (now) { if (was !== String(now.name || '')) rememberNewJobPreset(now); return; }
+  if (was === null) return;
+  rememberNewJobPreset(null);
+  toast(t('calc.new_jobs_gone', { name: was }), 'info', 9000);
+}
+
+/** The "Use for new jobs" switch, for the preset chosen. */
+function toggleNewJobPreset(on) {
+  const id = $('#printerPreset').value;
+  const rows = id ? KhaytPrintRates.markNewJobs(printers, on ? id : null, Date.now()) : [];
+  if (!rows.length) return;
+  printers = printers.map(p => rows.find(r => r.id === p.id) || p);
+  rememberNewJobPreset(newJobPresetRow());   // done here, so nothing to announce
+  saveAll();
+  renderPrinterPresets();
 }
 
 function updateDeletePresetBtn() {
   const btn = $('#btnDeletePreset');
-  if (btn) btn.style.display = $('#printerPreset').value ? 'inline-flex' : 'none';
+  const id = $('#printerPreset').value;
+  if (btn) btn.style.display = id ? 'inline-flex' : 'none';
+  // The switch belongs to the preset chosen (Figma 419:152).
+  const row = $('#newJobsRow');
+  if (row) { row.hidden = !id; $('#newJobsSwitch').checked = !!id && (newJobPresetRow() || {}).id === id; }
 }
 
 function applyPreset(presetId) {
@@ -1617,6 +1671,7 @@ function saveCurrentAsPreset() {
       if (!name) { toast(t('tpl.need_name'), 'error'); return false; }
       const existingIdx = printers.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
       const preset = {
+        ...(existingIdx >= 0 ? printers[existingIdx] : {}),   // what it says besides its rates (newJobsAt) stays
         id:          existingIdx >= 0 ? printers[existingIdx].id : uid('PRNTR'),
         name,
         wearRate:    num($('#wearRate').value,    0.75),
@@ -1642,9 +1697,11 @@ function saveCurrentAsPreset() {
 async function deleteCurrentPreset() {
   const val = $('#printerPreset').value;
   if (!val) return;
-  const ok = await confirmModal(t('common.delete') + '?', { danger: true });
+  const forNew = (newJobPresetRow() || {}).id === val;
+  const ok = await confirmModal(t('common.delete') + '?' + (forNew ? '\n\n' + t('calc.new_jobs_delete') : ''), { danger: true });
   if (!ok) return;
   printers = printers.filter(p => p.id !== val);
+  if (forNew) rememberNewJobPreset(newJobPresetRow());   // said in the question
   saveAll();
   renderPrinterPresets();
   toast(t('calc.machine.preset_deleted'), 'success');
@@ -2092,7 +2149,7 @@ function updateResinFieldsVisibility() {
           };
           const client = KhaytAiQuote.createAiQuoteClient({ transport, model: settings.ai.model });
           const draft = await client.extract(desc, { materials: inventory });
-          const { part, assumptions } = KhaytAiQuote.draftToPart(draft, { inventory, defaults: shopRateDefaults() });
+          const { part, assumptions } = KhaytAiQuote.draftToPart(draft, { inventory, defaults: newJobRates() });
           // No /60 any more: `draftToPart` returns HOURS, like every other
           // part in the app. It used to hand back the model's minutes in a
           // field named `printTime`, and this line was the only thing standing
@@ -2207,6 +2264,9 @@ function updateResinFieldsVisibility() {
     renderPriceTiers,
     renderCartBanner,
     renderPrinterPresets,
+    newJobPresetRow,
+    startWithNewJobPreset,
+    toggleNewJobPreset,
     updateDeletePresetBtn,
     applyPreset,
     applyMachineToCalculator,

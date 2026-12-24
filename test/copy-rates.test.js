@@ -59,7 +59,7 @@ test('an import from a phone, by the shared vectors', () => {
 
 test('the desktop\'s own reprint window fills them too', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
-  assert.match(src, /const copy = \{ \.\.\.KhaytPrintRates\.forCopy\(p, \{ settings, inventory \}\), id: uid\('PRT'\) \};/);
+  assert.match(src, /const copy = \{ \.\.\.KhaytPrintRates\.forCopy\(p, \{ settings, inventory, preset: newJobPresetRow\(\) \}\), id: uid\('PRT'\) \};/);
   for (const f of ['index.html', 'bedready.html']) assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8'), /lib\/print-rates\.js/);
 });
 
