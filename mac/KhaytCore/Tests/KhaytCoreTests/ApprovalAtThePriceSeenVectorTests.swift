@@ -35,9 +35,9 @@ import Testing
                 items: .array([c["item"] ?? .null]), pubToken: Self.text(file["token"]), order: c["order"] ?? .null,
                 settings: settings, clients: Self.list(Self.object(c["ctx"])["clients"]))
             let want = Self.object(c["want"])
-            #expect(.string(said.response) == want["response"], name)
-            #expect(.bool(said.advance) == want["advance"], name)
-            #expect(.bool(said.paid) == want["paid"], name)
+            #expect(want["response"] == .string(said.response), name)
+            #expect(want["advance"] == .bool(said.advance), name)
+            #expect(want["paid"] == .bool(said.paid), name)
             #expect(said.stale == true ? want["stale"] == .bool(true) : want["stale"] != .bool(true), name)
             #expect(said.held ?? "" == Self.text(want["held"]), name)
             #expect((said.declinedNew == true) == (want["declinedNew"] == .bool(true)), name)
@@ -45,7 +45,7 @@ import Testing
             let words = Self.object(c["line"])
             #expect(line.key == Self.text(words["key"]) && line.tone == Self.text(words["tone"]), name)
             #expect(line.mark == Self.text(words["mark"]), name)
-            #expect(.bool(line.paidNote) == words["paidNote"], name)
+            #expect(words["paidNote"] == .bool(line.paidNote), name)
         }
     }
 

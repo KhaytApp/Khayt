@@ -62,7 +62,7 @@ public enum StoreBilledOver {
             let p = F.taxProfileOf(row, c)
             return p.mode == "exclusive" && !p.rates.isEmpty
         }) else { return nil }
-        let billed = twoPlaces(jobs.reduce(0) { sum, row in
+        let billed = twoPlaces(jobs.reduce(0.0) { sum, row in
             var credited = 0.0
             if case .array(let notes)? = F.field(row, "creditNotes") {
                 credited = notes.reduce(0) { $0 + finite(F.field($1, "amount")) }
