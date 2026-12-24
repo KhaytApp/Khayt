@@ -722,6 +722,10 @@ struct PricingPane: View {
                     // other app hides it from a Simple shop.
                     if shop.has("zatca") {
                         Toggle(shop.words.callIt("set.enable_zatca"), isOn: $draft.enableZatca)
+                        if draft.enableZatca, !ZatcaSubmit.sending {
+                            Text(shop.words.callIt("zatca2.off")).font(TypeScale.body()).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 // Its own Save, like the desktop's: settings-edit keeps the

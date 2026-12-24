@@ -142,6 +142,8 @@ struct MoveBanners: View {
         // its own, and a record it replaced or removed used to be gone with
         // nothing on screen. A copy of each is kept; this offers them back.
         if let lost = shop.syncLossNotice { SyncLossBanner(shop: shop, lost: lost) }
+        // Under it: what sync took may be a payment.
+        ZatcaOffBanner(shop: shop)
         // PORTAL PAYMENTS A PERSON HAS TO ANSWER: the same figure as one
         // already typed in. One banner for all of them (Figma page 31, D).
         PortalQuestionsBanner(shop: shop)

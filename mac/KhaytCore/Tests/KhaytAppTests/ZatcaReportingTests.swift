@@ -29,10 +29,10 @@ struct ZatcaReportingTests {
     }
 
     static func read(_ orders: [JSONValue],
-                     on: Bool = true, certificate: Bool = true) async throws
+                     on: Bool = true, certificate: Bool = true, sending: Bool = true) async throws
         -> KhaytEngine.ZatcaReporting {
         try await KhaytEngine().zatcaReporting(
-            settings: Self.settings(on: on, certificate: certificate), orders: orders)
+            settings: Self.settings(on: on, certificate: certificate), orders: orders, sending: sending)
     }
 
     @Test("a completed invoice nobody has submitted is unreported")
@@ -113,6 +113,47 @@ struct ZatcaReportingTests {
         let out = try await Self.read([Self.order("A")], on: true, certificate: false)
         #expect(out.configured == false)
         #expect(out.unreported == 0)
+    }
+
+    @Test("while Khayt sends nothing, only a result a job already has is told, and nothing is owed")
+    func notSending() async throws {
+        #expect(!ZatcaSubmit.sending)
+        let said = Self.order("B", submission: ["status": .string("rejected"), "message": .string("Invalid VAT number")])
+        for on in [true, false] {
+            let out = try await Self.read([Self.order("A"), said], on: on, sending: false)
+            #expect(out.invoices.map(\.status) == ["notConfigured", "rejected"])
+            #expect(out.invoices.last?.message == "Invalid VAT number")
+            #expect(out.unreported == 0 && !out.configured)
+        }
+    }
+
+    @Test("closing the notice is noted in the book once, and changes nothing else")
+    func closingTheNotice() throws {
+        var root: [String: JSONValue] = ["settings": .object(Self.settings(on: true)), "printLog": .array([])]
+        let first = Date(timeIntervalSince1970: 1_798_000_000.5)
+        Shop.noteZatcaOffRead(in: &root, now: first)
+        guard case .object(var settings)? = root["settings"], case .object(var z2)? = settings["zatcaPhase2"] else {
+            Issue.record("no settings"); return
+        }
+        #expect(z2["offNoticeAt"] == .string(StoreWriter.iso(first)))
+        #expect(!ZatcaSubmit.offNoticeDue(settings: settings))
+        let once = root
+        Shop.noteZatcaOffRead(in: &root, now: first.addingTimeInterval(60))
+        #expect(root == once)
+        z2["offNoticeAt"] = nil
+        settings["zatcaPhase2"] = .object(z2)
+        #expect(settings == Self.settings(on: true))
+        var never: [String: JSONValue] = ["settings": .object(Self.settings(on: false))]
+        Shop.noteZatcaOffRead(in: &never, now: first)
+        #expect(never == ["settings": .object(Self.settings(on: false))], "a shop that never had it on")
+    }
+
+    @Test("the notice stands under what sync took, which may be a payment")
+    func underTheMoney() throws {
+        let banners = BannerTests.source("Banners.swift")
+        let money = try #require(banners.range(of: "SyncLossBanner(shop: shop, lost: lost)"))
+        let zatca = try #require(banners.range(of: "ZatcaOffBanner(shop: shop)"))
+        #expect(money.lowerBound < zatca.lowerBound)
     }
 
     @Test("an empty book is an answer, not a throw")

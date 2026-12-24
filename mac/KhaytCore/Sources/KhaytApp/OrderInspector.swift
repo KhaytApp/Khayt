@@ -220,11 +220,9 @@ struct JobDetail: View {
                     .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // Only for an invoice that is actually owed a report. A job
-            // still on the bench is not late, and a shop that has not
-            // opted into Phase 2 is not subject to any of this — saying
-            // "not submitted" there would raise an alarm about a rule that
-            // does not apply to it.
+            // Only a result this job already has, while Khayt sends nothing
+            // to ZATCA: "Not submitted" on every finished job would ask for
+            // something no app here can do.
             if let zatca, zatca.eligible, zatca.status != "notConfigured" {
                 Divider()
                 ZatcaLine(state: zatca, shop: shop)
@@ -779,9 +777,8 @@ struct JobDetail: View {
 /// thing a Saudi shop can be penalised for and could not see on this app: that
 /// the invoice in the customer's hand has not been reported.
 ///
-/// It does NOT offer to submit. Signing needs Node crypto and lives in the
-/// Electron app, and a button here that could not finish the job would be
-/// worse than the plain statement.
+/// It does NOT offer to submit: no Khayt app sends invoices to ZATCA
+/// (`ZatcaSubmit.sending`), so this tells what an earlier attempt ended in.
 struct ZatcaLine: View {
     let state: KhaytEngine.ZatcaReporting.Invoice
     let shop: Shop

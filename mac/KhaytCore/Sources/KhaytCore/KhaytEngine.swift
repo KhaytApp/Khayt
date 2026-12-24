@@ -3470,9 +3470,8 @@ public actor KhaytEngine {
     /// actually been REPORTED to the tax authority. A Saudi shop running on
     /// this app could not see its own compliance state at all.
     ///
-    /// THIS DOES NOT SUBMIT. Signing the document needs Node crypto
-    /// (`lib/zatca-crypto.js`, `lib/zatca-asn1.js`), so submission stays in the
-    /// Electron app. Reporting a number a shop cannot act on would be worse
+    /// THIS DOES NOT SUBMIT, and since Dec 24 2026 neither does the Electron app
+    /// (`ZATCA_SENDING`, lib/zatca-submit.js). Reporting a number a shop cannot act on would be worse
     /// than saying nothing, so the unreported count is deliberately paired with
     /// the fact that Phase 2 is configured at all — with it switched off,
     /// nothing here is a problem.
@@ -3500,9 +3499,12 @@ public actor KhaytEngine {
     }
 
     /// Native since the port — `KhaytCore.ZatcaSubmit`.
-    public func zatcaReporting(settings: [String: JSONValue],
-                               orders: [JSONValue]) throws -> ZatcaReporting {
-        let ready = ZatcaSubmit.phase2Ready(settings: settings)
+    ///
+    /// While Khayt sends nothing (`ZatcaSubmit.sending`) nothing is owed, and only a result already on a
+    /// job is told: "Not submitted" on every finished job would ask for something no app here can do.
+    public func zatcaReporting(settings: [String: JSONValue], orders: [JSONValue],
+                               sending: Bool = ZatcaSubmit.sending) throws -> ZatcaReporting {
+        let ready = ZatcaSubmit.phase2InUse(settings: settings, sending: sending)
         var invoices: [ZatcaReporting.Invoice] = []
         var owed = 0
         for order in orders {
@@ -3511,8 +3513,8 @@ public actor KhaytEngine {
             var sub: [String: JSONValue] = [:]
             if case .object(let fields)? = o["zatcaSubmission"] { sub = fields }
             let status: String
-            if !ready { status = "notConfigured" }
-            else if let s = sub["status"], JSSemantics.truthy(s) { status = JSSemantics.text(s) }
+            if ready || !sending, let s = sub["status"], JSSemantics.truthy(s) { status = JSSemantics.text(s) }
+            else if !ready { status = "notConfigured" }
             else { status = "pending" }
             if ready && eligible && status != "accepted" { owed += 1 }
             let when = JSSemantics.truthy(sub["at"]) ? JSDate.parse(JSSemantics.text(sub["at"])) : nil
