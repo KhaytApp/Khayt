@@ -230,6 +230,7 @@
   "conv.stop_lost_go": "Weglassen und konvertieren",
   "conv.unclear_heights": "Khayt kann nicht erkennen, zu welchem Objekt die variablen Schichthöhen in dieser Datei gehören, und hat deshalb angehalten. Öffnen Sie die Datei in dem Slicer, aus dem sie stammt.",
   "conv.flow_standard": "Die Einstellung für eine High-Flow-Düse gilt nicht für einen anderen Drucker und steht deshalb auf Standard. Wenn Ihre Düse High Flow ist, wählen Sie sie im Slicer.",
+  "conv.closest_setting": "Bambu Studio kennt nicht jede Einstellung dieser Datei, etwa ein Füllmuster oder eine Nahtposition. Deshalb ist jeweils die ähnlichste gesetzt. Prüfen Sie sie vor dem Slicen.",
   "conv.layout_kept": "In der Mitte des neuen Druckbetts ist kein Platz für das Modell und seinen Reinigungsturm, deshalb bleibt das Modell, wo es war. Prüfen Sie seinen Platz vor dem Druck in Ihrem Slicer. Platte: {z}.",
   "conv.layout_beside": "Das Modell passt an seiner Stelle nicht auf das neue Druckbett und würde auf einer anderen Platte liegen, deshalb liegt es jetzt neben den Platten. Ordnen Sie es vor dem Druck in Ihrem Slicer an. Platte: {z}.",
   "conv.layout_unread": "Khayt konnte das Modell nicht vermessen und hat es deshalb nicht in die Mitte des neuen Druckbetts gesetzt. Prüfen Sie seinen Platz vor dem Druck in Ihrem Slicer. Platte: {z}.",

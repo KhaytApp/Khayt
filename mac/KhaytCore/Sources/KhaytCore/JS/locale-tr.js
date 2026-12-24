@@ -230,6 +230,7 @@
   "conv.stop_lost_go": "Çıkar ve dönüştür",
   "conv.unclear_heights": "Khayt, bu dosyadaki değişken katman yüksekliklerinin hangi nesneye ait olduğunu anlayamadığı için durdu. Dosyayı oluşturulduğu dilimleyicide açın.",
   "conv.flow_standard": "High Flow nozul ayarı başka bir yazıcıya aktarılmaz, bu yüzden Standard olarak ayarlandı. Nozulunuz High Flow ise dilimleyicinizde seçin.",
+  "conv.closest_setting": "Bambu Studio’da bu dosyanın kullandığı her ayar (örneğin bir dolgu deseni veya dikiş konumu) yok, bu yüzden en yakını ayarlandı. Dilimlemeden önce kontrol edin.",
   "conv.layout_kept": "Yeni tablanın ortasında model ve temizleme kulesi için yer yok, bu yüzden model olduğu yerde kaldı. Yazdırmadan önce yerini dilimleyicinizde kontrol edin. Plaka: {z}.",
   "conv.layout_beside": "Model, bulunduğu yerde yeni tablaya sığmıyor ve başka bir plakanın üzerine gelirdi; bu yüzden plakaların yanına kondu. Yazdırmadan önce dilimleyicinizde yerleştirin. Plaka: {z}.",
   "conv.layout_unread": "Khayt modeli ölçemedi, bu yüzden yeni tablanın ortasına taşımadı. Yazdırmadan önce yerini dilimleyicinizde kontrol edin. Plaka: {z}.",

@@ -230,6 +230,7 @@
   "conv.stop_lost_go": "Retirer et convertir",
   "conv.unclear_heights": "Khayt ne peut pas savoir à quel objet appartiennent les hauteurs de couche variables de ce fichier ; il s’est donc arrêté. Ouvrez le fichier dans le slicer d’où il provient.",
   "conv.flow_standard": "Le réglage de buse High Flow ne passe pas à une autre imprimante ; il est donc mis sur Standard. Si votre buse est High Flow, choisissez-la dans votre slicer.",
+  "conv.closest_setting": "Bambu Studio n’a pas tous les réglages utilisés par ce fichier, comme un motif de remplissage ou une position de couture ; le plus proche est donc choisi. Vérifiez-les avant de trancher.",
   "conv.layout_kept": "Le modèle et sa tour de purge ne tiennent pas au centre du nouveau plateau, le modèle reste donc à sa place. Vérifiez sa position dans votre slicer avant d’imprimer. Plateau : {z}.",
   "conv.layout_beside": "Le modèle ne tient pas sur le nouveau plateau là où il était et déborderait sur un autre plateau, il est donc placé à côté des plateaux. Disposez-le dans votre slicer avant d’imprimer. Plateau : {z}.",
   "conv.layout_unread": "Khayt n’a pas pu mesurer le modèle, il n’est donc pas placé au centre du nouveau plateau. Vérifiez sa position dans votre slicer avant d’imprimer. Plateau : {z}.",

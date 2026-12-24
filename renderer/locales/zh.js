@@ -230,6 +230,7 @@
   "conv.stop_lost_go": "去掉并转换",
   "conv.unclear_heights": "Khayt 无法判断此文件中的可变层高属于哪个对象，因此已停止。请在创建该文件的切片软件中打开。",
   "conv.flow_standard": "High Flow 喷嘴设置不会带到另一台打印机，因此已设为 Standard。如果您的喷嘴是 High Flow，请在切片软件中选择。",
+  "conv.closest_setting": "Bambu Studio 没有此文件用到的全部设置（例如某种填充图案或接缝位置），因此设为最接近的选项。切片前请检查。",
   "conv.layout_kept": "新热床中央放不下模型及其擦拭塔，因此模型保持原位。打印前请在切片软件中检查其位置。盘：{z}。",
   "conv.layout_beside": "模型在原位置放不进新热床，还会落到另一个盘上，因此已放在各盘旁边。打印前请在切片软件中重新摆放。盘：{z}。",
   "conv.layout_unread": "Khayt 无法测量模型，因此没有将其移到新热床中央。打印前请在切片软件中检查位置。盘：{z}。",

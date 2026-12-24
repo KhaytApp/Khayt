@@ -26,19 +26,24 @@ const own = (o) => (!o ? {} : o.assign.length > o.slots.length
   ? { mergeToSlots: true, spoolStrict: true, spoolMerge: { map: o.assign, reps: o.slots.map((_, t) => o.assign.indexOf(t)) } } : { slotMap: o.assign });
 
 test('the shared file is bedready.io\'s, byte for byte', () => {
-  assert.equal(createHash('sha256').update(fs.readFileSync(FILE)).digest('hex'), '4aa30c92cc2127360ece54d46d2bfd4f77ebf181027ef05df63f680e28c8eea8');
+  assert.equal(createHash('sha256').update(fs.readFileSync(FILE)).digest('hex'), 'be05a0b1a23e453db69532028aca28b1b69029b3efb4fd219c4b5bfe82ae25ce');
 });
 
-// Khayt merges filaments only when a file has more than the printer takes, so four never become one.
-const NOT_HERE = 'everything merged into one slot';
-test('the one shared case Khayt cannot be asked for is still there', () => assert.equal(V.filter((c) => c.name === NOT_HERE).length, 1));
+// Khayt merges filaments only when a file has more than the printer takes. For a printer with one slot it does,
+// but only when asked, and it keeps the most used filament where bedready.io keeps the last: tested below.
+const NOT_HERE = ['everything merged into one slot', 'a printer with one slot, from four nozzles'];
+test('the two shared cases Khayt answers in its own way are still there', () => assert.equal(V.filter((c) => NOT_HERE.includes(c.name)).length, 2));
 
-for (const c of V.filter((x) => x.name !== NOT_HERE)) {
+const metas = (o) => Object.entries(o || {}).map(([k, v]) => `<metadata key="${k}" value="${v}"/>`).join('');
+const own1 = (xml, el) => Object.fromEntries([...((new RegExp(`<${el}\\b[^>]*>((?:<metadata[^>]*>)*)`).exec(xml) || [])[1] || '').matchAll(/key="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+for (const c of V.filter((x) => !NOT_HERE.includes(x.name))) {
   test(`shared: ${c.name}`, () => {
-    const meta = c.object && `<config><object id="1">${Object.entries(c.object).map(([k, v]) => `<metadata key="${k}" value="${v}"/>`).join('')}</object></config>`;
+    const meta = c.object && `<config><object id="1">${metas(c.object)}${c.part ? `<part id="1">${metas(c.part)}</part>` : ''}</object></config>`;
     const r = to(c.application, c.config, c.target, own(c.opts), meta ? [{ name: 'Metadata/model_settings.config', data: Buffer.from(meta) }] : [], c.orcaTag);
     if (c.expect.error) { assert.deepEqual([r.ok, r.code], [false, c.expect.error]); return; }
-    const keys = Object.keys(c.expect).filter((k) => k !== 'object');
+    const keys = Object.keys(c.expect).filter((k) => k !== 'object' && k !== 'part');
+    if (c.expect.object) assert.deepEqual(own1(r.text(/model_settings/), 'object'), c.expect.object);
+    if (c.expect.part) assert.deepEqual(own1(r.text(/model_settings/), 'part'), c.expect.part);
     // A file that names no nozzle gets the text "0.4" here, a list of one there; slicers read both the same.
     if (r.cfg.nozzle_diameter != null) r.cfg.nozzle_diameter = [].concat(r.cfg.nozzle_diameter);
     assert.deepEqual(Object.fromEntries(keys.map((k) => [k, r.cfg[k] ?? null])), Object.fromEntries(keys.map((k) => [k, c.expect[k]])));
@@ -124,4 +129,70 @@ test('for the U1 and other Orca printers nothing changes: there 1 is the word fo
     assert.deepEqual(FEATURES.slice(0, 3).map((k) => r.cfg[k]), ['1', '1', '1'], id);
     assert.equal(r.cfg.filament_extruder_variant, undefined, id);
   }
+});
+
+test('OrcaSlicer 2.5\'s own filament numbers move with the slots, for a U1 too, on a part and a height range as well', () => {
+  const ids = { outer_wall_filament_id: '1', top_surface_filament_id: '2', brim_filament_id: '0' };
+  const parts = `<config><object id="1"><metadata key="extruder" value="1"/><part id="1">${metas({ inner_wall_filament_id: '2' })}</part></object></config>`;
+  const ranges = '<objects><object id="1"><range min_z="0" max_z="5"><option opt_key="extruder">1</option><option opt_key="wall_filament">2</option><option opt_key="layer_height">2</option></range></object></objects>';
+  const more = [{ name: 'Metadata/model_settings.config', data: Buffer.from(parts) }, { name: 'Metadata/layer_config_ranges.xml', data: Buffer.from(ranges) }];
+  const r = to('BambuStudio-2.5.4', { ...U1, ...ids }, 'snapmaker-u1', { slotMap: [1, 0, 2, 3] }, more, '2.5.4');
+  assert.deepEqual(Object.keys(ids).map((k) => r.cfg[k]), ['2', '1', '0']);
+  assert.match(r.text(/model_settings/), /key="inner_wall_filament_id" value="1"/);
+  assert.match(r.text(/layer_config_ranges/), /"extruder">2<.*"wall_filament">1<.*"layer_height">2</);
+});
+
+const said = (r) => r.report.notices.some((n) => n.code === 'closest_setting');
+const WORDS = { sparse_infill_pattern: 'rectilinear', top_surface_pattern: 'monotonicline', support_style: 'organic', ensure_vertical_shell_thickness: 'ensure_moderate', brim_type: 'painted', lateral_lattice_angle_1: '-45' };
+
+test('OrcaSlicer\'s words reach Bambu Studio as its own, in the project, on a part and on a height range', () => {
+  const parts = `<config><object id="1"><metadata key="extruder" value="1"/><part id="1">${metas({ sparse_infill_pattern: 'lateral-lattice', outer_wall_filament_id: '1', inner_wall_filament_id: '1', wall_loops: '2' })}</part></object></config>`;
+  const ranges = '<objects><object id="1"><range min_z="0" max_z="5"><option opt_key="sparse_infill_pattern">rectilinear</option><option opt_key="outer_wall_filament_id">2</option></range></object></objects>';
+  const more = [{ name: 'Metadata/model_settings.config', data: Buffer.from(parts) }, { name: 'Metadata/layer_config_ranges.xml', data: Buffer.from(ranges) }];
+  const r = to('Snapmaker_Orca-2.4.3', { ...U1, ...WORDS }, 'bambu-p1s', {}, more);
+  assert.deepEqual(['sparse_infill_pattern', 'top_surface_pattern', 'support_style', 'ensure_vertical_shell_thickness', 'brim_type', 'sparse_infill_lattice_angle_1'].map((k) => r.cfg[k]),
+    ['zig-zag', 'monotonicline', 'tree_organic', 'partial', 'brim_ears', '-45']);
+  assert.equal(r.cfg.lateral_lattice_angle_1, undefined);
+  assert.deepEqual(own1(r.text(/model_settings/), 'part'), { sparse_infill_pattern: '2dlattice', wall_filament: '1', wall_loops: '2' });
+  assert.match(r.text(/layer_config_ranges/), /<option opt_key="sparse_infill_pattern">zig-zag<\/option><option opt_key="wall_filament">2<\/option>/);
+  assert.equal(said(r), false, 'the same settings under other names: nothing to say');
+});
+
+test('a setting Bambu Studio has nothing for gets the closest one, and the person is told once', () => {
+  for (const [k, from, near] of [['sparse_infill_pattern', 'quartercubic', 'cubic'], ['seam_position', 'aligned_back', 'back'], ['brim_type', 'brim_ears', 'auto_brim']]) {
+    const r = to('Snapmaker_Orca-2.4.3', { ...U1, [k]: from }, 'bambu-p1s');
+    assert.equal(r.cfg[k], near);
+    assert.equal(r.report.notices.filter((n) => n.code === 'closest_setting').length, 1, k);
+    assert.equal(to('Snapmaker_Orca-2.4.3', { ...U1, [k]: from }, 'anycubic-kobra-s1').cfg[k], from, 'an Orca printer keeps its word');
+  }
+  assert.ok(said(to('BambuStudio-2.5.4', { ...U1, outer_wall_filament_id: '1', inner_wall_filament_id: '2' }, 'bambu-p1s', {}, [], '2.5.4')), 'walls of two filaments become one');
+});
+
+test('Bambu Studio\'s own file keeps its painted brims', () => {
+  const r = to('BambuStudio-02.09.02.65', { ...U1, printer_model: 'Bambu Lab X1 Carbon', brim_type: 'brim_ears', support_interface_pattern: 'auto' }, 'bambu-p1s');
+  assert.deepEqual([r.cfg.brim_type, r.cfg.support_interface_pattern, said(r)], ['brim_ears', 'auto', false]);
+});
+
+test('through a Kobra or a K2 and back: a part\'s own filament stays its own, for a P1S, an A1 and an A1 mini', () => {
+  const zero = { wall_filament: '0', sparse_infill_filament: '0', solid_infill_filament: '0' };
+  for (const [app, cfg] of [['BambuStudio-02.09.02.65', { ...U1, ...zero, printer_model: 'Bambu Lab P1S', ooze_prevention: '0' }], ['Snapmaker_Orca-2.4.3', U1]]) {
+    for (const over of ['anycubic-kobra-s1', 'creality-k2']) for (const target of ['bambu-p1s', 'bambu-a1', 'bambu-a1-mini']) {
+      const there = to(app, cfg, over);
+      assert.ok(there.ok, there.error);
+      const r = convertMembers(there.members, { targetId: target });
+      const text = (re) => String(r.members.find((m) => re.test(m.name)).data), back = JSON.parse(text(/project_settings/));
+      assert.deepEqual(FEATURES.slice(0, 3).map((k) => back[k]), ['0', '0', '0'], `${app} ${over} ${target}`);
+      assert.ok(filamentListsCover(back), target);
+      assert.match(text(/3dmodel\.model$/), /<metadata name="Application">BambuStudio-\d+\.\d+\.\d+\.\d+</);
+    }
+  }
+});
+
+test('four nozzles into a printer with one slot: one filament with its own temperature, one nozzle, no lists needed', () => {
+  const c = V.find((x) => x.name === NOT_HERE[1]), r = to(c.application, c.config, c.target, { mergeToSlots: true });
+  assert.equal(r.ok, true, r.error);
+  const kept = c.config.filament_colour.indexOf(r.cfg.filament_colour[0]);
+  assert.deepEqual([r.cfg.filament_colour.length, r.cfg.nozzle_temperature], [1, [c.config.nozzle_temperature[kept]]]);
+  for (const k of ['nozzle_diameter', ...FEATURES]) assert.deepEqual(r.cfg[k], c.expect[k], k);
+  assert.ok(filamentListsCover(r.cfg));
 });

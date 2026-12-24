@@ -230,6 +230,7 @@
   "conv.stop_lost_go": "Retirar e converter",
   "conv.unclear_heights": "O Khayt não consegue saber a qual objeto pertencem as alturas de camada variáveis deste arquivo, por isso parou. Abra o arquivo no fatiador de onde ele veio.",
   "conv.flow_standard": "O ajuste de bico High Flow não passa para outra impressora, por isso ficou em Standard. Se o seu bico for High Flow, escolha-o no seu fatiador.",
+  "conv.closest_setting": "O Bambu Studio não tem todos os ajustes que este arquivo usa, como um padrão de preenchimento ou a posição da costura, então o mais próximo foi definido. Confira-os antes de fatiar.",
   "conv.layout_kept": "O modelo e a torre de purga não cabem no centro da nova mesa, então o modelo fica onde estava. Confira a posição dele no seu fatiador antes de imprimir. Placa: {z}.",
   "conv.layout_beside": "O modelo não cabe na nova mesa onde estava e ficaria sobre outra placa, então foi colocado ao lado das placas. Posicione-o no seu fatiador antes de imprimir. Placa: {z}.",
   "conv.layout_unread": "O Khayt não conseguiu medir o modelo, então ele não foi movido para o centro da nova mesa. Confira a posição dele no seu fatiador antes de imprimir. Placa: {z}.",

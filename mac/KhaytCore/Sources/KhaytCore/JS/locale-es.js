@@ -230,6 +230,7 @@
   "conv.stop_lost_go": "Quitar y convertir",
   "conv.unclear_heights": "Khayt no puede saber a qué objeto pertenecen las alturas de capa variables de este archivo, así que se ha detenido. Abre el archivo en el laminador del que procede.",
   "conv.flow_standard": "El ajuste de boquilla High Flow no se traslada a otra impresora, así que queda en Standard. Si tu boquilla es High Flow, elígela en tu laminador.",
+  "conv.closest_setting": "Bambu Studio no tiene todos los ajustes que usa este archivo, como un patrón de relleno o la posición de la costura, así que se ha puesto el más parecido. Revísalos antes de laminar.",
   "conv.layout_kept": "En el centro de la nueva cama no caben el modelo y su torre de purga, así que el modelo se queda donde estaba. Comprueba su posición en tu laminador antes de imprimir. Placa: {z}.",
   "conv.layout_beside": "El modelo no cabe en la nueva cama donde estaba y quedaría sobre otra placa, así que se ha colocado junto a las placas. Colócalo en tu laminador antes de imprimir. Placa: {z}.",
   "conv.layout_unread": "Khayt no ha podido medir el modelo, así que no lo ha movido al centro de la nueva cama. Comprueba su posición en tu laminador antes de imprimir. Placa: {z}.",

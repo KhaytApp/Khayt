@@ -230,6 +230,7 @@
   "conv.stop_lost_go": "Leave out and convert",
   "conv.unclear_heights": "Khayt can’t tell which object the variable layer heights in this file belong to, so it stopped. Open the file in the slicer it came from.",
   "conv.flow_standard": "The High Flow nozzle setting doesn’t carry over to another printer, so it is set to Standard. If your nozzle is High Flow, choose it in your slicer.",
+  "conv.closest_setting": "Bambu Studio doesn’t have every setting this file uses, such as an infill pattern or a seam position, so the closest one is set. Check them before you slice.",
   "conv.layout_kept": "There is no room for the model and its prime tower in the middle of the new bed, so the model stays where it was. Check its place in your slicer before you print. Plate: {z}.",
   "conv.layout_beside": "The model doesn’t fit on the new bed where it stood and would lie on another plate, so it is laid out beside the plates. Arrange it in your slicer before you print. Plate: {z}.",
   "conv.layout_unread": "Khayt couldn’t measure the model, so it isn’t moved to the middle of the new bed. Check its place in your slicer before you print. Plate: {z}.",
