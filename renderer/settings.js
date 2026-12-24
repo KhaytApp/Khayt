@@ -2183,8 +2183,9 @@ function reportReplacedByOurs(conflicts) {
   for (const x of list) if (x.collection === 'inventory' && typeof _spoolLabel === 'function') x.name = _spoolLabel(x.record);
   // A deleted job can't be checked, so its payments are never counted with the others. `removed`: deleted on
   // another device, with the payment, in the same sync.
-  for (const how of ['replaced', 'deleted', 'removed']) {
-    const money = list.filter((x) => (x.away ? 'removed' : x.deleted ? 'deleted' : 'replaced') === how).flatMap((x) => x.money.map((m) => ({ x, m })));
+  // `own`: this computer's copy, replaced by a newer one that lacks the payment.
+  for (const how of ['own', 'replaced', 'deleted', 'removed']) {
+    const money = list.filter((x) => (x.own ? 'own' : x.away ? 'removed' : x.deleted ? 'deleted' : 'replaced') === how).flatMap((x) => x.money.map((m) => ({ x, m })));
     if (money.length > REPLACED_MONEY_ONE_BY_ONE) {
       const jobs = [...new Map(money.map(({ x }) => [x.collection + ':' + x.id, x.name])).values()];
       const named = jobs.slice(0, 3).map((n) => t('sync.quoted', { name: n })).join(sep);
@@ -2199,10 +2200,13 @@ function reportReplacedByOurs(conflicts) {
     }
   }
   for (const gone of [false, true]) {
-    const plain = list.filter((x) => !x.money.length && x.deleted === gone);
+    const plain = list.filter((x) => !x.money.length && x.deleted === gone && !x.apart);
     const key = gone ? 'sync.deleted_change' : 'sync.replaced_change';
     if (plain.length) toast(plain.length === 1 ? t(key, { job: plain[0].name }) : t(key + 's', { n: plain.length }), 'warning', 12000);
   }
+  // Changed on two devices at once, and each still shows its own copy: true until the record is edited again.
+  const apart = list.filter((x) => !x.money.length && x.apart);
+  if (apart.length) toast(apart.length === 1 ? t('sync.tie_apart', { job: apart[0].name }) : t('sync.ties_apart', { n: apart.length }), 'warning', 15000);
   // Not sent until the other device's copy is on this disk (renderer/cloud-sync.js heldBack).
   const waiting = new Set((conflicts || []).filter((c) => c && c.heldBack === true).map((c) => c.key));
   const held = list.filter((x) => waiting.has(x.key));
@@ -2222,7 +2226,8 @@ const toldReplaced = {
 function reportReplacedOverWifi(list) {
   const fresh = (Array.isArray(list) ? list : []).filter((c) => c && typeof c.key === 'string' && !toldReplaced.has(c.key));
   if (!fresh.length) return;
-  reportReplacedByOurs(fresh);
+  // The payment is asked for only while the job, as it is now, lacks it.
+  reportReplacedByOurs(KhaytSync.stillTaken ? KhaytSync.stillTaken(fresh, typeof printLog !== 'undefined' ? printLog : []) : fresh);
   toldReplaced.add(fresh.map((c) => c.key));
 }
 
