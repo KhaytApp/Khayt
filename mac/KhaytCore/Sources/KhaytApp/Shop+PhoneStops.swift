@@ -238,7 +238,7 @@ extension Shop {
     /// upload says it started, for up to a minute after an upload that failed. A second tap
     /// waits for the same one. Not judged as late: it is for this very print.
     private func stopAsItStarts(_ machine: Machine, _ start: PhoneTurns.Start) -> PhoneLatch<PhoneTurns.Followed> {
-        // lock: callers — phonePrinterCommand
+        // lock: callers — stopByPhone
         if let followed = start.followed { return followed }
         let followed = PhoneLatch<PhoneTurns.Followed>()
         start.followed = followed
@@ -273,7 +273,7 @@ extension Shop {
     /// A Stop's age is taken as it came: the time spent waiting is this Mac's, not the person's.
     private func commandByPhone(_ machine: Machine, _ me: PhoneTurns.Control?, _ relayed: RelayedCommand?, came: Date,
                                 verb given: PrinterVerb? = nil) async -> (Int, String) {
-        // lock: callers — phonePrinterCommand
+        // lock: callers — phonePrinterCommand, stopByPhone, stopAsItStarts
         let verb = me?.verb ?? given ?? .cancel
         guard let engine else { return Self.refusedCommand(503, "busy") }
         if let relayed {
