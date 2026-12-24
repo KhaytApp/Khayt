@@ -451,7 +451,6 @@
 "pulse.title" = "Shop Pulse";
 "pulse.money" = "Money";
 "pulse.tap_to_filter" = "tap to filter";
-"pulse.jobs" = "%d jobs";
 "pulse.swipe_hint" = "Swipe a job forward to advance it. Tap to open.";
 "pulse.printing" = "Printing";
 "pulse.done_today" = "Done today";
@@ -464,7 +463,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "History";
-"orders.window.count" = "%1$@ / %2$@ jobs";
+"orders.window.count" = "%1$d / %2$d jobs";
 "orders.window.body" = "Every unfinished one, and the newest %@ finished. Older history stays on the Mac.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Quantity";
@@ -504,7 +503,7 @@
 "spool.detail.g_remaining" = "g remaining";
 "spool.detail.low_warn" = "Low stock — worth ordering a replacement";
 "inventory.search.v2" = "Search brand, material, colour…";
-"inventory.whole.count" = "%@ spools";
+"inventory.whole.count" = "%d spools";
 "inventory.whole.body" = "The phone holds every spool the shop has.";
 "po.amount" = "Amount";
 "po.ap_matched" = "AP matched";
@@ -575,7 +574,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ open";
 "clients.orders" = "jobs";
-"clients.window.count" = "%@ customers";
+"clients.window.count" = "%d customers";
 "clients.window.body" = "Every customer travels. Their job totals do not — those need history the phone does not hold.";
 "clients.call" = "Call";
 "clients.whatsapp" = "WhatsApp";
@@ -1192,12 +1191,12 @@
 "care.not_needed.help" = "Inspected and fine for now: pushes the task out by half its interval without marking it done.";
 "care.deferred" = "Inspected, not needed yet";
 "care.hours" = "%@ h";
-"care.days" = "%@ days";
+"care.days" = "%d days";
 "care.every" = "Every %@";
 "care.hours_left" = "%@ h left";
 "care.hours_over" = "%@ h over";
-"care.days_left" = "%@ days left";
-"care.days_over" = "%@ days over";
+"care.days_left" = "%d days left";
+"care.days_over" = "%d days over";
 "care.hours_unknown" = "This phone holds only the newest jobs, so it cannot count this printer’s hours. Update Khayt on the Mac to see them here; tasks counted by days still show.";
 "care.needs" = "Needs care · %d";
 "care.unnamed" = "Unnamed task";
@@ -1439,6 +1438,7 @@
 "order.new.hint.client" = "Choose or type a name";
 "order.new.hint.project" = "What is it? e.g. a part name";
 "order.new.hint.material" = "e.g. PLA, black";
+"order.new.needs_project" = "Enter a project name first.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Couldn't load";
@@ -1529,7 +1529,7 @@
 "settings.group.about" = "About";
 "settings.appearance" = "Appearance & language";
 "settings.shop_details" = "Shop details";
-"settings.shop.readonly" = "Set on the Mac · read-only here";
+"settings.shop.readonly" = "Read-only here. Edit on the Mac.";
 "settings.phones_wifi" = "Phones & Wi-Fi";
 "settings.cloud.sub" = "Sync and customer pages";
 "settings.help" = "Help";
@@ -1624,7 +1624,7 @@
 "needs.calm" = "No late jobs, the shelf is stocked and no one is waiting.";
 "needs.late.one" = "%1$@ was due %2$@";
 "needs.late.action" = "Open late jobs";
-"needs.low.title" = "The shelf is thin";
+"needs.low.title" = "Filament is running low";
 "needs.low.left" = "%1$@ %2$@ left";
 "needs.low.action" = "See inventory";
 "needs.waiting.action" = "Open intake";
@@ -1772,7 +1772,7 @@
 "floor.printers.banner.viewer" = "Viewer phone: you can see everything on the floor and change nothing.";
 "floor.printers.no_controls" = "No pause, stop or camera controls: a viewer has no machines:control.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt is set to make no internet calls. This needs %@.";
+"outbound.blocked.offline" = "Khayt is set not to connect to the internet. This needs %@.";
 "outbound.blocked.settings-unknown" = "Khayt is starting. Try again in a moment.";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "lookups";
@@ -1810,7 +1810,7 @@
 "intake.remind.alert.hidden" = "A customer request is waiting for your answer.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Internet use";
-"internet.switch" = "Make no internet calls";
+"internet.switch" = "Don’t connect to the internet";
 "internet.state.allowed" = "Allowed";
 "internet.state.kept" = "Kept";
 "internet.state.blocked" = "Blocked";
@@ -1821,7 +1821,7 @@
 "internet.uses" = "What this phone uses";
 "internet.cloud.kept" = "Kept on the Mac: photos and sync keep working.";
 "internet.cloud.allowed" = "Sign-in, sync and job photos.";
-"internet.cloud.blocked" = "Photos and sync wait until the shop allows internet calls again.";
+"internet.cloud.blocked" = "Photos and sync wait until the shop allows internet connections again.";
 "internet.lookups" = "Lookups";
 "internet.lookups.sub" = "Looking up a barcode when you scan a spool.";
 "internet.lookups.blocked" = "Barcode lookups are off while the switch is on.";
@@ -1834,7 +1834,7 @@
 "internet.confirm.off.title" = "Turn the switch off for the whole shop?";
 "internet.confirm.off.body" = "Updates, Khayt Cloud and messages go back to normal on every computer and phone. Your Mac signs the change.";
 "internet.confirm.on.title" = "Turn the switch on for the whole shop?";
-"internet.confirm.on.body" = "Khayt stops making internet calls on every computer and phone, except what the shop keeps. Your Mac signs the change.";
+"internet.confirm.on.body" = "Khayt stops connecting to the internet on every computer and phone, except for what the shop keeps. Your Mac signs the change.";
 "internet.turn_off" = "Turn off";
 "internet.turn_on" = "Turn on";
 "internet.result.changed" = "Someone changed it in the meantime, so nothing was changed. This is the setting now.";
@@ -2494,6 +2494,7 @@
 "pay.store_state_refunded" = "Refunded at the store";
 "pay.store_state_cancelled" = "Cancelled at the store";
 "pay.store_state_unknown" = "Payment status at the store not known";
+"pay.enter_amount" = "Enter an amount to save.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choose another Mac";
@@ -2533,13 +2534,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Total (incl.)";
-"job.money.days_overdue" = "Overdue by %@d";
+"job.money.days_overdue" = "Payment overdue by %d days";
 "job.money.remind" = "Send reminder";
 "job.money.paid_so_far" = "Paid so far";
 "job.money.owed_after" = "Owed after this";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d past payment date";
+"today.past_payment" = "%d payments overdue";
 "today.next_up" = "Next up";
 "today.all_jobs" = "All jobs";
 "today.on_the_floor" = "On the floor";

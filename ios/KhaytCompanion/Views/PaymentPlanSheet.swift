@@ -335,7 +335,7 @@ private struct PlanRowEditor: View {
             ScrollView {
                 V2FieldCard {
                     V2Field(label: L10n.tr("ppd.amount")) {
-                        TextField(L10n.tr("ppd.amount"), text: $amount).keyboardType(.decimalPad)
+                        TextField(L10n.tr("ppd.amount"), text: $amount, prompt: .hint(L10n.tr("ppd.amount"))).keyboardType(.decimalPad)
                             .font(.khayt(15, relativeTo: .body).monospacedDigit())
                     }
                     V2Field(label: L10n.tr("ppd.due_date")) {
@@ -346,7 +346,7 @@ private struct PlanRowEditor: View {
                             .onChange(of: due) { _, _ in hasDue = true }
                     }
                     V2Field(label: L10n.tr("inst.note"), last: true) {
-                        TextField(L10n.tr("inst.note"), text: $row.note).font(.khayt(15, relativeTo: .body))
+                        TextField(L10n.tr("inst.note"), text: $row.note, prompt: .hint(L10n.tr("inst.note"))).font(.khayt(15, relativeTo: .body))
                     }
                 }
                 .padding(16)

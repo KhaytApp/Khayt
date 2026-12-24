@@ -13,12 +13,12 @@ enum MoneyBlock {
         return overdue ? KhaytDesign.attention : KhaytDesign.ink
     }
 
-    /// The line under Owed: "Paid in full" at zero, "Overdue by 9d" past
+    /// The line under Owed: "Paid in full" at zero, "Payment overdue by 9 days" past
     /// its payment date (a plan's own dates: "Overdue"), else nothing.
     static func owedNote(owed: Double, overdue: Bool, days: Int?) -> String? {
         if owed <= 0.005 { return L10n.tr("pay.paid_in_full") }
         guard overdue else { return nil }
-        if let days { return L10n.format("job.money.days_overdue", days.formatted(.number.locale(L10n.locale))) }
+        if let days { return L10n.format("job.money.days_overdue", days) }
         return L10n.tr("orders.overdue")
     }
 

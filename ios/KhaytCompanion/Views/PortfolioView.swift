@@ -222,7 +222,7 @@ struct PortfolioViewer: View {
         var parts: [String] = []
         if !hidesClients, !item.client.isEmpty { parts.append(item.client) }
         if let day = DueDateParser.display(String(item.day.prefix(10))) { parts.append(L10n.format("portfolio.finished", day)) }
-        return parts.joined(separator: " · ")
+        return parts.joinedLine()
     }
 
     private func openJob(_ id: String) async {

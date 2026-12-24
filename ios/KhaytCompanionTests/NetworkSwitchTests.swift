@@ -276,6 +276,6 @@ final class NetworkSwitchTests: XCTestCase {
         XCTAssertEqual(SettingsRoute.internet.group, .shop)
         XCTAssertEqual(SettingsRoute.internet.destination, .page)
         XCTAssertEqual(L10n.tr(SettingsRoute.internet.titleKey), "Internet use")
-        XCTAssertTrue(SettingsRoute.internet.searchLabels().contains("Make no internet calls"))
+        XCTAssertTrue(SettingsRoute.internet.searchLabels().contains("Don’t connect to the internet"))
     }
 }
