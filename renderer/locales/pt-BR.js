@@ -7756,7 +7756,7 @@
   "store.ask_go": "Pedir mesmo assim",
   "store.invoice_first": "Registre primeiro o que foi pago na loja e depois compartilhe a fatura.",
   "store.follow_up_paid": "Este pedido já está pago, então não há orçamento para acompanhar.",
-  "store.follow_up_gone": "A loja informa que este pedido foi reembolsado ou cancelado, então não há orçamento para acompanhar.",
+  "store.follow_up_gone": "Este pedido foi reembolsado ou cancelado na loja, no todo ou em parte, então não há orçamento para acompanhar. Confira lá.",
   "store.batch_left_out": "Deixados de fora, porque o pagamento na loja precisa ser conferido antes: {ids}. Abra cada trabalho para compartilhar a fatura.",
   "store.unknown": "A loja deu um status de pagamento que o Khayt não conhece. Confira o pedido lá antes de começar.",
   "pay.store_state_partly_paid": "Pago em parte na loja",

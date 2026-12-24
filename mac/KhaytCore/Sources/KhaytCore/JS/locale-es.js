@@ -7755,7 +7755,7 @@
   "store.ask_go": "Pedir de todos modos",
   "store.invoice_first": "Registra primero lo que se pagó en la tienda y luego comparte la factura.",
   "store.follow_up_paid": "Este pedido ya está pagado, así que no hay presupuesto que recordar.",
-  "store.follow_up_gone": "La tienda indica que este pedido se reembolsó o se canceló, así que no hay presupuesto que recordar.",
+  "store.follow_up_gone": "Este pedido se reembolsó o se canceló en la tienda, total o parcialmente, así que no hay presupuesto que recordar. Compruébalo allí.",
   "store.batch_left_out": "Omitidos, porque antes hay que comprobar su pago en la tienda: {ids}. Abre cada trabajo para compartir su factura.",
   "store.unknown": "La tienda dio un estado de pago que Khayt no conoce. Comprueba el pedido allí antes de empezar.",
   "pay.store_state_partly_paid": "Pagado en parte en la tienda",

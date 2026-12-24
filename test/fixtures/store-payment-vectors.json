@@ -3424,8 +3424,8 @@
      "pay.store_state_partly_refunded"
     ],
     "follow_up": [
-     "ask",
-     "store.ask_partly_refunded"
+     "refuse",
+     "store.follow_up_gone"
     ],
     "auto_follow_up": [
      "refuse",

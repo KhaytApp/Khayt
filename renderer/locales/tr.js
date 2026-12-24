@@ -7755,7 +7755,7 @@
   "store.ask_go": "Yine de iste",
   "store.invoice_first": "Önce mağazada ödenen tutarı kaydedin, sonra faturayı paylaşın.",
   "store.follow_up_paid": "Bu sipariş zaten ödendi, takip edilecek bir teklif yok.",
-  "store.follow_up_gone": "Mağazaya göre bu sipariş iade veya iptal edildi, takip edilecek bir teklif yok.",
+  "store.follow_up_gone": "Bu sipariş mağazada tamamen veya kısmen iade ya da iptal edildi, takip edilecek bir teklif yok. Siparişi orada kontrol edin.",
   "store.batch_left_out": "Mağazadaki ödemeleri önce kontrol edilmesi gerektiği için dışarıda bırakıldı: {ids}. Faturasını paylaşmak için her işi açın.",
   "store.unknown": "Mağaza, Khayt’ın bilmediği bir ödeme durumu bildirdi. Başlamadan önce siparişi orada kontrol edin.",
   "pay.store_state_partly_paid": "Mağazada kısmen ödendi",
