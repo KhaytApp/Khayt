@@ -228,6 +228,7 @@ function buildAttentionBar(attn, machineCount) {
     if (a.kind === 'bnpl_unapplied') {
       return bnplAttentionText(a);
     }
+    if (a.kind === 'print_unsure') return t(`dash.attn_print_${{ print_started: 'started', print_done: 'done' }[a.event] || 'stopped'}`, { name: a.name || a.id, n: a.jobs, stage: t(a.event === 'print_started' ? 'queue.printing' : 'queue.on_hold') });
     if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };

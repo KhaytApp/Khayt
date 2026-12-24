@@ -1,0 +1,1235 @@
+{
+ "cases": [
+  {
+   "why": "the only waiting job",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": "A",
+    "unsure": []
+   }
+  },
+  {
+   "why": "two wait and nothing says which: none",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [
+     "A",
+     "B"
+    ]
+   }
+  },
+  {
+   "why": "the one that names the file, not the first",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "lid.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "Body.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "filename": "sub/body.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "the name Khayt gave it on this printer",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.stl"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "printRuns": [
+      {
+       "machineId": "m1",
+       "file": "model.stl",
+       "sentAs": "khayt-17.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "state": "printing",
+    "print_stats": {
+     "filename": "khayt-17.gcode"
+    }
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "a name Khayt gave it on another printer doesn't count",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "printRuns": [
+      {
+       "machineId": "m2",
+       "file": "model.stl",
+       "sentAs": "khayt-17.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "state": "printing",
+    "filename": "khayt-17.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [
+     "A",
+     "B"
+    ]
+   }
+  },
+  {
+   "why": "OctoPrint's own shape",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "topic": "Print Started",
+    "extra": {
+     "name": "body.gcode",
+     "path": "jobs/body.gcode"
+    }
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "OctoPrint's job",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "topic": "Print Started",
+    "job": {
+     "file": {
+      "name": "body.gcode"
+     }
+    }
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "the model's name with another ending",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "lid.stl"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.stl"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "body.gcode.3mf"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "the exact name before another ending",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.stl"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "body.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "two jobs name the same file: only those two are in question",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    },
+    {
+     "id": "C",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "body.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [
+     "A",
+     "B"
+    ]
+   }
+  },
+  {
+   "why": "a file no job names, and two wait",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "lid.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "cube.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [
+     "A",
+     "B"
+    ]
+   }
+  },
+  {
+   "why": "a file no job names, and one waits",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "lid.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "cube.gcode"
+   },
+   "want": {
+    "moves": "A",
+    "unsure": []
+   }
+  },
+  {
+   "why": "a repeated start: nothing",
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "state": "printing"
+   },
+   "want": {
+    "moves": null,
+    "unsure": []
+   }
+  },
+  {
+   "why": "a repeated start of the file that prints: nothing",
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "state": "printing",
+    "filename": "body.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": []
+   }
+  },
+  {
+   "why": "one is still marked printing, and a waiting one names the file",
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "lid.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "state": "printing",
+    "filename": "body.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "a queued job waits too",
+   "log": [
+    {
+     "id": "A",
+     "status": "queued",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": "A",
+    "unsure": []
+   }
+  },
+  {
+   "why": "a job without a status waits",
+   "log": [
+    {
+     "id": "A",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": "A",
+    "unsure": []
+   }
+  },
+  {
+   "why": "on hold and quality check never start",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "qc",
+     "machineId": "m1"
+    },
+    {
+     "id": "C",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": "C",
+    "unsure": []
+   }
+  },
+  {
+   "why": "another printer's job is not in question",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m2"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "another printer's job, though it carries this one's name",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m2",
+     "machine": "U1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": null,
+    "unsure": []
+   }
+  },
+  {
+   "why": "a job with only the printer's name",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machine": "U1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": "A",
+    "unsure": []
+   }
+  },
+  {
+   "why": "two printers share the name: a job with only the name is neither's",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machine": "U1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "U1"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": null,
+    "unsure": []
+   }
+  },
+  {
+   "why": "nothing waits",
+   "log": [
+    {
+     "id": "A",
+     "status": "completed",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted"
+   },
+   "want": {
+    "moves": null,
+    "unsure": []
+   }
+  },
+  {
+   "why": "finished: the only one printing, whatever its file is called",
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.stl"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintDone",
+    "filename": "body_0.2mm_PLA.gcode"
+   },
+   "want": {
+    "moves": "A",
+    "unsure": []
+   }
+  },
+  {
+   "why": "finished, two printing: the one that names the file",
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "lid.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "printing",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "body.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintDone",
+    "filename": "body.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "finished, two printing, no name: none",
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "printing",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintDone"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [
+     "A",
+     "B"
+    ]
+   }
+  },
+  {
+   "why": "stopped, two printing, no name: none",
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "printing",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintCancelled"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [
+     "A",
+     "B"
+    ]
+   }
+  },
+  {
+   "why": "a printer that idles has finished nothing",
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "state": "standby"
+   },
+   "want": {
+    "moves": null,
+    "unsure": []
+   }
+  },
+  {
+   "why": "a file name that is no text",
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": 5
+      }
+     ],
+     "printRuns": "x"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "filename": 5,
+    "job": "x"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [
+     "A",
+     "B"
+    ]
+   }
+  }
+ ],
+ "today": [
+  {
+   "why": "both still wait",
+   "printUnsure": {
+    "event": "print_started",
+    "at": "2026-12-24T10:00:00.000Z",
+    "jobs": [
+     "A",
+     "B"
+    ]
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "now": "2026-12-24T12:00:00.000Z",
+   "shown": true
+  },
+  {
+   "why": "somebody moved one of them",
+   "printUnsure": {
+    "event": "print_started",
+    "at": "2026-12-24T10:00:00.000Z",
+    "jobs": [
+     "A",
+     "B"
+    ]
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "printing",
+     "machineId": "m1"
+    }
+   ],
+   "now": "2026-12-24T12:00:00.000Z",
+   "shown": false
+  },
+  {
+   "why": "one of them went to another printer",
+   "printUnsure": {
+    "event": "print_started",
+    "at": "2026-12-24T10:00:00.000Z",
+    "jobs": [
+     "A",
+     "B"
+    ]
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m2"
+    }
+   ],
+   "now": "2026-12-24T12:00:00.000Z",
+   "shown": false
+  },
+  {
+   "why": "one of them was deleted",
+   "printUnsure": {
+    "event": "print_started",
+    "at": "2026-12-24T10:00:00.000Z",
+    "jobs": [
+     "A",
+     "B"
+    ]
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "now": "2026-12-24T12:00:00.000Z",
+   "shown": false
+  },
+  {
+   "why": "a day later",
+   "printUnsure": {
+    "event": "print_started",
+    "at": "2026-12-24T10:00:00.000Z",
+    "jobs": [
+     "A",
+     "B"
+    ]
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "now": "2026-12-25T10:00:00.000Z",
+   "shown": false
+  },
+  {
+   "why": "finished, and both still say printing",
+   "printUnsure": {
+    "event": "print_done",
+    "at": "2026-12-24T10:00:00.000Z",
+    "jobs": [
+     "A",
+     "B"
+    ]
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "printing",
+     "machineId": "m1"
+    }
+   ],
+   "now": "2026-12-24T12:00:00.000Z",
+   "shown": true
+  },
+  {
+   "why": "no date that can be read",
+   "printUnsure": {
+    "event": "print_started",
+    "at": "x",
+    "jobs": [
+     "A",
+     "B"
+    ]
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "pending",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "now": "2026-12-24T12:00:00.000Z",
+   "shown": false
+  }
+ ]
+}
