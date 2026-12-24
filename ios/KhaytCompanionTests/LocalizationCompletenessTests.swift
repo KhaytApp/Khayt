@@ -250,7 +250,7 @@ final class LocalizationCompletenessTests: XCTestCase {
              ["90 SAR مستحقة على طلب واحد", "90 SAR مستحقة على طلبين", "90 SAR مستحقة على 3 طلبات",
               "90 SAR مستحقة على 10 طلبات", "90 SAR مستحقة على 11 طلبًا", "90 SAR مستحقة على 100 طلب"]),
             ("window", { L10n.format("orders.window.count", 1, $0) },
-             ["1 / 1", "1 / 2", "1 / 3 طلبات", "1 / 10 طلبات", "1 / 11 طلبًا", "1 / 100 طلب"]),
+             ["1 من طلب واحد", "1 من طلبين", "1 من 3 طلبات", "1 من 10 طلبات", "1 من 11 طلبًا", "1 من 100 طلب"]),
             ("payments overdue", { L10n.format("today.past_payment", $0) },
              ["دفعة واحدة متأخرة", "دفعتان متأخرتان", "3 دفعات متأخرة", "10 دفعات متأخرة", "11 دفعة متأخرة", "100 دفعة متأخرة"]),
             ("waiting list", { L10n.count("pulse.waiting", $0) },
@@ -269,7 +269,7 @@ final class LocalizationCompletenessTests: XCTestCase {
         for (name, say, want) in texts { XCTAssertEqual([1, 2, 3, 10, 11, 100].map { bare(say($0)) }, want, name) }
         // None: the figure and its word, never a blank.
         XCTAssertEqual(bare(L10n.format("owed.total", "0 SAR", 0)), "0 SAR مستحقة على 0 طلب")
-        XCTAssertEqual(L10n.format("orders.window.count", 0, 0), "0 / 0 طلب")
+        XCTAssertEqual(L10n.format("orders.window.count", 0, 0), "0 من 0 طلب")
         for (key, word) in [("inventory.whole.count", "بكرة"), ("clients.window.count", "عميل"), ("library.found", "نتيجة"),
                             ("library.swaps", "تبديل"), ("vault.links.used", "تنزيل")] {
             XCTAssertEqual(L10n.format(key, 0), "0 " + word, key)

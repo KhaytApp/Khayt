@@ -463,7 +463,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "السجل";
-"orders.window.count" = "%1$d / %2$d طلب";
+"orders.window.count" = "%1$d من %2$d طلب";
 "orders.window.body" = "كل غير المنتهية، وأحدث %@ منتهية. باقي السجل يبقى على الماك.";
 "order.field.filament" = "الخيط";
 "order.field.quantity" = "الكمية";
