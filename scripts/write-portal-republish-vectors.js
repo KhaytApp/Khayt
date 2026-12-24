@@ -188,6 +188,18 @@ const RENEWS = [
   { name: 'waiting for a retry, given up, coming down, not published', self: A, named: true, settings: MOVED, orders: [was('a', A, SHOP, { portalRepublishOwed: true }), was('b', A, SHOP, { portalRepublishGaveUp: true }), was('c', A, SHOP, { portalTakedownPending: true }), was('d', A, SHOP, { cloudPublished: false })], for: [] },
 ];
 
+// Do they go out again at all (renewTurn)? `last`: the settings this computer last finished for, or a text as it stands.
+const RENEW_TURNS = [
+  { name: 'the first look ever: only remembered', settings: MOVED, due: 3, for: 'remember' },
+  { name: 'nothing changed here, though pages carry other details (another computer with the same id sent them)', last: SHOP, settings: SHOP, due: 3, for: 'none' },
+  { name: 'a new address here', last: SHOP, settings: MOVED, due: 3, for: 'begin' },
+  { name: 'a new address, and no page to send', last: SHOP, settings: MOVED, due: 0, for: 'remember' },
+  { name: 'only the app\'s language', last: SHOP, settings: { ...SHOP, lang: 'ar' }, due: 3, for: 'none' },
+  { name: 'the language and the address', last: SHOP, settings: { ...MOVED, lang: 'ar' }, due: 1, for: 'begin' },
+  { name: 'only the remembered pay link', last: SHOP, settings: { ...SHOP, cloud: { lastPayUrl: 'https://pay.example/2' } }, due: 3, for: 'none' },
+  { name: 'what was kept can\'t be read', last: 'not a print', settings: MOVED, due: 3, for: 'remember' },
+];
+
 function apply(order, fields) {
   for (const [k, v] of Object.entries(fields)) { if (v === undefined) delete order[k]; else order[k] = v; }
 }
@@ -227,6 +239,11 @@ function build() {
   const samePrints = SAME.map(({ for: want, ...c }) => { same(c.name, R.samePrint(c.order, c.print), want); return { ...c, expect: want }; });
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const renews = RENEWS.map(({ for: want, ...c }) => { same(c.name, R.pagesToRenew(c.orders, c.self, c.settings, c.named).map((o) => o.id), want); return clone({ ...c, expect: want }); });
+  const renewTurns = RENEW_TURNS.map(({ for: want, last, ...c }) => {
+    const print = last && typeof last === 'object' ? R.renewPrint(last) : last === undefined ? null : last;
+    same(c.name, R.renewTurn(print, c.settings, c.due), want);
+    return clone({ ...c, last: print, now: R.renewPrint(c.settings), expect: want });
+  });
   const merges = MERGES.map(({ for: want, rev, ...m }, i) => {
     S.setScope('page-by-' + i);
     const book = { printLog: [clone(m.local)], tombstones: [] };
@@ -250,7 +267,7 @@ function build() {
       + '`after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. '
       + '`turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `same` (samePrint) its shop details are those the page was built from, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone\'s change: 5 minutes, not 15. '
       + '`prints`: shopPrint, the shop\'s details a page is built from as two fingerprints (the text they are made of is described in lib/portal-refresh.js). `samePrints`: samePrint. '
-      + '`renews`: pagesToRenew, the ids: the shop\'s details changed, and this computer publishes its own pages once more, a few per minute. '
+      + '`renews`: pagesToRenew, the ids: the shop\'s details changed, and this computer publishes its own pages once more, a few per minute. `renewTurns`: renewTurn, asked first: `last` the renewPrint this computer last finished for (kept beside the book), `now` the present one, `due` how many pages `renews` names. '
       + '`left`: republishLeft, the same input: the job page says the page wasn\'t updated and that publishing it here fixes it. '
       + '`publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone\'s copy over Wi-Fi keeps the book\'s own, and is not stamped for it.',
     giveUpAfter: R.REPUBLISH_GIVE_UP_AFTER,
@@ -264,6 +281,7 @@ function build() {
     prints,
     samePrints,
     renews,
+    renewTurns,
     turns,
     left,
     publishes,

@@ -658,6 +658,19 @@
     const open = (o) => !CLOSED.includes(o.status) && o.voidedAt == null;
     return [...due.filter(open), ...due.filter((o) => !open(o))];
   }
+  /**
+   * DO THE PAGES GO OUT AGAIN? Only when the shop's details changed ON THIS COMPUTER (review of Dec 25, O1). `last`:
+   * the print (renewPrint) it last finished for, kept beside the book and never in it. Going by the pages alone, two
+   * computers with one id (a copied data folder) and different addresses would each undo the other's pages for ever.
+   * `due`: how many pages pagesToRenew names now. → 'remember' (keep renewPrint as `last`, send nothing: the first
+   * look ever, or no page to send), 'none' (nothing changed here), or 'begin'. The app's language is no change. Pure.
+   */
+  function renewPrint(settings) { return shopPrint({ ...(settings && typeof settings === 'object' ? settings : {}), lang: 'en' }).shop; }
+  function renewTurn(last, settings, due) {
+    if (!isPrint(last)) return 'remember';
+    if (last === renewPrint(settings)) return 'none';
+    return due > 0 ? 'begin' : 'remember';
+  }
   /** → { id, at } (ms), or null: nobody known, or not a value publishedBy wrote. */
   function pageBy(order) {
     const v = (order || {}).portalPageBy;
@@ -762,7 +775,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, republishTurn, republishLeft, shopPrint, samePrint, pagesToRenew, publishedBy, pageBy, REPUBLISH_OTHERS_WAIT_MS, REPUBLISH_PHONE_WAIT_MS, REPUBLISH_PHONE_EXTRA_MS, phoneExtraOf, owedByPhone, REPUBLISH_GIVE_UP_AFTER, requestFor, pageOf, pathFor, shippingFor,
+    renewPrint, renewTurn, wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, republishTurn, republishLeft, shopPrint, samePrint, pagesToRenew, publishedBy, pageBy, REPUBLISH_OTHERS_WAIT_MS, REPUBLISH_PHONE_WAIT_MS, REPUBLISH_PHONE_EXTRA_MS, phoneExtraOf, owedByPhone, REPUBLISH_GIVE_UP_AFTER, requestFor, pageOf, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

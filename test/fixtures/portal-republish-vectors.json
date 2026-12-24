@@ -1,5 +1,5 @@
 {
-  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. `turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `same` (samePrint) its shop details are those the page was built from, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone's change: 5 minutes, not 15. `prints`: shopPrint, the shop's details a page is built from as two fingerprints (the text they are made of is described in lib/portal-refresh.js). `samePrints`: samePrint. `renews`: pagesToRenew, the ids: the shop's details changed, and this computer publishes its own pages once more, a few per minute. `left`: republishLeft, the same input: the job page says the page wasn't updated and that publishing it here fixes it. `publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone's copy over Wi-Fi keeps the book's own, and is not stamped for it.",
+  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. `turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `same` (samePrint) its shop details are those the page was built from, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone's change: 5 minutes, not 15. `prints`: shopPrint, the shop's details a page is built from as two fingerprints (the text they are made of is described in lib/portal-refresh.js). `samePrints`: samePrint. `renews`: pagesToRenew, the ids: the shop's details changed, and this computer publishes its own pages once more, a few per minute. `renewTurns`: renewTurn, asked first: `last` the renewPrint this computer last finished for (kept beside the book), `now` the present one, `due` how many pages `renews` names. `left`: republishLeft, the same input: the job page says the page wasn't updated and that publishing it here fixes it. `publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone's copy over Wi-Fi keeps the book's own, and is not stamped for it.",
   "giveUpAfter": 5,
   "othersWaitMs": 900000,
   "phoneWaitMs": 300000,
@@ -2216,6 +2216,266 @@
         }
       ],
       "expect": []
+    }
+  ],
+  "renewTurns": [
+    {
+      "name": "the first look ever: only remembered",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "2 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "due": 3,
+      "last": null,
+      "now": "51496bff5f68ab35",
+      "expect": "remember"
+    },
+    {
+      "name": "nothing changed here, though pages carry other details (another computer with the same id sent them)",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "due": 3,
+      "last": "da9f3a9e47146b80",
+      "now": "da9f3a9e47146b80",
+      "expect": "none"
+    },
+    {
+      "name": "a new address here",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "2 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "due": 3,
+      "last": "da9f3a9e47146b80",
+      "now": "51496bff5f68ab35",
+      "expect": "begin"
+    },
+    {
+      "name": "a new address, and no page to send",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "2 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "due": 0,
+      "last": "da9f3a9e47146b80",
+      "now": "51496bff5f68ab35",
+      "expect": "remember"
+    },
+    {
+      "name": "only the app's language",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "lang": "ar"
+      },
+      "due": 3,
+      "last": "da9f3a9e47146b80",
+      "now": "da9f3a9e47146b80",
+      "expect": "none"
+    },
+    {
+      "name": "the language and the address",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "2 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "lang": "ar"
+      },
+      "due": 1,
+      "last": "da9f3a9e47146b80",
+      "now": "51496bff5f68ab35",
+      "expect": "begin"
+    },
+    {
+      "name": "only the remembered pay link",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/2"
+        }
+      },
+      "due": 3,
+      "last": "da9f3a9e47146b80",
+      "now": "da9f3a9e47146b80",
+      "expect": "none"
+    },
+    {
+      "name": "what was kept can't be read",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "2 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "due": 3,
+      "last": "not a print",
+      "now": "51496bff5f68ab35",
+      "expect": "remember"
     }
   ],
   "turns": [
