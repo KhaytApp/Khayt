@@ -165,17 +165,20 @@ extension Shop {
     }
 
     /// Take down the customer links of jobs that no longer exist. Best effort:
-    /// the job is gone either way, and a link left up is said, not swallowed.
-    func takeDownLinks(_ tokens: [String], engine: KhaytEngine) async {
-        guard !tokens.isEmpty else { return }
-        guard cloudRoleCanWrite, let creds = try? await portalCredentials() else {
-            moveProblem = words.callIt("mac.delete_portal_kept"); return
+    /// the job is gone either way, and a link left up is said and kept for later (`takeDownDeletedPages`).
+    /// `looked`: the pages were read for an answer just now. Not looked at, none comes down.
+    func takeDownLinks(_ pages: [PagesToTakeDown.Entry], looked: Bool, engine: KhaytEngine) async {
+        guard !pages.isEmpty else { return }
+        // A viewer's cloud never lets this computer take a page down: that is the owner's to do.
+        guard cloudRoleCanWrite else { moveProblem = words.callIt("mac.delete_portal_kept"); return }
+        guard looked, portalReachable, let creds = try? await portalCredentials() else {
+            keepPagesToTakeDown(pages); return
         }
-        let down = await Self.takeDown(tokens) { tok in
+        let down = await Self.takeDown(pages.map(\.token)) { tok in
             try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
                                              token: creds.token, engine: engine)
         }
-        if down != Set(tokens) { moveProblem = words.callIt("mac.delete_portal_kept") }
+        keepPagesToTakeDown(pages.filter { !down.contains($0.token) })
     }
 
     /// Each link in turn, a failure not stopping the rest. The tokens that

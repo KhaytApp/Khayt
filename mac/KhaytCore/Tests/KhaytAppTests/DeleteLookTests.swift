@@ -10,6 +10,7 @@ import KhaytCore
 /// book. In `LibraryEditPerfTests`, which is `@Suite(.serialized)`.
 /// Counts looks from inside the closure a delete is given.
 @MainActor private final class Looks { var n = 0 }
+@MainActor private final class Names { var all: [String] = [] }
 
 extension LibraryEditPerfTests {
 
@@ -164,8 +165,53 @@ extension LibraryEditPerfTests {
         try await withPerfBook(Self.lookBook([Self.publishedQuote()], connected: false)) { shop, url in
             await shop.deleteJobs(["Q1"]) { looks.n += 1; return .array([]) }
             #expect(try Self.idsOnDisk(url).isEmpty)
+            // The job may go; its page waits on this Mac's list, and nothing took it down unseen.
+            #expect(PagesToTakeDown.load(beside: url).map(\.token) == ["tokQ1"])
+            #expect(shop.moveProblem == shop.words.callIt("mac.delete_page_later"))
         }
         #expect(looks.n == 0)
+    }
+
+    private static func parked(_ id: String, quote: Bool = true, paid: Bool = false) -> PagesToTakeDown.Entry {
+        .init(shop: "|s1", token: "tok" + id, jobId: id, name: "Job " + id, wasQuote: quote, hadPayment: paid)
+    }
+
+    @Test("the page of a deleted job is looked at before it comes down, and an answer there is said with its name")
+    @MainActor func deletedPages_looked() async throws {
+        try await withPerfBook(Self.lookBook([Self.publishedQuote("Q9")])) { shop, url in
+            let other = PagesToTakeDown.Entry(shop: "x|s2", token: "tokA", jobId: "A", name: "A", wasQuote: true, hadPayment: false)
+            // Q9 is in the book with its page: wanted, so it leaves the list and stays up.
+            try PagesToTakeDown.save(["A", "B", "C", "D", "Q9"].map { Self.parked($0) } + [other], beside: url)
+            let down = Looks(), names = Names()
+            // No look, nothing comes down.
+            struct Offline: Error {}
+            await shop.takeDownDeletedPages(look: { throw Offline() }, unpublish: { _ in down.n += 1 })
+            #expect(down.n == 0)
+            await shop.takeDownDeletedPages(look: {
+                .array([Self.page("tokA", action: "approve"), Self.page("tokB", paid: "300"), Self.page("tokC")])
+            }, unpublish: { token in
+                if token == "tokC" { throw Offline() }
+                names.all.append(token)
+            })
+            #expect(names.all == ["tokA", "tokB", "tokD"])
+            #expect(PagesToTakeDown.load(beside: url).map(\.token) == ["tokC", "tokA"])
+            let said = [shop.words.callIt("mac.deleted_was_approved", ["name": .string(Figure.isolated("Job A"))]),
+                        shop.words.callIt("mac.deleted_was_paid", ["name": .string(Figure.isolated("Job B"))])]
+            #expect(shop.moveNotices == said)
+            let (_, root) = try StoreWriter.readBook(url)
+            let log = Shop.rows(root, "auditLog").compactMap { row -> String? in
+                guard case .object(let o) = row, case .string(let s)? = o["detail"] else { return nil }
+                return s
+            }
+            #expect(log.suffix(2) == said[...])
+        }
+    }
+
+    @Test("an answer the job already had is no news")
+    @MainActor func deletedPages_known() {
+        #expect(PagesToTakeDown.news(Self.parked("A", paid: true), page: Self.page("tokA", paid: "5")) == nil)
+        #expect(PagesToTakeDown.news(Self.parked("A", quote: false), page: Self.page("tokA", action: "approve")) == nil)
+        #expect(PagesToTakeDown.news(Self.parked("A"), page: Self.page("tokA", action: "reject")) == nil)
     }
 
     @Test("several at once: one look, the answered ones stay and are counted, the rest go")

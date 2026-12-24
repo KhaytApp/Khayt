@@ -106,8 +106,11 @@ enum PortalClient {
         let path = try await engine.portalOwnerPath("list", shopId: shopId)
         let reply = try await send("GET", path, body: nil, baseUrl: baseUrl, token: token,
                                    engine: engine, session: session)
-        if case .object(let o) = reply, let items = o["items"] { return items }
-        return .array([])
+        // Without a list nobody knows what the customers did: a look that failed, never "nothing new".
+        guard case .object(let o) = reply, case .array(let items)? = o["items"] else {
+            throw Failure.unreachable("The cloud's answer has no list of pages")
+        }
+        return .array(items)
     }
 
     /// The conversation behind a link — the OWNER's route, never the

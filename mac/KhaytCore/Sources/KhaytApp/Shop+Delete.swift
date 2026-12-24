@@ -303,12 +303,13 @@ extension Shop {
                 shop.putBackJobs(gone, in: build)
             }
         defer { pending.drop() }
+        let looked = portalReachable
         let kept = await answersBeforeDelete(asked, look: look)
         let ids = asked.filter { kept[$0] == nil }
         let stayed = saidKept(kept, ofOne: asked.count == 1)
         guard !ids.isEmpty else { moveNotices = stayed.map { [$0] } ?? []; return }
         // The links that are up, read BEFORE the records go.
-        let published = ids.filter { isPortalPublished($0) }.compactMap { id in portalToken(id).map { (id, $0) } }
+        let published = ids.compactMap { pageToTakeDown($0) }
         var outcome: KhaytEngine.Deleted?
         do {
             try await StoreWriter.updateAsync(build) { root in
@@ -318,7 +319,7 @@ extension Shop {
             let gone = Set(outcome.deletedIds)
             // A link taken down below comes back down: Undo restores the job
             // without claiming a page that is no longer there.
-            let downed = Set(published.map(\.0)).intersection(gone)
+            let downed = Set(published.map(\.jobId)).intersection(gone)
             pending.keepUnlessEmpty(outcome.deleted.map { Self.unpublished($0, downed) })
             if let s = selection, gone.contains(s) { selection = nil }
             jobSelection.subtract(gone)
@@ -330,7 +331,7 @@ extension Shop {
             }
             if let stayed { said.append(stayed) }
             moveNotices = said
-            await takeDownLinks(published.filter { downed.contains($0.0) }.map(\.1), engine: engine)
+            await takeDownLinks(published.filter { downed.contains($0.jobId) }, looked: looked, engine: engine)
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {
