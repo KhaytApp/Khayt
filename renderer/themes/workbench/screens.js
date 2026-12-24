@@ -285,7 +285,7 @@
       ...(typeof portalMismatchesOf === 'function' ? portalMismatchesOf(log) : [])
         .map((m) => ({ severity: 'warn', kind: 'portal_mismatch', id: m.order.id, name: m.order.project || '', paidIn: m.paidIn || '', currency: m.currency || '' })),
       ...(typeof bnplUnappliedOf === 'function' ? bnplUnappliedOf(log) : [])
-        .map((m) => ({ severity: 'warn', kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount, currency: m.currency || '', bare: m.bare === true })),
+        .map((m) => ({ severity: 'warn', kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount, currency: m.currency || '', bare: m.bare === true, ...(m.note ? { note: m.note, asked: m.asked } : {}) })),
       ...((typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated) ? KhaytPortalRefresh.pagesNotUpdated(log) : [])
         .filter((o) => o && o.id).map((o) => ({ severity: 'warn', kind: 'portal', id: o.id, name: o.project || '' })),
     ];

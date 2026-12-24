@@ -26,6 +26,12 @@ function bnplPaidText(link) {
   return /^[A-Z]{3}$/.test(String(got.currency || '')) ? fmtMoneyMinor(+got.amount || 0, got.currency) : String(+got.amount || 0);
 }
 
+/** The sentence for one of the job's link notices (lib/bnpl-confirm.js linkNotices). */
+function bnplNoticeText(n, project) {
+  const text = (v) => (/^[A-Z]{3}$/.test(String(n.currency || '')) ? fmtMoneyMinor(+v || 0, n.currency) : String(+v || 0));
+  return t('bnpl.note_' + n.kind, { service: n.provider === 'tamara' ? 'Tamara' : 'Tabby', project, amount: text(n.amount), asked: text(n.asked) });
+}
+
 /** Why a payment was held: the provider did not say how much, or its value in the job's currency isn't known. */
 function bnplHeldKey(link) { return link && link.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held'; }
 
@@ -44,6 +50,7 @@ async function checkBnplLinks() {
       const order = printLog.find((o) => o && o.id === orderId);
       const live = order && (order.bnplLinks || []).find((l) => l && l.provider === link.provider && l.id === link.id);
       if (!order || !live || live.state !== 'open') continue;
+      const noted = KhaytBnplConfirm.noteCheck(live, r);   // for the notices on the job (linkNotices)
       if (!r || !r.ok) {
         // Leave it open and try again next time; say so only for a step that FAILED,
         // which is money waiting on the shop, not a quiet network blip.
@@ -51,6 +58,7 @@ async function checkBnplLinks() {
           const name = link.provider === 'tamara' ? 'Tamara' : 'Tabby';
           toast(t('bnpl.confirm_failed', { service: name, project: order.project || jobRef(order), error: r.error || '' }), 'warning', 8000);
         }
+        if (noted) saveAll();
         console.warn('[bnpl] check failed', link.provider, link.id, r && r.error);
         continue;
       }
@@ -82,7 +90,7 @@ async function checkBnplLinks() {
       } else if (r.state === 'closed') {
         KhaytBnplConfirm.settle(live, 'closed', r.remoteStatus);
         saveAll();
-      } else if (live.remoteStatus !== r.remoteStatus) {
+      } else if (noted || live.remoteStatus !== r.remoteStatus) {
         KhaytBnplConfirm.settle(live, 'open', r.remoteStatus);
         saveAll();
       }
