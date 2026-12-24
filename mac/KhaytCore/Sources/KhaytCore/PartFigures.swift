@@ -116,12 +116,13 @@ public enum PartFigures {
         var next = 0
         o["parts"] = .array(list(o["parts"]).map { row in
             guard var p = object(row) else { return row }
-            let cost = costed.indices.contains(next) ? real(object(costed[next])?["baseCost"]) : nil
+            let fresh = costed.indices.contains(next) ? object(costed[next]) : nil
+            let cost = real(fresh?["baseCost"])
             next += 1
             let bare = figures(p) == .none
             let counts: Bool
             if let cost, cost > 0 {
-                counts = !bare || above0(p["baseCost"])
+                counts = (!bare || above0(p["baseCost"])) && !materialUnknown(p, costed: fresh)
             } else {
                 counts = cost == 0 && !bare && (rates.contains { real(p[$0]) != nil } || real(p["baseCost"]) == 0)
             }
@@ -129,6 +130,16 @@ public enum PartFigures {
             return .object(p)
         })
         return o
+    }
+
+    /// Would a cost worked out for this part leave its material out (`materialUnknown`)? `p` as saved,
+    /// `costed` as costed again. A weight without a price for its filament (a saved 0 is one, the
+    /// book's counts), or a print time alone on a part that says no rate either.
+    static func materialUnknown(_ p: [String: JSONValue], costed: [String: JSONValue]?) -> Bool {
+        if above0(p["printWeight"]) || above0(p["supportWeight"]) {
+            return real(p["spoolCost"]) == nil && !above0(costed?["spoolCost"])
+        }
+        return figures(p) == .noWeight && !rates.contains { $0 != "spoolCost" && real(p[$0]) != nil }
     }
 
     /// Why `original` can't be copied at a price; nil when it can.
