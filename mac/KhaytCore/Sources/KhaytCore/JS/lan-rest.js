@@ -55,6 +55,7 @@
   const QcFailure = () => { try { return req('KhaytQcFailure', './qc-failure.js'); } catch (_) { return null; } };
   const PrintedOutside = () => { try { return req('KhaytPrintedOutside', './printed-outside.js'); } catch (_) { return null; } };
   const OrderPayment = () => { try { return req('KhaytOrderPayment', './order-payment.js'); } catch (_) { return null; } };
+  const KhaytRates = () => req('KhaytPrintRates', './print-rates.js');
   const PartFigures = () => req('KhaytPartFromPrintFile', './part-from-print-file.js');
   const OrderEdit = () => { try { return req('KhaytOrderEdit', './order-edit.js'); } catch (_) { return null; } };
   const Shipment = () => { try { return req('KhaytShipment', './shipment.js'); } catch (_) { return null; } };
@@ -334,6 +335,8 @@
     order.machine = machineName;
     const material = str(parsed.material, 120);
     if (material) order.material = material;
+    // Sent without a price: 0 on it is not an offer (lib/part-from-print-file.js priceNeeded). A 0 sent is one.
+    if (price === null) order.priceToSet = true;
     if (dueDate && !asQuote) order.dueDate = dueDate;
     // Sent without a price (an empty box on a phone with no book of its own): still to be set, not free.
     const unpriced = PartFigures().leftUnpriced(price, order);
@@ -486,11 +489,13 @@
    */
   /**
    * The part fields an imported job carries: what pricing and the deduction
-   * read (order-new, order-deduction, pricing). Never a part's status, cost,
+   * read (order-new, order-deduction, pricing). Never a part's status
    * or the grams another spool already gave it (`additionalSpools`).
    */
   const IMPORT_PART_TEXT = ['id', 'name', 'filamentId', 'material', 'kind', 'notes', 'fileName', 'fileId'];
   const IMPORT_PART_NUMBERS = ['qty', 'printWeight', 'supportWeight', 'printTime', 'agreedPrice'];
+  /** What the phone costed it at. One that isn't a figure is not said, and worked out here. */
+  const IMPORT_PART_COSTS = ['spoolCost', 'spoolWeight', 'wearRate', 'powerDraw', 'elecRate', 'prepTime', 'postTime', 'laborRate', 'failureRate', 'baseCost'];
 
   /** A phone's part as an import may write it, or null when it cannot be read. */
   function importPart(p) {
@@ -507,9 +512,34 @@
       if (typeof p[k] !== 'number' || !Number.isFinite(p[k]) || p[k] < 0) return null;
       out[k] = p[k];
     }
+    for (const k of IMPORT_PART_COSTS) if (typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0) out[k] = p[k];
+    if (p.labourPerLine === true) out.labourPerLine = true;
     if (Array.isArray(p.colours)) out.colours = deepCopy(p.colours.filter((c) => c && typeof c === 'object'));
     if (Array.isArray(p.consumables)) out.consumables = deepCopy(p.consumables.filter((c) => c && typeof c === 'object'));
     return out;
+  }
+
+  /**
+   * An imported part with its cost. The phone's own (its copy's line total) is taken only when the price
+   * of the filament came with it: else it may hold nothing but hours and labour (Dev Hub, Dec 24). From a
+   * phone a filament price of 0 is "not known": nobody can type one there. Without the phone's, it is
+   * worked out from the figures at the rates it says and today's where it says none, with the spool's price
+   * from the book (lib/print-rates.js forCopy). What is left without its material has no cost, and is named.
+   */
+  function costImported(part, cur, settings, rates) {
+    const PR = KhaytRates(), CC = req('KhaytCalculatorCost', './calculator-cost.js');
+    const has = (v) => typeof v === 'number' && v > 0;
+    const qty = Math.max(1, part.qty || 1);
+    const sent = Object.assign({}, part);
+    if (!has(sent.spoolCost)) delete sent.spoolCost;
+    if (!PR || !CC) { if (!has(sent.spoolCost)) delete sent.baseCost; return sent; }
+    const p = PR.forCopy(sent, { settings, preset: rates, inventory: list(cur, 'inventory') });
+    if (has(sent.spoolCost) && has(sent.baseCost)) { p.unitCost = +(p.baseCost / qty).toFixed(4); return p; }
+    delete p.baseCost;
+    if (!PartFigures().measured(sent) || PartFigures().materialUnknown(sent, p)) return p;
+    const cost = CC.partTotalCost(p, { inventory: list(cur, 'inventory'), settings, consumables: list(cur, 'consumables') });
+    p.baseCost = +cost.toFixed(4); p.unitCost = +(cost / qty).toFixed(4);
+    return p;
   }
 
   function orderImport(cur, raw, ctx) {
@@ -535,10 +565,14 @@
     // The parts, each through the part allowlist: one that cannot be read
     // refuses the job (the owner sees why), never half of it.
     const parts = [];
+    const filled = [];   // costed at today's rates, for the job's history
     for (const raw0 of Array.isArray(p.parts) ? p.parts : []) {
       const part = importPart(raw0);
       if (!part) return { status: 400, body: { error: 'A part of this job cannot be read.', code: 'bad_part' } };
-      parts.push(part);
+      const made = costImported(part, cur, settings, ctx && ctx.rates);
+      const own = part.spoolCost > 0 && part.baseCost > 0;
+      if (!own && made.baseCost > 0 && KhaytRates().missing(part)) filled.push(PartFigures().nameOf(part, parts.length));
+      parts.push(made);
     }
     const N = OrderNew();
     const E = OrderEdit();
@@ -560,6 +594,8 @@
     // step): the phone's price kept when it set one.
     if (parts.length) {
       const r = E.applyJobEdit(order, { parts }, { keepPrice: price !== null, clients, settings,
+        // Priced here: at the shop's own markup, as a new job is.
+        marginPct: num(settings.defaultMargin) === null ? 30 : settings.defaultMargin,
         now: nowOf(ctx), id: `${id}-import`, priceId: `${id}-import`, ids: [] });
       if (!r.ok) return { status: 400, body: { error: 'The parts of this job were refused.', code: r.reason || 'bad_part' } };
     }
@@ -567,6 +603,7 @@
     // reads as free, nor the price of the other parts (lib/part-from-print-file.js leftUnpriced).
     const noCost = PartFigures().leftUnpriced(price, order);
     if (noCost) Object.assign(order, { price: 0, priceToSet: true });
+    if (filled.length) order.editHistory = [...(order.editHistory || []), KhaytRates().filledEntry(filled, `${id}-rates`, new Date(nowOf(ctx)).toISOString())];
     order.id = id;
     order.client = client ? (ContentLanguages().read(client, 'name', settings.lang || 'en', settings) || null) : null;
     order.machine = machine ? machine.name : null;

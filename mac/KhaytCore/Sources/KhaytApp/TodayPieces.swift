@@ -266,7 +266,7 @@ struct DueThisWeek: View {
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(verbatim: Money.short(order.price, order.currency))
+                    Text(verbatim: order.needsPrice ? shop.words.callIt("job.price_tbd") : Money.short(order.price, order.currency))
                         .font(TypeScale.body(weight: .medium)).monospacedDigit()
                     StatusPill(label: stage.1, stage: stage.0, alive: stage.0 == .printing)
                 }

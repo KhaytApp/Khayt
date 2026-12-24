@@ -1419,6 +1419,23 @@
 "intake.waiting" = "En attente";
 "spool.low" = "Faible";
 "stage.a11y.done" = "Terminé";
+"store.paid_hint" = "La boutique indique que cette commande est payée, mais pas le montant. Tant que vous n’avez pas enregistré le paiement ou indiqué qu’elle n’a pas été payée, Khayt n’envoie ni lien de paiement ni rappel.";
+"store.reserved_hint" = "La boutique indique que la somme est réservée sur la carte du client, mais pas encore encaissée. Tant que vous n’avez pas enregistré le paiement ou indiqué qu’elle n’a pas été payée, Khayt n’envoie ni lien de paiement ni rappel.";
+"store.invoice_first" = "Enregistrez d’abord ce qui a été payé sur la boutique, puis partagez la facture.";
+"store.follow_up_paid" = "Cette commande est déjà payée : il n’y a pas de devis à relancer.";
+"store.follow_up_gone" = "Cette commande a été remboursée ou annulée sur la boutique, en tout ou en partie : il n’y a pas de devis à relancer. Vérifiez-la là-bas.";
+"store.ask_partly_paid" = "Cette commande a été payée en partie sur la boutique. Vérifiez-y ce qui reste dû. Demander quand même %@ au client ?";
+"store.ask_partly_refunded" = "Cette commande a été remboursée en partie sur la boutique. Vérifiez-y ce qui reste dû. Demander quand même %@ au client ?";
+"store.ask_refunded" = "Cette commande a été remboursée sur la boutique. Vérifiez-y ce qui reste dû. Demander quand même %@ au client ?";
+"store.ask_cancelled" = "Cette commande a été annulée sur la boutique. Vérifiez-y ce qui reste dû. Demander quand même %@ au client ?";
+"store.ask_unknown" = "La boutique a donné à cette commande un état de paiement que Khayt ne connaît pas. Vérifiez-y ce qui reste dû. Demander quand même %@ au client ?";
+"store.ask_reserved" = "Le montant de cette commande est réservé sur la boutique, mais pas encore encaissé. Vérifiez-y ce qui reste dû. Demander quand même %@ au client ?";
+"store.ask_go" = "Demander quand même";
+"store.message_price" = "La boutique indique que cette commande est payée, mais pas le montant. Retirez le prix du message pour l’envoyer, ou enregistrez d’abord le paiement.";
+"store.message_price_reserved" = "La boutique indique que la somme est réservée sur la carte du client, mais pas encore encaissée. Retirez le prix du message pour l’envoyer, ou enregistrez d’abord le paiement.";
+"store.paid_not" = "Non payée";
+"store.paid_not_q" = "Indiquer que cette commande n’a pas été payée ?";
+"store.paid_not_body" = "Khayt traitera la commande comme impayée et proposera à nouveau les relances, le lien de paiement et la facture.";
 "order.new.hint.client" = "Choisissez ou saisissez un nom";
 "order.new.hint.project" = "Qu’est-ce que c’est ? ex. le nom de la pièce";
 "order.new.hint.material" = "ex. PLA, noir";
@@ -2470,6 +2487,13 @@
 "pay.refund_maybe_twice" = "À vérifier : remboursement de %1$@ sur %2$@. Ce travail affiche déjà le même montant, le même jour et le même mode de paiement depuis un autre appareil. S’il s’agissait de deux remboursements, saisissez le vôtre à nouveau.";
 "pay.not_kept_listed" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Continuer les retire de cette liste. Vérifiez d’abord leurs travaux.";
 "pay.not_kept_count" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Vérifiez d’abord leurs travaux.";
+"pay.store_unknown" = "Payée sur la boutique, montant inconnu";
+"pay.store_reserved" = "Réservé sur la boutique, pas encore encaissé";
+"pay.store_state_partly_paid" = "Payée en partie sur la boutique";
+"pay.store_state_partly_refunded" = "Remboursée en partie sur la boutique";
+"pay.store_state_refunded" = "Remboursée sur la boutique";
+"pay.store_state_cancelled" = "Annulée sur la boutique";
+"pay.store_state_unknown" = "État du paiement sur la boutique inconnu";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choisir un autre Mac";

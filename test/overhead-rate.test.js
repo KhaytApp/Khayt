@@ -303,13 +303,13 @@ function calculatorContext(settings, form, extra = {}) {
     clampPositive: (v) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.max(0, n) : 0; },
     fmtMoney: (n) => (+n).toFixed(2), escapeHtml: (s) => String(s), t: (k) => k,
     localDateStr: () => '2026-10-15',
-    KhaytPricing: P, KhaytOrderNew: N, KhaytOverheadRate: OH, KhaytPartFromPrintFile: require('../lib/part-from-print-file.js'),
+    KhaytPricing: P, KhaytPrintRates: require('../lib/print-rates.js'), currentColourLines: [], inventory: [], KhaytOrderNew: N, KhaytOverheadRate: OH, KhaytPartFromPrintFile: require('../lib/part-from-print-file.js'),
     ...extra,
   };
   vm.createContext(ctx);
   vm.runInContext(fnSource('renderer/build.js', 'clearOverheadCache'), ctx);
   vm.runInContext(fnSource('renderer/build.js', 'shopOverheadPerHour'), ctx);
-  for (const f of ['uncostedInForm', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
+  for (const f of ['uncostedInForm', 'filamentPriceBlank', 'unknownFilamentInForm', 'noCostText', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
   vm.runInContext(fnSource('renderer/app-helpers.js', 'marginToneOf'), ctx);
   return { ctx, els };
 }

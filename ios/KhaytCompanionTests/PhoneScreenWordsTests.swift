@@ -29,6 +29,10 @@ final class PhoneScreenWordsTests: XCTestCase {
         "po.batch_done", "po.created_toast", "po.draft_an_order", "po.gone",
         "po.item_gone", "po.no_price", "po.on_order", "po.received_toast", "po.title", "po.unsafe_id",
         "po.wifi.receive", "po.wifi.draft", "po.old_computer", "po.old_mac", "po.receive_undid", "po.receive_not_saved", "waiting.kind.purchase_order",
+        // The customer's order at the online store: what the STORE says of it (the desktop's words).
+        "store.ask_cancelled", "store.ask_partly_paid", "store.ask_partly_refunded", "store.ask_refunded",
+        "store.ask_reserved", "store.ask_unknown", "store.follow_up_gone", "store.follow_up_paid",
+        "store.message_price", "store.paid_hint", "store.paid_not_q",
     ]
 
     func testEnglishScreensSayJobAndCustomer() throws {

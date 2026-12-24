@@ -33,7 +33,7 @@ extension Shop {
     /// Pay Link — the job owes money AND the shop has a pay link — else nil.
     func payLinkPlan(for id: Order.ID) async -> KhaytEngine.ReminderPlan? {
         guard let engine, let job = orders.first(where: { $0.id == id }),
-              Self.owesForPayLink(job), let row = orderRow(id) else { return nil }
+              Self.owesForPayLink(job), priceNotSet(id) == nil, let row = orderRow(id) else { return nil }
         let plan = try? await engine.reminderPlan(order: row, owed: job.owedInOwnCurrency,
                                                   settings: settingsDict,
                                                   client: clientRecord(for: job)?.row)
