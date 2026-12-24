@@ -321,9 +321,21 @@ enum SlicerRun {
             return stop
         }
         let presets: JSONValue = want != nil ? .array(choice.filaments ?? [filament]) : filament
+        // The plate, named as the slicer's own window would; and no slice on a cold one (`PlateOnPrinter`).
+        var plate = "", cold: String? = nil
+        if case .object(let o) = machine {
+            plate = PlateOnPrinter.name(machine: o, model: SlicerProject.printerModel(of: o, user: roots.user, system: roots.system, bundled: roots.bundled))
+        }
+        for case .object(let f) in want != nil ? choice.filaments ?? [filament] : [filament] where cold == nil && PlateOnPrinter.staysCold(f, on: plate) {
+            if case .string(let name)? = f["name"] { cold = name } else { cold = "" }
+        }
+        if let cold {
+            return SlicerProject.Prepared(model: model, problem: nil, stops: true, key: "slicer.bed_cold",
+                                          params: ["plate": .string(plate), "filament": .string(cold)])
+        }
         var prepared = await SlicerProject.prepare(model, plan: plan, machine: machine, process: process,
                                                    filament: presets, colours: want != nil ? colours : nil,
-                                                   modelSettings: moved, engine: engine, outDir: outDir)
+                                                   modelSettings: moved, plate: plate, engine: engine, outDir: outDir)
         prepared.printerSource = choice.printerSource
         return prepared
     }

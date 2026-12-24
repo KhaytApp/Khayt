@@ -5514,6 +5514,8 @@ final class Words {
             "ar": "لا يستطيع خيط تقطيع هذا النموذج باستخدام Bambu Studio أو لطابعة Bambu Lab. قطّعه في Bambu Studio، ثم أرسله من هناك، أو احفظ الملف المقطّع وأرسله من خيط."],
         "slicer.bambu_project": ["en": "Bambu Studio would ignore this project’s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there. You can send it from there, or save the sliced file and send that from Khayt.",
             "ar": "سيتجاهل Bambu Studio إعدادات هذا المشروع لأن برنامجًا آخر حفظه. افتحه في Bambu Studio واختر طابعتك وقطّعه هناك، ثم أرسله من هناك، أو احفظ الملف المقطّع وأرسله من خيط."],
+        "slicer.bed_cold": ["en": "Khayt didn’t slice this. With the plate “{plate}”, the settings for {filament} leave the bed cold, and this material needs a warm bed. Slice the file in your slicer and choose your plate there.",
+            "ar": "لم يقطّع خيط هذا الملف. مع اللوح «{plate}» تترك إعدادات {filament} السرير باردًا، وهذه المادة تحتاج إلى سرير ساخن. قطّع الملف في برنامج التقطيع واختر لوحك هناك."],
         "mac.losses_removed_n": ["en": "removed {n} records", "ar": "حذفت المزامنة {n} سجلًا"],
         "mac.losses_removed_n_one": ["en": "removed {n} record", "ar": "حذفت المزامنة سجلًا واحدًا"],
         "mac.losses_removed_n_two": ["en": "removed 2 records", "ar": "حذفت المزامنة سجلّين"],

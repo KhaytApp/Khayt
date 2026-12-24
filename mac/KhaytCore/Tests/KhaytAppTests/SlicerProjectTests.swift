@@ -88,7 +88,7 @@ struct SlicerProjectTests {
         let model = dir.appending(path: "part.stl")
         try Self.stl(Self.triangles, at: model)
         let done = await SlicerProject.prepare(model, plan: "stl", machine: Self.machine, process: Self.process,
-                                               filament: Self.filament, engine: engine, outDir: dir)
+                                               filament: Self.filament, plate: "Textured PEI Plate", engine: engine, outDir: dir)
         #expect(done.problem == nil)
         #expect(done.model.lastPathComponent == "khayt-project.3mf")
         let names = try Zip.entries(of: done.model).map(\.name)
@@ -99,6 +99,7 @@ struct SlicerProjectTests {
         #expect(c["from"] == .string("project"))
         #expect(c["printer_settings_id"] == .string("Snapmaker U1 (0.4 nozzle)"))
         #expect(c["layer_height"] == .string("0.2"))
+        #expect(c["curr_bed_type"] == .string("Textured PEI Plate"), "without one the slicer takes its Cool Plate")
         // The mesh is the rule's, for the same triangles as the STL stores them.
         let tris = Self.triangles.map { $0.map { $0.map { Double(Float32($0)) } } }
         let rule = try await engine.slicerProjectModelXml(triangles: tris, centre: [135, 135])
@@ -115,7 +116,7 @@ struct SlicerProjectTests {
                                       ("3D/3dmodel.model", Data("<model/>".utf8)), ("Metadata/plate_1.png", Data([0, 1, 2, 3]))]
         try ZipWrite.archive(kept.map { ZipWrite.Member($0.0, $0.1) }).write(to: plain)
         let done = await SlicerProject.prepare(plain, plan: "add-config", machine: Self.machine, process: Self.process,
-                                               filament: Self.filament, engine: engine, outDir: dir)
+                                               filament: Self.filament, plate: "Textured PEI Plate", engine: engine, outDir: dir)
         #expect(done.problem == nil)
         let entries = try Zip.entries(of: done.model)
         #expect(entries.map(\.name) == kept.map(\.0) + ["Metadata/project_settings.config"])
@@ -136,7 +137,7 @@ struct SlicerProjectTests {
         let obj = dir.appending(path: "p.obj")
         try Data("v 0 0 0".utf8).write(to: obj)
         let said = await SlicerProject.prepare(obj, plan: "unsupported", machine: Self.machine, process: Self.process,
-                                               filament: Self.filament, engine: engine, outDir: dir)
+                                               filament: Self.filament, plate: "Textured PEI Plate", engine: engine, outDir: dir)
         #expect(said.model == obj)
         #expect(said.problem?.contains("STL or a 3MF") == true)
     }

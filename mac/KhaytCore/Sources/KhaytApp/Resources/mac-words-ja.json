@@ -1600,6 +1600,7 @@
  "mac.losses_removed": "別のデバイスで削除",
  "slicer.bambu_model": "Khayt では、このモデルを Bambu Studio で、または Bambu Lab のプリンター用にスライスできません。Bambu Studio でスライスしてください。そこから送信するか、スライスしたファイルを保存して Khayt から送信できます。",
  "slicer.bambu_project": "このプロジェクトは別のソフトで保存されたため、Bambu Studio は設定を無視します。Bambu Studio で開いてプリンターを選び、そこでスライスしてください。そこから送信するか、スライスしたファイルを保存して Khayt から送信できます。",
+ "slicer.bed_cold": "Khayt はこのファイルをスライスしませんでした。プレート「{plate}」では、{filament} の設定だとベッドが加熱されませんが、この素材には温かいベッドが必要です。お使いのスライサーでファイルをスライスし、そこでプレートを選んでください。",
  "mac.losses_removed_n": "{n} 件のレコードを削除",
  "mac.losses_removed_n_one": "{n} 件のレコードを削除",
  "mac.losses_replaced": "ここで変更されましたが、別のデバイスのコピーに置き換えられました",

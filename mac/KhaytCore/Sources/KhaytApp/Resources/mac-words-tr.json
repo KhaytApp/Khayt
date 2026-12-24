@@ -1600,6 +1600,7 @@
  "mac.losses_removed": "Başka bir cihazda silindi",
  "slicer.bambu_model": "Khayt bu modeli Bambu Studio ile ya da bir Bambu Lab yazıcısı için dilimleyemez. Bambu Studio’da dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
  "slicer.bambu_project": "Bu projeyi başka bir program kaydettiği için Bambu Studio ayarlarını yok sayar. Bambu Studio’da açın, yazıcınızı seçin ve orada dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
+ "slicer.bed_cold": "Khayt bunu dilimlemedi. “{plate}” plakasıyla {filament} ayarları tablayı soğuk bırakıyor, oysa bu malzemenin sıcak tablaya ihtiyacı var. Dosyayı dilimleyicinizde dilimleyin ve plakanızı orada seçin.",
  "mac.losses_removed_n": "{n} kayıt kaldırıldı",
  "mac.losses_removed_n_one": "{n} kayıt kaldırıldı",
  "mac.losses_replaced": "Burada değiştirildi, başka bir cihazın kopyasıyla değiştirildi",

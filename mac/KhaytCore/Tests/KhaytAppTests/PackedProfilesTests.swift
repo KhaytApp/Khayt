@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import KhaytCore
 @testable import KhaytApp
 
 /// OrcaSlicer 2.5 keeps a printer's settings in packed `.opc` profiles that
@@ -47,6 +48,42 @@ struct PackedProfilesTests {
         let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
         #expect(!input.stops, Comment(rawValue: input.problem ?? ""))
         #expect(input.model.lastPathComponent == "khayt-project.3mf")
+    }
+
+    @Test("the project names the plate, and a bed that would stay cold is not sliced")
+    func plate() async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let engine = try KhaytEngine()
+        let folder = s.root.appending(path: "Snapmaker Orca.app/Contents/Resources/profiles/Snapmaker")
+        let printer = folder.appending(path: "machine/Snapmaker U1.json")
+        try Data(#"{"type":"machine_model","name":"Snapmaker U1","model_id":"SM_U1","default_bed_type":"Textured PEI Plate"}"#.utf8).write(to: printer)
+        let own = folder.appending(path: "machine/\(Self.u1).json")
+        var preset = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: own))
+        preset["printer_model"] = .string("Snapmaker U1")
+        try JSONEncoder().encode(preset).write(to: own)
+        func slice() async -> SlicerProject.Prepared {
+            await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
+        }
+        let input = await slice()
+        #expect(!input.stops, Comment(rawValue: input.key ?? ""))
+        let entries = try Zip.entries(of: input.model)
+        let entry = try #require(entries.first { $0.name == "Metadata/project_settings.config" })
+        guard case .object(let settings) = try JSONDecoder().decode(JSONValue.self, from: try Zip.data(of: entry, in: input.model)) else {
+            Issue.record("no settings"); return
+        }
+        #expect(settings["curr_bed_type"] == .string("Textured PEI Plate"))
+        // The same shop, its filament with a bed of 0 on that plate.
+        for file in try FileManager.default.contentsOfDirectory(at: folder.appending(path: "filament"), includingPropertiesForKeys: nil) {
+            var preset = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: file))
+            preset["hot_plate_temp"] = .array([.string("80")])
+            preset["textured_plate_temp"] = .array([.string("0")])
+            try JSONEncoder().encode(preset).write(to: file)
+        }
+        let cold = await slice()
+        #expect(cold.stops && cold.key == "slicer.bed_cold")
+        #expect(cold.params["plate"] == .string("Textured PEI Plate"))
+        #expect(cold.params["filament"] != .string("") && cold.params["filament"] != nil)
     }
 
     @Test("for a Bambu Lab printer, by the job's printer or the one picked in the slicer")

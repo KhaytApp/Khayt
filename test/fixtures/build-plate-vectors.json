@@ -1,0 +1,385 @@
+{
+  "keys": {
+    "Cool Plate": "cool_plate_temp",
+    "Engineering Plate": "eng_plate_temp",
+    "High Temp Plate": "hot_plate_temp",
+    "Textured PEI Plate": "textured_plate_temp",
+    "Textured Cool Plate": "textured_cool_plate_temp",
+    "Supertack Plate": "supertack_plate_temp",
+    "3D Effect Plate": "effect_plate_temp"
+  },
+  "plate": [
+    {
+      "why": "a Snapmaker U1: its preset names the plate",
+      "machine": {
+        "default_bed_type": "Textured PEI Plate"
+      },
+      "model": {
+        "model_id": "SM_U1"
+      },
+      "plate": "Textured PEI Plate"
+    },
+    {
+      "why": "a Bambu Lab: its model file names it",
+      "machine": {},
+      "model": {
+        "model_id": "BL-P001",
+        "default_bed_type": "Textured PEI Plate"
+      },
+      "plate": "Textured PEI Plate"
+    },
+    {
+      "why": "the preset goes before the model file",
+      "machine": {
+        "default_bed_type": "High Temp Plate"
+      },
+      "model": {
+        "default_bed_type": "Textured PEI Plate"
+      },
+      "plate": "High Temp Plate"
+    },
+    {
+      "why": "a list with one entry",
+      "machine": {
+        "default_bed_type": [
+          "Textured PEI Plate"
+        ]
+      },
+      "model": null,
+      "plate": "Textured PEI Plate"
+    },
+    {
+      "why": "the older number 1",
+      "machine": {
+        "default_bed_type": "1"
+      },
+      "model": null,
+      "plate": "Cool Plate"
+    },
+    {
+      "why": "the older number 2",
+      "machine": {
+        "default_bed_type": "2"
+      },
+      "model": null,
+      "plate": "Engineering Plate"
+    },
+    {
+      "why": "the older number 3",
+      "machine": {
+        "default_bed_type": "3"
+      },
+      "model": null,
+      "plate": "High Temp Plate"
+    },
+    {
+      "why": "the older number 4 (WonderMaker ZR)",
+      "machine": {
+        "default_bed_type": "4"
+      },
+      "model": null,
+      "plate": "Textured PEI Plate"
+    },
+    {
+      "why": "5 means another plate in each slicer: as if nothing were said",
+      "machine": {
+        "default_bed_type": "5"
+      },
+      "model": null,
+      "plate": "High Temp Plate"
+    },
+    {
+      "why": "0 is the slicer's \"default\": as if nothing were said",
+      "machine": {
+        "default_bed_type": "0"
+      },
+      "model": null,
+      "plate": "High Temp Plate"
+    },
+    {
+      "why": "an unknown word: as if nothing were said",
+      "machine": {
+        "default_bed_type": "My Glass"
+      },
+      "model": null,
+      "plate": "High Temp Plate"
+    },
+    {
+      "why": "an unknown word in the preset, a known one in the model file",
+      "machine": {
+        "default_bed_type": "My Glass"
+      },
+      "model": {
+        "default_bed_type": "Textured PEI Plate"
+      },
+      "plate": "Textured PEI Plate"
+    },
+    {
+      "why": "a printer that says nothing (Voron, K1 Max, SV08, Kobra S1, MK4S)",
+      "machine": {},
+      "model": {
+        "model_id": "Voron_350"
+      },
+      "plate": "High Temp Plate"
+    },
+    {
+      "why": "no model file at all",
+      "machine": {},
+      "model": null,
+      "plate": "High Temp Plate"
+    },
+    {
+      "why": "an X1 Carbon whose files say nothing",
+      "machine": {},
+      "model": {
+        "model_id": "BL-P001"
+      },
+      "plate": "Cool Plate"
+    },
+    {
+      "why": "an X1 whose files say nothing",
+      "machine": {},
+      "model": {
+        "model_id": "BL-P002"
+      },
+      "plate": "Cool Plate"
+    },
+    {
+      "why": "an X1E whose files say nothing",
+      "machine": {},
+      "model": {
+        "model_id": "C13"
+      },
+      "plate": "Cool Plate"
+    },
+    {
+      "why": "a P1P whose files say nothing",
+      "machine": {},
+      "model": {
+        "model_id": "C11"
+      },
+      "plate": "High Temp Plate"
+    },
+    {
+      "why": "a U1 whose files say nothing",
+      "machine": {},
+      "model": {
+        "model_id": "SM_U1"
+      },
+      "plate": "Textured PEI Plate"
+    }
+  ],
+  "cold": [
+    {
+      "why": "PLA, textured",
+      "filament": {
+        "cool_plate_temp": [
+          "35"
+        ],
+        "hot_plate_temp": [
+          "65"
+        ],
+        "textured_plate_temp": [
+          "65"
+        ]
+      },
+      "plate": "Textured PEI Plate",
+      "cold": false
+    },
+    {
+      "why": "PETG, textured",
+      "filament": {
+        "cool_plate_temp": [
+          "0"
+        ],
+        "hot_plate_temp": [
+          "80"
+        ],
+        "textured_plate_temp": [
+          "80"
+        ]
+      },
+      "plate": "Textured PEI Plate",
+      "cold": false
+    },
+    {
+      "why": "PETG, cool plate: 0",
+      "filament": {
+        "cool_plate_temp": [
+          "0"
+        ],
+        "hot_plate_temp": [
+          "80"
+        ],
+        "textured_plate_temp": [
+          "80"
+        ]
+      },
+      "plate": "Cool Plate",
+      "cold": true
+    },
+    {
+      "why": "ABS, cool plate: 0",
+      "filament": {
+        "cool_plate_temp": [
+          "0"
+        ],
+        "hot_plate_temp": [
+          "90"
+        ],
+        "textured_plate_temp": [
+          "90"
+        ]
+      },
+      "plate": "Cool Plate",
+      "cold": true
+    },
+    {
+      "why": "PLA, cool plate: 35 is warm",
+      "filament": {
+        "cool_plate_temp": [
+          "35"
+        ],
+        "hot_plate_temp": [
+          "65"
+        ],
+        "textured_plate_temp": [
+          "65"
+        ]
+      },
+      "plate": "Cool Plate",
+      "cold": false
+    },
+    {
+      "why": "a filament that wants no heat on any plate",
+      "filament": {
+        "cool_plate_temp": [
+          "0"
+        ],
+        "hot_plate_temp": [
+          "0"
+        ],
+        "textured_plate_temp": [
+          "0"
+        ]
+      },
+      "plate": "Textured PEI Plate",
+      "cold": false
+    },
+    {
+      "why": "a filament that names no plate at all",
+      "filament": {
+        "filament_type": [
+          "PLA"
+        ]
+      },
+      "plate": "Textured PEI Plate",
+      "cold": false
+    },
+    {
+      "why": "this plate is missing, another is warm",
+      "filament": {
+        "hot_plate_temp": [
+          "60"
+        ]
+      },
+      "plate": "Textured PEI Plate",
+      "cold": true
+    },
+    {
+      "why": "warm, but the first layer is 0",
+      "filament": {
+        "cool_plate_temp": [
+          "35"
+        ],
+        "hot_plate_temp": [
+          "65"
+        ],
+        "textured_plate_temp": [
+          "65"
+        ],
+        "textured_plate_temp_initial_layer": [
+          "0"
+        ]
+      },
+      "plate": "Textured PEI Plate",
+      "cold": true
+    },
+    {
+      "why": "warm, and the first layer too",
+      "filament": {
+        "cool_plate_temp": [
+          "35"
+        ],
+        "hot_plate_temp": [
+          "65"
+        ],
+        "textured_plate_temp": [
+          "65"
+        ],
+        "textured_plate_temp_initial_layer": [
+          "65"
+        ]
+      },
+      "plate": "Textured PEI Plate",
+      "cold": false
+    },
+    {
+      "why": "a first layer nobody can read (Bambu ASA @BBL X1 0.6 nozzle has \"V\")",
+      "filament": {
+        "cool_plate_temp": [
+          "0"
+        ],
+        "hot_plate_temp": [
+          "90"
+        ],
+        "textured_plate_temp": [
+          "100"
+        ],
+        "textured_plate_temp_initial_layer": "V"
+      },
+      "plate": "Textured PEI Plate",
+      "cold": false
+    },
+    {
+      "why": "two nozzle kinds, one of them 0",
+      "filament": {
+        "cool_plate_temp": [
+          "0",
+          "0"
+        ],
+        "hot_plate_temp": [
+          "80",
+          "80"
+        ],
+        "textured_plate_temp": [
+          "80",
+          "0"
+        ]
+      },
+      "plate": "Textured PEI Plate",
+      "cold": true
+    },
+    {
+      "why": "a single value, not a list",
+      "filament": {
+        "hot_plate_temp": "60"
+      },
+      "plate": "High Temp Plate",
+      "cold": false
+    },
+    {
+      "why": "only the effect plate is warm",
+      "filament": {
+        "effect_plate_temp": [
+          "60"
+        ],
+        "hot_plate_temp": [
+          "0"
+        ]
+      },
+      "plate": "High Temp Plate",
+      "cold": true
+    }
+  ]
+}

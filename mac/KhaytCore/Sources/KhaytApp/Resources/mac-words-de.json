@@ -1600,6 +1600,7 @@
  "mac.losses_removed": "Auf einem anderen Gerät gelöscht",
  "slicer.bambu_model": "Khayt kann dieses Modell nicht mit Bambu Studio oder für einen Drucker von Bambu Lab slicen. Slicen Sie es in Bambu Studio. Sie können es von dort senden oder die geslicte Datei speichern und mit Khayt senden.",
  "slicer.bambu_project": "Bambu Studio würde die Einstellungen dieses Projekts ignorieren, weil ein anderes Programm es gespeichert hat. Öffnen Sie es in Bambu Studio, wählen Sie Ihren Drucker und slicen Sie es dort. Sie können es von dort senden oder die geslicte Datei speichern und mit Khayt senden.",
+ "slicer.bed_cold": "Khayt hat das nicht geslict. Mit der Platte „{plate}“ bleibt das Druckbett bei den Einstellungen für {filament} kalt, und dieses Material braucht ein warmes Bett. Slicen Sie die Datei in Ihrem Slicer und wählen Sie dort Ihre Platte.",
  "mac.losses_removed_n": "{n} Datensätze entfernt",
  "mac.losses_removed_n_one": "{n} Datensatz entfernt",
  "mac.losses_replaced": "Hier geändert, durch die Kopie eines anderen Geräts ersetzt",
