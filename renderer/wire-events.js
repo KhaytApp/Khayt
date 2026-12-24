@@ -1777,6 +1777,7 @@ function wireEvents() {
     if (btn.dataset.act === 'maint-log') openMaintLog(btn.dataset.id);
     if (btn.dataset.act === 'edit-mach') openMachineEditor(btn.dataset.id);
     if (btn.dataset.act === 'cam-found-on') turnOnFoundCamera(btn.dataset.id);
+    if (btn.dataset.act === 'listed-height') takeListedHeight(btn.dataset.id);
     if (btn.dataset.act === 'cam-found-not-now') notNowFoundCamera(btn.dataset.id);
     if (btn.dataset.act === 'del-mach') deleteMachine(btn.dataset.id);
     if (btn.dataset.act === 'unretire-mach') unretireMachine(btn.dataset.id);

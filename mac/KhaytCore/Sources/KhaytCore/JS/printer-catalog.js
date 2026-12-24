@@ -239,7 +239,33 @@ function byModelName(name) {
   return same(name) || same(String(name || '').replace(/[\s(]+\d+(?:\.\d+)?\s*(?:mm\s*)?nozzle\s*\)?\s*$/i, ''));
 }
 
-const api = { byModelName, list, get, search, displayName, toMachineSpecs, stockColorsOf, PRINTERS };
+/**
+ * A SAVED PRINTER THAT STILL HAS THE OLD HEIGHT (Dev Hub, Dec 24 2026; test/fixtures/listed-height-vectors.json,
+ * shared with the Mac). Khayt filled in 256 mm for four Bambu Lab models that Bambu Lab lists with 250. Nothing
+ * is changed silently: the printer shows a line with a button, and a file above 250 mm is stopped
+ * (lib/send-checks.js). Any other height is the shop's own and stays.
+ * @returns {{ stored: number, listed: number } | null}
+ */
+const OLD_HEIGHT = 256, OLD_HEIGHT_IDS = ['bambu-x1c', 'bambu-x1e', 'bambu-p1s', 'bambu-p1p'];
+function listedHeight(machine) {
+  const m = machine || {};
+  if (!m.bed || Number(m.bed.z) !== OLD_HEIGHT) return null;
+  const p = [m.printerModel, m.printerModelName, m.model].map((n) => get(n) || byModelName(n)).find(Boolean);
+  return p && OLD_HEIGHT_IDS.includes(p.id) && p.bed.z !== OLD_HEIGHT ? { stored: OLD_HEIGHT, listed: p.bed.z } : null;
+}
+/** The button's answer: the height only. MUTATES the machine; true when it changed. */
+function useListedHeight(machine) {
+  const h = listedHeight(machine);
+  if (h) machine.bed = Object.assign({}, machine.bed, { z: h.listed });
+  return !!h;
+}
+/** The bed a model has to fit: the machine's own, with the listed height while it still has the old one. */
+function bedOf(machine) {
+  const h = listedHeight(machine), bed = (machine && machine.bed) || null;
+  return h ? Object.assign({}, bed, { z: h.listed }) : bed;
+}
+
+const api = { listedHeight, useListedHeight, bedOf, byModelName, list, get, search, displayName, toMachineSpecs, stockColorsOf, PRINTERS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof globalThis !== 'undefined') globalThis.KhaytPrinterCatalog = api;
 })();

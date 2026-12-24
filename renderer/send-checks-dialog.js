@@ -95,6 +95,7 @@ function rows(findings, ctx) {
       }
       case 'bed-height': {
         const sizes = { model: b && b.z ? mm(b.z) : bdi('?'), bed: bed && bed.z ? mm(bed.z) : bdi('?') };
+        if (f.listed) { title = say('sc.listed_too_tall', { height: bdi(n1(b && b.z)), listed: bdi(n1(f.listed)), stored: bdi(n1(f.stored)), printer }); break; }
         title = say(hard ? 'sc.too_tall' : 'sc.may_too_tall', sizes);
         hint = hard ? say('sc.too_big_hint', { printer }) : say('sc.may_not_fit_hint');
         break;

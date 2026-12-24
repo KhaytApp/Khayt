@@ -866,6 +866,23 @@ async function lookForCameras() {
     drawCamFound(m.id);
   }
 }
+/** A printer that still has Khayt's old height (lib/printer-catalog.js listedHeight): one line and a button. */
+function listedHeightHtml(m) {
+  const h = typeof KhaytPrinterCatalog !== 'undefined' && !m.retiredAt ? KhaytPrinterCatalog.listedHeight(m) : null;
+  if (!h) return '';
+  const button = mayTurnOnCamera() ? html`<button class="btn small" data-act="listed-height" data-id="${m.id}">${t('mach.listed_height_use', h)}</button>` : '';
+  return html`<div style="flex-basis:100%;border-top:1px solid var(--border);margin-top:8px;padding-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <span style="font-size:var(--fs-meta, 12px);">${t('mach.listed_height', h)}</span>${button}</div>`;
+}
+function takeListedHeight(id) {
+  const i = machines.findIndex((x) => x && x.id === id);
+  if (i < 0 || !mayTurnOnCamera()) return;
+  const next = { ...machines[i] };
+  if (!KhaytPrinterCatalog.useListedHeight(next)) return;
+  machines[i] = next;
+  saveAll();
+  renderMachines();
+}
 /** Turn on: the found still saved on the machine, switched on, as the editor's Detect → Save would. */
 function turnOnFoundCamera(id) {
   const found = _camFound[id];
@@ -1025,6 +1042,7 @@ function renderMachines() {
         <div class="mach-cam" data-cam="${m.id}" role="button" tabindex="0" title="${t('cam.open_live')}" aria-label="${t('cam.open_live')}" style="margin-top:8px;position:relative;width:160px;height:90px;background:var(--bg-elev);border-radius:var(--r-sm, 8px);overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;">
           <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('cam.loading') || 'Camera…'}</span>
         </div>` : ''}
+        ${listedHeightHtml(m)}
         ${(!retired && camLookable(m)) ? html`<div class="mach-cam-found" data-cam-found="${m.id}" style="flex-basis:100%;"${_camFound[m.id] ? '' : ' hidden'}>${_camFound[m.id] ? camFoundHtml(m.id) : ''}</div>` : ''}
       </div>`;
   })}`;
@@ -3132,6 +3150,7 @@ function machineWearRate(m) {
     refreshMachineCameras,
     openMachineEditor,
     turnOnFoundCamera,
+    takeListedHeight,
     notNowFoundCamera,
     logNozzleChange,
     deleteMachine,

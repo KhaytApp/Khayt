@@ -864,7 +864,7 @@
       const cache = (typeof machineStatusCache !== 'undefined' && machineStatusCache) || {};
       const list = fitMachines().map((m) => ({
         id: m.id, name: m.name || '',
-        bed: m.bed && typeof m.bed === 'object' ? m.bed : null,
+        bed: m.bed && typeof m.bed === 'object' ? KhaytPrinterCatalog.bedOf(m) : null,
         live: LC ? LC.normalizeLoaded((cache[m.id] || {}).loaded) : [],
       }));
       return { list, LC, sig: JSON.stringify(list.map((m) => [m.id, m.name, m.bed, m.live])) };
@@ -2377,7 +2377,7 @@
       addedAt: (typeof r.createdAt === 'number' ? r.createdAt : Date.parse(r.createdAt)) || 0,
     }))) : null;
     _healthGroups = H.groups(models,
-      ms.filter((m) => m && !m.retiredAt).map((m) => ({ id: m.id, kind: m.kind, bed: m.bed })),
+      ms.filter((m) => m && !m.retiredAt).map((m) => ({ id: m.id, kind: m.kind, bed: KhaytPrinterCatalog.bedOf(m) })),
       H.productFacts(ps));
     if (_healthOpen) { renderList(); scrollToDuplicates(); }
   }
