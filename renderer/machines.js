@@ -2380,7 +2380,8 @@ function openMaintLog(machineId) {
     const hours = machineHoursMeter(machineId);
     return html`<div class="table-wrap"><table><tbody>${tasks.map(tk => {
       const st = (typeof KhaytMaintenance !== 'undefined') ? KhaytMaintenance.taskStatus(tk, hours, Date.now()) : { status: 'ok' };
-      const every = tk.intervalHours ? t('board.hours', { h: tk.intervalHours }) : (tk.intervalDays ? countPhrase('maint.days_n', tk.intervalDays) : '—');
+      // A whole phrase: "every" in front of "1 day" was wrong in German, French, Arabic and Turkish.
+      const every = tk.intervalHours ? t('maint.every_h', { h: t('board.hours', { h: tk.intervalHours }) }) : (tk.intervalDays ? countPhrase('maint.every_days_n', tk.intervalDays) : '—');
       // "Inspected, not needed yet" replaces OK while a deferral is running; once
       // the pushed-out date comes round the task reads Soon/Due as usual.
       const label = st.deferred && st.status === 'ok' ? t('maint.deferred') : (t('maint.status_' + KhaytMaintenance.statusWord(st)) || st.status);
@@ -2390,7 +2391,7 @@ function openMaintLog(machineId) {
         ? html`<button class="btn small" data-act="mt-defer" data-id="${tk.id}" title="${t('maint.not_needed_help')}">${t('maint.not_needed')}</button> `
         : '';
       return html`<tr>
-        <td><strong>${tk.name || ''}</strong><br><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('maint.every') || 'every'} ${every}</span></td>
+        <td><strong>${tk.name || ''}</strong><br><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${every}</span></td>
         <td style="white-space:nowrap;color:${STATUS_COLOR[st.status] || 'var(--text-muted)'};font-weight:600;font-size:var(--fs-meta, 12px);" data-status="${st.status}"${st.deferred ? html` data-deferred="1"` : ''}>${label}</td>
         <td style="white-space:nowrap;text-align:end;">
           ${notNeeded}<button class="btn small" data-act="mt-done" data-id="${tk.id}">${t('maint.mark_done') || 'Done'}</button>
