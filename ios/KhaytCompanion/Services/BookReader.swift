@@ -316,13 +316,18 @@ actor BookReader {
     /// owed again if the edit moves the page (what was published does not show
     /// it), and that copy's rev as its base.
     ///
+    /// The same for any record that came back with nothing but a higher rev: a
+    /// computer that settles a tie sends the copy it kept one rev up (`lib/sync.js
+    /// applyDeltas`, `stampTies`), and an edit made here on that very copy is no
+    /// conflict with it.
+    ///
     /// Only an edit made from the baseline's own copy (`noted`): one already
     /// waiting on a real conflict has an older base, and stays refused however
     /// often the page is published after it.
     nonisolated static func pageOnly(_ edited: Set<String>, local: [String: JSONValue], baseline: [String: JSONValue],
                                      upstream: [String: JSONValue], held: Set<String>, noted: [String: Double]) -> PageOnly {
         var out = PageOnly()
-        for key in edited.subtracting(held) where key.hasPrefix("printLog/") {
+        for key in edited.subtracting(held) {
             guard let mine = ImportHold.row(local, key), let was = ImportHold.row(baseline, key),
                   let theirs = ImportHold.row(upstream, key), rev(theirs) > rev(was), noted[key] ?? rev(was) == rev(was),
                   PortalMark.same(theirs, was) else { continue }

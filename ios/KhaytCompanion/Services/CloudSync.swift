@@ -39,6 +39,25 @@ struct CloudSync {
     let book: CompanionBook
     let engine: KhaytEngine
     var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await ShopHTTP.session.data(for: $0) }
+
+    /// `fetch`, with this phone's word that it settles ties safely, on every
+    /// request for the shop's book.
+    ///
+    /// Two copies of one record can meet at the same rev. A device that keeps
+    /// one of them there, unsent, strands an edit when others raise the copy
+    /// they kept (`stampTies`), so the cloud lets them do that only once EVERY
+    /// device has said this (khayt-cloud `docs/api-contract.md`, X-Tie-Stamp),
+    /// and one request without it closes that for months. This phone keeps
+    /// nothing at the cloud's rev: its own edit goes one above it
+    /// (`BookReader.keepConflicts`) and waits for the computer or is named as
+    /// lost, never sent over a copy it was not made from (`staleEdits`), and
+    /// a copy raised with nothing else changed moves the edit onto it
+    /// (`BookReader.pageOnly`). So `tieStamp` in a reply changes nothing here.
+    private func fetchBook(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        var r = request
+        r.setValue("1", forHTTPHeaderField: "x-tie-stamp")
+        return try await fetch(r)
+    }
     /// Told which of this phone's unsent edits (`collection/id`) a pull
     /// replaced with the cloud's copy (`BookReader.notKeptKeys`), so the phone
     /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
@@ -259,7 +278,7 @@ struct CloudSync {
         let reply: CloudReader.Reply
         do {
             reply = try await CloudReader.pull(connection(s), token: s.token,
-                                               since: warm ? s.seenRev : nil, fetch: fetch)
+                                               since: warm ? s.seenRev : nil, fetch: fetchBook)
         } catch CloudReader.Failure.noStoreYet {
             s.adoptOtherShop = false
             return (s, .nothingYet)
@@ -802,7 +821,7 @@ struct CloudSync {
                 do {
                     sent = try await CloudWriter.send(connection(s), token: s.token,
                                                       payload: BookReader.annotated(payload, baseRevs: revs),
-                                                      dek: s.dek, baseRev: base, fetch: fetch)
+                                                      dek: s.dek, baseRev: base, fetch: fetchBook)
                 } catch {
                     if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
                     // The cloud's own word that it stored nothing.
