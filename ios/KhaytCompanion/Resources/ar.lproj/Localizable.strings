@@ -1436,6 +1436,7 @@
 "store.paid_not" = "لم يُدفع";
 "store.paid_not_q" = "هل تؤكد أن هذا الطلب لم يُدفع؟";
 "store.paid_not_body" = "سيعامل خيط هذا الطلب على أنه غير مدفوع، ويتيح التذكير ورابط الدفع والفاتورة من جديد.";
+"store.ask_owner" = "اطلب من المالك أن يجيب عن هذا.";
 "order.new.hint.client" = "اختر عميلًا أو اكتب اسمًا";
 "order.new.hint.project" = "ما هو؟ مثلًا اسم القطعة";
 "order.new.hint.material" = "مثلًا PLA، أسود";

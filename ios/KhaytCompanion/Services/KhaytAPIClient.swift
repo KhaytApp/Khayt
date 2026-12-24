@@ -1027,7 +1027,13 @@ final class KhaytAPIClient: ObservableObject {
         if let local = await fromBook({ try await $0.recentOrders(limit: limit, status: status) }) {
             return local
         }
-        return try await get(path, requiresPin: true, as: [OrderLogEntry].self)
+        return try await get(path, requiresPin: true, as: [OrderLogEntry].self).map {
+            // Still to be set: no 0 beside it, as from the book.
+            guard $0.priceToSet?.on == true else { return $0 }
+            var job = $0
+            job.price = nil
+            return job
+        }
     }
 
     /// The shop's currency, when this phone holds its book. A price field

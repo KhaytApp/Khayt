@@ -1436,6 +1436,7 @@
 "store.paid_not" = "Ödenmedi";
 "store.paid_not_q" = "Bu sipariş ödenmedi olarak işaretlensin mi?";
 "store.paid_not_body" = "Khayt işi ödenmemiş sayar; hatırlatmaları, ödeme bağlantısını ve faturayı yeniden sunar.";
+"store.ask_owner" = "Bunu yanıtlamasını sahibinden isteyin.";
 "order.new.hint.client" = "Seçin ya da bir ad yazın";
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";

@@ -190,9 +190,12 @@ struct OrderDetailPage: View {
 
     /// The customer page link for this job, when there is one to send.
     /// None while the price is still to be set: the customer would read 0
-    /// there, and could accept it.
+    /// there, and could accept it. None while only the store knows what was
+    /// paid: the page asks for the balance.
+    private var mayShareLink: Bool { hasPrice && storeSaid?.mayShowPage != false }
+
     private var customerLink: URL? {
-        guard hasPrice else { return nil }
+        guard mayShareLink else { return nil }
         switch photoAccess {
         case .ready(let token)?, .viewOnly(let token)?: return api.customerLink(token: token)
         default: return nil
@@ -654,9 +657,10 @@ struct OrderDetailPage: View {
 
     @ViewBuilder
     private var moneyRegion: some View {
-        if payment != nil || priceNeeded != nil || (isQuote && quote != nil) || reversal?.voided == true || reversal?.credits.isEmpty == false {
+        if payment != nil || priceNeeded != nil || storeSaid != nil || (isQuote && quote != nil) || reversal?.voided == true || reversal?.credits.isEmpty == false {
             JobMoneyCard(order: order, payment: payment, quote: isQuote ? quote : nil, currency: currency,
                          margin: margin, priceNeeded: priceNeeded, storeSaid: storeSaid,
+                         askOwner: storeSaid?.waits == true && !api.mayWriteBook,
                          onNotPaid: api.mayWriteBook && api.canWrite && storeSaid?.waits == true ? { askingNotPaid = true } : nil,
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
                          onRemind: api.canWrite && !(order.client ?? "").isEmpty && storeSaid?.mayRemind != false ? { Task { await remind() } } : nil,
@@ -746,9 +750,9 @@ struct OrderDetailPage: View {
             if settings.isFloorPhone {
                 // The customer's page is the customer's: not on a floor phone.
             } else if case .ready(let token)? = photoAccess {
-                PortalCard(token: token, canShare: hasPrice, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
+                PortalCard(token: token, canShare: mayShareLink, held: hasPrice ? storeSaid?.words : nil, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
             } else if case .viewOnly(let token)? = photoAccess {
-                PortalCard(token: token, canShare: hasPrice, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
+                PortalCard(token: token, canShare: mayShareLink, held: hasPrice ? storeSaid?.words : nil, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
             }
             // The shop's connectors: their buttons for a job, and their own
             // fields on it (read-only). Nothing is drawn without one.
@@ -1042,6 +1046,11 @@ struct OrderDetailPage: View {
         // First, before anything waits: the page's offers follow it.
         priceNeeded = api.priceNeeded(orderId: order.id)
         storeSaid = api.storeSaid(orderId: order.id)
+        // No book here: the computer's own answer about the job.
+        if let job = await api.wiFiJob(orderId: order.id) {
+            priceNeeded = job.priceToSet?.on == true ? [] : nil
+            storeSaid = StoreSaid(job.storeFields)
+        }
         priceRead = true
         currency = await api.orderCurrency(orderId: order.id)
         payment = await api.paymentState(orderId: order.id)
@@ -1879,6 +1888,8 @@ struct JobMoneyCard: View {
     var priceNeeded: [String]? = nil
     /// Paid, reserved, refunded… at the online store (`StoreMarks`).
     var storeSaid: StoreSaid? = nil
+    /// Paid or reserved at the store, on a phone that may not answer it.
+    var askOwner = false
     /// "It wasn't paid", where this phone may write it (Figma 613:3).
     var onNotPaid: (() -> Void)? = nil
     /// Record payment, when the job owes and the phone may write.
@@ -1930,6 +1941,11 @@ struct JobMoneyCard: View {
                         Text(hint)
                             .font(.khayt(12.5, relativeTo: .caption))
                             .foregroundStyle(KhaytDesign.note)
+                    }
+                    if askOwner {
+                        Text(L10n.tr("store.ask_owner"))
+                            .font(.khayt(12.5, .semibold, relativeTo: .caption))
+                            .foregroundStyle(KhaytDesign.ink)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)

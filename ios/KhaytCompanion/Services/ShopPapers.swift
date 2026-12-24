@@ -126,10 +126,13 @@ extension BookReader {
         case .statement(let clientId):
             guard let client = byId(clients, clientId) else { return .refused(.missing) }
             let partial = !holdsAll("printLog")
-            guard let made = try? await engine.statementHtml(client: .object(client), orders: orders, inputs()) else {
+            let (counted, said) = Self.storeOrdersApart(orders)
+            guard let made = try? await engine.statementHtml(client: .object(client), orders: counted, inputs()) else {
                 return .refused(.failed)
             }
-            let html = partial ? Self.partialStatementNote(language: language) + made : made
+            let named = said.filter { $0["clientId"] == .string(clientId) }
+            let html = (partial ? Self.partialStatementNote(language: language) : "")
+                + (named.isEmpty ? "" : Self.storeOrdersNote(named, language: language)) + made
             let name = (Self.text(client["name"]).flatMap { $0.isEmpty ? nil : $0 })
                 ?? (Self.text(client["nameEn"]).flatMap { $0.isEmpty ? nil : $0 })
                 ?? (Self.text(client["nameAr"]).flatMap { $0.isEmpty ? nil : $0 }) ?? clientId
@@ -137,6 +140,30 @@ extension BookReader {
                           filename: "statement-" + Self.safeFilePart(name) + ".pdf", wholePage: false,
                           partial: partial)
         }
+    }
+
+    /// The jobs a statement counts, and the ones whose money only the online
+    /// store knows: those stand on it with their state in words, with no
+    /// amount and in no sum (`StorePaymentAnswer`, `.statement`).
+    nonisolated static func storeOrdersApart(_ orders: [JSONValue]) -> (counted: [JSONValue], said: [[String: JSONValue]]) {
+        var counted: [JSONValue] = [], said: [[String: JSONValue]] = []
+        for row in orders {
+            if case .object(let o) = row, text(o["status"]) != "quote",
+               StorePaymentAnswer.of(row, act: .statement).answer != .allow { said.append(o) } else { counted.append(row) }
+        }
+        return (counted, said)
+    }
+
+    /// Those jobs at the head of the statement: day, number, name, state.
+    nonisolated static func storeOrdersNote(_ orders: [[String: JSONValue]], language: String) -> String {
+        let rows = orders.map { o -> String in
+            let words = L10n.tr(StorePaymentAnswer.of(.object(o), act: .statement).key, language: language)
+            let cells = [String((text(o["date"]) ?? "").prefix(10)), reference(o), text(o["project"]) ?? "", words]
+            return "<tr>" + cells.map { "<td style=\"padding:4px 8px;\"><bdi>\(PaperHTML.escape($0))</bdi></td>" }.joined() + "</tr>"
+        }
+        return "<table class=\"statement-store\" dir=\"\(language == "ar" ? "rtl" : "ltr")\" style=\"width:100%; "
+            + "border:1px solid #ddd; border-collapse:collapse; margin:0 0 12px; font-size:12.5px;\">"
+            + rows.joined() + "</table>"
     }
 
     /// The line printed at the head of a statement made from part of the

@@ -36,6 +36,8 @@ struct StoreSaid: Equatable, Sendable {
     /// The store said paid or reserved and the shop has not answered: "It
     /// wasn't paid" is offered.
     let waits: Bool
+    /// Whether the customer's page may be handed over: it asks for the balance.
+    let mayShowPage: Bool
 
     init?(_ order: [String: JSONValue]) {
         // `.statement` names the state in words, whatever is about to happen.
@@ -45,7 +47,24 @@ struct StoreSaid: Equatable, Sendable {
         waits = StorePaymentAnswer.paidWaits(order)
         let remind = StorePaymentAnswer.of(.object(order), act: .reminder)
         mayRemind = remind.answer != .refuse
+        mayShowPage = StorePaymentAnswer.of(.object(order), act: .auto).answer == .allow
         hint = remind.answer == .refuse ? L10n.tr(remind.key) : nil
+    }
+}
+
+extension OrderLogEntry {
+    /// What the shared rule reads, from a job sent over Wi-Fi. A payment the
+    /// computer counts but gives no figure for means nothing is waiting.
+    var storeFields: [String: JSONValue] {
+        var o: [String: JSONValue] = ["id": .string(id), "status": .string(status)]
+        if let paymentStatus { o["paymentStatus"] = .string(paymentStatus) }
+        if let paidAmount { o["paidAmount"] = .number(paidAmount) }
+        else if ["paid", "partial"].contains(paymentStatus ?? "") { return o }
+        if voidedAt?.present == true { o["voidedAt"] = .bool(true) }
+        if storePaidUnknown?.on == true { o["storePaidUnknown"] = .bool(true) }
+        if storePaidReserved?.on == true { o["storePaidReserved"] = .bool(true) }
+        if let word = storePaymentState?.text, !word.isEmpty { o["storePaymentState"] = .string(word) }
+        return o
     }
 }
 
@@ -56,6 +75,13 @@ extension KhaytAPIClient {
     }
 
     func storeSaid(orderId: String) -> StoreSaid? { storeOrder(orderId).flatMap(StoreSaid.init) }
+
+    /// The job as the shop's computer sends it, for a phone that holds no
+    /// book. Nil with a book, and when the computer did not answer.
+    func wiFiJob(orderId: String) async -> OrderLogEntry? {
+        guard book?.exists != true else { return nil }
+        return (try? await fetchRecentOrders(limit: 200))?.first { $0.id == orderId }
+    }
 
     /// "It wasn't paid" (Figma 613:3): the store's mark goes, by the shared rule
     /// the desktop and the Mac use. The rule reads the job as it is when it is
@@ -72,11 +98,18 @@ extension KhaytAPIClient {
         await deliverPending()
     }
 
-    /// Before `act` on this job. Without a book the phone knows no mark.
+    /// Before `act` on this job. Without a book, what the computer sends of it
+    /// is asked; an older one sends no mark, and then nothing is in the way.
     /// `amount`: what is about to be asked for; nil is what the job owes.
     func storeGate(orderId: String, act: StorePaymentAnswer.Act, amount: String? = nil) async -> StoreGate {
-        guard let order = storeOrder(orderId) else { return .allow }
+        var found = storeOrder(orderId)
+        if found == nil { found = await wiFiJob(orderId: orderId)?.storeFields }
+        guard let order = found else { return .allow }
         let answer = StorePaymentAnswer.of(.object(order), act: act)
+        // Only the owner's phone can say that it wasn't paid.
+        if answer.answer == .refuse, !mayWriteBook, StorePaymentAnswer.paidWaits(order) {
+            return .refuse(L10n.tr(answer.key) + "\n\n" + L10n.tr("store.ask_owner"))
+        }
         guard answer.answer == .ask else { return StoreGate(answer, amount: "") }
         var asked = amount
         if asked == nil { asked = await storeAmount(orderId) }

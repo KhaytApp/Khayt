@@ -1436,6 +1436,7 @@
 "store.paid_not" = "It wasn’t paid";
 "store.paid_not_q" = "Say this order wasn’t paid?";
 "store.paid_not_body" = "Khayt will treat the job as unpaid, and offer reminders, the payment link and the invoice again.";
+"store.ask_owner" = "Ask the owner to answer this.";
 "order.new.hint.client" = "Choose or type a name";
 "order.new.hint.project" = "What is it? e.g. a part name";
 "order.new.hint.material" = "e.g. PLA, black";

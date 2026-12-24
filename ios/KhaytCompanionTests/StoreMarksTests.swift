@@ -203,4 +203,87 @@ final class StoreMarksTests: XCTestCase {
             XCTAssertNotEqual(words.localizedString(forKey: "store.ask_go", value: "MISSING", table: nil), "MISSING", lang)
         }
     }
+
+    // MARK: nothing else asks this customer either
+
+    private func jobs(_ rows: [[String: JSONValue]]) throws -> KhaytAPIClient {
+        let api = try api(rows[0])
+        try CompanionBook(directory: dir).replace(with: [
+            "settings": .object(["currency": .string("SAR")]), "printLog": .array(rows.map { .object($0) }),
+            "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara"), "phone": .string("+966500000000")])]),
+        ], scope: nil)
+        return api
+    }
+
+    /// On the statement the store's order stands in words, with no amount,
+    /// and the sum is the other job's alone.
+    func testTheStatementNamesTheStateAndAsksForNothing() async throws {
+        let other = job([:]).merging(["id": .string("J-2"), "project": .string("Vase"), "price": .number(35)]) { $1 }
+        for (marks, words) in [(["storePaidUnknown": JSONValue.bool(true)], "Paid at the store, amount unknown"),
+                               (["storePaymentState": .string("refunded")], "Refunded at the store")] {
+            _ = try jobs([job(marks).merging(["price": .number(777)]) { $1 }, other])
+            let reader = BookReader(book: CompanionBook(directory: dir))
+            guard case .paper(let doc, _, _, _) = try await reader.shopPaper(.statement(clientId: "C-1"), language: "en") else {
+                return XCTFail("a statement")
+            }
+            XCTAssertTrue(doc.html.contains(words), words)
+            XCTAssertTrue(doc.html.contains("Lantern"))
+            XCTAssertFalse(doc.html.contains("777"), "no amount for the store's order")
+            XCTAssertFalse(doc.html.contains("812"), "and it is in no sum")
+            XCTAssertTrue(doc.html.contains("35"))
+        }
+    }
+
+    func testAnOrdinaryStatementHasNoNoteAndAQuoteIsNotNamed() {
+        let plain = JSONValue.object(job([:])), quote = JSONValue.object(job(["storePaymentState": .string("refunded")], status: "quote"))
+        let apart = BookReader.storeOrdersApart([plain, quote])
+        XCTAssertEqual(apart.counted, [plain, quote])
+        XCTAssertTrue(apart.said.isEmpty)
+    }
+
+    /// The page asks for the balance, so its link waits in every state.
+    func testTheCustomersPageIsNotSharedWhileOnlyTheStoreKnows() throws {
+        for marks in [["storePaidUnknown": JSONValue.bool(true)], ["storePaymentState": .string("partly_paid")]] {
+            XCTAssertEqual(StoreSaid(job(marks))?.mayShowPage, false)
+        }
+        XCTAssertNil(StoreSaid(job([:])))
+    }
+
+    /// The widget asks nobody: such a job stays in Owed.
+    func testOwedStillCountsIt() async throws {
+        let api = try api(job(["storePaidUnknown": .bool(true)]))
+        let pulse = await api.fetchPulse()
+        XCTAssertEqual(pulse?.owed, 100)
+        XCTAssertEqual(pulse?.unpaid, 1)
+    }
+
+    /// Without a book the marks come with the job over Wi-Fi.
+    func testAJobSentOverWiFiAnswersByTheSameRule() throws {
+        func entry(_ more: String) throws -> OrderLogEntry {
+            try JSONDecoder().decode(OrderLogEntry.self, from: Data("{\"id\":\"J-1\",\"status\":\"pending\",\"price\":100\(more)}".utf8))
+        }
+        XCTAssertEqual(StoreSaid(try entry(",\"storePaidUnknown\":true").storeFields)?.waits, true)
+        XCTAssertEqual(StoreSaid(try entry(",\"storePaidUnknown\":true,\"storePaidReserved\":true").storeFields)?.words,
+                       "Reserved at the store, not collected yet")
+        XCTAssertEqual(StoreSaid(try entry(",\"storePaymentState\":\"refunded\"").storeFields)?.words, "Refunded at the store")
+        XCTAssertEqual(StoreSaid(try entry(",\"storePaymentState\":7").storeFields)?.words, "Payment status at the store not known")
+        // An older computer, or a payment already counted: as before.
+        for none in ["", ",\"storePaidUnknown\":\"yes\"", ",\"storePaymentState\":null", ",\"storePaymentState\":\"\"",
+                     ",\"storePaidUnknown\":true,\"paidAmount\":40", ",\"storePaidUnknown\":true,\"paymentStatus\":\"partial\"",
+                     ",\"storePaidUnknown\":true,\"voidedAt\":\"2026-12-20\""] {
+            XCTAssertNil(StoreSaid(try entry(none).storeFields), none)
+        }
+    }
+
+    /// A manager can't say it wasn't paid: the refusal says who can.
+    func testAManagerIsSentToTheOwner() async throws {
+        let owner = try api(job(["storePaidUnknown": .bool(true)]))
+        let plain = await owner.storeGate(orderId: "J-1", act: .invoice)
+        XCTAssertEqual(plain, .refuse(L10n.tr("store.invoice_first")))
+        KhaytAPIClient.debugGrants = ["invoicing:write"]
+        defer { KhaytAPIClient.debugGrants = nil }
+        let manager = await owner.storeGate(orderId: "J-1", act: .invoice)
+        XCTAssertEqual(manager, .refuse(L10n.tr("store.invoice_first") + "\n\n" + "Ask the owner to answer this."))
+        XCTAssertEqual(owner.storeSaid(orderId: "J-1")?.waits, true)
+    }
 }
