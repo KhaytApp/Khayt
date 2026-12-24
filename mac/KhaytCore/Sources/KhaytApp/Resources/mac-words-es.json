@@ -1989,6 +1989,8 @@
  "mac.not_business": "Ajeno al negocio",
  "mac.not_connected": "Sin conexión configurada",
  "mac.not_enough_on_shelf": "No hay tantos en el estante.",
+ "mac.sell_set_price": "Para venderlo del estante, primero ponga un precio al producto.",
+ "mac.online_no_price": "No se conoce ningún precio para {products}. Escriba el precio del trabajo.",
  "mac.not_finished_yet": "Un trabajo se entrega cuando está terminado.",
  "mac.not_found": "no encontrado",
  "mac.not_measured": "Sin medir",

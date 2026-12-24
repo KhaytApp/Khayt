@@ -1989,6 +1989,8 @@
  "mac.not_business": "事業外",
  "mac.not_connected": "接続が設定されていません",
  "mac.not_enough_on_shelf": "棚にそれだけの数がありません。",
+ "mac.sell_set_price": "棚から販売するには、先に製品の価格を設定してください。",
+ "mac.online_no_price": "{products} の価格がわかりません。ジョブの価格を入力してください。",
  "mac.not_finished_yet": "ジョブは、完了した後に引き渡されます。",
  "mac.not_found": "見つかりません",
  "mac.not_measured": "未計測",

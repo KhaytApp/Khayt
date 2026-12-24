@@ -1989,6 +1989,8 @@
  "mac.not_business": "İşle ilgisiz",
  "mac.not_connected": "Bağlantı kurulmamış",
  "mac.not_enough_on_shelf": "Rafta o kadar çok yok.",
+ "mac.sell_set_price": "Raftan satmak için önce ürüne bir fiyat belirleyin.",
+ "mac.online_no_price": "{products} için bilinen bir fiyat yok. İşin fiyatını yazın.",
  "mac.not_finished_yet": "Bir iş, bittikten sonra teslim edilir.",
  "mac.not_found": "bulunamadı",
  "mac.not_measured": "Ölçülmedi",

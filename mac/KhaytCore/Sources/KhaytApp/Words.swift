@@ -2796,6 +2796,10 @@ final class Words {
         "mac.sold_from_shelf": ["en": "Sold from the shelf", "ar": "بيع من الرف"],
         "mac.sell_from_shelf_q": ["en": "Sell one {name} from the shelf?",
                                   "ar": "بيع قطعة {name} من الرف؟"],
+        "mac.sell_set_price": ["en": "To sell it from the shelf, set a price on the product first.",
+            "ar": "لبيعه من الرف، حدِّد سعراً للمنتج أولاً."],
+        "mac.online_no_price": ["en": "No price is known for {products}. Type the job’s price.",
+            "ar": "لا يوجد سعر معروف لـ {products}. اكتب سعر الطلب."],
         "mac.not_enough_on_shelf": ["en": "There are not that many on the shelf.",
                                     "ar": "لا يوجد هذا العدد على الرف."],
         "mac.sell_from_shelf_hint": [

@@ -374,7 +374,7 @@ extension Shop {
         guard case .store(let build) = source, let engine else {
             return .failure(OnlineWriteFailure(words.callIt("mac.move_sample")))
         }
-        let input = await onlineJobInput(order)
+        let (input, unpriced) = await onlineJob(order)
         var outcome: Recorded = .alreadyThere
         var owed: [KhaytEngine.WebhookDelivery] = []
         do {
@@ -396,6 +396,7 @@ extension Shop {
         // After the write, like a payment's: a delivery that went out for a
         // payment the book then refused to keep would be a lie told outward.
         if !owed.isEmpty { await fire(owed) }
+        if !unpriced.isEmpty, outcome != .alreadyThere { moveNotices.append(onlineNoPrice(unpriced)) }
         return .success(outcome)
     }
 
@@ -726,12 +727,15 @@ extension Shop {
         // A price of 0 nobody typed has no published price any more, but the store that sent
         // this order showed 0 for it (#3581 review, S2), and the calculated price would
         // charge for what was shown as free. What the store lists comes first, so it is read
-        // when this Mac has not yet; a product it does not name keeps the 0.
+        // when this Mac has not yet. If it can't be read, the 0 stands; if it was read and does
+        // not list the product, nobody was shown a price: none is made up, and the job says so.
         let zero = Set((await webStoreReview())?.listings.filter { $0.issues.contains("zero_unconfirmed") }.map(\.id) ?? [])
             .intersection(order.lines.compactMap(\.productId))
         if !zero.isEmpty, webStoreHeld == nil { await refreshWebStore() }
         var listed = webStoreListedPrices
-        for id in zero where listed[id] == nil { listed[id] = 0 }
+        for id in zero where listed[id] == nil {
+            if webStoreHeld == nil { listed[id] = 0 } else { computed[id] = nil }
+        }
         return try? await engine.webStoreLinePrices(lines: lines, products: productRows,
                                                     settings: settingsValue, computed: computed,
                                                     listed: listed)
@@ -769,6 +773,11 @@ extension Shop {
     /// because it genuinely is not priced yet, and the screen said so before
     /// the shop pressed the button.
     func onlineJobInput(_ order: OnlineOrder) async -> [String: JSONValue] {
+        await onlineJob(order).input
+    }
+
+    /// `onlineJobInput`, and the products on the order no price is known for.
+    func onlineJob(_ order: OnlineOrder) async -> (input: [String: JSONValue], unpriced: [String]) {
         var drafts: [NewJobSheet.Draft] = []
         var onceCosts = ProductOnceCosts.none
         // For each draft: the line it came from and its count per ONE piece,
@@ -867,9 +876,13 @@ extension Shop {
         // line's quantity. The job's total is their sum, and travels as the
         // job's typed price so nothing re-derives it from a margin.
         var rule = onlyProduct.map(Self.priceRule(of:)) ?? PriceRule()
-        if let pricing = await onlinePricing(order), pricing.priced {
-            rule = PriceRule(override: pricing.total)
+        var unpriced: [String] = []
+        if let pricing = await onlinePricing(order) {
+            unpriced = zip(order.lines, pricing.lines)
+                .filter { $0.productId != nil && $1.unit == nil }.map { line, _ in line.name }
+            if pricing.priced || !unpriced.isEmpty { rule = PriceRule(override: pricing.total) }
         }
+        let noPrice = unpriced.isEmpty ? "" : onlineNoPrice(unpriced)
 
         var input = newJobInput(
             parts: drafts, project: order.title, clientId: nil,
@@ -915,7 +928,7 @@ extension Shop {
                 reach.append(words.callIt("mac.qfe_note_contact", ["contact": .string(contact)]))
             }
         }
-        input["notes"] = .string(([order.item.text("description") ?? ""] + chosen + reach + [shownNote])
+        input["notes"] = .string(([noPrice, order.item.text("description") ?? ""] + chosen + reach + [shownNote])
             .filter { !$0.isEmpty }.joined(separator: "\n"))
         // The platform's own reference, structured rather than only quoted in
         // the notes — it is the identity a retried delivery shares with its
@@ -938,7 +951,11 @@ extension Shop {
             }
             input["parts"] = .array(rows)
         }
-        return input
+        return (input, unpriced)
+    }
+
+    private func onlineNoPrice(_ products: [String]) -> String {
+        words.callIt("mac.online_no_price", ["products": .string(products.joined(separator: ", "))])
     }
 
     /// How many pieces of a product line the job makes: all of them when

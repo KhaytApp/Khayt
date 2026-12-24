@@ -1,2 +1,1 @@
-- **iPhone: a reprint the customer pays for no longer gets a price that is too low.** If a part has no known cost, the Fail QC sheet names it before you save: let the shop pay, or save the failure and make the reprint on the shop's computer, where you can type a price.
 - iPhone: when a job can't be copied because a part has no known cost, Khayt now names the part and says what to do.

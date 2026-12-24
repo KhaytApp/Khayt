@@ -1989,6 +1989,8 @@
  "mac.not_business": "Não comercial",
  "mac.not_connected": "Nenhuma conexão configurada",
  "mac.not_enough_on_shelf": "Não há tantos na prateleira.",
+ "mac.sell_set_price": "Para vendê-lo da prateleira, primeiro defina um preço para o produto.",
+ "mac.online_no_price": "Não há preço conhecido para {products}. Digite o preço do trabalho.",
  "mac.not_finished_yet": "Um trabalho é entregue depois de concluído.",
  "mac.not_found": "não encontrado",
  "mac.not_measured": "Não medido",

@@ -2,4 +2,5 @@
 - **Mac: a copy of a job never opens at 0 or at labour alone.** If a part has no weight and no print time, the copy names it and shows no price until you add them or type a price. A phone that asks this Mac for such a copy is told which parts are missing their figures.
 - **Mac: "Recalculate" says what is missing.** It names the parts it has no cost for and keeps the price, instead of recalculating from the others. A job whose price may be labour only says so when you edit it.
 - **Mac: a product is no longer saved at a labour-only price.** Saving names the parts with no weight and no print time. If only one of the two is missing, it saves and asks you to check the price.
-- **Mac: a reprint the customer pays for asks for a price when a part has no known cost.** The Reprint sheet names the part, and the reprint is made once you type a price; 0 counts. A failed inspection or a customer's report is always saved, and only its reprint waits. A reprint your shop pays for is never held back.
+- **Mac: a piece sold from the shelf is never sold at 0 or too low by mistake.** If a part has no known cost and the product has no typed price, the sale waits and names the part.
+- **Mac: an online order names a product with no known price.** Its price is left for you to type.
