@@ -102,7 +102,8 @@ test('three files: each downloaded by its id, all attached, one part per file in
     [['base.stl', 20, 2, 2, 'P-RED'], ['lid.stl', 10, 1, 2, 'P-RED'], ['clip.step', 0, 0, 2, 'P-RED']],
     'its own grams and hours; an unpriced file is still a part; PETG in the customer\'s Red');
   assert.equal(o.printTime, 3, 'per piece, summed over the parts');
-  assert.ok(o.price > 0);
+  assert.equal(o.price, 0, 'no price from the priced files alone');
+  assert.deepEqual(o.parts.map((x) => x.baseCost > 0), o.parts.map((x) => x.printWeight > 0 || x.printTime > 0), 'the unpriced file carries no cost');
 });
 
 test('the chosen material without a colour match costs at the dearest per kg of it; Other words go in the notes', async () => {
