@@ -169,7 +169,14 @@ struct OrdersTable: View {
                 // tax on top, the price plus the tax — the figure the Paid and
                 // Owed beside it are measured against — except on a job paid
                 // in full before tax on top was owed, settled at its price.
-                if job.price > 0 {
+                if job.needsPrice {
+                    // Two lines: "Preis wird noch festgelegt" does not fit one at this width.
+                    Text(shop.words.callIt("job.price_tbd")).font(TypeScale.caption())
+                        .foregroundStyle(Khayt.attention)
+                        .lineLimit(2).multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(shop.words.callIt("job.price_tbd"))
+                } else if job.price > 0 {
                     Text(Money.text(job.figures?.due ?? job.price,
                                     job.currency.isEmpty ? shop.currency : job.currency))
                         .moneyStyle()
@@ -711,7 +718,7 @@ private struct Owed: View {
         // The same for a quote, a cancelled job, a voided or a credited one:
         // nothing was ever charged, so "settled" is not what happened
         // (Nov 11 2026 UI review, B8).
-        if job.price <= 0 || !job.owesAtAll {
+        if job.price <= 0 || job.needsPrice || !job.owesAtAll {
             Text("—")
                 .foregroundStyle(.quaternary)
                 .frame(maxWidth: .infinity, alignment: .trailing)

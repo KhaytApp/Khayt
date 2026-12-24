@@ -56,6 +56,17 @@ struct PartFiguresVectorTests {
         }
     }
 
+    @Test("jobs whose price nobody has set: no invoice, link or quote goes out")
+    func needed() throws {
+        let cases = try Self.section("needed")
+        #expect(cases.count >= 7)
+        for c in cases {
+            let got = PartFigures.priceNeeded(c["job"] ?? .null)
+            let want = V.obj(c["needed"])["parts"].map { Self.names($0) }
+            #expect(got == want, "\(V.str(c["why"]))")
+        }
+    }
+
     @Test("products: labour alone, and what is missing")
     func products() throws {
         let cases = try Self.section("products")

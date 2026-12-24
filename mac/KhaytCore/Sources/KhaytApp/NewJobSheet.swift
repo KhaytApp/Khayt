@@ -141,6 +141,12 @@ struct NewJobSheet: View {
     /// The typed total as typed. Text, because a `Double?` behind a field
     /// reformats under the cursor and cannot be cleared back to "auto".
     @State private var overrideText = ""
+    /// The typed total is the product's own, for the parts it put on the job (`ProductPriceKept`).
+    @State private var productPrice: (text: String, taken: [ProductPriceKept.Piece])?
+    /// It was, until the parts changed: said under the parts.
+    @State private var productPriceEnded = false
+    /// The sets of components that price is for.
+    @State private var productSets: Int?
     /// Charges that are not printing: a design fee, painting, a marketplace's
     /// cut. Empty for most jobs, which is why the row only appears once there
     /// is one.
@@ -193,6 +199,15 @@ struct NewJobSheet: View {
         var sourceNote: String?
 
         var isComplete: Bool { (TypedNumber.parse(grams) ?? 0) > 0 || (TypedNumber.parse(hours) ?? 0) > 0 }
+
+        /// What the costing answered. No answer is not a cost of 0: the part is named as having
+        /// none, and the job waits for a typed price.
+        mutating func take(_ costed: KhaytEngine.CostedPart?) {
+            cost = costed?.cost ?? 0
+            parts = costed?.parts
+            rates = costed?.rates
+            if costed == nil { uncosted = true }
+        }
 
         /// One of a product's parts, as this sheet holds it.
         ///
@@ -346,8 +361,12 @@ struct NewJobSheet: View {
                     let built = await shop.jobFrom(taken)
                     parts = built.parts
                     onceCosts = built.once
+                    if rule.override != nil, !overrideText.isEmpty {
+                        productPrice = (overrideText, Self.pieces(built.parts))
+                    }
                 }
                 assemblyQty = Shop.assemblyQty(of: taken)
+                productSets = assemblyQty
                 Task { componentsCost = await shop.jobComponentsCost(of: taken, assemblyQty: Double(assemblyQty)) }
             }
             // ── FROM A MODEL, OR FROM THE CALCULATOR ──────────────────────
@@ -386,6 +405,7 @@ struct NewJobSheet: View {
         // Recounted when the number of assemblies moves — the components are
         // counted by it, so the line and the total follow.
         .onChange(of: assemblyQty) { _, qty in
+            checkProductPrice()
             if let product {
                 Task { componentsCost = await shop.jobComponentsCost(of: product, assemblyQty: Double(qty)) }
             } else if let copied = carried["components"] {
@@ -509,6 +529,12 @@ struct NewJobSheet: View {
         rule.override == nil ? Self.uncostedNames(parts + [draft], unnamed: shop.words.callIt("mac.a_part")) : []
     }
 
+    private var withoutCostText: String {
+        shop.noCostText((parts + [draft]).filter { $0.uncosted && $0.agreedPrice == nil }.map {
+            shop.withoutCost($0.name, spoolId: $0.spoolId, grams: $0.grams, raw: $0.raw)
+        })
+    }
+
     private var cart: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("mac.parts")
@@ -520,8 +546,7 @@ struct NewJobSheet: View {
                     .foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else if !withoutCost.isEmpty {
-                Text(shop.words.callIt("calc.no_part_cost",
-                                       ["parts": .string(withoutCost.joined(separator: ", "))]))
+                Text(withoutCostText)
                     .font(TypeScale.body())
                     .foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
@@ -574,12 +599,19 @@ struct NewJobSheet: View {
                     }
                     Button {
                         parts.removeAll { $0.id == part.id }
+                        checkProductPrice()
                     } label: { Image(systemName: "minus.circle") }
                         .buttonStyle(.plain)
                         .help(shop.words.callIt("common.delete"))
                         .accessibilityLabel(IconLabel.naming(shop.words.callIt("common.delete"), part.name))
                 }
                 .padding(.vertical, 2)
+            }
+
+            if productPriceEnded, rule.override == nil {
+                Text(shop.words.callIt("calc.price_product_ended"))
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if hasComponents { componentsLine }
@@ -1236,6 +1268,7 @@ struct NewJobSheet: View {
         if copied, !draft.isComplete {
             draft = Draft()
             parts.append(next)
+            checkProductPrice()
             return
         }
         draft = Draft()
@@ -1256,10 +1289,14 @@ struct NewJobSheet: View {
                                            grams: TypedNumber.parse(next.grams) ?? 0,
                                            hours: TypedNumber.parse(next.hours) ?? 0,
                                            qty: next.qty, extra: next.raw)
-        next.cost = costed?.cost ?? 0
-        next.parts = costed?.parts
-        next.rates = costed?.rates
-        if copied { next.uncosted = next.cost <= 0 }
+        next.uncosted = false
+        next.take(costed)
+        // A copied part that still says no price for its filament stays named, not priced without it.
+        // So does any part made with a spool the book has no price for, or with no spool chosen.
+        if shop.lacksFilamentPrice(next) || (copied && (next.cost <= 0 || (!shop.spools.contains { $0.id == next.spoolId }
+            && PartFigures.isBare(.object(next.raw.merging(["printWeight": .number(TypedNumber.parse(next.grams) ?? 0)]) { $1 }))))) {
+            next.uncosted = true
+        }
         // A part added AFTER the customer was chosen takes their agreed price
         // too. The other app applies agreements only at the moment the
         // customer is picked; here the customer is usually picked first.
@@ -1267,6 +1304,26 @@ struct NewJobSheet: View {
             next.agreedPrice = agreed
         }
         parts.append(next)
+        checkProductPrice()
+    }
+
+    private static func pieces(_ parts: [Draft]) -> [ProductPriceKept.Piece] {
+        parts.map { .init(id: $0.id.uuidString, qty: Double($0.qty)) }
+    }
+
+    /// After a part was added or taken out: the product's typed price is the job's only while the job
+    /// is just that product. A part back in the fields to be completed still counts as it was. A price
+    /// the shop typed over it is the shop's, and stays.
+    private func checkProductPrice() {
+        guard let was = productPrice else { return }
+        guard overrideText == was.text else { productPrice = nil; return }
+        let editing = was.taken.filter { $0.id == draft.id.uuidString }
+        guard assemblyQty != productSets
+                || !ProductPriceKept.stillProducts(taken: was.taken, parts: Self.pieces(parts) + editing) else { return }
+        productPrice = nil
+        overrideText = ""
+        rule.override = nil
+        productPriceEnded = !parts.isEmpty
     }
 
     /// What choosing a customer brings with it: their discount, and the
@@ -1416,7 +1473,7 @@ struct NewJobSheet: View {
         addedOnSave = false
         // No job at the price of the rest, or of labour alone. A typed price is the shop's own.
         guard withoutCost.isEmpty else {
-            problem = shop.words.callIt("calc.no_part_cost", ["parts": .string(withoutCost.joined(separator: ", "))])
+            problem = withoutCostText
             return
         }
         problem = nil

@@ -92,7 +92,7 @@ struct EditJobAgreedPricesTests {
     @Test("Edit Job hands the customer on the sheet to the parts it adds")
     func wired() {
         let sheet = MenuCoverageTests.source("JobSheet.swift")
-        #expect(sheet.contains("shop.partsForSave(subject.id, drafts: parts,\n                                                 clientId: form.customerId.isEmpty ? nil : form.customerId)"))
+        #expect(sheet.contains("shop.costedPartsForSave(subject.id, drafts: parts,\n                                                       clientId: form.customerId.isEmpty ? nil : form.customerId,"))
         let save = MenuCoverageTests.source("Shop+JobSheet.swift")
         #expect(save.contains("let agreements = await agreedPrices(for: added.map(\\.name), clientId: clientId)"))
         #expect(save.contains("fresh.agreedPrice = Self.inJobCurrency(agreed, fxRate: fx)"))

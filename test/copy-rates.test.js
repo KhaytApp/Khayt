@@ -57,6 +57,36 @@ test('an import from a phone, by the shared vectors', () => {
   }
 });
 
+test('both rules in one job from a phone: rates filled in, a cost still missing, and the price typed or not', () => {
+  const c = V.imports[0], costed = c.order.parts[0], bare = { id: 'PB', name: 'Lid', material: 'PLA', qty: 1 };
+  const send = (extra) => {
+    const r = G.KhaytLanRest.orderImport({ settings: clone(c.settings), inventory: clone(c.inventory), printLog: [], clients: [] },
+      { ...clone(c.order), ...extra }, { nowMs: Date.parse('2026-12-24T09:00:30Z') });
+    assert.equal(r.status, 201);
+    return { o: r.store.printLog[0], said: r.body.order };
+  };
+  // The missing cost is named, never the price of the other part alone; the rates filled in stay in the history.
+  const both = send({ parts: [costed, bare] });
+  assert.deepEqual([both.o.price, both.o.priceToSet, both.said.priceToSet, both.said.uncosted], [0, true, true, ['Lid']]);
+  near(both.o.parts[0].baseCost, c.want.parts[0].baseCost, 'the part that has figures is costed');
+  assert.deepEqual(both.o.editHistory.filter((h) => h.fields.ratesFilled).map((h) => h.fields.ratesFilled.to), ['Lantern']);
+  // Typed, as a number or as text, 0 too: it stays, whatever is missing.
+  for (const [price, want] of [[0, 0], ['0', 0], [40, 40], ['40', 40]]) {
+    for (const parts of [[costed], [bare], [costed, bare], []]) {
+      const { o, said } = send({ parts, price });
+      assert.deepEqual([o.price, 'priceToSet' in o, 'priceToSet' in said], [want, false, false], `${JSON.stringify(price)}, ${parts.length} parts`);
+    }
+  }
+  // An empty box, false, and a price no job can have are none: worked out when it can be, else waited for.
+  for (const price of [undefined, null, '', ' ', false, -5, 1e308]) {
+    const priced = send({ price });
+    near(priced.o.price, c.want.price, `${String(price)}: priced from the filled rates`);
+    assert.ok(!('priceToSet' in priced.o));
+    assert.deepEqual(send({ parts: [], price }).said.uncosted, [], `${String(price)}: no parts, so it waits`);
+    assert.deepEqual(send({ parts: [bare], price }).said.uncosted, ['Lid'], String(price));
+  }
+});
+
 test('the desktop\'s own reprint window fills them too', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
   assert.match(src, /const copy = \{ \.\.\.KhaytPrintRates\.forCopy\(p, \{ settings, inventory, preset: newJobPresetRow\(\) \}\), id: uid\('PRT'\) \};/);

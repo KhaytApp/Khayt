@@ -1,0 +1,1 @@
+- **iPhone: a file sent through Khayt Cloud no longer shows "busy" while another of the shop's computers is sending it.** When two computers answer, the one that sends the file wins, and "Try again" goes away.

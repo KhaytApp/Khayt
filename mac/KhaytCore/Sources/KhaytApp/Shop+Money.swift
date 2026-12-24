@@ -204,10 +204,7 @@ extension Shop {
                 for (key, value) in rates.fields { row[key] = value }
             }
             if let spoolId = p.spoolId, let spool = spools.first(where: { $0.id == spoolId }) {
-                row["filamentId"] = .string(spool.id)
-                row["material"] = .string(spool.material)
-                row["spoolCost"] = .number(spool.jobCost(reclaimsTax: reclaimsTax))
-                row["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+                CalculatorPart.put(spool.costing(reclaimsTax: reclaimsTax), on: &row, was: p.raw)
             }
             // ── WHAT A PART FROM A MODEL OR THE CALCULATOR BRINGS ─────────
             //
@@ -1306,6 +1303,17 @@ extension Shop {
         let (spool, costed): (Spool?, KhaytEngine.CostedPart?) = recost
             ? await partEditCost(raw: rawPart(orderId, partId: partId), now, opened: opened)
             : (nil, nil)
+        // The new figures beside the old cost would be saved as if they agreed. With a price typed for
+        // the job, a part whose filament has no price stands without a cost of its own instead.
+        let uncost = recost && costed == nil
+        if uncost {
+            let why = withoutCost(now.name, spoolId: now.spoolId, grams: now.grams,
+                                  raw: rawPart(orderId, partId: partId) ?? [:])
+            guard !why.spools.isEmpty || why.noSpool, standsWithoutCosts(orderId, [:]) else {
+                moveProblem = noCostText([why], other: "mac.part_not_costed")
+                return false
+            }
+        }
 
         let refusals = Self.partsRefusalWords(words)
         let reclaims = reclaimsTax
@@ -1322,11 +1330,23 @@ extension Shop {
             var edited = Self.orderWithPartEdited(
                 found, partId: partId, now, opened: opened, spool: spool, costed: costed,
                 reclaimsTax: reclaims)
+            if uncost { edited = Self.withoutCost(edited, partId: partId) }
             if lent { edited = Self.returningLentId(edited, partId: partId) }
             return try await Self.jobWithParts(of: edited, on: order, keepPrice: keepPrice,
                                                clients: Self.rows(root, "clients"),
                                                settings: Self.settings(root), engine: engine, refusals: refusals)
         }
+    }
+
+    /// `order` with this part's own cost taken off: its new figures have none.
+    nonisolated static func withoutCost(_ order: JSONValue, partId: String) -> JSONValue {
+        guard case .object(var record) = order, case .array(let rows)? = record["parts"] else { return order }
+        record["parts"] = .array(rows.map { row in
+            guard recordId(row) == partId, case .object(var part) = row else { return row }
+            part["baseCost"] = nil; part["unitCost"] = nil
+            return .object(part)
+        })
+        return .object(record)
     }
 
     /// Take a part off a job, through the same rule: the price follows (or is
@@ -1390,6 +1410,8 @@ extension Shop {
          "milestones_issued": words.callIt("mac.reprice_milestones_issued"),
          "no_parts": words.callIt("mac.parts_last"),
          "missing": words.callIt("mac.move_gone"),
+         "not_costed": words.callIt("mac.part_not_costed"),
+         "bad_price": words.callIt("oe.price_negative"),
          "unknown": words.callIt("mac.move_refused")]
     }
 
@@ -1526,6 +1548,8 @@ extension Shop {
                       opened: EditPartSheet.Opened?) async -> (spool: Spool?, costed: KhaytEngine.CostedPart?) {
         let spool = Self.partCostSpool(now, opened: opened, raw: raw, spools: spools)
         if let raw, !PartFigures.uncosted([.object(raw)]).isEmpty, !Self.hasFigure(now) { return (spool, nil) }
+        // A spool without a price, or none chosen: no cost, rather than one without the filament.
+        guard !lacksFilamentPrice(spoolId: now.spoolId, grams: now.grams, raw: raw ?? [:]) else { return (spool, nil) }
         let costed = await costedPart(spoolId: spool?.id, grams: TypedNumber.parse(now.grams) ?? 0,
                                       hours: TypedNumber.parse(now.hours) ?? 0, qty: now.qty,
                                       extra: raw ?? [:])
@@ -1617,11 +1641,7 @@ extension Shop {
             // choice changed, or a part re-costed at today's price kept the
             // price it was bought at beside a cost that did not use it.
             if let spool {
-                part["filamentId"] = .string(spool.id)
-                part["material"] = .string(spool.material)
-                part["spoolCost"] = .number(spool.jobCost(reclaimsTax: reclaimsTax))
-                // At least one gram: the cost model divides by this.
-                part["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+                CalculatorPart.put(spool.costing(reclaimsTax: reclaimsTax), on: &part, was: part)
             }
             if let costed {
                 // `costed.cost` is ONE piece; `baseCost` is the line, as every
@@ -1659,11 +1679,7 @@ extension Shop {
             part["qty"] = .number(Double(max(1, qty)))
 
             if let spool {
-                part["filamentId"] = .string(spool.id)
-                part["material"] = .string(spool.material)
-                part["spoolCost"] = .number(spool.jobCost(reclaimsTax: reclaimsTax))
-                // At least one gram: the cost model divides by this.
-                part["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+                CalculatorPart.put(spool.costing(reclaimsTax: reclaimsTax), on: &part, was: part)
             }
             if let costed {
                 // `costed.cost` is ONE piece; `baseCost` is the line, as every

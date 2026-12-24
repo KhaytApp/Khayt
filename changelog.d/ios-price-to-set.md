@@ -1,0 +1,1 @@
+- **iPhone: a job saved without a price now says "price to be set" instead of 0.** Until you type a price (0 if it’s free), the phone makes no invoice or proforma, shares no customer link, and names no amount in messages to the customer. The job page names the part that has no cost.

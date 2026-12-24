@@ -1419,6 +1419,23 @@
 "intake.waiting" = "Aguardando";
 "spool.low" = "Baixo";
 "stage.a11y.done" = "Concluído";
+"store.paid_hint" = "A loja informa que este pedido foi pago, mas não o valor. Até você registrar o pagamento ou dizer que não foi pago, o Khayt não envia link de pagamento nem lembrete.";
+"store.reserved_hint" = "A loja informa que o valor está reservado no cartão do cliente, mas ainda não foi cobrado. Até você registrar o pagamento ou dizer que não foi pago, o Khayt não envia link de pagamento nem lembrete.";
+"store.invoice_first" = "Registre primeiro o que foi pago na loja e depois compartilhe a fatura.";
+"store.follow_up_paid" = "Este pedido já está pago, então não há orçamento para acompanhar.";
+"store.follow_up_gone" = "Este pedido foi reembolsado ou cancelado na loja, no todo ou em parte, então não há orçamento para acompanhar. Confira lá.";
+"store.ask_partly_paid" = "Este pedido foi pago em parte na loja. Confira lá quanto falta pagar. Pedir %@ ao cliente mesmo assim?";
+"store.ask_partly_refunded" = "Este pedido foi reembolsado em parte na loja. Confira lá quanto falta pagar. Pedir %@ ao cliente mesmo assim?";
+"store.ask_refunded" = "Este pedido foi reembolsado na loja. Confira lá quanto falta pagar. Pedir %@ ao cliente mesmo assim?";
+"store.ask_cancelled" = "Este pedido foi cancelado na loja. Confira lá quanto falta pagar. Pedir %@ ao cliente mesmo assim?";
+"store.ask_unknown" = "A loja deu a este pedido um status de pagamento que o Khayt não conhece. Confira lá quanto falta pagar. Pedir %@ ao cliente mesmo assim?";
+"store.ask_reserved" = "O valor deste pedido está reservado na loja, mas ainda não foi cobrado. Confira lá quanto falta pagar. Pedir %@ ao cliente mesmo assim?";
+"store.ask_go" = "Pedir mesmo assim";
+"store.message_price" = "A loja informa que este pedido foi pago, mas não o valor. Tire o preço da mensagem para enviá-la ou registre primeiro o pagamento.";
+"store.message_price_reserved" = "A loja informa que o valor está reservado no cartão do cliente, mas ainda não foi cobrado. Tire o preço da mensagem para enviá-la ou registre primeiro o pagamento.";
+"store.paid_not" = "Não foi pago";
+"store.paid_not_q" = "Informar que este pedido não foi pago?";
+"store.paid_not_body" = "O Khayt tratará o trabalho como não pago e voltará a oferecer lembretes, o link de pagamento e a fatura.";
 "order.new.hint.client" = "Escolha ou digite um nome";
 "order.new.hint.project" = "O que é? ex.: o nome da peça";
 "order.new.hint.material" = "ex.: PLA, preto";
@@ -2470,6 +2487,13 @@
 "pay.refund_maybe_twice" = "Conferir: reembolso de %1$@ em %2$@. O trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois reembolsos, registre o seu de novo.";
 "pay.not_kept_listed" = "Pagamentos e reembolsos ainda listados como não salvos: %d. Continuar os remove desta lista. Confira antes os trabalhos deles.";
 "pay.not_kept_count" = "Pagamentos e reembolsos ainda listados como não salvos: %d. Confira antes os trabalhos deles.";
+"pay.store_unknown" = "Pago na loja, valor desconhecido";
+"pay.store_reserved" = "Reservado na loja, ainda não cobrado";
+"pay.store_state_partly_paid" = "Pago em parte na loja";
+"pay.store_state_partly_refunded" = "Reembolsado em parte na loja";
+"pay.store_state_refunded" = "Reembolsado na loja";
+"pay.store_state_cancelled" = "Cancelado na loja";
+"pay.store_state_unknown" = "Status do pagamento na loja desconhecido";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Escolher outro Mac";
@@ -2524,6 +2548,11 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copiar referência";
+"job.price_tbd" = "preço a definir";
+"job.price_to_set" = "%1$@ está sem preço: não há custo para %2$@. Digite um preço, ou 0 se for grátis.";
+"job.price_to_set_bare" = "%@ está sem preço. Digite um, ou 0 se for grátis.";
+"job.price_not_set" = "Este trabalho ainda não tem preço. Edite-o e digite um, ou 0 se for grátis.";
+"job.blocked.price_to_set" = "Este orçamento ainda não tem preço.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
 "waiting.section" = "Aguardando · %d";

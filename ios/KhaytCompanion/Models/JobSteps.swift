@@ -66,6 +66,7 @@ enum JobSteps {
         case "assembly_parts":
             let parts = b.params["parts"].flatMap { if case .string(let s) = $0 { return s } else { return nil } } ?? ""
             return L10n.format("job.blocked.assembly_parts", parts)
+        case "price_to_set": return L10n.tr("job.blocked.price_to_set")
         default: return L10n.tr("job.blocked.other")
         }
     }

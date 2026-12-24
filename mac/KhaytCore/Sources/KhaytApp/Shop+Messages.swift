@@ -34,8 +34,10 @@ extension Shop {
         return WaTemplate.fill(template.body, values: [
             "client": name,
             "id": job.id,
-            "price": Money.figure(job.price),
-            "currency": Money.mark(currency),
+            // No price set yet: said, never "0.00" to a customer. And the JOB's
+            // currency, which its price is in, as the desktop's template has.
+            "price": job.needsPrice ? words.callIt("job.price_tbd") : Money.figure(job.price),
+            "currency": job.needsPrice ? "" : Money.mark(job.currency.isEmpty ? currency : job.currency),
             "due": job.dueDate ?? "",
             "status": stage.map { words.callIt("queue." + $0.rawValue, fallback: $0.rawValue) } ?? "",
         ])

@@ -98,7 +98,8 @@ struct EditJobSheet: View {
                     HStack(spacing: 8) {
                         if let job {
                             // The job's own currency: the price is stored in it.
-                            Text(Money.text(job.price, job.currency.isEmpty ? shop.currency : job.currency))
+                            Text(job.needsPrice ? shop.words.callIt("job.price_tbd")
+                                 : Money.text(job.price, job.currency.isEmpty ? shop.currency : job.currency))
                                 .monospacedDigit()
                         }
                         Text(shop.words.callIt("pe.price_override")).foregroundStyle(.secondary)

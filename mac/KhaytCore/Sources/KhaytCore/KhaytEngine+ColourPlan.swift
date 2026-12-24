@@ -55,15 +55,16 @@ extension KhaytEngine {
             """, [.array(colours), .array(saved), .array(inventory)], as: [ColourPlanRow].self)
     }
 
-    public func summariseColourPlan(_ plan: [ColourPlanRow], inventory: [JSONValue]) throws -> ColourPlanSummary {
+    public func summariseColourPlan(_ plan: [ColourPlanRow], inventory: [JSONValue],
+                                    settings: [String: JSONValue]) throws -> ColourPlanSummary {
         let rows = try JSONValue.decode(JSONValue.self, from: JSONEncoder().encode(plan))
         return try runtime.call2("""
-            (function (plan, inv) {
-              const s = KhaytColorPlan.summarise(plan, KhaytColorPlan.colouredFilaments(inv));
+            (function (plan, inv, settings) {
+              const s = KhaytColorPlan.summarise(plan, KhaytColorPlan.colouredFilaments(inv), settings);
               return { rows: s.rows, totalGrams: s.totalGrams, totalCost: s.totalCost,
                        slots: s.slots, overflow: s.overflow };
-            })(ARG0, ARG1)
-            """, [rows, .array(inventory)], as: ColourPlanSummary.self)
+            })(ARG0, ARG1, ARG2)
+            """, [rows, .array(inventory), .object(ruleSettings(settings))], as: ColourPlanSummary.self)
     }
 
     /// "good", "ok", "far" or "" — the planner's three bands of closeness.
