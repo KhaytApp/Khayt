@@ -342,6 +342,19 @@
     }
 
     /**
+     * Parts just costed from a PRODUCT, for a cart: a printed part with neither
+     * figure was costed at labour alone, so it carries no cost and is marked
+     * `uncosted`. An agreed price needs neither.
+     */
+    function bareMarked(parts) {
+      return (Array.isArray(parts) ? parts : []).map((p) => {
+        if (!isObj(p) || agreed(p) || figures(p) !== 'none') return p;
+        const { baseCost, unitCost, ...rest } = p;
+        return Object.assign(rest, { uncosted: true });
+      });
+    }
+
+    /**
      * What is missing from a product's (or a job's) parts:
      * `none`: printed parts with neither figure, so a worked-out price is labour
      * alone; `one`: parts with only one of the two, worth a warning.
@@ -373,7 +386,55 @@
       return named(o.parts, (p) => !agreed(p) && figures(p) === 'none' && above0(p.baseCost));
     }
 
-    return { figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, missing, typedPrice, labourOnly, labourOnlyParts };
+    /**
+     * A JOB WHOSE PRICE NOBODY HAS SET: null, or { parts: [names without a cost] }.
+     * A phone's job comes in with the price it gave; without one, and with a part
+     * no cost can be made of, it was booked at 0, which reads as "free" (Dev Hub,
+     * Dec 24). It now carries `priceToSet` until somebody types a price (0 is one,
+     * lib/order-edit.js applyEdit) or it is priced from its parts. Until then no
+     * invoice, link or quote goes out. A total above 0 typed in an app that doesn't
+     * know the mark counts too.
+     */
+    function priceNeeded(order) {
+      const o = isObj(order) ? order : {};
+      if (o.priceToSet !== true || (o.priceSource === 'override' && above0(o.price))) return null;
+      return { parts: uncosted(o.parts) };
+    }
+
+    /**
+     * The price a device or a script sent with a new job: the number, or null for none. Text counts when it
+     * is plainly a number ("40"). An empty or blank text, false, a list and any other text are no price, never
+     * a 0: a form's empty field used to make a free job. A number no price can be (`canBePrice`) comes back
+     * too, one past what a number holds as the largest there is; the caller refuses it or takes it as none.
+     */
+    function givenPrice(v) {
+      const n = typeof v === 'number' ? v
+        : typeof v === 'string' && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(v.trim()) ? Number(v) : NaN;
+      if (Number.isNaN(n)) return null;
+      return Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, n)) + 0;
+    }
+
+    /** From 0 to ten billion, the cloud's own limit for an amount due (lib/cloud-client.js): 1e308 was saved as Infinity. */
+    const PRICE_MAX = 1e10;
+    const canBePrice = (n) => typeof n === 'number' && n >= 0 && n <= PRICE_MAX;
+
+    /**
+     * A job that has just been made, and what the sender gave as its price (null = nothing): null when it
+     * HAS a price, else the names of the parts without a cost ([] when it simply has none). No price
+     * given and nothing worth one in it is "still to be set", never a job for free: a phone without its
+     * own book sends a new job with no parts and an empty price box (Dev Hub, Dec 24). Shipping alone is
+     * no price for the job. A typed 0, and a part agreed at 0, are.
+     */
+    function leftUnpriced(given, order) {
+      if (given !== null && given !== undefined) return null;
+      const o = isObj(order) ? order : {};
+      const names = uncosted(o.parts);
+      if (names.length) return names;
+      if ((Array.isArray(o.parts) ? o.parts : []).some((p) => isObj(p) && agreed(p))) return null;
+      return (real(o.price) || 0) - (real(o.shippingCost) || 0) > 0 ? null : [];
+    }
+
+    return { priceNeeded, givenPrice, canBePrice, PRICE_MAX, leftUnpriced, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
   })();
 
   const api = { partPatch, describe, autoFill, severalFiles };

@@ -107,6 +107,10 @@
    * (`inShopCurrency`), and the shop's default margin.
    *
    * `book` is `{ settings, inventory, consumables }`; `idBase` names the parts.
+   *
+   * A part whose cost cannot be worked out again (the rule Duplicate has,
+   * lib/part-from-print-file.js copyMarked) carries NO `baseCost`: unknown, not
+   * 0, and not labour alone. `out.uncosted` names them ([] when there are none).
    */
   function input(original, book, idBase) {
     const o = original || {};
@@ -123,15 +127,21 @@
     // without them by that mark; a hand part keeps its own labour (release
     // money review M1: an order-wide option dropped ~164 from a reprint).
     const once = num(o.labourCost, 0) > 0 || num(o.packagingCost, 0) > 0;
-    const parts = arrayOf(shop.parts).map((p, i) => {
+    const costed = arrayOf(shop.parts).filter((p) => p && typeof p === 'object' && !Array.isArray(p)).map((p, i) => {
       const copy = Object.assign({}, p, { id: `${idBase}-P${i + 1}`, partStatus: 'pending' });
       copy.baseCost = CC && typeof CC.partTotalCost === 'function' ? +CC.partTotalCost(copy, ctx) || 0 : num(p.baseCost, 0);
       return copy;
     });
+    const F = sibling('KhaytPartFromPrintFile', './part-from-print-file.js');
+    if (!F) throw new Error('KhaytReprint needs KhaytPartFromPrintFile');
+    const refused = F.copyRefusal(o, costed);
+    const uncosted = (refused && refused.parts) || [];
+    const parts = F.copyMarked(o, costed).map((p) => { if (!p.uncosted) return p; const { uncosted: _, ...rest } = p; return rest; });
     const margin = typeof settings.defaultMargin === 'number' && Number.isFinite(settings.defaultMargin)
       ? settings.defaultMargin : 30;
     const out = {
       parts,
+      uncosted,
       project: o.project || '',
       clientId: o.clientId || null,
       productId: o.productId || null,
@@ -151,10 +161,30 @@
   }
 
   /**
+   * May the customer be CHARGED for a reprint made of `input`? null, or
+   * `{ reason: 'parts_uncosted', parts: [names] }`: a price made of the other
+   * parts, or of labour alone, would be too low, and the original's price is
+   * never taken without asking (Dev Hub, Dec 24). A typed `price` (0 included)
+   * is the shop's own. A reprint the shop pays for is never refused.
+   */
+  function refusal(made, cost, price) {
+    const names = arrayOf(made && made.uncosted);
+    if (cost === 'shop' || !names.length || typedPrice(price) !== null) return null;
+    return { reason: 'parts_uncosted', parts: names.slice() };
+  }
+  const typedPrice = (v) => {
+    const n = typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? +v : NaN;
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+
+  /**
    * Make the linked reprint of `originalId` in `printLog`, through the shared
    * `newOrder`. Returns `{ order, printLog, settings }` — the new job first in
    * the log, the original carrying `reprintedInto` — or null when the original
-   * is not in the log.
+   * is not in the log, or `{ refused: { reason, parts } }` when it is billable
+   * and `refusal` says no: nothing is made, linked or numbered then. `ctx.price`
+   * is a price typed for it, in the job's currency. `uncosted` in the answer
+   * names the parts of a reprint that was made whose cost is not known.
    *
    * `ctx` is `newOrder`'s (`{ settings, now, tokens, consumables, clients }`)
    * plus `inventory`, `reason`, `cost` and `partIdBase`. `ctx.settings` is
@@ -173,9 +203,13 @@
     const original = log.find((o) => o && o.id === originalId);
     if (!original) return null;
     const settings = Object.assign({}, c.settings || {});
-    const made = N.newOrder(input(original, {
+    const { uncosted, ...from } = input(original, {
       settings, inventory: c.inventory, consumables: c.consumables,
-    }, c.partIdBase || `${originalId}-R`), {
+    }, c.partIdBase || `${originalId}-R`);
+    const refused = refusal({ uncosted }, c.cost, c.price);
+    if (refused) return { refused };
+    if (c.cost !== 'shop' && typedPrice(c.price) !== null) from.priceOverride = typedPrice(c.price);
+    const made = N.newOrder(from, {
       settings, orders: log, now: c.now, tokens: c.tokens,
       consumables: c.consumables, clients: c.clients, offline: c.offline === true,
       numberOwed: c.offline === true ? c.numberOwed : undefined,
@@ -183,7 +217,7 @@
     // The customer's name travels on the record, as every other job's does.
     if (original.client && !made.client) made.client = original.client;
     apply(made, metaFor(original, c.reason || 'qc_fail', c.cost), log);
-    return { order: made, printLog: [made].concat(log), settings };
+    return { order: made, printLog: [made].concat(log), settings, uncosted };
   }
 
   /* ── A CUSTOMER-REPORTED DEFECT (RMA) ─────────────────────────────────────
@@ -228,7 +262,7 @@
     return { order, reprintCost: resolution === 'reprint' ? (within ? 'shop' : 'billable') : null };
   }
 
-  const api = { HISTORY_CAP, chainRoot, metaFor, apply, markScrapped, input, create,
+  const api = { HISTORY_CAP, chainRoot, metaFor, apply, markScrapped, input, refusal, create,
                 RMA_RESOLUTIONS, withinWarranty, openRma };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytReprint = api;
