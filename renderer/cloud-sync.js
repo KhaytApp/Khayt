@@ -163,8 +163,14 @@
   }
 
   /** Turn auto-sync on with the live I/O deps (called after unlock). */
+  // NOTHING IS SENT BEFORE ONE PULL OF THIS SESSION HAS BEEN MERGED (deps.pullFirst). When the first pull
+  // fails (offline at launch) and the cloud has not moved, it takes a send as it comes: a copy of the job
+  // this book tied with before the launch, and the payment on it, went with nothing said. Not asked for by
+  // a restored snapshot, which is meant to replace what the cloud holds.
+  let needsPull = false;
   function configure(d) {
     deps = d || null;
+    needsPull = !!(deps && deps.pullFirst === true);
     signInNeeded = false;
     shopDeleted = false;
     clearResume();
@@ -267,7 +273,8 @@
     const startedAt = new Date().toISOString();
     try {
       await keepHeldBack();
-      let r = await deps.push(snapshotToSend());
+      // A newer copy waits for ours to be written down: only a pull brings it again.
+      let r = needsPull || [...heldBack.values()].some((h) => h.own) ? { conflict: true } : await deps.push(snapshotToSend());
       if (r && r.conflict) {
         const merged = await pullMerge();
         if (!merged.ok) {
@@ -287,7 +294,8 @@
         // so it neither travels nor churns a fingerprint.
         try {
           if (global.KhaytSync && global.KhaytSync.markSynced) {
-            global.KhaytSync.markSynced(withoutHeldBack(deps.buildSnapshot()));
+            // Changes only (lib/cloud-backend.js pushDelta): a copy that won a tie here was not among them.
+            global.KhaytSync.markSynced(withoutHeldBack(deps.buildSnapshot()), undefined, { changesOnly: r.delta === true || r.noop === true });
           }
         } catch (e) { /* the baseline is an aid to reporting, never a reason to fail a push */ }
         if (!heldBack.size && typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
@@ -377,9 +385,27 @@
     return { on, answer };
   }
   async function keepHeldBack() {
-    if (!heldBack.size) return;
-    const { on } = await writeLosses([...heldBack.values()].map((h) => h.loss));
+    // `own`: this book's copy still stands (see pullMerge); the next pull asks again, so nothing is written here.
+    const waiting = [...heldBack.values()].filter((h) => !h.own);
+    if (!waiting.length) return;
+    const { on } = await writeLosses(waiting.map((h) => h.loss));
     for (const [k, h] of [...heldBack]) if (on.has(k)) { heldBack.delete(k); noteDone([h.key]); }
+  }
+
+  /**
+   * OUR OWN COPY, with a payment the newer one lacks, could not be written to disk: it stays in the book as
+   * it was, and nothing is said, until the copy is kept. The cloud's stays in the cloud, and the next round
+   * pulls again.
+   */
+  function keepOurs(c, loss, merged, local, store) {
+    const rows = Array.isArray(local[c.collection]) ? local[c.collection] : [];
+    const at = rows.findIndex((x) => x && x.id === c.id);
+    const theirs = ((store && store[c.collection]) || []).find((x) => x && x.id === c.id);
+    if (at === -1 || !theirs) return;   // gone with a delete in the same pull
+    rows[at] = c.discarded;
+    c.stands = true;
+    for (const k of ['keptNumbers', 'droppedMarkers', 'settledNumbers']) if (Array.isArray(merged[k])) merged[k] = merged[k].filter((id) => id !== c.id);
+    heldBack.set(c.collection + ':' + c.id, { key: c.key, loss, theirs, own: true });
   }
 
   /**
@@ -388,11 +414,25 @@
    * persists. Returns {ok, rev, empty?} | {ok:false, error}.
    */
   async function pullMerge() {
+    // A MERGE THAT FAILS IS NOT "OFFLINE": the cloud answered, and trying again gives the same. Shown as a sync
+    // error with its reason, and tried again; nothing is sent over a copy that was never merged (needsPull).
+    const at = { merging: false };
+    try {
+      const r = await pullAndMerge(at);
+      if (r.ok) needsPull = false;   // merged, or nothing there: an answer alone is not enough
+      return r;
+    } catch (e) {
+      if (!at.merging) throw e;
+      return { ok: false, error: String(e && e.message || e), status: null, code: 'MERGE_FAILED' };
+    }
+  }
+  async function pullAndMerge(at) {
     if (!deps) return { ok: false, error: 'off' };
     const r = await deps.pull();
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
     try { noteAccepted(); } catch (e) { /* a read the cloud answered: no deletion stands */ }
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
+    at.merging = true;
     const local = deps.buildSnapshot();
     // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period
     // change would replace (lib/sync.js staleOnPull, filedOnPull, keepOnPull). Only when the host says
@@ -441,12 +481,15 @@
           c.kept = on.has(k);
           const loss = losses.find((l) => l.record === c.discarded);
           // Not written, or past what one file holds: next round. A row the host will never take is sent.
-          if (!c.kept && loss && (!answer || !answer.ok || answer.more > 0)) heldBack.set(k, { key: c.key, loss, theirs: c.discarded, away: c.deletedAway === true });
+          const again = !c.kept && loss && (!answer || !answer.ok || answer.more > 0);
+          if (c.own === true) { if (again) keepOurs(c, loss, merged, local, r.store); continue; }
+          if (again) heldBack.set(k, { key: c.key, loss, theirs: c.discarded, away: c.deletedAway === true });
         }
         // More than one merge's file holds: counted, and said (#3071 review d).
         if (answer && answer.more > 0 && typeof deps.onLossesOverflow === 'function') { try { deps.onLossesOverflow(answer.more); } catch (e) { /* a notice, never a failure */ } }
       }
     }
+    merged.conflicts = (merged.conflicts || []).filter((c) => !(c && c.stands));
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it
     // can tell the user; kept as an injected hook so this module stays UI-free.
@@ -454,6 +497,7 @@
     if (edits.length) {
       for (const c of edits) if (heldBack.has(c.collection + ':' + c.id)) c.heldBack = true;
       merged.conflicts = merged.conflicts.filter((c) => !(isEdit(c) && saidNow.has(c.key)));
+      if (global.KhaytSync.stillTaken) merged.conflicts = global.KhaytSync.stillTaken(merged.conflicts, local.printLog);
     }
     if (merged.conflicts && merged.conflicts.length && typeof deps.onConflicts === 'function') {
       try { deps.onConflicts(merged.conflicts); } catch (e) { /* surfacing must never break the sync */ }

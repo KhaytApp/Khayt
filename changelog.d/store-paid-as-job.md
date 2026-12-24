@@ -9,3 +9,6 @@
 - Printing or sharing an invoice, or approving a quote, always gives the invoice number there and then. In a shop with several computers Khayt syncs first, for a few seconds at most, and uses a number another computer already gave.
 - When syncing isn't working and a job has been waiting over an hour for its invoice number, Khayt says so on the job, in the cloud settings and in the status bar.
 - If two computers ever gave the same job two invoice numbers, the one already on paper is kept, or else the first one given; the other is listed as void for you to check. This was only done for jobs made on a phone.
+- When two computers gave one job two invoice numbers, the notice names the number that stands and the one that is void, and says so if the void one had already gone to your accounts or to ZATCA. The job keeps its record of what was sent, so it isn't sent twice.
+- When the computer that should number a job is switched off, Khayt says after an hour which computer the job is waiting for, and that printing or sharing its invoice numbers it here.
+- An older copy of a job sent from a phone no longer removes a credit note, or the mark that says which computer gives the job its invoice number.
