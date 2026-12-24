@@ -148,6 +148,14 @@ struct ZatcaReportingTests {
         #expect(never == ["settings": .object(Self.settings(on: false))], "a shop that never had it on")
     }
 
+    @Test("the notice stands under what sync took, which may be a payment")
+    func underTheMoney() throws {
+        let banners = BannerTests.source("Banners.swift")
+        let money = try #require(banners.range(of: "SyncLossBanner(shop: shop, lost: lost)"))
+        let zatca = try #require(banners.range(of: "ZatcaOffBanner(shop: shop)"))
+        #expect(money.lowerBound < zatca.lowerBound)
+    }
+
     @Test("an empty book is an answer, not a throw")
     func empty() async throws {
         let out = try await Self.read([])

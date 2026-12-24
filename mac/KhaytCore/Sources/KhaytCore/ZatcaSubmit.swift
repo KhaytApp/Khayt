@@ -34,7 +34,7 @@ public enum ZatcaSubmit {
     }
 
     /// Whether to tell the shop that sending is off: it had it ticked, and nobody has closed the notice
-    /// (`zatcaOffNoticeDue`). Closing it on one computer closes it for the shop: the mark is in the book.
+    /// (`zatcaOffNoticeDue`). Settings don't sync, so each computer that had it ticked says it once.
     public static func offNoticeDue(settings: [String: JSONValue], sending: Bool = ZatcaSubmit.sending) -> Bool {
         guard !sending, case .object(let z2)? = settings["zatcaPhase2"] else { return false }
         return (z2["enabled"] == .bool(true) || z2["wasEnabled"] == .bool(true)) && !JSSemantics.truthy(z2["offNoticeAt"])

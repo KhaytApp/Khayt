@@ -188,7 +188,7 @@ struct WhyLockedNote: View {
 }
 
 /// A SHOP THAT HAD SWITCHED SENDING INVOICES TO ZATCA ON may believe they were reported. Said until
-/// somebody who may change Settings closes it, once for the shop, on whichever computer (`offNoticeAt`).
+/// somebody who may change Settings closes it (`offNoticeAt`). Once on each computer: settings don't sync.
 struct ZatcaOffBanner: View {
     let shop: Shop
 
@@ -207,8 +207,8 @@ extension Shop {
         source.isReal && lockAllows("settings", "edit") && ZatcaSubmit.offNoticeDue(settings: settingsDict)
     }
 
-    /// Read: noted in the book, so no other computer says it again. A note that can't be saved leaves the
-    /// notice up, with the reason.
+    /// Read: noted in this computer's settings, on the book as it is on disk. A note that can't be saved
+    /// leaves the notice up, with the reason.
     func closeZatcaOffNotice() async {
         guard lockAllows("settings", "edit"), let build = source.build else { return }
         do {
