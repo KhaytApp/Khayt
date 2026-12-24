@@ -440,7 +440,7 @@ enum Mesh {
     /// The plan's triangles, step by step; `starting` is told which step's come next.
     private static func eachPlanned(_ plan: [PlanStep], _ entries: [Zip.Entry], in url: URL,
                                     sharingParts: Bool = true, inflated: ((String) -> Void)? = nil,
-                                    starting: (Int) -> Void,
+                                    starting: (Int) -> Void, skipped: () -> Void = {},
                                     body: (Double, Double, Double, Double, Double,
                                            Double, Double, Double, Double) -> Void) throws {
         let resolved = plan.map { step in
@@ -463,10 +463,11 @@ enum Mesh {
                     read[entry.name] = try readPartObjects(entry, in: url,
                                                            wanted: objectsIn[entry.name] ?? [])
                 }
+                if read[entry.name]?[object]?.torn == true { skipped() }
                 read[entry.name]?[object]?.emit(placement: placement, body: body)
             } else {
                 inflated?(entry.name)
-                try streamModelPart(entry, in: url, placement: placement, only: object, body: body)
+                try streamModelPart(entry, in: url, placement: placement, only: object, skipped: skipped, body: body)
             }
         }
     }
@@ -487,6 +488,18 @@ enum Mesh {
         "meter": 1000, "inch": 25.4, "foot": 304.8,
     ]
 
+    /// The `<item>`s of the build block, as the shared rule counts them (`/<item\b/` in `<build>`): an
+    /// element that only begins with the word would shift every box after it.
+    private static func buildItems(_ all: [String]) -> [String] {
+        func named(_ tag: String, _ name: String) -> Bool {
+            guard tag.hasPrefix("<" + name) else { return false }
+            guard let next = tag.dropFirst(name.count + 1).unicodeScalars.first else { return true }
+            return next.properties.isWhitespace || next == "/"
+        }
+        guard let open = all.firstIndex(where: { named($0, "build") }) else { return [] }
+        return all[(open + 1)...].prefix { !$0.hasPrefix("</build") }.filter { named($0, "item") }
+    }
+
     /// Where every build item stands. Nil when the file has no build to read.
     /// Streams the meshes, like the measurement: blocking, off the main thread.
     static func buildLayout(_ url: URL) throws -> BuildLayout? {
@@ -494,7 +507,7 @@ enum Mesh {
         guard let root = entries.first(where: { equalPath($0.name, "3D/3dmodel.model") }),
               let xml = try? structuralTags(of: root, in: url) else { return nil }
         let all = tags(in: xml)
-        let items = all.filter { $0.hasPrefix("<item") }.count
+        let items = buildItems(all).count
         guard items > 0, let plan = try buildPlan(entries, in: url, itemPaths: true) else { return nil }
         let unit = all.first { $0.hasPrefix("<model") }.flatMap { value(of: "unit", in: $0) }
         guard let mm = unitMM[(unit ?? "millimeter").lowercased()] else {
@@ -503,11 +516,12 @@ enum Mesh {
 
         var found = Array(repeating: Measurement(), count: plan.count)
         var at = 0
-        try eachPlanned(plan, entries, in: url, starting: { at = $0 }) { ax, ay, az, bx, by, bz, cx, cy, cz in
+        var torn = Set<Int>()
+        // A corner or a triangle nobody could read: the box would be smaller than the model.
+        try eachPlanned(plan, entries, in: url, starting: { at = $0 }, skipped: { torn.insert(plan[at].4) }) { ax, ay, az, bx, by, bz, cx, cy, cz in
             found[at].add(ax, ay, az, bx, by, bz, cx, cy, cz)
         }
         var boxes = [[Double]?](repeating: nil, count: items)
-        var torn = Set<Int>()
         for (step, box) in zip(plan, found) {
             // A component that gave nothing (a part that isn't there, a group in a group).
             guard box.triangleCount > 0 else { torn.insert(step.4); continue }
@@ -665,7 +679,7 @@ enum Mesh {
         let plateOf = plateMembership(entries, in: url)
 
         var plan: [PlanStep] = []
-        for (nth, tag) in tags(in: xml).filter({ $0.hasPrefix("<item") }).enumerated() {
+        for (nth, tag) in buildItems(tags(in: xml)).enumerated() {
             guard let object = value(of: "objectid", in: tag) else { continue }
             let item = value(of: "transform", in: tag).flatMap(Placement.init) ?? Placement()
             let plate = plateOf[object] ?? 1
@@ -814,6 +828,7 @@ enum Mesh {
     private static func streamModelPart(_ entry: Zip.Entry, in url: URL,
                                         placement: Placement,
                                         only: String? = nil,
+                                        skipped: () -> Void = {},
                                         body: (Double, Double, Double, Double, Double,
                                                Double, Double, Double, Double) -> Void) throws {
         // Vertices, flat: x,y,z,x,y,z… Reserved generously because growing a
@@ -861,7 +876,7 @@ enum Mesh {
                     if let x = attribute("x", in: tag), let y = attribute("y", in: tag),
                        let z = attribute("z", in: tag) {
                         vertices.append(contentsOf: [x, y, z])
-                    }
+                    } else { skipped() }
                 } else if starts(tag, with: "<triangle") {
                     if let a = attribute("v1", in: tag), let b = attribute("v2", in: tag),
                        let c = attribute("v3", in: tag),
@@ -881,8 +896,8 @@ enum Mesh {
                                 let r = placement.apply(vertices[ic], vertices[ic + 1], vertices[ic + 2])
                                 body(p.0, p.1, p.2, q.0, q.1, q.2, r.0, r.1, r.2)
                             }
-                        }
-                    }
+                        } else { skipped() }
+                    } else { skipped() }
                 }
                 i = close + 1
                 lastComplete = i
@@ -908,6 +923,8 @@ enum Mesh {
         /// Where the current `<mesh>` starts in `vertices`: a mesh numbers
         /// its vertices from zero, as `streamModelPart`'s reset says.
         var base = 0
+        /// A corner or a triangle of it couldn't be read.
+        var torn = false
 
         func emit(placement: Placement,
                   body: (Double, Double, Double, Double, Double,
@@ -972,7 +989,7 @@ enum Mesh {
                     if let x = attribute("x", in: tag), let y = attribute("y", in: tag),
                        let z = attribute("z", in: tag) {
                         current.vertices.append(contentsOf: [x, y, z])
-                    }
+                    } else { current.torn = true }
                 } else if starts(tag, with: "<triangle") {
                     if let a = attribute("v1", in: tag), let b = attribute("v2", in: tag),
                        let c = attribute("v3", in: tag),
@@ -985,8 +1002,8 @@ enum Mesh {
                             current.triangles.append(contentsOf: [
                                 UInt32(first + ia / 3), UInt32(first + ib / 3),
                                 UInt32(first + ic / 3)])
-                        }
-                    }
+                        } else { current.torn = true }
+                    } else { current.torn = true }
                 }
                 i = close + 1
                 lastComplete = i

@@ -680,6 +680,32 @@ struct ConverterTests {
         #expect(Converter.layoutUnread(result.report))
     }
 
+    @Test("only the build's own items are counted, and a part with an unreadable corner gets no box")
+    func itemsAndTornParts() throws {
+        let dir = Self.temp()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func layout(_ corner: String, build: String) throws -> Mesh.BuildLayout? {
+            let mesh = #"<mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/>"# + corner
+                + #"</vertices><triangles><triangle v1="0" v2="1" v3="2"/><triangle v1="0" v2="1" v3="3"/></triangles></mesh>"#
+            let xml = #"<?xml version="1.0"?><model unit="millimeter"><metadatagroup><itemnote objectid="1"/></metadatagroup><resources>"#
+                + #"<object id="1">"# + mesh + "</object></resources>" + build + "</model>"
+            let url = dir.appending(path: UUID().uuidString + ".3mf")
+            try ZipWrite.archive([.init("3D/3dmodel.model", Data(xml.utf8))]).write(to: url)
+            return try Mesh.buildLayout(url)
+        }
+        let fourth = #"<vertex x="0" y="0" z="5"/>"#
+        let one = #"<build><itemgroup objectid="1"/><item objectid="1"/></build>"#
+        let whole = [0.0, 0, 10, 20]
+        #expect(try layout(#"<vertex x="0" y="20" z="0"/>"# + fourth, build: one)?.boxes == [whole])
+        #expect(try layout(#"<vertex x="0" y="?" z="0"/>"# + fourth, build: one)?.boxes == [nil])
+        // Once per item, read from the shared copy as well.
+        let two = #"<build><item objectid="1"/><item objectid="1" transform="1 0 0 0 1 0 0 0 1 5 0 0"/></build>"#
+        #expect(try layout(#"<vertex x="0" y="20" z="0"/>"# + fourth, build: two)?.boxes == [whole, [5, 0, 15, 20]])
+        #expect(try layout(#"<vertex x="0" y="?" z="0"/>"# + fourth, build: two)?.boxes == [nil, nil])
+        #expect(try layout(#"<vertex x="0" y="20" z="0"/>"#, build: two)?.boxes == [nil, nil], "a triangle to a corner that isn't there")
+    }
+
     @Test("the build block is found by its own name, not by a prefix")
     func buildBlockIsNotAPrefixMatch() {
         // `<buildinfo` is not `<build`, and a range taken from it would splice

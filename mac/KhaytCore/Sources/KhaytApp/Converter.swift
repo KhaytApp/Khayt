@@ -411,7 +411,9 @@ enum Converter {
         // The rule can't centre what it hasn't seen, and a big mesh never crosses. It says so only
         // when the size matters (a smaller bed), so only then is it measured here, and asked again.
         if planned.ok, layoutUnread(planned.report), let layout = await layoutOffMain(source) {
-            planned = try await engine.convertMembers(placing(layout, in: described), options: options, meshes: meshes)
+            // The first plan is whole: if the second fails, the file is converted as before, with its notice.
+            let centred = try? await engine.convertMembers(placing(layout, in: described), options: options, meshes: meshes)
+            if let centred, centred.ok, centred.members != nil { planned = centred }
         }
         guard planned.ok, let members = planned.members else {
             throw Failure(code: planned.code, error: planned.error, vars: planned.vars)
