@@ -2810,6 +2810,7 @@
   "calc.saved_in_currency": "{amount} として保存されます（{code}、1 {code} = {rate} {base}）",
   "calc.no_rate_for_currency": "設定 ▸ 通貨 に {code} のレートがないため、このジョブは {base} で保存されます",
   "calc.no_part_cost": "価格はまだありません。{parts} の原価がありません。それぞれを編集して重量、印刷時間、単価を確認するか、価格を入力してください。",
+  "calc.spool_no_price": "価格未定：在庫の{spools}に価格がないため、{parts}の原価がわかりません。在庫でスプールの価格を追加するか、ここに価格を入力してください。無料の場合は0と入力します。",
   "calc.price_from_product": "製品の価格",
   "calc.price_from_product_clear": "計算した価格を使う",
   "calc.price_product_ended": "カートの内容が変わったため、製品の価格は適用されなくなりました。これは計算した価格です。",

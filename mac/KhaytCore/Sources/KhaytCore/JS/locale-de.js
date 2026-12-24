@@ -2810,6 +2810,7 @@
   "calc.saved_in_currency": "Gespeichert als {amount} ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "Kein Kurs für {code} unter Einstellungen ▸ Währung, daher wird dieser Auftrag in {base} gespeichert",
   "calc.no_part_cost": "Noch kein Preis: Für {parts} gibt es keine Kosten. Bearbeiten Sie diese Teile, prüfen Sie Gewicht, Druckzeit und Sätze, oder geben Sie einen Preis ein.",
+  "calc.spool_no_price": "Noch kein Preis: Für {spools} ist im Lager kein Preis eingetragen, daher sind die Kosten für {parts} unbekannt. Tragen Sie dort den Preis der Spule ein, oder geben Sie hier einen Preis ein. Geben Sie 0 ein, wenn es kostenlos ist.",
   "calc.price_from_product": "Preis aus dem Produkt",
   "calc.price_from_product_clear": "Berechneten Preis verwenden",
   "calc.price_product_ended": "Der Warenkorb wurde geändert, daher gilt der Preis des Produkts nicht mehr. Das ist der berechnete Preis.",

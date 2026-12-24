@@ -37,7 +37,7 @@
   // The book's arrays are top-level `let`s in the renderer, not window properties.
   const list = (name) => {
     try {
-      const v = { inventory: () => inventory, machines: () => machines, clients: () => clients, printLog: () => printLog }[name]();
+      const v = { inventory: () => inventory, consumables: () => consumables, machines: () => machines, clients: () => clients, printLog: () => printLog }[name]();
       return Array.isArray(v) ? v : [];
     } catch (_) { return []; }
   };
@@ -50,7 +50,8 @@
     return {
       filamentId: item.id,
       material: item.material || '',
-      spoolCost: typeof spoolCostBasis === 'function' ? spoolCostBasis(item) : Math.max(0, +item.cost || 0),
+      // null, not left out: the rule merges a part over its old copy, and the old spool's price would come back.
+      spoolCost: PR().spoolPrice(item, settings).spoolCost ?? null,
       spoolWeight: Math.max(1, +item.spoolWeight || 1000),
     };
   }
@@ -67,6 +68,14 @@
     const Mo = global.KhaytOrderMoney;
     if (part.orderLevelCosts === true || (Mo && Mo.addedPartMark && Mo.addedPartMark(order))) rated.orderLevelCosts = true;
     else delete rated.orderLevelCosts;
+    const F = global.KhaytPartFromPrintFile;
+    if (F && F.withoutMaterialPrice([rated]).length) {
+      Object.assign(rated, PR() ? PR().spoolPrice(list('inventory').find((i) => i.id === rated.filamentId) || {}, settings) : {});
+      // The chosen spool has none, in a shop that sells: no cost at all, rather than one without the filament.
+      if (PR() && PR().unpricedSpools([rated], { inventory: list('inventory'), settings }).length && (!global.KhaytTiers || global.KhaytTiers.showsBusiness(settings.mode))) {
+        return Object.assign(rated, { unitCost: null, baseCost: null });
+      }
+    }
     const unit = CC() ? CC().computePartBaseCost(rated, { inventory: list('inventory'), settings }) : 0;
     rated.unitCost = +unit.toFixed(4);
     rated.baseCost = +(unit * Math.max(1, Math.round(+rated.qty || 1))).toFixed(2);
@@ -132,6 +141,15 @@
       // the discount moved it: the old total, typed, through the shared rule.
       keepTotal: undefined,
     };
+    /** Costed in this sheet; one that comes out without a filament price holds Save back (unpricedHere). */
+    const unpriced = new WeakSet();
+    const costedHere = (part, o) => { const p = costed(part, o); if (p.baseCost === null) unpriced.add(p); return p; };
+    /** null, or why there is no price: parts costed here without a filament price, and no price typed or kept. */
+    function unpricedHere() {
+      const parts = st.parts.filter((p) => unpriced.has(p));
+      if (!parts.length || q('price').value.trim() !== '' || (!isNew && (order.priceSource === 'override' || order.priceToSet === true))) return null;
+      return { ok: false, reason: 'no_filament_price', step: 'parts', parts: parts.map((p) => p.name), spools: PR().unpricedSpools(parts, { inventory: list('inventory'), settings }) };
+    }
     const asQuoteFirst = isNew && !!(opts && opts.asQuote);
     const fromSlicer = isNew && opts && opts.fromSlicer && typeof opts.fromSlicer === 'object' ? opts.fromSlicer : null;
     if (isNew && opts && opts.part && typeof opts.part === 'object') {
@@ -139,7 +157,7 @@
       const spool = (want && list('inventory').find((i) => String(i.material || '').trim().toLowerCase() === want)) || list('inventory')[0];
       const p = { name: String(opts.part.name || '').slice(0, 200) || t('calc.part.name_ph'), printWeight: Math.max(0, num(opts.part.grams)),
         printTime: Math.max(0, num(opts.part.hours)), qty: 1, labourPerLine: true };
-      st.parts.push(costed(Object.assign(p, spool ? filamentFields(spool.id) || {} : {}), order));
+      st.parts.push(costedHere(Object.assign(p, spool ? filamentFields(spool.id) || {} : {}), order));
       st.touched = true;
     }
     // A job whose invoice has left the shop: its money does not move
@@ -354,6 +372,8 @@
     }, extra || {});
     /** The rule's answer on a copy: the job as it would be, or why not. */
     function dryRun(extra) {
+      const missing = unpricedHere();
+      if (missing) return { verdict: missing, trial: order };
       if (isNew) {
         // The shared rules: whether it can be taken, and the total newOrder
         // would record — with no number allocated (lib/order-new.js).
@@ -378,6 +398,9 @@
       if (v.reason === 'bad_price' && v.step === 'price') return t('oe.price_negative');
       if (v.reason === 'nothing_to_price') return t('js.reprice_nothing', { price: priceText(+order.price || 0) });
       if (v.reason === 'parts_uncosted') return t('js.reprice_uncosted', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
+      if (v.reason === 'no_filament_price') {
+        return t('calc.spool_no_price', { spools: v.spools.join(', '), parts: v.parts.join(', ') });
+      }
       if (v.step === 'business') return t(v.reason === 'invoice_issued' ? 'js.nb_invoice' : 'js.nb_locked');
       if (v.step === 'customer') return typeof oeCustomerReasonText === 'function' ? oeCustomerReasonText(v.reason) : t('js.refused_other');
       if (['name_only', 'delivered_part', 'no_parts'].includes(v.reason)) return t('js.refused_' + v.reason);
@@ -535,7 +558,7 @@
       if (st.editing === -1) {
         const fil = filamentFields(filId) || {};
         // A NEW part: prep once for its line, post per piece (labourPerLine).
-        st.parts.push(costed(Object.assign({ name, printWeight: grams, printTime: hours, qty, labourPerLine: true }, fil, colour ? { colour } : {}), order));
+        st.parts.push(costedHere(Object.assign({ name, printWeight: grams, printTime: hours, qty, labourPerLine: true }, fil, colour ? { colour } : {}), order));
       } else {
         const old = st.parts[st.editing];
         let p = Object.assign({}, old, { name });
@@ -552,7 +575,7 @@
           const F = global.KhaytPartFromPrintFile;
           const uncosted = !!F && F.uncosted([old]).length > 0;
           if (uncosted && F.measured(p)) st.gaveCost = true;
-          if (uncosted ? F.measured(p) : moved) p = costed(p, order);
+          if (uncosted ? F.measured(p) : moved) p = costedHere(p, order);
         }
         st.parts[st.editing] = p;
       }

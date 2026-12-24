@@ -35,6 +35,10 @@ const cases = [
   C('a price of 0 on the line is a price', [L('Vase', 1, 'P3', { unitPrice: 0 })], 0),
   C('no line has a price, the order says what was paid', [L('Vase', 1, 'P3')], 99.5, [], { paidTotal: 99.5 }),
   C('some lines have none, the order says what was paid', [L('Dragon', 1, 'P2', { unitPrice: 45 }), L('Vase', 1, 'P3')], 60, [], { paidTotal: 60 }),
+  C('a total of 0 on an order that does not say it is paid is no price', [L('Bowl', 1, 'P4')], null, [0], { paidTotal: 0 }),
+  C('a total of 0 on an unpaid order is no price', [L('Bowl', 1, 'P4')], null, [0], { paidTotal: 0, paid: false }),
+  C('a total of 0 on a paid order is a price', [L('Bowl', 1, 'P4')], 0, [], { paidTotal: 0, paid: true }),
+  C('a product with a cost, a total of 0 and no word of payment: its cost', [L('Lantern', 1, 'P1')], 9.1, [], { paidTotal: 0 }),
   C('an empty basket', [], null),
 ];
 const out = {

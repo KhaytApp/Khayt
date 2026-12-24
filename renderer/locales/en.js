@@ -2811,6 +2811,7 @@
   "calc.saved_in_currency": "Saved as {amount} ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "No {code} rate in Settings ▸ Currency, so this job is saved in {base}",
   "calc.no_part_cost": "No price yet: there is no cost for {parts}. Edit each of them, check the weight, print time and rates, or type a price.",
+  "calc.spool_no_price": "No price yet: {spools} has no price in Inventory, so the cost of {parts} isn’t known. Add the spool’s price there, or type a price here. Type 0 if it’s free.",
   "calc.price_from_product": "Price from the product",
   "calc.price_from_product_clear": "Use the calculated price",
   "calc.price_product_ended": "The cart changed, so the product’s price no longer applies. This is the calculated price.",
