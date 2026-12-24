@@ -971,6 +971,7 @@
 "invoice.refused.cancelled" = "A cancelled job has no invoice.";
 "invoice.refused.not_numbered" = "This invoice gets its number from the shop’s computer once the computer has this job. Share or print it after that.";
 "invoice.refused.failed" = "The invoice couldn't be made. Try again, or open it on the Mac or PC.";
+"invoice.qr_not_kept" = "This job's tax QR couldn't be saved, so a later copy may carry a different one.";
 
 "api.request_failed" = "Request failed (HTTP %lld)";
 "order.untitled" = "Request %@";

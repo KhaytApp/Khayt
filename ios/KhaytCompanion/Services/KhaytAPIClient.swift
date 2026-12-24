@@ -4375,17 +4375,27 @@ final class KhaytAPIClient: ObservableObject {
     // MARK: - Invoices
 
     /// A job's invoice, built from the book this phone keeps — or why not.
-    func invoice(orderId: String, proforma: Bool = false) async -> InvoiceBuild {
-        guard let reader, holdsBookOnDisk else { return .refused(.missing) }
-        guard let drawn = try? await reader.drawnInvoice(orderId: orderId, language: L10n.contentLanguage,
-                                                         proforma: proforma) else { return .refused(.failed) }
-        // The tax QR stays with the job, so every later paper carries the same
-        // one. A phone that may not write the book still shows the paper.
-        if case .paper = drawn.build, let keep = drawn.keep, let book = writableBook {
-            try? await OffMain.run { try keep.write(to: book) }
-            Task { await refreshPendingCount(); await deliverPending() }
+    ///
+    /// The tax QR stays with the job, so every later paper carries the same
+    /// one. A phone that may not write the book still shows the paper.
+    /// `qrNotKept`: the QR is on this paper and could not be saved.
+    func invoice(orderId: String, proforma: Bool = false) async -> (build: InvoiceBuild, qrNotKept: Bool) {
+        guard let reader, holdsBookOnDisk else { return (.refused(.missing), false) }
+        // The job can change between the drawing and the saving, and what
+        // arrived can be another device's QR: that one wins, so draw again.
+        for attempt in 1...3 {
+            guard let drawn = try? await reader.drawnInvoice(orderId: orderId, language: L10n.contentLanguage,
+                                                             proforma: proforma) else { return (.refused(.failed), false) }
+            guard case .paper = drawn.build, let keep = drawn.keep, let book = writableBook else { return (drawn.build, false) }
+            let saved = try? await OffMain.run { try keep.write(to: book) }
+            if saved == true {
+                Task { await refreshPendingCount(); await deliverPending() }
+                return (drawn.build, false)
+            }
+            // Could not be written at all, or still moving: the paper as drawn, and said.
+            if saved == nil || attempt == 3 { return (drawn.build, keep.isQr) }
         }
-        return drawn.build
+        return (.refused(.failed), false)
     }
 
     // MARK: - The shop's library

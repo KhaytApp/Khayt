@@ -14,9 +14,12 @@ struct InvoicePage: View {
     var body: some View {
         PaperPage(title: L10n.tr(proforma ? "proforma.title" : "invoice.title"),
                   failure: InvoiceRefusal.failed.message) {
-            switch await api.invoice(orderId: orderId, proforma: proforma) {
+            let made = await api.invoice(orderId: orderId, proforma: proforma)
+            switch made.build {
             case .refused(let why): return .refused(why.message)
-            case .paper(let doc, let filename): return .paper(doc, filename: filename, wholePage: false, warning: nil)
+            case .paper(let doc, let filename):
+                return .paper(doc, filename: filename, wholePage: false,
+                              warning: made.qrNotKept ? L10n.tr("invoice.qr_not_kept") : nil)
             }
         }
     }

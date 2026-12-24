@@ -61,13 +61,17 @@ struct InvoiceQrKeep: Sendable {
     let order: [String: JSONValue]
     let qr: JSONValue
 
+    /// A QR, not the reason there is none.
+    var isQr: Bool { if case .object(let o) = qr, case .string? = o["text"] { return true } else { return false } }
+
     /// Written only while the job is still the one it was worked out from (its
-    /// `rev` and stamp aside). Changed meanwhile: the next paper keeps its own.
-    func write(to book: CompanionBook) throws {
-        guard case .string(let id)? = order["id"] else { return }
+    /// `rev` and stamp aside). False: it changed meanwhile, another device's
+    /// QR arriving included, and nothing was written: the paper is drawn again.
+    func write(to book: CompanionBook) throws -> Bool {
+        guard case .string(let id)? = order["id"] else { return true }
         var after = order
         after["invoiceQr"] = qr
-        _ = try CloudSync.writeUnchanged(from: order, to: after, id: id, book: book, as: BookEdit(.invoiceQr, id))
+        return try CloudSync.writeUnchanged(from: order, to: after, id: id, book: book, as: BookEdit(.invoiceQr, id))
     }
 }
 

@@ -200,7 +200,7 @@ final class InvoiceTests: XCTestCase {
         XCTAssertNotNil(image(first.html))
         let untouched = try await job(r)
         XCTAssertNil(untouched["invoiceQr"], "a reader writes nothing")
-        try keep.write(to: book)
+        XCTAssertTrue(try keep.write(to: book))
         let kept = try await job(r)
         XCTAssertEqual(kept["invoiceQr"], keep.qr)
 
@@ -210,11 +210,25 @@ final class InvoiceTests: XCTestCase {
         XCTAssertEqual(image(again.html), image(first.html))
         XCTAssertNil(again.keep)
 
+        // Another device's QR arrived between the drawing and the writing: it
+        // stays, and the paper drawn again carries it.
+        let two = try shop([:]), twoBook = try XCTUnwrap(madeBook)
+        let mine = try await draw(two)
+        guard case .object(var theirs) = keep.qr else { return XCTFail() }
+        theirs["text"] = .string(try await otherSellersQr())
+        try twoBook.updateRecord(.test, collection: "printLog", id: "S-4101") { $0["invoiceQr"] = .object(theirs) }
+        XCTAssertFalse(try XCTUnwrap(mine.keep).write(to: twoBook))
+        let redrawn = try await draw(two)
+        XCTAssertNil(redrawn.keep)
+        XCTAssertNotEqual(image(redrawn.html), image(mine.html))
+        let theirJob = try await job(two)
+        XCTAssertEqual(theirJob["invoiceQr"], .object(theirs))
+
         // The job changed between the drawing and the writing: not written.
         let other = try shop([:]), otherBook = try XCTUnwrap(madeBook)
         let drawn = try await draw(other)
         try otherBook.updateRecord(.test, collection: "printLog", id: "S-4101") { $0["price"] = .number(230) }
-        try XCTUnwrap(drawn.keep).write(to: otherBook)
+        XCTAssertFalse(try XCTUnwrap(drawn.keep).write(to: otherBook), "it says so, and the paper is drawn again")
         let changed = try await job(other)
         XCTAssertNil(changed["invoiceQr"])
 
@@ -225,6 +239,12 @@ final class InvoiceTests: XCTestCase {
         let part = try await draw(try shop([:], scope: .init(collections: held, omitted: base.omitted, takenAt: base.takenAt)))
         XCTAssertNil(part.keep)
         XCTAssertNotNil(image(part.html))
+    }
+
+    /// The same invoice's QR as a device that names the shop otherwise made it.
+    private func otherSellersQr() async throws -> String {
+        try await KhaytEngine().zatcaPayload(sellerName: "Another device", vatNumber: "300000000000003",
+                                             timestamp: "2026-10-20", total: "460.00", vatAmount: "0.00")
     }
 
     /// Opening the invoice is what keeps the QR: written on the job, stamped,
@@ -249,7 +269,9 @@ final class InvoiceTests: XCTestCase {
             for case .object(let o) in rows where o["id"] == .string("S-4102") { return o }
             return [:]
         }
-        guard case .paper = await api.invoice(orderId: "S-4102", proforma: false) else { return XCTFail("no paper") }
+        let made = await api.invoice(orderId: "S-4102")
+        guard case .paper = made.build else { return XCTFail("no paper") }
+        XCTAssertFalse(made.qrNotKept)
         let kept = try job()
         guard case .object(let qr)? = kept["invoiceQr"], case .string(let text)? = qr["text"] else {
             return XCTFail("the QR is not on the job")
@@ -258,7 +280,8 @@ final class InvoiceTests: XCTestCase {
         XCTAssertEqual(kept["rev"], .number(2), "stamped as an edit")
         let waiting = try await BookReader(book: book).pendingChanges()
         XCTAssertEqual(waiting?.count, 1, "it goes to the shop's computer")
-        guard case .paper = await api.invoice(orderId: "S-4102", proforma: false) else { return XCTFail("no paper") }
+        let again = await api.invoice(orderId: "S-4102")
+        guard case .paper = again.build else { return XCTFail("no paper") }
         XCTAssertEqual(try job(), kept)
     }
 

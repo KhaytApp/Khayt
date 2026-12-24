@@ -971,6 +971,7 @@
 "invoice.refused.cancelled" = "已取消的作业没有发票。";
 "invoice.refused.not_numbered" = "此发票会在店铺的电脑收到这项作业后由其编号。之后再共享或打印。";
 "invoice.refused.failed" = "无法生成发票。请重试，或在 Mac 或 PC 上打开。";
+"invoice.qr_not_kept" = "无法将税务二维码保存到此订单，之后的副本可能会带有不同的二维码。";
 
 "api.request_failed" = "请求失败（HTTP %lld）";
 "order.untitled" = "请求 %@";
