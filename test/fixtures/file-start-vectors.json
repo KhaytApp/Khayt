@@ -51,6 +51,16 @@
    "start": null
   },
   {
+   "why": "a macro whose name begins like a command",
+   "gcode": "T10_START\nG1 X10 Y10 E1\n",
+   "start": null
+  },
+  {
+   "why": "the same with a decimal",
+   "gcode": "G28.1AB\nG1 X10 Y10 E1\n",
+   "start": null
+  },
+  {
    "why": "a Snapmaker U1",
    "gcode": "; printer_model = Snapmaker U1\nM140 S60\nT0\nPRINT_START TOOL_TEMP=220\nM83\nG1 X10 Y10 E1.2 F1200\nG1 X20 Y10 E2.4\n",
    "start": null

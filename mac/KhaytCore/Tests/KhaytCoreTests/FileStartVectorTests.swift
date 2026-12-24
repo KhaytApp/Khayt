@@ -14,7 +14,7 @@ struct FileStartVectorTests {
     @Test("how a finished file starts, up to its first extrusion")
     func starts() throws {
         let rows = try Self.rows("starts")
-        #expect(rows.count >= 24)
+        #expect(rows.count >= 26)
         for row in rows {
             let gcode = try #require(SendRuleVectorTests.text(row["gcode"]))
             #expect(FileStart.of(gcode)?.rawValue == SendRuleVectorTests.text(row["start"]), "\(SendRuleVectorTests.text(row["why"]) ?? "?")")

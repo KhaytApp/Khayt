@@ -188,6 +188,8 @@ struct ForeignPrinterTests {
             let gcode = b.dir.appending(path: "made.txt"), own = try #require(b.shop.defaultSlicer)
             #expect(SlicerRun.look(at: gcode, of: url, slicer: .init(id: "o", name: "OrcaSlicer", path: own.path, args: "--load-settings /a.json {model}")).problem == nil)
             #expect(SlicerRun.look(at: gcode, of: try Self.project(b.dir, nil), slicer: own).problem == nil)
+            // The weight of a slice that lost its settings is no quote (sliceCustomerUpload asks the same).
+            #expect(SlicerRun.keptStartCode(try Data(contentsOf: gcode), of: url, slicer: own) == !lost)
         }
     }
 
@@ -698,6 +700,15 @@ struct ForeignPrinterTests {
         ForeignPrinter.thaw(copy)
         #expect(!fm.fileExists(atPath: copy.deletingLastPathComponent().path))
         #expect(fm.fileExists(atPath: mine.path))
+    }
+
+    @Test("a customer's quote asks whether the slicer kept the project's settings before it reads the weight")
+    func quoteKeepsSettings() throws {
+        let lan = MenuCoverageTests.source("LanServer.swift")
+        let from = try #require(lan.range(of: "func sliceCustomerUpload(")), rest = lan[from.upperBound...]
+        let asked = try #require(rest.range(of: "SlicerRun.keptStartCode(made, of: sliceable, slicer: slicer)"))
+        let read = try #require(rest.range(of: "SlicerRun.totalsText(of: gcode)"))
+        #expect(asked.lowerBound < read.lowerBound)
     }
 
     @Test("both of the phone's checks are the strict one, and the sheet's tick names its file and printer")

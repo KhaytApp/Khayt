@@ -389,18 +389,22 @@ enum SlicerRun {
         // No slicer's command line refuses a prime tower beside the bed.
         if StartCode.towerOffBed(made) { return Look(problem: .towerOffBed) }
         guard model.pathExtension.lowercased() == "3mf" else { return Look() }
-        // The start code Khayt put into the project is the one that came out, or nobody gets this file. A
-        // shop's own arguments that load settings bring their own.
-        if let slicer, StartCode.family(slicer: slicer.path) == .orca,
-           slicer.args.firstMatch(of: /--load-settings(?![A-Za-z0-9_-])/) == nil,
-           !FileStart.kept(projectConfig(model, entries: try? Zip.entries(of: model)), gcode: made) {
-            return Look(problem: .startCodeLost)
-        }
+        if let slicer, !keptStartCode(made, of: model, slicer: slicer) { return Look(problem: .startCodeLost) }
         // Not readable: no reason to refuse, but it is said.
         guard let parts = try? plateParts(model) else { return Look(unsure: true) }
         let plate = gcode.lastPathComponent.firstMatch(of: /(?i)plate_([0-9]+)\.gcode$/).flatMap { Int($0.output.1) } ?? 1
         let found = PlateObjects.leftOut(gcode: made, settings: parts.settings, build: parts.build, plate: plate)
         return Look(problem: found.left > 0 ? .objectsLeftOut(found.left, found.names) : nil, unsure: found.unsure)
+    }
+
+    /// Whether the start code in the project the slicer was given is the one that came out. If not, the
+    /// slicer dropped the project's settings: the file is for no printer of the shop's, and its weight
+    /// and time are another profile's, so it is no quote either. A shop's own arguments that load
+    /// settings bring their own.
+    static func keptStartCode(_ gcode: Data, of model: URL, slicer: KhaytEngine.Slicer) -> Bool {
+        guard model.pathExtension.lowercased() == "3mf", StartCode.family(slicer: slicer.path) == .orca,
+              slicer.args.firstMatch(of: /--load-settings(?![A-Za-z0-9_-])/) == nil else { return true }
+        return FileStart.kept(projectConfig(model, entries: try? Zip.entries(of: model)), gcode: gcode)
     }
 
     /// A project's object list, and the `<build>` at the end of its model: the mesh before it may
