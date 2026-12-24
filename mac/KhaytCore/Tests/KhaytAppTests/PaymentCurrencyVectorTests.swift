@@ -232,7 +232,7 @@ extension LibraryEditPerfTests {
     @Test("a payment whose worth is not known is held and said so; Apply says why and changes nothing")
     func bnpl_heldPaymentSaysWhy() async throws {
         let fake = BnplTests.Fake([
-            "GET https://api.tabby.sa/api/v2/payments/pay-12345678": (200, #"{"status":"CLOSED","amount":"100.00","currency":"SAR"}"#)])
+            "GET https://api.tabby.sa/api/v2/payments/pay-12345678": (200, #"{"status":"CLOSED","amount":"100.00","currency":"SAR","captures":[{"amount":"100.00"}]}"#)])
         let kept = Shop.bnplFetch
         Shop.bnplFetch = fake.fetch
         defer { Shop.bnplFetch = kept }
@@ -264,7 +264,7 @@ extension LibraryEditPerfTests {
     @Test("an older link that asked too little: what came in is booked, and the rest is said")
     func bnpl_askedShortIsSaid() async throws {
         let fake = BnplTests.Fake([
-            "GET https://api.tabby.sa/api/v2/payments/pay-12345678": (200, #"{"status":"CLOSED","amount":"100.00","currency":"SAR"}"#)])
+            "GET https://api.tabby.sa/api/v2/payments/pay-12345678": (200, #"{"status":"CLOSED","amount":"100.00","currency":"SAR","captures":[{"amount":"100.00"}]}"#)])
         let kept = Shop.bnplFetch
         Shop.bnplFetch = fake.fetch
         defer { Shop.bnplFetch = kept }
