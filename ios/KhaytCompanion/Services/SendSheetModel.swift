@@ -132,7 +132,9 @@ final class SendSheetModel {
 
     /// One tap: a new send id. `again`: the same body, the same id.
     func send(jobId: String, start wanted: Bool, again: Bool = false, road: any PrinterSendRoad, watch: SendWatch) async {
-        guard let fileId else { return }
+        // Another computer's yes can arrive under an open question.
+        guard let fileId, !sending else { return }
+        hope?.cancel()
         let body: PrinterSend.Body
         if again {
             guard let held = pending else { return }
@@ -145,6 +147,7 @@ final class SendSheetModel {
             askedAt = .now
         }
         askedToStart = body.start
+        shownSend = body.sendId
         let asked = askedAt
         sending = true
         defer { sending = false }
@@ -155,9 +158,27 @@ final class SendSheetModel {
         take(got)
         // Too old to be the same send any more: Send (and its ask) is the way.
         if got.reason == PrinterSend.tooOld { pending = nil }
-        guard got.isSending else { return }
         // The upload runs on the Mac: ask how it went for as long as the
         // sheet is open (an upload can take minutes).
-        await watch.follow(ask: { await PrinterSend.state(of: body, askedAt: asked, on: printer, road: road) }) { self.take($0) }
+        let follow = { @MainActor in
+            await watch.follow(ask: { await PrinterSend.state(of: body, askedAt: asked, on: printer, road: road) }) { self.take($0) }
+        }
+        if got.isSending { await follow() }
+        guard got.staysOpen else { return }
+        // Shown now, and Try again is there now. Another computer may still be
+        // the one that sends it: its yes replaces this, for this send only.
+        hope = Task { [weak self] in
+            guard let yes = await road.better(sendId: body.sendId), !Task.isCancelled, let self,
+                  !self.sending, self.shownSend == body.sendId, self.result?.staysOpen == true else { return }
+            self.sending = true
+            defer { self.sending = false }
+            self.take(yes)
+            if yes.isSending { await follow() }
+        }
     }
+
+    /// Waits for a better answer to the send on screen.
+    @ObservationIgnored private var hope: Task<Void, Never>?
+    /// The send `result` is about, kept when the switch is turned after it.
+    @ObservationIgnored private var shownSend: String?
 }
