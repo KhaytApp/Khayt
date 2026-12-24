@@ -160,7 +160,7 @@
   /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
   function shownMaterial(m) {
     const W = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('../lib/invoice-document.js') : null);
-    return W ? W.shown(m) : m;
+    return W ? W.shownMaterial(m) : m;
   }
 
   function uid(prefix = 'ID') {

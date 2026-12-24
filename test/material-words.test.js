@@ -36,3 +36,17 @@ test('every document and page asks for the shown form', () => {
     assert.deepEqual(bare, [], f);
   }
 });
+
+test('the window\'s own shortcut (renderer/util.js) asks the same rule, as the page and as Node load it', () => {
+  const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+  const src = fs.readFileSync(path.join(__dirname, '../renderer/util.js'), 'utf8');
+  const page = vm.createContext({ console });
+  page.window = page;
+  page.KhaytInvoiceDocument = require('../lib/invoice-document.js');
+  vm.runInContext(src, page);
+  for (const shown of [page.shownMaterial, require('../renderer/util.js').shownMaterial]) {
+    assert.equal(shown('PLA Black \u26a0'), 'PLA Black');
+    assert.equal(shown('PETG'), 'PETG');
+    assert.equal(shown(undefined), undefined);
+  }
+});
