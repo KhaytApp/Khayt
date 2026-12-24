@@ -9,15 +9,16 @@
  * that is not ready to ship. The commit must then be ALL of these, or it is refused:
  *   1. the head on GitHub of the branch named for its own version: release/mac-<version> or release/<version>;
  *   2. branched from the very commit the newest PUBLISHED release was built from, with no merges since and
- *      none of main's later work. The desktop's is its tag; the Mac's is the commit.txt in its release;
+ *      none of main's later work. The desktop's is its tag; the Mac's is the commit.txt in its release.
+ *      One that isn't on main must still be the head of its own release branch;
  *   3. the next version and no other: the next patch number, or for the Mac the next beta of the same
  *      version with a higher build. Not tagged yet;
  *   4. signed off, every commit of it: "DCO sign-off" looks at pull requests only;
  *   5. tested by main's rules: .github/ and the release scripts are main's, and each command in package.json
  *      is main's or the release's;
  *   6. built from what the release was built from: package.json apart from its version and commands, the
- *      lockfiles and the app's build files are the release's, and no test of it is deleted. Tests that are
- *      changed or new are named in the answer, for whoever releases to look at;
+ *      lockfiles and the app's build files are the release's, and no test of it is deleted. Every file that
+ *      differs from the release is named in the answer, for whoever releases to look at;
  *   7. tested: the newest CI run GitHub started for a PUSH of exactly this commit has finished and passed,
  *      with none of the jobs named below skipped. A pull request's run tests a merge with main, so it
  *      does not count.
@@ -136,6 +137,11 @@ function refusal(product, sha, remote, io, notes = []) {
     else if (Object.prototype.hasOwnProperty.call(BUILT_FROM, out)) base = BUILT_FROM[out];
     else base = io.asset(P.releases, `v${out}`, 'commit.txt').trim();
     if (!/^[0-9a-f]{40}$/.test(base)) return no(`the commit ${out} was built from is not known`);
+    let baseOnMain = true;
+    try { io.git('merge-base', '--is-ancestor', base, main); } catch { baseOnMain = false; }
+    if (!baseOnMain && remoteRef(`refs/heads/${P.prefix}${out}`) !== base) {
+      return no(`${base.slice(0, 9)}, the commit ${out} was built from, is neither on main nor the head of ${P.prefix}${out} on GitHub`);
+    }
     const meets = (a, b) => io.git('merge-base', a, b).trim();
     // On it, and leaving main where it does: main's later work is not in a fix.
     if (meets(base, sha) !== base || meets(sha, main) !== meets(base, main)) {
@@ -162,6 +168,9 @@ function refusal(product, sha, remote, io, notes = []) {
     for (const f of ['package.json', 'package-lock.json']) if (apartFromVersion(json(sha, f)) !== apartFromVersion(json(base, f))) others.push(f);
     if (others.length) return no(`these are not ${out}'s, apart from the version: ${others.join(', ')}`);
     const tests = io.git('diff', '--name-status', '--no-renames', base, sha, '--', ...TESTS).trim().split('\n').filter(Boolean).map((l) => l.split('\t'));
+    const isTest = new Set(tests.map(([, f]) => f));
+    const rest = io.git('diff', '--name-status', '--no-renames', base, sha).trim().split('\n').filter(Boolean).map((l) => l.split('\t'))
+      .filter(([, f]) => !isTest.has(f));
     const gone = tests.filter(([s]) => s === 'D').map(([, f]) => f);
     if (gone.length) return no(`these tests of ${out} are deleted: ${gone.join(', ')}`);
 
@@ -176,6 +185,7 @@ function refusal(product, sha, remote, io, notes = []) {
     }
     notes.push(`- ${branch}, from ${base.slice(0, 9)} (${out}), not from main.`,
       ...tests.map(([s, f]) => `- test ${s === 'A' ? 'added' : 'changed'}: ${f}`),
+      ...rest.map(([s, f]) => `- ${{ A: 'added', D: 'deleted' }[s] || 'changed'}: ${f}`),
       '- The same fix must also be on main before the next release from main, or that release takes it away.');
     return null;
   } catch (e) {

@@ -120,7 +120,8 @@ Each command updates `package.json` and `package-lock.json`. Before tagging, fol
 > released once a push of it has passed the full CI. `scripts/check-release-branch.js` says what it must be.
 > `.github/` and the release scripts are `main`'s; when `main`'s CI has a new step whose test file the branch
 > lacks, the branch takes that file (and its command in `package.json`) from `main` unchanged. The same fix
-> goes to `main` before the next release from `main`.
+> goes to `main` before the next release from `main`. Don't delete the branch while its version is the one
+> that is out: the next urgent fix is cut from it, and the check asks for it by name.
 
 0. Fold the pull requests' entries in: `npm run changelog:fold`. It moves every
    `changelog.d/*.md` fragment to the top of `[Unreleased]`, newest first, and
