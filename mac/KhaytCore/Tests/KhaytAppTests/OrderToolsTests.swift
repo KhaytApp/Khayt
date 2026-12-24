@@ -284,7 +284,7 @@ struct OrderToolsTests {
         var root = Self.book()
         let made = try await Shop.applyRma(&root, id: "ORD-1", reason: "split", resolution: "reprint",
                                            within: true, reportedBy: nil, engine: engine, now: Date(), gone: "gone")
-        let newId = try #require(made)
+        let newId = try #require(made.id)
         let original = Self.job(root)
         guard case .object(let rma)? = original["rma"] else { Issue.record("no rma"); return }
         #expect(rma["resolution"] == .string("reprint"))
@@ -301,7 +301,7 @@ struct OrderToolsTests {
         var root = Self.book()
         let made = try await Shop.applyRma(&root, id: "ORD-1", reason: "", resolution: "refund",
                                            within: false, reportedBy: "OP1", engine: engine, now: Date(), gone: "gone")
-        #expect(made == nil)
+        #expect(made == Shop.ReprintDone())
         #expect(Shop.rows(root, "printLog").count == 1)
         guard case .object(let rma)? = Self.job(root)["rma"] else { Issue.record("no rma"); return }
         #expect(rma["reportedBy"] == .string("OP1"))
@@ -314,12 +314,34 @@ struct OrderToolsTests {
         var root = Self.book()
         let made = try await Shop.linkReprint(&root, of: "ORD-1", orders: Shop.rows(root, "printLog"),
                                               reason: "manual", cost: "billable", engine: engine, now: Date())
-        let newId = try #require(made)
+        let newId = try #require(made.id)
         let reprint = Self.job(root, newId)
         #expect(reprint["reprintReason"] == .string("manual"))
         #expect(reprint["reprintCost"] == .string("billable"))
         #expect(reprint["reprintNoCharge"] == nil)
         #expect(Self.job(root)["reprintedInto"] == .array([.string(newId)]))
+    }
+
+    @Test("a billable reprint nobody can price: the customer's report is saved, no reprint is made, the part is named")
+    func rmaReprintWaits() async throws {
+        let engine = try KhaytEngine()
+        _ = try await engine.madeUpReprintRefusal()
+        var root = Self.book()
+        let made = try await Shop.applyRma(&root, id: "ORD-1", reason: "split", resolution: "reprint",
+                                           within: false, reportedBy: nil, engine: engine, now: Date(), gone: "gone")
+        #expect(made == Shop.ReprintDone(uncosted: ["Hook"]))
+        #expect(Shop.rows(root, "printLog").count == 1)
+        guard case .object(let rma)? = Self.job(root)["rma"] else { Issue.record("the report was lost"); return }
+        #expect(rma["resolution"] == .string("reprint"))
+
+        // Then its sheet: a price typed for it, and it is linked to the report as it would have been.
+        let price = try #require(ReprintSheet.price("٠"))
+        #expect(price == 0 && ReprintSheet.price(" ") == nil && ReprintSheet.price("-1") == nil && ReprintSheet.price("abc") == nil)
+        let later = try await Shop.linkReprint(&root, of: "ORD-1", orders: Shop.rows(root, "printLog"), reason: "rma",
+                                               cost: "billable", price: price, engine: engine, now: Date())
+        let id = try #require(later.id)
+        guard case .object(let linked)? = Self.job(root)["rma"] else { return }
+        #expect(linked["reprintId"] == .string(id))
     }
 
     // MARK: - History

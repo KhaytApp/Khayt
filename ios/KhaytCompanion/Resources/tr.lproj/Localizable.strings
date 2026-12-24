@@ -1477,6 +1477,8 @@
 "qcfail.reprint_on_computer" = "Bu, defteri tutan bilgisayarda kaydedilir. Yeniden baskı kendi fiyatı olan yeni bir iştir, onu orada oluşturun.";
 "qcfail.too_heavy" = "Bu, bu baskının kullanabileceğinden fazla filament. En fazla %@ g girin.";
 "qcfail.inspector_gone" = "Bu denetçi artık ekipte değil. Başka birini seçin.";
+"qcfail.no_part_cost" = "%@ için maliyet yok, bu yüzden müşterinin ödeyeceği yeniden baskının henüz fiyatı yok. Atölye ödesin ya da hatayı kaydetmek için “Hurdaya ayır”a dokunun ve yeniden baskıyı daha sonra atölyenin bilgisayarında oluşturun; orada fiyat yazabilirsiniz.";
+"qcfail.saved_no_reprint" = "Hata kaydedildi ama yeniden baskı oluşturulmadı: %@ için maliyet yok. Atölyenin bilgisayarında oluşturun; orada fiyat yazabilirsiniz.";
 "job.handover_q" = "%@ nasıl teslim aldı?";
 "job.handover_q.nobody" = "Müşteri nasıl teslim aldı?";
 "job.handover_body" = "Teslim edildi, bugün teslim edildi olarak işaretler. Gönder, kargo firmasını ve takip numarasını kaydeder.";
@@ -2629,3 +2631,4 @@
 "dup.discard.body.quote" = "Önce Teklifler'e bakın. Kopya oradaysa ve yeniden çoğaltırsanız iki tane olur.";
 "dup.discard.keep" = "Tut";
 "dup.discard.yes" = "Yok say";
+"dup.parts_uncosted" = "Bu iş telefondan kopyalanamaz: %@ için maliyet yok. Bilgisayarda kopyalayın; orada rakamları ekleyebilir ya da fiyat yazabilirsiniz.";

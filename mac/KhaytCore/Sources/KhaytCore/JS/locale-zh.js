@@ -4798,6 +4798,10 @@
   "bnpl.held": "{service} 显示 {project} 已付款 {amount}。Khayt 无法确定这笔款项折合任务货币是多少，因此没有记录。请在 {service} 核对后自行记录付款。",
   "bnpl.held_amount": "{service} 显示 {project} 已付款，但没有说明金额，因此没有记录。请在 {service} 核对后自行记录付款。",
   "bnpl.handled": "我已处理",
+  "bnpl.note_by_hand": "{service}：{project} 的付款中已有 {amount} 在 {service} 后台收取，该付款在那里仍未关闭。{service} 关闭后，Khayt 会记录。如果不再收取余款，请在后台关闭。",
+  "bnpl.note_part": "{service}：{project} 的 {asked} 中只收取了 {amount}，Khayt 已按此记录。如果之后在 {service} 后台收取更多，请自行记录。",
+  "bnpl.note_refund": "{service}：退款后，{project} 的 {asked} 中还剩 {amount}，Khayt 已按此记录。",
+  "bnpl.note_unfinished": "{service}：{project} 的付款链接 30 天内未完成，Khayt 不再检查。如果客户已付款，{service} 后台会显示：请自行记录付款。",
   "bnpl.asked_short": "旧的 {service} 链接对 {project} 收取的金额不足：已收到 {amount}，仍欠 {owed}。",
   "bnpl.bare_line": "{service} 付款 {amount}，但旧版本将其记录为 {booked}。请核对客户还欠多少。",
   "bnpl.bare_worth": "按此任务的汇率折合 {amount}。",
@@ -7688,5 +7692,10 @@
   "cloud.cam_up_sign_in": "你的 Khayt Cloud 登录已结束。请重新登录后更改此项。",
   "cloud.cam_up_offline": "无法连接 Khayt Cloud。没有任何更改。",
   "cloud.cam_up_failed": "Khayt Cloud 未接受此更改。没有任何更改，请重试。",
+  "zatca2.off": "Khayt 目前还不会向 ZATCA 发送发票。第二阶段请使用符合 ZATCA 第二阶段要求的系统。您的发票仍带有第一阶段二维码。",
+  "zatca2.kept_title": "Khayt 曾尝试发送的发票",
+  "zatca2.off_title": "Khayt 不再向 ZATCA 发送发票",
+  "zatca2.off_notice": "您曾开启向 ZATCA 发送发票（第二阶段）。Khayt 的发票尚不符合 ZATCA 第二阶段的要求，因此请不要认为它们已经上报。请向 ZATCA 或您的税务顾问确认。\n\n新发票带有第一阶段二维码。",
+  "zatca2.off_show": "显示这些发票",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

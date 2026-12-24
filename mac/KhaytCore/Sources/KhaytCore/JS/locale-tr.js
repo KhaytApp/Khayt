@@ -4798,6 +4798,10 @@
   "bnpl.held": "{service}, {project} için {amount} ödendiğini bildiriyor. Khayt bunun işin para birimindeki karşılığını bilemediği için hiçbir şey kaydedilmedi. {service} üzerinden kontrol edip ödemeyi kendiniz kaydedin.",
   "bnpl.held_amount": "{service}, {project} için ödeme yapıldığını bildiriyor ama tutarı belirtmiyor; bu yüzden hiçbir şey kaydedilmedi. {service} üzerinden kontrol edip ödemeyi kendiniz kaydedin.",
   "bnpl.handled": "Hallettim",
+  "bnpl.note_by_hand": "{service}: {project} ödemesinin {amount} tutarı {service} portalında zaten tahsil edildi ve ödeme orada hâlâ açık. {service} kapattığında Khayt kaydeder. Kalanı tahsil etmeyecekseniz portalda kapatın.",
+  "bnpl.note_part": "{service}: {project} için {asked} tutarın yalnızca {amount} kadarı tahsil edildi ve Khayt bunu kaydetti. Daha sonra {service} portalında daha fazlasını tahsil ederseniz kendiniz kaydedin.",
+  "bnpl.note_refund": "{service}: İadeden sonra {project} için {asked} tutardan {amount} kaldı ve Khayt bunu kaydetti.",
+  "bnpl.note_unfinished": "{service}: {project} ödeme bağlantısı 30 gün içinde tamamlanmadı, bu yüzden Khayt artık kontrol etmiyor. Müşteri ödeme yaptıysa {service} portalında görünür: ödemeyi kendiniz kaydedin.",
   "bnpl.asked_short": "Eski bir {service} bağlantısı {project} için eksik tutar istemiş: {amount} geldi, {owed} hâlâ ödenmedi.",
   "bnpl.bare_line": "{service} {amount} ödedi, ancak eski bir sürüm bunu {booked} olarak kaydetti. Müşterinin kalan borcunu kontrol edin.",
   "bnpl.bare_worth": "Bu işin kuruyla {amount} eder.",
@@ -7688,5 +7692,10 @@
   "cloud.cam_up_sign_in": "Khayt Cloud oturumunuz sona erdi. Bunu değiştirmek için yeniden oturum açın.",
   "cloud.cam_up_offline": "Khayt Cloud'a ulaşılamadı. Hiçbir şey değişmedi.",
   "cloud.cam_up_failed": "Khayt Cloud bu değişikliği kabul etmedi. Hiçbir şey değişmedi; yeniden deneyin.",
+  "zatca2.off": "Khayt henüz ZATCA’ya fatura göndermiyor. 2. Aşama için ZATCA’nın 2. Aşama kurallarını karşılayan bir sistem kullanın. Faturalarınızda 1. Aşama QR kodu kalır.",
+  "zatca2.kept_title": "Khayt’ın göndermeyi denediği faturalar",
+  "zatca2.off_title": "Khayt artık ZATCA’ya fatura göndermiyor",
+  "zatca2.off_notice": "ZATCA’ya fatura göndermeyi (2. Aşama) açmıştınız. Khayt’ın faturaları henüz ZATCA’nın 2. Aşama kurallarını karşılamıyor, bu yüzden bildirildiklerine güvenmeyin. Lütfen ZATCA’ya veya mali müşavirinize danışın.\n\nYeni faturalarda 1. Aşama QR kodu bulunur.",
+  "zatca2.off_show": "Faturaları göster",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

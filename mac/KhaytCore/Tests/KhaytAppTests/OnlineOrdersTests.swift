@@ -176,6 +176,37 @@ struct OnlineOrderReadingTests {
         #expect(held.total == listed * 2)
     }
 
+    /// #3581 review, S2.
+    @Test("a product the store showed at 0 is not charged at the calculated price")
+    func shownAtZeroStaysZero() async throws {
+        let shop = await Self.shop()
+        let stocked = try #require(Self.stocked(shop).first { $0.2 >= 2 })
+        let order = try await Self.order("• \(stocked.1) × 2", shop: shop)
+        let at = try #require(shop.productRows.firstIndex { Shop.recordId($0) == stocked.0 })
+        guard case .object(var p) = shop.productRows[at] else { Issue.record("shape"); return }
+        for key in ["basePrice", "priceOverride"] { p.removeValue(forKey: key) }
+        p["price"] = .number(0)
+        var rows = shop.productRows
+        rows[at] = .object(p)
+        shop.pretendProducts(rows)
+        // This Mac has not read the store.
+        shop.webStoreHeld = nil
+        let unread = try #require(await shop.onlinePricing(order))
+        #expect(unread.lines.first?.unit == 0)
+        // It has, and the store still lists a price: that one.
+        shop.webStoreHeld = CatalogPublisher.Held(live: true, prices: [stocked.0: "12"])
+        let read = try #require(await shop.onlinePricing(order))
+        #expect(read.lines.first?.unit == 12)
+        // It has, and the store does not list it: nobody was shown a price, so none is made up,
+        // and the job names the product.
+        shop.webStoreHeld = CatalogPublisher.Held(live: true, prices: [:])
+        let absent = try #require(await shop.onlinePricing(order))
+        #expect(absent.lines.first?.unit == nil)
+        let job = await shop.onlineJob(order)
+        #expect(job.unpriced == [order.lines[0].name])
+        #expect(Shop.plainString(job.input["notes"])?.contains(order.lines[0].name) == true)
+    }
+
     @Test("a line that carries the price the customer paid is priced at it")
     func pricedAtTheLinePrice() async throws {
         let shop = await Self.shop()

@@ -240,6 +240,13 @@ struct ConvertSheet: View {
         return out
     }
 
+    /// Why colour by height is not among the plans, where it would have been.
+    static func bandBlocked(_ plans: KhaytEngine.ConvertPreview?, words: Words) -> String? {
+        guard let code = plans?.bandSwapBlocked else { return nil }
+        let said = Converter.Failure.bandRefused(code, "").said(words)
+        return said.isEmpty ? nil : said
+    }
+
     private func planName(_ plan: Plan) -> String {
         switch plan {
         case .slots: words.callIt("mac.cv_plan_slots")
@@ -262,6 +269,7 @@ struct ConvertSheet: View {
             } else if let planProblem {
                 note(planProblem)
             }
+            if let why = Self.bandBlocked(plans, words: words) { note(why) }
             switch plan {
             case .slots: slotTable(p)
             case .spools: spoolTable(p)

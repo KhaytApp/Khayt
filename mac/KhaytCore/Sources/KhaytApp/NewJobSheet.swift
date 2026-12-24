@@ -186,6 +186,9 @@ struct NewJobSheet: View {
         /// Whether the grams and hours came off a slice or the mesh, for a
         /// line made from a library model. Nil for a line typed here.
         var source: ModelFigureSource?
+        /// Nothing to work its cost out from (`PartFigures`): named, and the job has no price
+        /// of its own while it is here.
+        var uncosted = false
         /// `Shop.modelPart`'s sentence about it, for the hover.
         var sourceNote: String?
 
@@ -496,6 +499,16 @@ struct NewJobSheet: View {
         product != nil && !parts.isEmpty && parts.allSatisfy { !$0.isComplete }
     }
 
+    /// The parts with no cost, by name, the one taken back into the fields included. A price
+    /// agreed with the customer is one.
+    static func uncostedNames(_ parts: [Draft], unnamed: String) -> [String] {
+        parts.filter { $0.uncosted && $0.agreedPrice == nil }.map { $0.name.isEmpty ? unnamed : $0.name }
+    }
+    /// …while no price is typed; then the total is a dash and the job isn't taken.
+    private var withoutCost: [String] {
+        rule.override == nil ? Self.uncostedNames(parts + [draft], unnamed: shop.words.callIt("mac.a_part")) : []
+    }
+
     private var cart: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("mac.parts")
@@ -503,6 +516,12 @@ struct NewJobSheet: View {
             if nothingToCost, let product {
                 Text(shop.words.callIt("mac.product_not_costed",
                                        ["product": .string(product.anyName())]))
+                    .font(TypeScale.body())
+                    .foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !withoutCost.isEmpty {
+                Text(shop.words.callIt("calc.no_part_cost",
+                                       ["parts": .string(withoutCost.joined(separator: ", "))]))
                     .font(TypeScale.body())
                     .foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
@@ -538,9 +557,20 @@ struct NewJobSheet: View {
                              + shop.words.callIt("pe.price_is_base") + " " + Money.figure(line.calculated))
                             .font(TypeScale.caption()).monospacedDigit()
                             .foregroundStyle(line.below ? Khayt.attention : Khayt.faint)
+                    } else if part.uncosted {
+                        Text(verbatim: "—").foregroundStyle(Khayt.attention)
                     } else {
                         Text(Money.figure(part.cost * Double(part.qty)))
                             .monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    if part.uncosted {
+                        // Back into the fields below, where its weight and time are typed.
+                        Button(shop.words.callIt("common.edit")) {
+                            draft = part
+                            parts.removeAll { $0.id == part.id }
+                        }
+                        .controlSize(.small)
+                        .disabled(draft.isComplete || draft.uncosted)
                     }
                     Button {
                         parts.removeAll { $0.id == part.id }
@@ -710,7 +740,7 @@ struct NewJobSheet: View {
                     .accessibilityLabel(shop.words.callIt("doc.qty"))
             }
             Button(shop.words.callIt("mac.add_part")) { Task { await addPart() } }
-                .disabled(!draft.isComplete)
+                .disabled(!draft.isComplete && !draft.uncosted)
         }
         .card(padding: 10)
     }
@@ -1078,10 +1108,10 @@ struct NewJobSheet: View {
             // In its currency, always (UI review Dec 13, J2): a customer kept in another currency is
             // quoted in theirs, and the mark says which, so the figure is never read as the shop's money.
             let currency = quotedCurrency ?? shop.currency
-            Text(quoted.map { Money.text($0.total, currency, digits: CurrencyDigits.minor(currency)) } ?? "—")
+            Text(!withoutCost.isEmpty ? "—" : quoted.map { Money.text($0.total, currency, digits: CurrencyDigits.minor(currency)) } ?? "—")
                 .font(TypeScale.title(weight: .semibold)).monospacedDigit()
             // What the total carries in tax, as the job page says it: inside the price, or on top.
-            if let line = Self.taxLine(split: quotedTax, mode: shop.taxProfile?.mode,
+            if withoutCost.isEmpty, let line = Self.taxLine(split: quotedTax, mode: shop.taxProfile?.mode,
                                        name: shop.taxProfile.map { Shop.taxLabel($0.name, words: shop.words) },
                                        currency: currency, words: shop.words) {
                 Text(line).font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
@@ -1190,7 +1220,7 @@ struct NewJobSheet: View {
     /// Everything the price depends on, so the preview re-runs when any of it
     /// moves and not on every keystroke in the job's name.
     private var signature: String {
-        "\(parts.map { "\($0.cost)x\($0.qty)@\($0.agreedPrice ?? -1)h\($0.hours)" }.joined())|\(shop.overheadPerHour)|\(product?.id ?? "")|\(margin)|\(discountPct)|\(shippingCost)|\(rush)|\(rule.step)|\(rule.mode)|\(rule.override ?? -1)|\(componentsCost)|\(clientId ?? "")|\(assemblyQty)"
+        "\(parts.map { "\($0.cost)x\($0.qty)@\($0.agreedPrice ?? -1)h\($0.hours)\($0.uncosted)" }.joined())|\(shop.overheadPerHour)|\(product?.id ?? "")|\(margin)|\(discountPct)|\(shippingCost)|\(rush)|\(rule.step)|\(rule.mode)|\(rule.override ?? -1)|\(componentsCost)|\(clientId ?? "")|\(assemblyQty)"
     }
 
     private func addPart() async {
@@ -1198,8 +1228,16 @@ struct NewJobSheet: View {
         // default button can both land here; with the draft still in place
         // across the awaits below, both appended it and the part was on the
         // job twice, at twice the price and filament.
-        guard draft.isComplete else { return }
+        guard draft.isComplete || draft.uncosted else { return }
         var next = draft
+        // A copied part taken back to be completed is the same part, with its own marks; one
+        // still without a weight and a time goes back as it was.
+        let copied = draft.uncosted
+        if copied, !draft.isComplete {
+            draft = Draft()
+            parts.append(next)
+            return
+        }
         draft = Draft()
         // One crossing for all three: the figure, where it went, and what it was
         // worked out at. They have to agree, so they are asked for together
@@ -1211,9 +1249,9 @@ struct NewJobSheet: View {
         let cart: JSONValue = .object(["labourCost": .number(cartOnce.labour),
                                        "packagingCost": .number(cartOnce.packaging)])
         let mark = await shop.handPartMark(cart)
-        if mark { next.raw["orderLevelCosts"] = .bool(true) }
+        if mark, !copied { next.raw["orderLevelCosts"] = .bool(true) }
         // A new part: prep once for its line, finishing per piece.
-        for (key, value) in Shop.newPartMark { next.raw[key] = value }
+        if !copied { for (key, value) in Shop.newPartMark { next.raw[key] = value } }
         let costed = await shop.costedPart(spoolId: next.spoolId,
                                            grams: TypedNumber.parse(next.grams) ?? 0,
                                            hours: TypedNumber.parse(next.hours) ?? 0,
@@ -1221,6 +1259,7 @@ struct NewJobSheet: View {
         next.cost = costed?.cost ?? 0
         next.parts = costed?.parts
         next.rates = costed?.rates
+        if copied { next.uncosted = next.cost <= 0 }
         // A part added AFTER the customer was chosen takes their agreed price
         // too. The other app applies agreements only at the moment the
         // customer is picked; here the customer is usually picked first.
@@ -1368,13 +1407,19 @@ struct NewJobSheet: View {
         // part goes onto the job and the total is worked out again, and the
         // sheet stays open once so the price that saves is a price the shop
         // has seen.
-        if draft.isComplete {
+        if draft.isComplete || draft.uncosted {
             await addPart()
             await reprice()
             addedOnSave = true
             return
         }
         addedOnSave = false
+        // No job at the price of the rest, or of labour alone. A typed price is the shop's own.
+        guard withoutCost.isEmpty else {
+            problem = shop.words.callIt("calc.no_part_cost", ["parts": .string(withoutCost.joined(separator: ", "))])
+            return
+        }
+        problem = nil
         // A quote reserves nothing, so only taking the job asks.
         if !asQuote, !checked {
             let warnings = await shop.overcommitWarnings(for: parts)

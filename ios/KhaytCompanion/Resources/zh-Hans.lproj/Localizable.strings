@@ -1477,6 +1477,8 @@
 "qcfail.reprint_on_computer" = "这会记录在保存账本的电脑上。重新打印是有自己价格的新任务，请在那里创建。";
 "qcfail.too_heavy" = "这超过了本次打印可能用掉的耗材。最多输入 %@ 克。";
 "qcfail.inspector_gone" = "该检验员已不在团队中。请选择其他人。";
+"qcfail.no_part_cost" = "%@没有成本，因此由客户付费的重印还没有价格。可以由工作室承担，或点按“报废”保存这次失败，稍后在工作室的电脑上创建重印，在那里可以输入价格。";
+"qcfail.saved_no_reprint" = "失败已保存，但没有创建重印：%@没有成本。请在工作室的电脑上创建，在那里可以输入价格。";
 "job.handover_q" = "%@ 是如何收到的？";
 "job.handover_q.nobody" = "客户是如何收到的？";
 "job.handover_body" = "“已交付”会将其标记为今天已送达。“发货”会记录承运商和追踪号码。";
@@ -2629,3 +2631,4 @@
 "dup.discard.body.quote" = "请先查看报价。如果副本已在其中，再次复制就会有两份。";
 "dup.discard.keep" = "保留";
 "dup.discard.yes" = "放弃";
+"dup.parts_uncosted" = "无法在手机上复制此订单：%@没有成本。请在电脑上复制，在那里可以补充数据或输入价格。";

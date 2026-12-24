@@ -67,7 +67,7 @@ extension Shop {
             let r = try await engine.applyJobEdit(
                 order: order, fields: fields, clients: clients, settings: settings, keepPrice: save.keepPrice,
                 marginPct: await Self.markupForAddedParts(order, settings: settings, engine: engine),
-                priceSeenOk: save.priceSeenOk,
+                priceSeenOk: save.priceSeenOk, costUncosted: true,
                 newPartIds: uids("PRT", count: save.parts?.count ?? 0),
                 now: now, editId: uid("edit"), priceId: uid("edit"))
             guard r.ok else {
@@ -182,9 +182,7 @@ extension Shop {
                 // gives a changed id-less part a real id of its own.
                 let lent = Self.plainString(raw["id"]) == nil
                 if lent { raw["id"] = .string(stored) }
-                let recost = d.opened.map {
-                    $0.grams != now.grams || $0.hours != now.hours || $0.qty != now.qty || $0.spoolId != now.spoolId
-                } ?? true
+                let recost = Self.needsCost(raw, now, opened: d.opened)
                 let (spool, costed): (Spool?, KhaytEngine.CostedPart?) = recost
                     ? await partEditCost(raw: raw, now, opened: d.opened) : (nil, nil)
                 let one = JSONValue.object(["parts": .array([.object(raw)])])

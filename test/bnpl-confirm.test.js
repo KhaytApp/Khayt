@@ -18,7 +18,7 @@ test('what each provider status asks of the shop', () => {
   const tam = (s) => B.nextStep('tamara', s);
   assert.equal(tam('new'), 'wait');
   assert.equal(tam('approved'), 'authorise', 'within 72 hours, or Tamara expires it');
-  for (const s of ['authorised', 'partially_captured', 'fully_captured']) assert.equal(tam(s), 'paid', s);
+  for (const s of ['authorised', 'partially_captured', 'fully_captured', 'partially_refunded']) assert.equal(tam(s), 'paid', s);
   for (const s of ['expired', 'declined', 'canceled']) assert.equal(tam(s), 'closed', s);
   const tab = (s) => B.nextStep('tabby', s);
   assert.equal(tab('CREATED'), 'wait');

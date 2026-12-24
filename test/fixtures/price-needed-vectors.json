@@ -1,0 +1,164 @@
+{
+ "about": "A job whose price nobody has set (priceNeeded, lib/part-from-print-file.js): `needed` is null when it has a price, else the parts without a cost, possibly none. The same cases as `needed` in part-figures-vectors.json once the desktop's rule is on main.",
+ "needed": [
+  {
+   "why": "no mark: a price of 0 is a price",
+   "job": {
+    "price": 0,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "the mark: the part without a cost is named",
+   "job": {
+    "price": 0,
+    "priceToSet": true,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "why": "the mark, a cost added since: still no price",
+   "job": {
+    "price": 0,
+    "priceToSet": true,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "the mark, a total above 0 typed by an app that does not know it",
+   "job": {
+    "price": 80,
+    "priceSource": "override",
+    "priceOverride": 80,
+    "priceToSet": true,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "the mark, only shipping in the price",
+   "job": {
+    "price": 5,
+    "shippingCost": 5,
+    "priceToSet": true,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Lantern"
+    ]
+   }
+  },
+  {
+   "why": "a mark that is not true is none",
+   "job": {
+    "price": 0,
+    "priceToSet": "yes",
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "a job without parts, saved without a price",
+   "job": {
+    "price": 0,
+    "priceToSet": true,
+    "parts": []
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "a store order: the lines nothing could price are named",
+   "job": {
+    "price": 0,
+    "priceToSet": true,
+    "storeLines": [
+     {
+      "name": "Dragon",
+      "qty": 1
+     },
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unpriced": true
+     }
+    ],
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Vase"
+    ]
+   }
+  },
+  {
+   "why": "not a record",
+   "job": null,
+   "needed": null
+  }
+ ]
+}

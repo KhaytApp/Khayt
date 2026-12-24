@@ -146,7 +146,7 @@ extension Words {
     }
 }
 
-/// A live web store about to publish a price the shop did not set — held, and
+/// A live web store about to publish a price the shop did not set, or to lose a product — held, and
 /// the way to review it. On the catalogue, where the web store opens from.
 struct PriceHoldBanner: View {
     let shop: Shop
@@ -154,8 +154,8 @@ struct PriceHoldBanner: View {
     var shown = false
 
     var body: some View {
-        if shown || !shop.webStorePricesHeld.isEmpty {
-            Banner(text: shop.words.callIt("mac.ws_prices_held"),
+        if shown || !shop.webStorePricesHeld.isEmpty || !shop.webStoreLeavingHeld.isEmpty {
+            Banner(text: shop.words.callIt(shop.webStoreLeavingHeld.isEmpty ? "mac.ws_prices_held" : "mac.ws_leaving"),
                    symbol: "storefront", tint: Khayt.attention) {
                 Button(shop.words.callIt("mac.spool_repair_review") + "\u{2026}") {
                     shop.showingWebStore = true
