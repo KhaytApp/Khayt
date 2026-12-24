@@ -98,6 +98,7 @@ extension Shop {
         // A voided invoice is asked for no money (#2954 read).
         if Self.invoiceVoided(.object(raw)) { return BnplLinkOutcome(problem: words.callIt("inv.already_voided")) }
         if let why = priceNotSet(id) { return BnplLinkOutcome(problem: why) }
+        if let why = await storeRefuses(id, .payLink) { return BnplLinkOutcome(problem: why.isEmpty ? nil : why) }
         let result: BnplResult
         let args: JSONValue
         do {

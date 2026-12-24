@@ -2264,13 +2264,18 @@ final class Shop {
         let invoices = switches.invoices ? ((try? await engine.invoicesToChase(
             orders: orders, settings: settings, owed: owedByOrderId, clients: clients)) ?? []) : []
         guard ticket == loadGeneration else { return }
-        invoicesToChase = invoices
+        // Not a job its store has its say on (`StorePaymentAnswer`).
+        let held = Set(orders.filter { StorePaymentAnswer.of($0, act: .auto).answer != .allow }.compactMap(Self.recordId))
+        invoicesToChase = invoices.filter { !held.contains($0.id) }
         // Flagged once a session, as the other app's six-hourly check does.
-        flagOverdueInvoices(invoices)
+        flagOverdueInvoices(invoicesToChase)
         let quotes = switches.quotes
             ? ((try? await engine.quotesToChase(orders: orders, settings: settings)) ?? []) : []
         guard ticket == loadGeneration else { return }
-        quotesToChase = quotes
+        quotesToChase = quotes.filter { chase in
+            !held.contains(chase.id)
+                && StorePaymentAnswer.of(orders.first { Self.recordId($0) == chase.id } ?? .null, act: .autoFollowUp).answer == .allow
+        }
         let monthKpis = try? await engine.kpis(orders: orders, clients: clients,
                                                settings: settings, range: "month",
                                                language: words.language,
@@ -3547,6 +3552,10 @@ final class Shop {
     #if DEBUG
     /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
     /// refused sign-in can be driven without a network. Not in a release build.
+    /// A test's answer to "ask the customer anyway?" (`storeRefuses`), in place of the alert.
+    @ObservationIgnored var storeQuestionForTests: ((String) -> Bool)?
+    /// The job a person has just agreed to ask about: the next step does not ask again.
+    @ObservationIgnored var storeAgreed: Order.ID?
     @ObservationIgnored var sendToCloudForTests: ((Shop) async -> Void)?
     #endif
 

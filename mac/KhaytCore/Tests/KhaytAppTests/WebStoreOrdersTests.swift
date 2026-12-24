@@ -141,6 +141,42 @@ struct WebStoreOrdersTests {
                 "a repeat took the shelf down a second time")
     }
 
+    // MARK: - Paid, and nobody said how much
+
+    @Test("an order its store calls paid, with nothing to record, is marked on the job; one that was recorded is not")
+    func paidUnknownIsMarked() async throws {
+        let engine = try KhaytEngine()
+        let scratch = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.dir) }
+        // Nobody could price it, and the store sent no figure.
+        var unpriced = Self.input
+        unpriced["price"] = .number(0)
+        unpriced["priceToSet"] = .bool(true)
+        unpriced["parts"] = .array([])
+        _ = try await Self.put(Self.payload(), intakeId: "1", input: unpriced, into: scratch, engine: engine)
+        let job = try #require(Self.jobs(try scratch.read()).first)
+        #expect((Shop.plainNumber(job["paidAmount"]) ?? 0) == 0)
+        #expect(job["storePaidUnknown"] == .bool(true), "paid at the store, and the job says nothing: \(job)")
+        // One the store priced is recorded as paid, and has nothing left to answer.
+        _ = try await Self.put(Self.payload(ref: "medusa:#1043"), intakeId: "2", into: scratch, engine: engine)
+        let priced = try #require(Self.jobs(try scratch.read()).first { $0["sourceOrderId"] == .string("medusa:#1043") })
+        #expect((Shop.plainNumber(priced["paidAmount"]) ?? 0) > 0)
+        #expect(priced["storePaidUnknown"] == nil, "a payment that was recorded still waits for an answer")
+    }
+
+    @Test("the mark holds with a typed price, until a payment or \"It wasn't paid\"")
+    func markHolds() {
+        var job: JSONValue = .object(["id": .string("J"), "price": .number(0), "priceToSet": .bool(true)])
+        Shop.markStorePaid(&job)
+        guard case .object(var o) = job else { return }
+        o["price"] = .number(90); o["priceSource"] = .string("override"); o["priceToSet"] = nil
+        #expect(StorePaymentAnswer.of(.object(o), act: .payLink).answer == .refuse)
+        #expect(StorePaymentAnswer.of(.object(o), act: .auto).answer == .refuse)
+        #expect(StorePaymentAnswer.of(.object(StorePaymentAnswer.notPaid(o)), act: .payLink).answer == .allow)
+        o["paidAmount"] = .number(90)
+        #expect(StorePaymentAnswer.of(.object(o), act: .payLink).answer == .allow)
+    }
+
     // MARK: - The shelf
 
     @Test("what the shelf has is reserved, and an order it covers is already done")
