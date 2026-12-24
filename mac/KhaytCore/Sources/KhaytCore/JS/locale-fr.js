@@ -5898,6 +5898,7 @@
   "lan.iq_enable_hint": "Ajoute un envoi de fichier au formulaire. Le fichier est chiffré en mémoire et jamais conservé, et le client est prévenu que le montant n’est pas un devis ferme.",
   "lan.iq_printer": "Chiffrer avec ce profil d’imprimante",
   "lan.iq_pick": "— Sélectionner —",
+  "lan.iq_no_preset": "Les prix sont désactivés pour ce formulaire. Choisissez un préréglage pour les afficher.",
   "lan.iq_filament": "Matière",
   "lan.iq_flat": "Utiliser les valeurs ci-dessous",
   "lan.iq_spool_cost": "Coût de la bobine",

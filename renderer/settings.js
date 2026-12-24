@@ -5070,9 +5070,10 @@ function renderLanApiSettings() {
           <div>
             <label data-i18n="lan.iq_printer">Price using this printer preset</label>
             <select id="lan_iq_preset">
-              ${typeof newJobPresetRow === 'function' && newJobPresetRow() ? html`<option value="">${t('calc.new_jobs_option', { name: newJobPresetRow().name })}</option>` : html`<option value="" data-i18n="lan.iq_pick">— Select —</option>`}
+              <option value="" data-i18n="lan.iq_pick">— Select —</option>
               ${(printers || []).map((p) => html`<option value="${p.id}" ${lan.intakeQuote?.presetId === p.id ? 'selected' : ''}>${p.name}</option>`)}
             </select>
+            <small id="lanIqNoPreset" style="color:var(--warning);" ${lan.intakeQuote?.presetId && (printers || []).some((p) => p.id === lan.intakeQuote.presetId) ? 'hidden' : ''} data-i18n="lan.iq_no_preset">Prices are off for this form. Choose a preset to show them.</small>
           </div>
           <div>
             <label data-i18n="lan.iq_filament">Material</label>
@@ -5196,6 +5197,7 @@ function renderLanApiSettings() {
     if (fields) fields.style.display = e.target.checked ? '' : 'none';
     renderQuoteSheetLine(el);
   });
+  el.querySelector('#lan_iq_preset')?.addEventListener('change', (e) => { el.querySelector('#lanIqNoPreset').hidden = !!e.target.value; });
   renderQuoteSheetLine(el);
   // A chosen inventory item IS the material price, so the flat figures beside it
   // would be two answers to one question.

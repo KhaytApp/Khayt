@@ -5899,6 +5899,7 @@
   "lan.iq_enable_hint": "Adds a file upload to the intake form. The file is priced in memory and never stored, and the customer is told the figure is not a confirmed quote.",
   "lan.iq_printer": "Price using this printer preset",
   "lan.iq_pick": "— Select —",
+  "lan.iq_no_preset": "Prices are off for this form. Choose a preset to show them.",
   "lan.iq_filament": "Material",
   "lan.iq_flat": "Use the figures below",
   "lan.iq_spool_cost": "Spool cost",

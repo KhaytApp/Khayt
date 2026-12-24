@@ -5899,6 +5899,7 @@
   "lan.iq_enable_hint": "Adiciona um envio de arquivo ao formulário. O arquivo é precificado em memória e nunca é armazenado, e o cliente é avisado de que o valor não é um orçamento confirmado.",
   "lan.iq_printer": "Calcular com esta predefinição de impressora",
   "lan.iq_pick": "— Selecionar —",
+  "lan.iq_no_preset": "Os preços estão desativados neste formulário. Escolha uma predefinição para mostrá-los.",
   "lan.iq_filament": "Material",
   "lan.iq_flat": "Usar os valores abaixo",
   "lan.iq_spool_cost": "Custo do rolo",

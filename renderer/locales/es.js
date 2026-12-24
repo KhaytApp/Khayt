@@ -5898,6 +5898,7 @@
   "lan.iq_enable_hint": "Añade una subida de archivo al formulario. El archivo se tasa en memoria y nunca se guarda, y al cliente se le indica que la cifra no es un presupuesto en firme.",
   "lan.iq_printer": "Calcular con este perfil de impresora",
   "lan.iq_pick": "— Seleccionar —",
+  "lan.iq_no_preset": "Los precios están desactivados en este formulario. Elige un perfil para mostrarlos.",
   "lan.iq_filament": "Material",
   "lan.iq_flat": "Usar las cifras de abajo",
   "lan.iq_spool_cost": "Coste de la bobina",

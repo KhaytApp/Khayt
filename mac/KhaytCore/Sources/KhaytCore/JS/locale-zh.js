@@ -5898,6 +5898,7 @@
   "lan.iq_enable_hint": "在需求表单中增加文件上传。文件只在内存中计价、从不保存，并会告知客户该数字不是确定报价。",
   "lan.iq_printer": "使用此打印机预设计价",
   "lan.iq_pick": "— 请选择 —",
+  "lan.iq_no_preset": "此表单未显示价格。请选择一个预设以显示价格。",
   "lan.iq_filament": "材料",
   "lan.iq_flat": "使用下方数值",
   "lan.iq_spool_cost": "每卷成本",

@@ -5898,6 +5898,7 @@
   "lan.iq_enable_hint": "Talep formuna dosya yükleme ekler. Dosya bellekte fiyatlandırılır, hiçbir zaman saklanmaz ve müşteriye rakamın kesin bir teklif olmadığı bildirilir.",
   "lan.iq_printer": "Bu yazıcı ön ayarıyla fiyatlandır",
   "lan.iq_pick": "— Seç —",
+  "lan.iq_no_preset": "Bu formda fiyatlar kapalı. Göstermek için bir ön ayar seçin.",
   "lan.iq_filament": "Malzeme",
   "lan.iq_flat": "Aşağıdaki değerleri kullan",
   "lan.iq_spool_cost": "Makara maliyeti",

@@ -168,15 +168,16 @@ test('the slicer\'s price: a named preset wins; none, or one that is gone, takes
   assert.notEqual(price('Resin').total, price('').total);
 });
 
-test('a quote form with no preset of its own prices with the marked one, a full set of rates; its own still wins', () => {
+test('marking a preset never puts prices on a public quote form or sheet: only its own preset does', () => {
   const PQ = require('../lib/public-quote.js'), QS = require('../lib/quote-sheet.js');
-  const book = (intakeQuote, printers) => ({ settings: { elecRate: 0.3, lanApi: { intakeQuote: { enabled: true, spoolCost: 80, spoolWeight: 1000, ...intakeQuote } } }, printers, inventory: [] });
-  const marked = withMark(rows(), 'A', ago(1));
-  assert.deepEqual(QS.build(book({}, marked), {}).printer, { ...PR.DEFAULTS, elecRate: 0.3, laborRate: 40 });
-  assert.equal(QS.build(book({ presetId: 'B' }, marked), {}).printer.laborRate, 60);
-  assert.equal(QS.build(book({ presetId: 'B' }, marked), {}).printer.wearRate, 0);   // its own preset, as before
-  assert.equal(QS.build(book({}, rows()), {}), null);
-  assert.equal(PQ.presetFor({ presetId: 'gone' }, book({}, marked)), null);
+  const book = (presetId) => ({ settings: { currency: 'SAR', lanApi: { intakeQuote: { enabled: true, spoolCost: 80, spoolWeight: 1000, ...(presetId ? { presetId } : {}) } } }, printers: withMark(rows(), 'A', ago(1)), inventory: [] });
+  const ask = (b) => PQ.publicQuote(b, { qty: 1, sliced: { grams: 20, hours: 1 } }, { computePartBaseCost: () => 5, quoteTotal: () => ({ total: 9 }) });
+  for (const b of [book(), book('gone')]) {
+    assert.equal(QS.build(b, {}), null);
+    assert.equal(ask(b).ok, false);
+  }
+  assert.equal(QS.build(book('B'), {}).printer.laborRate, 60);
+  assert.match(src('renderer/settings.js'), /id="lanIqNoPreset"/);
 });
 
 test('saving a preset again under its name keeps its mark', () => {

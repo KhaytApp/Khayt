@@ -5898,6 +5898,7 @@
   "lan.iq_enable_hint": "Fügt dem Anfrageformular einen Datei-Upload hinzu. Die Datei wird im Arbeitsspeicher bepreist und nie gespeichert, und der Kunde erfährt, dass die Zahl kein verbindliches Angebot ist.",
   "lan.iq_printer": "Mit diesem Druckerprofil berechnen",
   "lan.iq_pick": "— Auswählen —",
+  "lan.iq_no_preset": "In diesem Formular sind Preise aus. Wählen Sie ein Preset, um sie anzuzeigen.",
   "lan.iq_filament": "Material",
   "lan.iq_flat": "Die Werte unten verwenden",
   "lan.iq_spool_cost": "Spulenkosten",

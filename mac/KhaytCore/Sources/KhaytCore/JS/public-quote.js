@@ -60,19 +60,6 @@ const maxElecRate = () => {
 };
 
 /**
- * The preset a quote form prices with: its own, or, when none is chosen there, the shop's for new jobs with
- * whatever it doesn't say filled in (lib/print-rates.js), as a job from the same print is costed. null: none, or
- * the chosen one is gone. The storefront always has its own (lib/quote-sheet.js toStore).
- */
-function presetFor(cfg, store) {
-  const rows = (store && store.printers) || [];
-  if (cfg && cfg.presetId) return rows.find((p) => p && p.id === cfg.presetId) || null;
-  const R = typeof globalThis !== 'undefined' ? globalThis.KhaytPrintRates : null;
-  const preset = R && R.newJobPreset ? R.newJobPreset(rows) : null;
-  return preset ? Object.assign({}, preset, R.ratesFor({ settings: (store && store.settings) || {}, preset })) : null;
-}
-
-/**
  * The electricity tariff a public quote charges: the preset's own, else the
  * SHOP'S (`settings.elecRate`, lib/print-rates.js), else 0.
  *
@@ -231,7 +218,9 @@ function publicQuote(input) {
   const basis = materialBasis(cfg, store && store.inventory, reclaimsTax);
   if (!basis) return refuse('not-configured', { missing: 'material' });
 
-  const preset = presetFor(cfg, store);
+  const presets = (store && store.printers) || [];
+  const preset = cfg.presetId ? presets.find((p) => p && p.id === cfg.presetId) : null;
+  if (cfg.presetId && !preset) return refuse('not-configured', { missing: 'printer' });
   if (!preset) return refuse('not-configured', { missing: 'printer' });
 
   const part = {
@@ -322,7 +311,7 @@ function publicQuote(input) {
 // quote here would use, so the web price and the LAN price cannot differ.
 // `elecRateFor` for the same reason: the sheet carries the tariff a quote here
 // would charge, shop tariff included.
-const api = { publicQuote, DEFAULT_CONFIG, materialBasis, presetFor, elecRateFor, ELEC_RATE_BOUND, overheadPerHourFor };
+const api = { publicQuote, DEFAULT_CONFIG, materialBasis, elecRateFor, ELEC_RATE_BOUND, overheadPerHourFor };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytPublicQuote = api;
 
