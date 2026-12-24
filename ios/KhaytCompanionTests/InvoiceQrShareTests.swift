@@ -156,14 +156,42 @@ final class InvoiceQrShareTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 1)
     }
 
-    /// A person's change to the same job is still said by name.
-    func testAPersonsChangeBesideTheQrIsStillSaid() async throws {
-        _ = try await keepHere()
-        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("call first") }
-        try macHolds(job(rev: 3, ["paidAmount": .number(115)]))
-        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":1,"rev":3}]}"#)]
+    /// A person's change to the same job, made after the QR was kept or
+    /// before it, is never dropped quietly: refused on a send, or outranked
+    /// by a pull, it is said; at the same rev it still waits.
+    func testAPersonsChangeBesideTheQrIsNeverDroppedQuietly() async throws {
         let api = client()
-        do { _ = try await api.sendPendingChanges(); XCTFail("a dropped change must be said") } catch {}
-        XCTAssertEqual(api.notKeptNames, ["Signage · Sara"])
+        func edit() throws {
+            try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("call first") }
+        }
+        for qrFirst in [true, false] {
+            for (route, rev) in [("send", 3.0), ("pull", 9.0), ("pull", 3.0)] {
+                let name = "\(qrFirst ? "QR first" : "change first"), \(route), rev \(rev)"
+                try book.replace(with: store(job()), scope: BookScope.take(from: store(job())).taken)
+                try book.markSynced(try book.read())
+                try book.writeBaseRevs([:])
+                api.dismissNotKept()
+                StaleMac.reset()
+                if qrFirst { _ = try await keepHere(); try edit() } else { try edit(); _ = try await keepHere() }
+                XCTAssertEqual(try local()["rev"], .number(3), name)
+                try macHolds(job(rev: rev, ["paidAmount": .number(115)]))
+                if route == "send" {
+                    StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":1,"rev":3}]}"#)]
+                    do { _ = try await api.sendPendingChanges(); XCTFail(name) } catch {}
+                    XCTAssertEqual(api.notKeptNames, ["Signage · Sara"], name)
+                    XCTAssertEqual(try local()["paidAmount"], .number(115), name)
+                } else {
+                    _ = try await api.pullBook(into: book)
+                    await api.refreshPendingCount()
+                    if try local()["notes"] == .string("call first") {
+                        XCTAssertEqual(api.pendingCount, 1, "\(name): still waiting")
+                        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 1, "\(name): from the rev it was made from")
+                    } else {
+                        XCTAssertEqual(api.notKeptCount, 1, "\(name): said")
+                        XCTAssertEqual(try local()["paidAmount"], .number(115), name)
+                    }
+                }
+            }
+        }
     }
 }
