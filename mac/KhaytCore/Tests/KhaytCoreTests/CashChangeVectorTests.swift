@@ -17,14 +17,20 @@ import Testing
     @Test("every case: left, over, change and short")
     func cases() throws {
         guard case .array(let rows)? = try Self.root()["cases"] else { throw CocoaError(.coderValueNotFound) }
-        #expect(rows.count == 21)
+        #expect(rows.count == 27)
         for row in rows {
             guard case .object(let c) = row, case .object(let want)? = c["want"], case .string(let name)? = c["name"] else {
                 throw CocoaError(.coderValueNotFound)
             }
             // What is there but is no number ("abc") is not the same as nothing typed.
             func typed(_ key: String) -> Double? {
-                switch c[key] { case nil, .null?: return nil; case .number(let n)?: return n; default: return .nan }
+                switch c[key] {
+                case nil, .null?, .string("")?: return nil
+                case .number(let n)?: return n
+                // As toMinor reads text: a plain number, nothing around it.
+                case .string(let s)?: return s.wholeMatch(of: /-?[0-9]+(\.[0-9]+)?/) == nil ? .nan : Double(s)
+                default: return .nan
+                }
             }
             let got = CashChange.of(owed: typed("owed"), payment: typed("payment"), received: typed("received"),
                                     places: Int(Self.number(c["places"]) ?? -1), refund: c["refund"] == .bool(true))
