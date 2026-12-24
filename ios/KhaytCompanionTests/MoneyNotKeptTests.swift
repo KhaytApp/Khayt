@@ -126,7 +126,7 @@ final class MoneyNotKeptTests: XCTestCase {
     func testRecordingItAgainClearsItsLine() async throws {
         try await pay(65)
         try await pay(30)
-        try macHolds(job(rev: 9))
+        try macHolds(job(rev: 9, ["notes": .string("on the computer")]))
         let api = client()
         _ = try await api.pullBook(into: book)
         XCTAssertEqual(moneyLines(api).count, 2)
@@ -305,6 +305,21 @@ final class MoneyNotKeptTests: XCTestCase {
         func first() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
     }
 
+    /// The same, with nothing else on the job changed: the job is not named, the money still is.
+    func testAnEqualPaymentIsSaidSoftlyWhenNothingElseChanged() async throws {
+        try await pay(65)
+        var there = try local()
+        there["rev"] = .number(9)
+        there["updatedAt"] = .string("2027-01-01T00:00:00.000Z")
+        try macHolds(there)
+        StaleMac.replies = [(409, Self.stale)]
+        let api = client()
+        await send(api)
+        let made = try XCTUnwrap(moneyLines(api).first)
+        XCTAssertEqual(api.moneyNotKept, made.softLine)
+        XCTAssertEqual(api.notKeptNames, [])
+    }
+
     /// Never sent before, and an equal row stands: somebody else's, perhaps a
     /// second payment. Said softly, never silent (F2).
     func testAnEqualPaymentFromAnotherDeviceIsSaidSoftly() async throws {
@@ -373,7 +388,7 @@ final class MoneyNotKeptTests: XCTestCase {
     /// leaving the shop names how many are listed (F5).
     func testTheMoneyHasItsOwnDoneAndIsNamedBeforeLeaving() async throws {
         try await pay(65)
-        try macHolds(job(rev: 9))
+        try macHolds(job(rev: 9, ["notes": .string("on the computer")]))
         let api = client()
         _ = try await api.pullBook(into: book)
         api.addNotSaved([.init(line: "Expense", record: nil, shop: settings?.macIdentityKey ?? "")])
@@ -400,7 +415,7 @@ final class MoneyNotKeptTests: XCTestCase {
         try book.markSynced(try book.read())
         let rows = try await w.planSheet(orderId: "J-1", engine: engine).rows
         try await w.recordPlanRow(orderId: "J-1", rows: rows, rowId: rows[0].id, method: "mada", paidAt: "2026-12-24", engine: engine)
-        try macHolds(job(rev: 99))
+        try macHolds(job(rev: 99, ["notes": .string("on the computer")]))
         let api = client()
         _ = try await api.pullBook(into: book)
         XCTAssertEqual(moneyLines(api).map(\.amount), [200])

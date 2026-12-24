@@ -211,13 +211,66 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         XCTAssertNil(there["portalRepublishOwed"])
     }
 
-    /// Only the rev moved: nothing says the page was published, so it is judged as before.
-    func testARevAloneIsNoPagePublished() {
-        var up = Self.published
-        up["rev"] = .number(6)
-        XCTAssertFalse(PortalMark.onlyPage(up, from: Self.published))
-        XCTAssertTrue(PortalMark.onlyPage(Self.afterPublishing(Self.published), from: Self.published))
-        XCTAssertFalse(PortalMark.onlyPage(Self.afterPublishing(Self.published, ["price": .number(1)]), from: Self.published))
+    /// A computer that stamped the job without changing it (a page published by hand).
+    private static func revAlone(_ job: [String: JSONValue]) -> [String: JSONValue] {
+        var o = job
+        if case .number(let r)? = job["rev"] { o["rev"] = .number(r + 1) }
+        o["updatedAt"] = .string("2027-01-01T00:00:00.000Z")
+        return o
+    }
+
+    func testARevAloneIsNoConflict() async throws {
+        XCTAssertTrue(PortalMark.same(Self.revAlone(Self.published), Self.published))
+        XCTAssertTrue(PortalMark.same(Self.afterPublishing(Self.published), Self.published))
+        XCTAssertFalse(PortalMark.same(Self.afterPublishing(Self.published, ["price": .number(1)]), Self.published))
+
+        try cloud.setBase(Self.shop(Self.published), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try handOver()
+        try reachesTheCloud(Self.revAlone(Self.published))
+        let (_, outcome) = try await sync().push(s, holdsAGrant: true)
+        XCTAssertEqual(outcome, .sent(count: 1, rev: 3))
+        let there = try await inTheCloud()
+        XCTAssertEqual(there["status"], .string("delivered"))
+        XCTAssertEqual(there["portalRepublishOwed"], .bool(true))
+    }
+
+    /// The cloud took the edits and the reply was lost; the page was published since. They are in
+    /// the copy that comes, so nothing is said.
+    func testALostReplyThenThePagePublishedSaysNothing() async throws {
+        try cloud.setBase(Self.shop(Self.published), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try pay(); try handOver()
+        let mine = try XCTUnwrap(try job())
+        try reachesTheCloud(mine)
+        try reachesTheCloud(Self.afterPublishing(mine))
+        let lost = try await lostInAPull(s)
+        XCTAssertEqual(lost, [])
+        XCTAssertEqual(try job()?["paidAmount"], .number(100))
+        XCTAssertEqual(try job()?["status"], .string("delivered"))
+        XCTAssertNil(try job()?["portalRepublishOwed"])
+    }
+
+    /// The other way: the copy that comes does not hold them, and they are named.
+    func testEditsThatAreNotInThePublishedCopyAreStillNamed() async throws {
+        try cloud.setBase(Self.shop(Self.published), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try pay(); try handOver()
+        var theirs = Self.afterPublishing(Self.published, ["price": .number(120)])
+        theirs["rev"] = .number(9)
+        try reachesTheCloud(theirs)
+        let lost = try await lostInAPull(s)
+        XCTAssertEqual(lost, ["printLog/J-1"])
+        XCTAssertEqual(try job()?["price"], .number(120))
+    }
+
+    private func lostInAPull(_ s: CloudSession) async throws -> Set<String> {
+        var lost: Set<String> = []
+        var round = sync()
+        round.moneyNotKept = { keys, _ in lost.formUnion(keys) }
+        round.notKeptNamed = { lost.formUnion($0.map(\.key)) }
+        _ = try await round.pull(s)
+        return lost
     }
 
     // MARK: - On the shop's Wi-Fi
@@ -303,5 +356,61 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         XCTAssertEqual(api.notKeptNames, ["Bracket"])
         XCTAssertEqual(try job()?["status"], .string("ready"))
         XCTAssertEqual(try job()?["price"], .number(120))
+    }
+
+    func testARevAloneOverWiFiIsNoConflict() async throws {
+        let (api, paid) = try await paidOverWiFi()
+        try theComputerHolds(Self.revAlone(paid))
+        try handOver()
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(StaleMac.posted.count, 3)
+        XCTAssertEqual(try sent(StaleMac.posted.last ?? "")["status"], .string("delivered"))
+        XCTAssertEqual(api.notKeptNames, [])
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// Payment and hand over taken by the computer, the reply lost, the page published. Sent again
+    /// they are refused as stale, and nothing was lost: no job is named, the computer's copy stands.
+    func testALostReplyOverWiFiThenThePagePublishedNamesNothing() async throws {
+        try book.replace(with: Self.shop(Self.published), scope: nil)
+        let api = client()
+        try pay(); try handOver()
+        StaleMac.replies = [(500, "{}")]
+        _ = try? await api.sendPendingChanges()
+        let landed = try sent(StaleMac.posted[0])
+        try theComputerHolds(Self.afterPublishing(landed))
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(StaleMac.posted.count, 2, "nothing is left to send")
+        XCTAssertEqual(api.notKeptNames, [])
+        XCTAssertNil(api.notKeptOnMac)
+        XCTAssertEqual(api.notSaved.count, 0)
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertEqual(try job()?["status"], .string("delivered"))
+        XCTAssertEqual(try job()?["paidAmount"], .number(100))
+        XCTAssertNil(try job()?["portalRepublishOwed"])
+    }
+
+    /// The same lost reply, and a payment written while the computer's copy comes down: it is kept,
+    /// and goes from that copy.
+    func testAnEditDuringThatPullIsKept() async throws {
+        try book.replace(with: Self.shop(Self.published), scope: nil)
+        let api = client()
+        try handOver()
+        StaleMac.replies = [(500, "{}")]
+        _ = try? await api.sendPendingChanges()
+        // Published before that edit is written, so the phone's is the later one.
+        try theComputerHolds(Self.afterPublishing(try sent(StaleMac.posted[0]), ["updatedAt": .string("2026-12-24T09:30:00.000Z")]))
+        let here = book!
+        StaleMac.whilePulling = {
+            try? here.updateRecord(.test, collection: "printLog", id: "J-1") { $0["paidAmount"] = .number(100) }
+        }
+        _ = try await api.sendPendingChanges()
+        XCTAssertNil(StaleMac.whilePulling, "it was written during the pull")
+        let last = try sent(StaleMac.posted.last ?? "")
+        XCTAssertEqual(last["paidAmount"], .number(100))
+        XCTAssertEqual(last["status"], .string("delivered"))
+        XCTAssertEqual(api.notKeptNames, [])
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertEqual(try job()?["paidAmount"], .number(100))
     }
 }
