@@ -8,3 +8,6 @@
 - Small grey text in the print facts and the machine timeline is easier to read.
 - Settings in Arabic: the shop's own details and the production settings no longer have the same name.
 - The comparison of Simple and Professional no longer lists ZATCA Phase 2, which Khayt doesn't send yet.
+- Restoring a backup, a restore point, an import or an earlier version in a shop linked to Khayt Cloud now says before you confirm that newer changes and deletions come back at the next sync, with their number.
+- Turning the PIN lock off or on is for this computer only: the people in your shop stay on every device. Turning it on again asks for the owner's PIN, or the recovery code if it's forgotten.
+- Pruning archived jobs says that they go on all your devices.

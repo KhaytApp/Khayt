@@ -1,0 +1,528 @@
+{
+ "about": "What the next sync undoes when `copy` replaces `now` in a shop that syncs. lib/book-summary.js undone().",
+ "cases": [
+  {
+   "name": "nothing changed since",
+   "copy": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 1
+     }
+    ]
+   },
+   "now": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 1
+     }
+    ]
+   },
+   "expect": null
+  },
+  {
+   "name": "deleted since: disappears again",
+   "copy": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 1
+     },
+     {
+      "id": "J2",
+      "rev": 1
+     }
+    ]
+   },
+   "now": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 1
+     }
+    ],
+    "tombstones": [
+     {
+      "collection": "printLog",
+      "id": "J2",
+      "rev": 1,
+      "deletedAt": "2026-12-25T10:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "deleted": {
+     "jobs": 1,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "newer": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "added": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    }
+   }
+  },
+  {
+   "name": "deleted wins over a higher version in the copy",
+   "copy": {
+    "printLog": [
+     {
+      "id": "J2",
+      "rev": 9
+     }
+    ]
+   },
+   "now": {
+    "printLog": [],
+    "tombstones": [
+     {
+      "collection": "printLog",
+      "id": "J2",
+      "rev": 1,
+      "deletedAt": "2026-12-25T10:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "deleted": {
+     "jobs": 1,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "newer": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "added": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    }
+   }
+  },
+  {
+   "name": "changed since: goes back to the newer version",
+   "copy": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 1
+     }
+    ]
+   },
+   "now": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 2
+     }
+    ]
+   },
+   "expect": {
+    "deleted": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "newer": {
+     "jobs": 1,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "added": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    }
+   }
+  },
+  {
+   "name": "the copy is the newer one: nothing is undone",
+   "copy": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 3
+     }
+    ]
+   },
+   "now": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 2
+     }
+    ]
+   },
+   "expect": null
+  },
+  {
+   "name": "added since: comes back",
+   "copy": {
+    "clients": []
+   },
+   "now": {
+    "clients": [
+     {
+      "id": "C1",
+      "rev": 1
+     }
+    ]
+   },
+   "expect": {
+    "deleted": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "newer": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "added": {
+     "jobs": 0,
+     "customers": 1,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    }
+   }
+  },
+  {
+   "name": "in the copy only, and not deleted: stays",
+   "copy": {
+    "products": [
+     {
+      "id": "P1",
+      "rev": 1
+     }
+    ]
+   },
+   "now": {
+    "products": []
+   },
+   "expect": null
+  },
+  {
+   "name": "every kind has its own count, any other list is \"other\"",
+   "copy": {
+    "printLog": [
+     {
+      "id": "J",
+      "rev": 1
+     }
+    ],
+    "clients": [
+     {
+      "id": "C",
+      "rev": 1
+     }
+    ],
+    "products": [
+     {
+      "id": "P",
+      "rev": 1
+     }
+    ],
+    "expenses": [
+     {
+      "id": "E",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "I",
+      "rev": 1
+     },
+     {
+      "id": "I2",
+      "rev": 1
+     }
+    ]
+   },
+   "now": {
+    "printLog": [],
+    "clients": [
+     {
+      "id": "C",
+      "rev": 2
+     }
+    ],
+    "products": [],
+    "expenses": [
+     {
+      "id": "E",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "I",
+      "rev": 1
+     }
+    ],
+    "tombstones": [
+     {
+      "collection": "printLog",
+      "id": "J",
+      "rev": 1,
+      "deletedAt": "2026-12-25T10:00:00.000Z"
+     },
+     {
+      "collection": "products",
+      "id": "P",
+      "rev": 1,
+      "deletedAt": "2026-12-25T10:00:00.000Z"
+     },
+     {
+      "collection": "inventory",
+      "id": "I2",
+      "rev": 1,
+      "deletedAt": "2026-12-25T10:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "deleted": {
+     "jobs": 1,
+     "customers": 0,
+     "products": 1,
+     "expenses": 0,
+     "other": 1
+    },
+    "newer": {
+     "jobs": 0,
+     "customers": 1,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "added": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    }
+   }
+  },
+  {
+   "name": "the same id in another list is another record",
+   "copy": {
+    "printLog": [
+     {
+      "id": "X",
+      "rev": 1
+     }
+    ],
+    "clients": [
+     {
+      "id": "X",
+      "rev": 1
+     }
+    ]
+   },
+   "now": {
+    "printLog": [
+     {
+      "id": "X",
+      "rev": 1
+     }
+    ],
+    "clients": [],
+    "tombstones": [
+     {
+      "collection": "clients",
+      "id": "X",
+      "rev": 1,
+      "deletedAt": "2026-12-25T10:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "deleted": {
+     "jobs": 0,
+     "customers": 1,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "newer": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "added": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    }
+   }
+  },
+  {
+   "name": "the stock ledger is never deleted",
+   "copy": {
+    "stockMoves": [
+     {
+      "id": "M",
+      "rev": 1
+     }
+    ]
+   },
+   "now": {
+    "stockMoves": [
+     {
+      "id": "M",
+      "rev": 1
+     }
+    ],
+    "tombstones": [
+     {
+      "collection": "stockMoves",
+      "id": "M",
+      "rev": 1,
+      "deletedAt": "2026-12-25T10:00:00.000Z"
+     }
+    ]
+   },
+   "expect": null
+  },
+  {
+   "name": "settings, deletions and the activity log are not counted",
+   "copy": {
+    "settings": {
+     "a": 1
+    },
+    "auditLog": [
+     {
+      "id": "A",
+      "rev": 1
+     }
+    ]
+   },
+   "now": {
+    "settings": {
+     "a": 2
+    },
+    "auditLog": [
+     {
+      "id": "B",
+      "rev": 1
+     }
+    ],
+    "tombstones": []
+   },
+   "expect": null
+  },
+  {
+   "name": "a row without a version, against one that has it",
+   "copy": {
+    "printLog": [
+     {
+      "id": "J1"
+     }
+    ]
+   },
+   "now": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 1
+     }
+    ]
+   },
+   "expect": {
+    "deleted": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "newer": {
+     "jobs": 1,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    },
+    "added": {
+     "jobs": 0,
+     "customers": 0,
+     "products": 0,
+     "expenses": 0,
+     "other": 0
+    }
+   }
+  },
+  {
+   "name": "damaged rows and lists are passed over",
+   "copy": {
+    "printLog": [
+     null,
+     "x",
+     {
+      "rev": 1
+     }
+    ],
+    "clients": "no"
+   },
+   "now": {
+    "printLog": [
+     null,
+     {
+      "id": 5,
+      "rev": 1
+     }
+    ],
+    "tombstones": [
+     null,
+     "x"
+    ]
+   },
+   "expect": null
+  },
+  {
+   "name": "no copy, or no book",
+   "copy": null,
+   "now": null,
+   "expect": null
+  }
+ ]
+}

@@ -297,28 +297,53 @@
     return true;
   }
 
-  async function setupAdminSecurity({ pin, recoveryCodePlain }) {
-    const pinHash = await hashSecret(pin);
+  /** The person whose PIN switching the lock on asks for: the owner already in the book, with a PIN. Or null: a new PIN is chosen. */
+  function ownerWithPin() {
+    const o = getAdminOperator();
+    return o && o.pinHash ? o : null;
+  }
+
+  /**
+   * The lock on, on this computer. NOBODY IS REMOVED: the people travel to every device of the shop, and replacing the
+   * list with one new owner deleted the others there too. An owner who has a PIN keeps it and has to give it (→ false when
+   * it is wrong): a new one would be theirs on every other device. Forgotten, the way out is the lock screen's: `usedCode`,
+   * the recovery code of this computer's last lock (disableSecurity keeps its hash), and then `pin` is their new PIN.
+   * An owner without a PIN gets `pin`; no owner, a new one.
+   */
+  async function setupAdminSecurity({ pin, recoveryCodePlain, usedCode }) {
+    let owner = getAdminOperator();
+    const has = !!(owner && owner.pinHash), recovers = has && usedCode !== undefined;
+    if (recovers ? !(await verifyRecoveryCodeDetailed(usedCode, settings.recoveryCodeHash)).ok : has && !(await verifyAdminPin(pin))) return false;
+    const pinHash = has && !recovers ? owner.pinHash : await hashSecret(pin);
     const recoveryHash = await hashSecret(normalizeRecoveryCode(recoveryCodePlain));
-    const adminId = uid('OP');
-    operators = [{
-      id: adminId,
-      name: t('sec.default_admin_name'),
-      role: t('op.role_admin'),
-      // The access level itself, not read off the title: lib/rbac.js
-      // roleFromLegacy knows "Admin"/"Administrator" but not the Arabic,
-      // Japanese, Turkish or Chinese title this was given, and read the
-      // shop's own owner as an operator the moment the lock went on.
-      roleKey: 'owner',
-      active: true,
-      hourlyRate: 0,
-      pinHash,
-    }];
-    settings.activeOperatorId = adminId;
+    // Read again: a pull may have replaced the list while the PIN was hashed.
+    const now = owner && (operators || []).find(o => o && o.id === owner.id);
+    if (now) {
+      if (!now.pinHash || recovers) now.pinHash = pinHash;
+      if (!now.roleKey) now.roleKey = 'owner';
+      owner = now;
+    } else {
+      owner = {
+        id: uid('OP'),
+        name: t('sec.default_admin_name'),
+        role: t('op.role_admin'),
+        // The access level itself, not read off the title: lib/rbac.js
+        // roleFromLegacy knows "Admin"/"Administrator" but not the Arabic,
+        // Japanese, Turkish or Chinese title this was given, and read the
+        // shop's own owner as an operator the moment the lock went on.
+        roleKey: 'owner',
+        active: true,
+        hourlyRate: 0,
+        pinHash,
+      };
+      operators = [...(operators || []), owner];
+    }
+    settings.activeOperatorId = owner.id;
     settings.operatorLockEnabled = true;
     settings.securityEnabled = true;
     settings.recoveryCodeHash = recoveryHash;
     settings.recoveryCodeCreatedAt = localDateStr();
+    return true;
   }
 
   const api = {
@@ -342,6 +367,7 @@
     pinOrRecoveryModal,
     verifyDestructiveGate,
     setupAdminSecurity,
+    ownerWithPin,
   };
 
   Object.assign(global, api);

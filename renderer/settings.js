@@ -4093,7 +4093,7 @@ function renderCloudSettings() {
     const forget = () => window.hubAPI.cloudDiscardPull?.(r.pullId);
     let committed = false;
     if (!r.store) { await forget(); result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
-    const ok = await confirmModal(replaceCountsLine(bookCounts(r.store)) || t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
+    const ok = await confirmModal(replaceCountsLine(KhaytBookSummary.summarize(r.store)) || t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
     if (!ok) { await forget(); return; }
     try {
       // Main writes it in its chain, after keeping the current book in Backups; this device's
@@ -7146,7 +7146,7 @@ async function openOffsiteRestoreModal() {
       if (!chosen) return false;
       if (restoreRefusedForRole()) return false;
       const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value).catch(() => null) : null;
-      if (!(await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true }))) return false;
+      if (!(await confirmModal(replaceQuestion(theirs, t('set.restore_confirm')), { danger: true }))) return false;
       await settleWindowSave();
       const got = await window.hubAPI.offsiteRestore(chosen.value).catch((e) => ({ ok: false, error: e.message }));
       if (!got || !got.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(got && got.code, got && got.error), 'error', 9000); return false; }
@@ -7218,7 +7218,7 @@ async function openRestoreBackupModal() {
       if (!chosen) return false;
       // What is replaced by what, in counts (desktop audit item 4).
       const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value) : null;
-      const ok = await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true });
+      const ok = await confirmModal(replaceQuestion(theirs, t('set.restore_confirm')), { danger: true });
       if (!ok) return false;
       if (restoreRefusedForRole()) return false;
       try {
@@ -7296,7 +7296,7 @@ async function openRestorePointsModal() {
     modal.querySelectorAll('.rpRestore').forEach((b) => b.addEventListener('click', async () => {
       if (restoreRefusedForRole()) return;
       const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f) : null;
-      if (!(await confirmModal(replaceCountsLine(theirs) || t('rp.restore_q') || 'Replace all current data with this restore point? This cannot be undone.', { danger: true }))) return;
+      if (!(await confirmModal(replaceQuestion(theirs, t('rp.restore_q')), { danger: true }))) return;
       await settleWindowSave();
       const json = await window.hubAPI.readRestorePoint(b.dataset.f);
       if (!json) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
@@ -7323,16 +7323,14 @@ async function openRestorePointsModal() {
 }
 
 /** beta.19 #7 — Cloud snapshot history. Lists the server-side versioned snapshots
- *  (kept automatically on each sync) and restores any one across devices. The
- *  ciphertext is decrypted in the main process with the session DEK; restoring
- *  replaces local data, then pushes it up as a new head revision. */
+ *  (kept automatically on each sync) and restores any one on this computer. The
+ *  ciphertext is decrypted in the main process with the session DEK. */
 async function applyCloudSnapshotRestore(store) {
   // This device's token, login and rev are kept; main writes it in its chain (#3078 review).
   const data = await restoreThroughMain(withThisDevicesCloud(store, {}));
   if (!data) return false;
   sayKept(data);
-  // Local now holds the restored version; push it as a new revision so every
-  // device converges on it (the backend keeps its head rev, so no false conflict).
+  // Sync goes on: what the cloud lacks goes up, and what is newer or deleted there wins (replaceQuestion said so).
   if (window.KhaytCloudSync) { KhaytCloudSync.configure(cloudSyncDeps()); KhaytCloudSync.syncNow(); }
   renderCloudSettings();
   return true;
@@ -7361,7 +7359,7 @@ async function openCloudSnapshotsModal() {
         <button class="btn small primary csRestore" data-id="${String(s.id)}" data-rev="${Number(s.rev)}">${t('cloud.restore_this') || 'Restore'}</button>
       </div>`) : html`<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${t('cloud.snapshots_empty') || 'No cloud snapshots yet — Sync now first.'}</div>`;
     body.innerHTML = html`
-      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${t('cloud.snapshots_hint') || 'Your shop is versioned in the cloud on every sync. Restore any version here — it replaces local data on this device and syncs to the others.'}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${t('cloud.snapshots_hint')}</p>
       ${rows}`;
     body.querySelectorAll('.csRestore').forEach((b) => b.addEventListener('click', async () => {
       const rev = b.dataset.rev;
@@ -7372,12 +7370,12 @@ async function openCloudSnapshotsModal() {
         b.disabled = false; return;
       }
       // Fetched first, so the question can say what is replaced by what.
-      const q = (t('cloud.snap_restore_q') || 'Replace all data on this device with version {rev} from the cloud, and sync it everywhere? This cannot be undone.').replace('{rev}', rev);
-      const counts = replaceCountsLine(bookCounts(g.store));
-      if (!(await confirmModal(counts ? counts + ' ' + q : q, { danger: true }))) { b.disabled = false; return; }
+      const q = (t('cloud.snap_restore_q') || 'Replace all data on this computer with version {rev} from Khayt Cloud?').replace('{rev}', rev);
+      const counts = bookCounts(g.store);
+      if (!(await confirmModal(q + '\n\n' + replaceQuestion(counts, ''), { danger: true }))) { b.disabled = false; return; }
       try {
         if (!(await applyCloudSnapshotRestore(g.store))) { b.disabled = false; return; }
-        toast((t('cloud.restored') || 'Restored from cloud') + ' (' + (t('cloud.snap_rev') || 'Version').toLowerCase() + ' ' + rev + ')', 'success');
+        toast(t('cloud.restored_here', { rev }), 'success');
         modal.querySelector('.modal-close')?.click();
       } catch (e) { console.error('cloud snapshot restore:', e); toast(t('cloud.restore_error') || 'Could not restore from cloud', 'error'); b.disabled = false; }
     }));
@@ -7638,7 +7636,7 @@ async function importData(file) {
     return;
   }
   const ok = await confirmModal(
-    replaceCountsLine(bookCounts(data)) || t('set.import_confirm') || 'Replace all local data with this backup? This cannot be undone.',
+    replaceQuestion(bookCounts(data), t('set.import_confirm')),
     { danger: true },
   );
   if (!ok) return;
@@ -7656,9 +7654,27 @@ async function importData(file) {
   }
 }
 
-/** What a book holds, counted (lib/book-summary.js), or null. */
+/** What a book holds, counted, and what the next sync undoes of it when the shop is linked (as main's copySummary), or null. */
 function bookCounts(book) {
-  return (book && typeof KhaytBookSummary !== 'undefined') ? KhaytBookSummary.summarize(book) : null;
+  if (!book || typeof KhaytBookSummary === 'undefined') return null;
+  const counts = KhaytBookSummary.summarize(book);
+  if ((settings.cloud || {}).shopId) counts.undone = KhaytBookSummary.undone(book, buildStoreSnapshot());
+  return counts;
+}
+
+/**
+ * The question before an earlier book replaces this one. IN A SHOP LINKED TO KHAYT CLOUD A RESTORE DOES NOT LAST: what is
+ * newer there wins and what was deleted stays deleted, so the next sync undoes it. Said before, by kind and number.
+ */
+function replaceQuestion(theirs, fallback) {
+  const ask = [replaceCountsLine(theirs), fallback].filter(Boolean)[0] || '';
+  if (!(settings.cloud || {}).shopId) return ask;
+  const lines = [ask, t('set.restore_linked')];
+  const u = theirs && theirs.undone;
+  const label = { jobs: 'search.orders', customers: 'search.clients', products: 'search.products', expenses: 'search.expenses', other: 'conv.other' };
+  const list = (n) => KhaytBookSummary.KINDS.filter((k) => n[k]).map((k) => `${t(label[k])}: ${fmtCount(n[k])}`).join(' · ');
+  if (u) for (const k of ['deleted', 'newer', 'added']) { const l = list(u[k]); if (l) lines.push(t('set.undone_' + k, { list: l })); }
+  return lines.join('\n\n');
 }
 
 /** A cloud copy put back on THIS device keeps this device's login and token (and `extra`). */
@@ -7816,24 +7832,45 @@ function renderSecuritySettings() {
 }
 
 function openEnableSecurityModal() {
+  // An owner already in the book who has a PIN: that PIN is asked for, not a new one chosen (renderer/app-security.js).
+  // Forgotten: the recovery code of this computer's last lock, then a new PIN, as at the lock screen.
+  const owner = ownerWithPin();
+  let recover = false;
+  const chooses = () => !owner || recover;
+  const fields = () => html`
+      ${recover ? html`<label>${t('pin.recovery_label')}</label>
+      <input type="text" id="enableSecCode" class="form-control" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="${t('sec.recovery_ph')}" style="margin-bottom:10px;">` : ''}
+      <label>${!owner ? t('sec.pin_label') : recover ? t('pin.new_label') : t('sec.owner_pin', { name: owner.name || t('sec.default_admin_name') })}</label>
+      <input type="password" id="enableSecPin" inputmode="numeric" maxlength="8" class="form-control">
+      ${chooses() ? html`<label style="margin-top:10px;">${t('sec.pin_confirm')}</label>
+      <input type="password" id="enableSecPin2" inputmode="numeric" maxlength="8" class="form-control">` : ''}
+      ${owner && !recover && settings.recoveryCodeHash ? html`<button type="button" class="btn ghost small" id="enableSecForgot" style="margin-top:10px;">${t('pin.forgot_link')}</button>` : ''}
+      <p id="enableSecErr" role="alert" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:18px;margin-top:8px;"></p>`;
   openFormModal({
     title: t('sec.enable'),
     sizeLg: false,
-    bodyHtml: html`
-      <label>${t('sec.pin_label')}</label>
-      <input type="password" id="enableSecPin" inputmode="numeric" maxlength="8" class="form-control">
-      <label style="margin-top:10px;">${t('sec.pin_confirm')}</label>
-      <input type="password" id="enableSecPin2" inputmode="numeric" maxlength="8" class="form-control">
-      <p id="enableSecErr" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:18px;margin-top:8px;"></p>`,
+    bodyHtml: html`<div id="enableSecFields">${fields()}</div>`,
+    onMount(modal) {
+      modal.querySelector('#enableSecForgot')?.addEventListener('click', () => {
+        recover = true;
+        const box = modal.querySelector('#enableSecFields');
+        box.innerHTML = html`${fields()}`;
+        box.querySelector('#enableSecCode').focus();
+      });
+    },
     async onSave(modal) {
       const pin = modal.querySelector('#enableSecPin').value.trim();
-      const pin2 = modal.querySelector('#enableSecPin2').value.trim();
+      const pin2 = modal.querySelector('#enableSecPin2')?.value.trim();
+      const usedCode = recover ? modal.querySelector('#enableSecCode').value : undefined;
       const err = modal.querySelector('#enableSecErr');
       if (!isValidPin(pin)) { if (err) err.textContent = t('sec.pin_invalid_format'); return false; }
-      if (isWeakPin(pin)) { if (err) err.textContent = t('sec.pin_weak'); return false; }
-      if (pin !== pin2) { if (err) err.textContent = t('sec.pin_mismatch'); return false; }
+      if (chooses() && isWeakPin(pin)) { if (err) err.textContent = t('sec.pin_weak'); return false; }
+      if (chooses() && pin !== pin2) { if (err) err.textContent = t('sec.pin_mismatch'); return false; }
       const code = generateRecoveryCode();
-      await setupAdminSecurity({ pin, recoveryCodePlain: code });
+      if (!(await setupAdminSecurity({ pin, recoveryCodePlain: code, usedCode }))) {
+        if (err) err.textContent = t(recover ? 'pin.recovery_wrong' : 'sec.owner_pin_wrong');
+        return false;
+      }
       saveAll();
       renderSecuritySettings();
       renderOperatorsList();
@@ -7928,10 +7965,10 @@ async function disableSecurity() {
   const verified = await pinOrRecoveryModal({ title: t('sec.disable'), message: t('sec.disable_q') });
   if (!verified) return;
   settings.securityEnabled = false;
-  settings.recoveryCodeHash = '';
+  // settings.recoveryCodeHash stays: switching the lock on again asks for the owner's PIN, and that code is the way out when it is forgotten.
   settings.operatorLockEnabled = false;
   settings.activeOperatorId = null;
-  operators = [];
+  // THIS COMPUTER'S LOCK ONLY. The people, their PINs and their levels are the shop's: an emptied list went out as deletions.
   saveAll();
   renderSecuritySettings();
   renderOperatorsList();

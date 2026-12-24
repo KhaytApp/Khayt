@@ -128,7 +128,7 @@ test('the window is told what is replaced by what, and main keeps the pre-restor
   assert.match(main, /why\.code = 'no_copy';/);
   const st = read('renderer/settings.js');
   assert.match(st, /if \(!r \|\| !r\.ok\) \{ toast\(t\(r && r\.code === 'no_copy' \? 'set\.restore_no_copy' : errorKey\)/, 'nothing replaced without its copy, and said');
-  assert.match(st, /confirmModal\(replaceCountsLine\(theirs\) \|\| t\('set\.restore_confirm'\)/);
+  assert.match(st, /confirmModal\(replaceQuestion\(theirs, t\('set\.restore_confirm'\)\)/);
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const L = read(`renderer/locales/${lang}.js`);
     const counts = (L.match(/"set\.replace_counts": "([^"]*)"/) || [])[1] || '';
@@ -230,13 +230,13 @@ test('every restore and import: through main\'s chain, with counts, and no windo
   // The cloud restore (in the cloud panel) too.
   const cloud = st.slice(st.indexOf("#btnCloudRestore')?.addEventListener"), st.indexOf("#btnCloudRestore')?.addEventListener") + 2500);
   assert.match(cloud, /restoreThroughMain\(withThisDevicesCloud\(r\.store, \{ lastServerRev: r\.rev \}\)\)/);
-  assert.match(cloud, /confirmModal\(replaceCountsLine\(bookCounts\(r\.store\)\)/);
+  assert.match(cloud, /confirmModal\(replaceCountsLine\(KhaytBookSummary\.summarize\(r\.store\)\)/);
   assert.doesNotMatch(cloud.slice(0, cloud.indexOf('catch (e)')), /saveAll\(\)/);
   // Counts before every confirm.
-  assert.match(st, /restorePointSummary\(b\.dataset\.f\)[\s\S]{0,200}replaceCountsLine\(theirs\)/);
-  assert.match(st, /offsiteSummary\(chosen\.value\)[\s\S]{0,200}replaceCountsLine\(theirs\)/);
-  assert.match(st, /replaceCountsLine\(bookCounts\(g\.store\)\)/);
-  assert.match(st, /replaceCountsLine\(bookCounts\(data\)\) \|\| t\('set\.import_confirm'\)/);
+  assert.match(st, /restorePointSummary\(b\.dataset\.f\)[\s\S]{0,200}replaceQuestion\(theirs, /);
+  assert.match(st, /offsiteSummary\(chosen\.value\)[\s\S]{0,200}replaceQuestion\(theirs, /);
+  assert.match(st, /const counts = bookCounts\(g\.store\);\s*if \(!\(await confirmModal\(q \+ '\\n\\n' \+ replaceQuestion\(counts, ''\)/);
+  assert.match(st, /replaceQuestion\(bookCounts\(data\), t\('set\.import_confirm'\)\)/);
   // After main wrote it, the window READS THE DISK, never saves its copy.
   const show = st.slice(st.indexOf('async function showRestoredBook('), st.indexOf('\n}\n', st.indexOf('async function showRestoredBook(')));
   assert.match(show, /const fresh = await window\.hubAPI\.loadStore\(\);/);

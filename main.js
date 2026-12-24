@@ -1451,10 +1451,19 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
 
 // What a backup holds, counted before it replaces the book (lib/book-summary.js): the lists'
 // lengths only, so nothing is decrypted.
+/** What a copy holds, counted, and in a shop linked to Khayt Cloud what the next sync undoes of it (lib/book-summary.js). */
+function copySummary(copy) {
+  const Book = require('./lib/book-summary.js'), counts = Book.summarize(copy);
+  let now = null;
+  try { now = readStoreDecryptedFromDisk(); } catch (e) { now = null; }
+  if (now && now.settings && now.settings.cloud && now.settings.cloud.shopId) counts.undone = Book.undone(copy, now);
+  return counts;
+}
+
 ipcMain.handle('hub:backup-summary', async (_e, backupPath) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
   if (!fs.existsSync(safe)) return null;
-  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
   catch (e) { return null; }
 });
 
@@ -1462,7 +1471,7 @@ ipcMain.handle('hub:backup-summary', async (_e, backupPath) => {
 ipcMain.handle('hub:restore-point-summary', async (_e, filename) => {
   const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
   if (!fs.existsSync(safe)) return null;
-  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
   catch (e) { return null; }
 });
 
@@ -3178,7 +3187,7 @@ require('./lib/main/offsite-backup.js').registerOffsiteBackup({
   getDek: () => (cloudBackend ? cloudDek : null),
   readBookBytes: () => { try { return fs.readFileSync(dataFilePath()); } catch (_) { return null; } },
   // Counted before it replaces the book (lib/book-summary.js): the lists' lengths, nothing else.
-  summarize: (bytes) => require('./lib/book-summary.js').summarize(safeJsonParse(Buffer.from(bytes).toString('utf8'))),
+  summarize: (bytes) => copySummary(safeJsonParse(Buffer.from(bytes).toString('utf8'))),
   // Only reached by hub:offsite-restore: restored on disk here, masked for the window.
   decryptForWindow: async (bytes, event) => {
     const parsed = safeJsonParse(Buffer.from(bytes).toString('utf8'));
