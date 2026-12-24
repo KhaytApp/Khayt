@@ -144,13 +144,13 @@ extension LibraryEditPerfTests {
     }
 
     /// The book as another computer left it: figures read from another copy.
-    static func readElsewhere(_ id: String, date: Double?, in url: URL) async throws {
+    static func readElsewhere(_ id: String, date: Double?, by: String? = "mac-other", in url: URL) async throws {
         try await StoreWriter.updateOffMain(storeURL: url, owns: { true }, whoHasIt: { nil }) { b in
             var rows = Shop.rows(b, "printFiles")
             for i in rows.indices {
                 guard case .object(var o) = rows[i], o["id"] == .string(id) else { continue }
                 o["contentHash"] = .string("read-elsewhere"); o["geometryKey"] = .string("shape-elsewhere")
-                o["contentDate"] = date.map(JSONValue.number)
+                o["contentDate"] = date.map(JSONValue.number); o["contentBy"] = by.map(JSONValue.string)
                 rows[i] = .object(o)
             }
             b["printFiles"] = .array(rows)
@@ -183,6 +183,52 @@ extension LibraryEditPerfTests {
             let now = try #require(try Self.linkedRows(url).first { $0["id"] == .string(id) })
             #expect(now["contentHash"] == .string(try #require(try LibraryImport.contentHash(of: model))))
             #expect(now["contentDate"] == .number(1_700_020_000_000))
+        }
+    }
+
+    @Test("the only computer: a file that is not the one in the book is read, with nothing remembered or the book gone back",
+          arguments: [true, false])
+    func onlyComputer(remembered: Bool) async throws {
+        try await Self.withLinkedModel { shop, url, _, model in
+            let id = try #require(shop.files.first { $0.externalPath == model.standardizedFileURL.path }).id
+            let hash = try #require(try LibraryImport.contentHash(of: model))
+            // The book from before this was kept: other figures, no date, nobody named.
+            try await Self.readElsewhere(id, date: nil, by: nil, in: url)
+            if !remembered {
+                // The first launch, or a restored backup: a replaced file differs in size.
+                LinkedSeen.forget(beside: url)
+                try LinkedScanTests.model(model, size: 30)
+            }
+            await shop.load(.store(.shipped))
+            await shop.rescanLinkedFolders()
+            let now = try #require(try Self.linkedRows(url).first { $0["id"] == .string(id) })
+            #expect(now["contentHash"] == .string(remembered ? hash : try #require(try LibraryImport.contentHash(of: model))))
+            #expect(now["contentBy"] == .string(Shop.linkedComputerId()))
+            let at = Shop.bookStamp(url)
+            await shop.rescanLinkedFolders()
+            #expect(Shop.bookStamp(url) == at, "read once, not at every look")
+        }
+    }
+
+    @Test("a second look a minute later does not drop the first one's files")
+    func bothLooksCount() async throws {
+        try await Self.withLinkedModel { shop, url, drive, model in
+            let was = Shop.linkedOnceMorePause
+            Self.linkedWaits(onceMore: .seconds(1))
+            defer { Self.linkedWaits(onceMore: was) }
+            func seen(_ file: URL) throws -> LinkedRefresh.Seen {
+                let path = file.standardizedFileURL.path, s = try #require(Shop.linkedStat(path))
+                return .init(path: path, size: s.size, mtimeMs: s.mtimeMs, hash: nil)
+            }
+            shop.lookOnceMore([try seen(model)], storeURL: url)
+            shop.lookOnceMore([try seen(drive.appending(path: "Eggs/egg.stl"))], storeURL: url)
+            try LinkedScanTests.model(model, size: 40)
+            try Self.dated(model, 1_700_009_900)
+            let hash = try #require(try LibraryImport.contentHash(of: model))
+            for _ in 0..<150 where try !Self.linkedRows(url).contains(where: { $0["contentHash"] == .string(hash) }) {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            #expect(try Self.linkedRows(url).contains { $0["contentHash"] == .string(hash) })
         }
     }
 
@@ -234,10 +280,16 @@ extension LibraryEditPerfTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = folder.appending(path: "khayt-store.json")
-        LinkedSeen.write(LinkedSeen(), to: LinkedSeen.url(beside: store))
+        let at = LinkedSeen.url(beside: store), since = LinkedSeen.forgets(at)
+        LinkedSeen.write(LinkedSeen(), to: at, since: since)
         #expect(FileManager.default.fileExists(atPath: LinkedSeen.url(beside: store).path))
         LinkedSeen.forget(beside: store)
         #expect(!FileManager.default.fileExists(atPath: LinkedSeen.url(beside: store).path))
+        // A pass that was under way holds what it read before: not written back.
+        LinkedSeen.write(LinkedSeen(), to: at, since: since)
+        #expect(!FileManager.default.fileExists(atPath: at.path))
+        LinkedSeen.write(LinkedSeen(), to: at, since: LinkedSeen.forgets(at))
+        #expect(FileManager.default.fileExists(atPath: at.path))
         #expect(try CloudSignOutTests.source("Shop+Cloud.swift").contains("LinkedSeen.forget(beside: build.storeURL)"))
         #expect(try CloudSignOutTests.source("Restore.swift").contains("LinkedSeen.forget(beside: build.storeURL)"))
     }

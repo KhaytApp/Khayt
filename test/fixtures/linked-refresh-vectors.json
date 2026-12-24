@@ -1,5 +1,246 @@
 {
  "_about": "Linked files stay right: lib/linked-refresh.js and the Mac's LinkedRefresh.swift (Dec 23 2026).",
+ "elsewhere": [
+  {
+   "name": "nobody else: the only computer",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    "/Volumes/NAS"
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "read here",
+   "record": {
+    "path": "/Volumes/NAS/a.stl",
+    "by": "mac-1"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-2",
+     "label": "Office Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "read on another computer, which the folder list cannot show",
+   "record": {
+    "path": "/Volumes/NAS/a.stl",
+    "by": "mac-2"
+   },
+   "links": [],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "an old record, another computer links the same folder",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    "/Volumes/NAS",
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-2",
+     "label": "Office Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "an old record, another computer links a folder around it",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes",
+     "computer": "mac-2",
+     "label": "Office Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "an old record, another computer links another folder",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS2",
+     "computer": "mac-2",
+     "label": "Office Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "an old record, only this computer's own entry",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-1",
+     "label": "Studio Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "this computer was renamed: still this computer",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-1",
+     "label": "Old name"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "this computer's id was made anew: its old entry has its name",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-0",
+     "label": "Studio Mac"
+    },
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-1",
+     "label": "Studio Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "another computer without a name counts",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-2"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": ""
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "a blank computer on the record is none",
+   "record": {
+    "path": "/Volumes/NAS/a.stl",
+    "by": " "
+   },
+   "links": [],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "an entry that names no computer is nobody's",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS"
+    },
+    7,
+    null
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "Windows: one share however it is written",
+   "record": {
+    "path": "\\\\nas\\prints\\a.stl"
+   },
+   "links": [
+    {
+     "path": "\\\\NAS\\Prints",
+     "computer": "pc-2",
+     "label": "Office"
+    }
+   ],
+   "computer": {
+    "id": "pc-1",
+    "label": "Workshop"
+   },
+   "platform": "win",
+   "want": true
+  }
+ ],
  "look": [
   {
    "name": "first look, same size: only remembered",
@@ -303,7 +544,8 @@
      "id": "A",
      "path": "/L/a.stl",
      "size": 100,
-     "hash": "h2"
+     "hash": "h2",
+     "other": true
     }
    ],
    "files": [
@@ -962,6 +1204,87 @@
     "fresh": [],
     "missing": []
    }
+  },
+  {
+   "name": "the only computer, the book went back: the file is read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 90,
+     "hash": "h0"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "read by another computer before, and that computer is gone from the record: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 90,
+     "hash": "h2",
+     "date": 90000
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
   }
  ],
  "settled": [
@@ -1038,7 +1361,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h1",
-    "date": 50000
+    "date": 50000,
+    "other": true
    },
    "was": null,
    "now": {
@@ -1054,7 +1378,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h1",
-    "date": 50000
+    "date": 50000,
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1075,7 +1400,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h1",
-    "date": 50000
+    "date": 50000,
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1096,7 +1422,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h2",
-    "date": 90000
+    "date": 90000,
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1117,7 +1444,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h2",
-    "date": 10000
+    "date": 10000,
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1138,7 +1466,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h2",
-    "date": 60000
+    "date": 60000,
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1159,7 +1488,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h2",
-    "date": 90000
+    "date": 90000,
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1180,7 +1510,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h2",
-    "date": 90000
+    "date": 90000,
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1201,7 +1532,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h2",
-    "date": 90000
+    "date": 90000,
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1221,7 +1553,8 @@
    "name": "changed here and in the book, which has no date: newer",
    "record": {
     "path": "/L/a.stl",
-    "hash": "h2"
+    "hash": "h2",
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1242,7 +1575,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h1",
-    "date": 50000
+    "date": 50000,
+    "other": true
    },
    "was": null,
    "now": {
@@ -1258,7 +1592,8 @@
    "record": {
     "path": "/L/a.stl",
     "hash": "h1",
-    "date": 50000
+    "date": 50000,
+    "other": true
    },
    "was": null,
    "now": {
@@ -1273,7 +1608,8 @@
    "name": "never seen here, no date in the book: behind",
    "record": {
     "path": "/L/a.stl",
-    "hash": "h1"
+    "hash": "h1",
+    "other": true
    },
    "was": null,
    "now": {
@@ -1288,7 +1624,8 @@
    "name": "seen at another path: as never seen",
    "record": {
     "path": "/L/a.stl",
-    "hash": "h1"
+    "hash": "h1",
+    "other": true
    },
    "was": {
     "path": "/L/b.stl",
@@ -1308,7 +1645,8 @@
    "name": "the book has no content yet: nothing to lose",
    "record": {
     "path": "/L/a.stl",
-    "hash": null
+    "hash": null,
+    "other": true
    },
    "was": null,
    "now": {
@@ -1323,7 +1661,8 @@
    "name": "seen without its content, unchanged: behind",
    "record": {
     "path": "/L/a.stl",
-    "hash": "h1"
+    "hash": "h1",
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1343,7 +1682,8 @@
    "name": "seen without its content, changed: newer when the book has no date",
    "record": {
     "path": "/L/a.stl",
-    "hash": "h1"
+    "hash": "h1",
+    "other": true
    },
    "was": {
     "path": "/L/a.stl",
@@ -1363,7 +1703,8 @@
    "name": "Windows: one path however it is written",
    "record": {
     "path": "C:\\L\\a.stl",
-    "hash": "h2"
+    "hash": "h2",
+    "other": true
    },
    "was": {
     "path": "c:/l/A.stl",
@@ -1378,6 +1719,77 @@
    },
    "platform": "win",
    "want": true
+  },
+  {
+   "name": "the only computer, first launch: a file replaced before this was kept is read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": false
+   },
+   "was": null,
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "the only computer, a restored backup without dates: read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h0",
+    "other": false
+   },
+   "was": null,
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "the only computer, the book went back and the file did not change: read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": false,
+    "date": 50000
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "the only computer, an older file than the figures: read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": false,
+    "date": 50000
+   },
+   "was": null,
+   "now": {
+    "size": 80,
+    "mtimeMs": 10000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
   }
  ],
  "moved": [
@@ -4025,6 +4437,103 @@
      "source": "",
      "licence": ""
     }
+   }
+  },
+  {
+   "name": "the computer that read it is kept with the date",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "contentDate": 50000,
+    "contentBy": "mac-2"
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "mtimeMs": 90000,
+    "by": "mac-1"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    },
+    "contentDate": 90000,
+    "contentBy": "mac-1"
    }
   }
  ]

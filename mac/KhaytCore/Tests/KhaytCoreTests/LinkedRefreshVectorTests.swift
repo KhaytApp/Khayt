@@ -36,7 +36,7 @@ struct LinkedRefreshVectorTests {
             let got = LinkedRefresh.look(
                 records: Self.rows(c["records"]).map {
                     .init(id: Self.s($0["id"])!, path: Self.s($0["path"])!, size: Self.n($0["size"]), hash: Self.s($0["hash"]),
-                          several: $0["several"] == .bool(true), date: Self.n($0["date"]))
+                          several: $0["several"] == .bool(true), date: Self.n($0["date"]), other: $0["other"] == .bool(true))
                 },
                 files: Self.rows(c["files"]).map {
                     .init(path: Self.s($0["path"])!, size: Self.n($0["size"])!, mtimeMs: Self.n($0["mtimeMs"])!, online: $0["online"] == .bool(true))
@@ -64,6 +64,19 @@ struct LinkedRefreshVectorTests {
         }
     }
 
+    @Test("did another computer read what the book says")
+    func elsewhere() throws {
+        let all = try Self.cases("elsewhere")
+        #expect(all.count >= 13)
+        for c in all {
+            guard case .object(let r)? = c["record"], case .object(let me)? = c["computer"], let path = Self.s(r["path"]),
+                  case .array(let links)? = c["links"] else { Issue.record("no record"); continue }
+            #expect(LinkedRefresh.elsewhere(path: path, by: Self.s(r["by"]), links: links, computer: Self.s(me["id"])!,
+                                            label: Self.s(me["label"])!, platform: Self.platform(c)) == (c["want"] == .bool(true)),
+                    "\(Self.s(c["name"]) ?? "")")
+        }
+    }
+
     @Test("is the copy here the one that is behind")
     func behind() throws {
         func side(_ v: JSONValue?, path: String) -> LinkedRefresh.Seen? {
@@ -71,10 +84,10 @@ struct LinkedRefreshVectorTests {
             return .init(path: Self.s(o["path"]) ?? path, size: Self.n(o["size"])!, mtimeMs: Self.n(o["mtimeMs"])!, hash: Self.s(o["hash"]))
         }
         let all = try Self.cases("behind")
-        #expect(all.count >= 18)
+        #expect(all.count >= 22)
         for c in all {
             guard case .object(let r)? = c["record"], let path = Self.s(r["path"]), let now = side(c["now"], path: path) else { Issue.record("no record"); continue }
-            let record = LinkedRefresh.Record(id: "A", path: path, size: nil, hash: Self.s(r["hash"]), date: Self.n(r["date"]))
+            let record = LinkedRefresh.Record(id: "A", path: path, size: nil, hash: Self.s(r["hash"]), date: Self.n(r["date"]), other: r["other"] == .bool(true))
             #expect(LinkedRefresh.behind(record, was: side(c["was"], path: path), now: now, platform: Self.platform(c)) == (c["want"] == .bool(true)),
                     "\(Self.s(c["name"]) ?? "")")
         }

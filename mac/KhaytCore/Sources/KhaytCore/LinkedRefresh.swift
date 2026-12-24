@@ -18,8 +18,10 @@ public enum LinkedRefresh {
         public var id: String, path: String, size: Double?, hash: String?, several: Bool
         /// The date of the file the record's figures were read from (`contentDate`).
         public var date: Double?
-        public init(id: String, path: String, size: Double?, hash: String?, several: Bool = false, date: Double? = nil) {
-            self.id = id; self.path = path; self.size = size; self.hash = hash; self.several = several; self.date = date
+        /// Another computer read what the book says (`elsewhere`).
+        public var other: Bool
+        public init(id: String, path: String, size: Double?, hash: String?, several: Bool = false, date: Double? = nil, other: Bool = false) {
+            self.id = id; self.path = path; self.size = size; self.hash = hash; self.several = several; self.date = date; self.other = other
         }
     }
 
@@ -85,10 +87,12 @@ public enum LinkedRefresh {
             }
             if f.online || r.several { continue }
             if let was = remembered[r.id], key(was.path, platform) == key(r.path, platform) {
-                // As this computer last saw it: when the book says another
-                // content, another computer read a newer copy (`behind`).
+                // As this computer last saw it, and the book says another
+                // content: read by another computer, this copy is behind.
+                // Otherwise the book went back, and the file is read again.
+                let bookMoved = given(was.hash) != nil && given(was.hash) != given(r.hash)
                 let same = was.size == f.size && sameDate(was.mtimeMs, f.mtimeMs)
-                    && !(given(was.hash) != nil && given(r.hash) == nil)
+                    && !(bookMoved && (given(r.hash) == nil || !r.other))
                 if !same { out.reread.append(r.id) }
                 continue
             }
@@ -110,6 +114,22 @@ public enum LinkedRefresh {
         return second.size > 0 && first.size == second.size && first.mtimeMs == second.mtimeMs
     }
 
+    /// Did ANOTHER computer read what the book says of this file? Only then can
+    /// the copy here be the one that is behind. The record says who read it
+    /// (`contentBy`): records sync through Khayt Cloud, the list of linked
+    /// folders does not. A record from before that goes by the list. See
+    /// lib/linked-refresh.js.
+    public static func elsewhere(path: String, by: String?, links: [JSONValue], computer: String, label: String,
+                                 platform: LinkedFolderList.Platform = .mac) -> Bool {
+        if let by = given(by) { return by != computer }
+        return links.contains { row in
+            guard case .object(let o) = row, let folder = string(o["path"]), let whose = string(o["computer"]),
+                  whose != computer else { return false }
+            if let name = string(o["label"]), name == label { return false }
+            return LinkedFolderList.under(path, folder, platform: platform)
+        }
+    }
+
     static func sameDate(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= sameDateMs }
 
     /// Is the copy on THIS computer the one that is behind? Two computers can
@@ -117,7 +137,7 @@ public enum LinkedRefresh {
     /// wrote the old file's figures over the new one's. True: write nothing,
     /// and wait for the file here to change. See lib/linked-refresh.js.
     public static func behind(_ record: Record, was: Seen?, now: Seen, platform: LinkedFolderList.Platform = .mac) -> Bool {
-        guard let book = given(record.hash), now.hash != book else { return false }
+        guard record.other, let book = given(record.hash), now.hash != book else { return false }
         let seen = was.flatMap { key($0.path, platform) == key(record.path, platform) ? $0 : nil }
         let own = given(seen?.hash)
         let changed = seen.map { s in
@@ -236,6 +256,7 @@ public enum LinkedRefresh {
             out["thumbSource"] = string(thumb) == nil ? .null : .string("embedded")
         }
         put("contentDate", { if case .number? = read["mtimeMs"] { return read["mtimeMs"] }; return nil }())
+        put("contentBy", { if case .number? = read["mtimeMs"], string(read["by"]) != nil { return read["by"] }; return nil }())
         // The designer and licence the OLD file named go with it when another
         // model took its name; what a person typed stays. A record from before
         // `fromFile` cannot tell them apart: they stay, to be checked.

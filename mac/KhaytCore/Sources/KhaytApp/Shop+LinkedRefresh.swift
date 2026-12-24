@@ -24,8 +24,18 @@ struct LinkedSeen: Codable, Sendable, Equatable {
     /// the shop's files, and what was seen was said of the book that went.
     nonisolated static func forget(beside store: URL) {
         // lock: system — this Mac's own notes beside the book, never the book or the shop's files.
-        try? FileManager.default.removeItem(at: url(beside: store))
+        let at = url(beside: store)
+        turn.withLock {
+            forgotten[at.path, default: 0] += 1
+            try? FileManager.default.removeItem(at: at)
+        }
     }
+
+    /// How often this memory was forgotten. A pass that was under way when it
+    /// was still holds what it read before, and must not write it back.
+    nonisolated static func forgets(_ url: URL) -> Int { turn.withLock { forgotten[url.path] ?? 0 } }
+    nonisolated private static let turn = NSLock()
+    nonisolated(unsafe) private static var forgotten: [String: Int] = [:]
 
     /// Absent or unreadable: nothing seen yet, and every file is judged by the
     /// size the book has.
@@ -35,11 +45,15 @@ struct LinkedSeen: Codable, Sendable, Equatable {
         return seen
     }
 
-    nonisolated static func write(_ seen: LinkedSeen, to url: URL) {
+    /// `since`: `forgets` as it was when `seen` was read.
+    nonisolated static func write(_ seen: LinkedSeen, to url: URL, since: Int) {
         // lock: system — this Mac's own notes beside the book, never the book or the shop's files.
         guard let data = try? JSONEncoder().encode(seen) else { return }
-        try? data.write(to: url, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        turn.withLock {
+            guard (forgotten[url.path] ?? 0) == since else { return }
+            try? data.write(to: url, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
     }
 }
 
@@ -103,18 +117,23 @@ extension Shop {
         let isOnline = linkedIsOnline
         let linked = linkedFolders
         let mine = files.filter { $0.isLinked && !$0.inArchive && Self.linkedHere($0.externalPath, linked: linked) }
-        var several: Set<String> = [], dates: [String: Double] = [:]
+        var several: Set<String> = [], dates: [String: Double] = [:], readBy: [String: String] = [:]
         for row in fileRows {
             guard case .object(let o) = row, let id = Self.recordId(row) else { continue }
             if case .array(let a)? = o["files"], a.count > 1 { several.insert(id) }
             if case .number(let at)? = o["contentDate"] { dates[id] = at }
+            if case .string(let c)? = o["contentBy"] { readBy[id] = c }
         }
+        let me = Self.linkedComputerId(), name = Self.linkedComputerLabel()
+        var links: [JSONValue] = []
+        if case .object(let l)? = settingsDict["printLibrary"], case .array(let rows)? = l["linked"] { links = rows }
         let records = mine.map { f in
             LinkedRefresh.Record(id: f.id, path: f.externalPath ?? "", size: f.sourceFile?.size,
-                                 hash: f.contentHash, several: several.contains(f.id), date: dates[f.id])
+                                 hash: f.contentHash, several: several.contains(f.id), date: dates[f.id],
+                                 other: LinkedRefresh.elsewhere(path: f.externalPath ?? "", by: readBy[f.id], links: links, computer: me, label: name))
         }
         let taken = files.compactMap(\.externalPath)
-        let seenAt = LinkedSeen.url(beside: storeURL)
+        let seenAt = LinkedSeen.url(beside: storeURL), since = LinkedSeen.forgets(seenAt)
 
         // THE LOOK: one lstat a file, off the main actor.
         let looked = await PinWork.run(qos: .utility) { () -> (answer: LinkedRefresh.Answer, seen: LinkedSeen) in
@@ -195,7 +214,7 @@ extension Shop {
             // quitting in the middle does not start it all again.
             if n > 0, n % Self.linkedSaveEvery == 0, seen != looked.seen {
                 let sofar = seen
-                await PinWork.run(qos: .utility) { LinkedSeen.write(sofar, to: seenAt) }
+                await PinWork.run(qos: .utility) { LinkedSeen.write(sofar, to: seenAt, since: since) }
             }
             guard let r = byId[id], let s = settled[r.path] else { continue }
             let url = URL(fileURLWithPath: r.path)
@@ -204,8 +223,8 @@ extension Shop {
                 seen.files[id] = .init(path: r.path, size: s.size, mtimeMs: s.mtimeMs, hash: hash)
                 continue
             }
-            // Another computer read a newer copy, and this one has not reached
-            // here yet: write nothing, and wait for the file to change.
+            // Another computer read what the book says, and its copy has not
+            // reached here yet: write nothing, wait for the file to change.
             let here = LinkedRefresh.Seen(path: r.path, size: s.size, mtimeMs: s.mtimeMs, hash: hash)
             if LinkedRefresh.behind(r, was: looked.seen.files[id], now: here) {
                 seen.files[id] = here
@@ -258,7 +277,7 @@ extension Shop {
         }
         if seen != looked.seen {
             let next = seen
-            await PinWork.run(qos: .utility) { LinkedSeen.write(next, to: seenAt) }
+            await PinWork.run(qos: .utility) { LinkedSeen.write(next, to: seenAt, since: since) }
         }
         return out
     }
@@ -277,9 +296,10 @@ extension Shop {
         }
         let url = LinkedSeen.url(beside: storeURL)
         await PinWork.run(qos: .utility) {
+            let since = LinkedSeen.forgets(url)
             var seen = LinkedSeen.read(url)
             for (id, s) in new { seen.files[id] = s }
-            LinkedSeen.write(seen, to: url)
+            LinkedSeen.write(seen, to: url, since: since)
         }
         return new.map(\.1)
     }
@@ -291,12 +311,12 @@ extension Shop {
     func lookOnceMore(_ read: [LinkedRefresh.Seen], storeURL: URL) {
         // lock: system — part of the linked pass, over folders the owner linked.
         guard !read.isEmpty else { return }
-        linkedOnceMore?.cancel()
+        for s in read { linkedReadLately[s.path] = s }
         linkedOnceMore = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.linkedOnceMorePause)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, let still = self?.linkedStillLast(read) else { return }
             let changed = await PinWork.run(qos: .utility) {
-                read.contains { was in
+                still.contains { was in
                     guard let now = Shop.linkedStat(was.path), !now.dataless else { return false }
                     return now.size != was.size || now.mtimeMs != was.mtimeMs
                 }
@@ -306,6 +326,13 @@ extension Shop {
             guard let self, !Task.isCancelled, self.source.build?.storeURL == storeURL else { return }
             await self.rescanLinkedFolders(byPerson: false, again: false)
         }
+    }
+
+    /// The ones no later pass read again: those are its own look's.
+    private func linkedStillLast(_ read: [LinkedRefresh.Seen]) -> [LinkedRefresh.Seen] {
+        let still = read.filter { linkedReadLately[$0.path] == $0 }
+        for s in still { linkedReadLately[s.path] = nil }
+        return still
     }
 
     /// The pictures of the records just written, each into its own folder.
@@ -320,11 +347,12 @@ extension Shop {
     }
 
     /// What the file itself said of who made it, and the date of the file the
-    /// figures were read from: how a later pass tells the old file's designer
+    /// figures were read from and the computer that did: how a later pass tells the old file's designer
     /// from one a person typed, and which of two computers' copies is newer.
     nonisolated static func saidByFile(_ record: inout [String: JSONValue], designer: String?, licence: String?, mtimeMs: Double?) {
         record["fromFile"] = .object(["source": .string(designer ?? ""), "licence": .string(licence ?? "")])
         record["contentDate"] = mtimeMs.map(JSONValue.number)
+        record["contentBy"] = mtimeMs.map { _ in .string(linkedComputerId()) }
     }
 
     /// A reading, by the record's own field names.
@@ -341,7 +369,7 @@ extension Shop {
         if picture { o["thumbFile"] = r.thumbFile.map(JSONValue.string) ?? .null }
         if let d = r.designer { o["source"] = .string(d) }
         if let l = r.licence { o["licence"] = .string(l) }
-        if let at = r.mtimeMs { o["mtimeMs"] = .number(at) }
+        if let at = r.mtimeMs { o["mtimeMs"] = .number(at); o["by"] = .string(linkedComputerId()) }
         return o
     }
 

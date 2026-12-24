@@ -2422,6 +2422,7 @@ final class Shop {
     var linkedScan: Task<Void, Never>?
     /// The one more look, a minute after a pass read files (`lookOnceMore`).
     @ObservationIgnored var linkedOnceMore: Task<Void, Never>?
+    @ObservationIgnored var linkedReadLately: [String: LinkedRefresh.Seen] = [:]
     /// Whether a linked file is kept online only — `LinkedCloud.isOnlineOnly`.
     /// A test hands in its own: a dataless placeholder cannot be made in one,
     /// and a scan of ten thousand "local" files reads every one of them.
