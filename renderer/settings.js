@@ -7554,6 +7554,7 @@ async function pruneArchivedOrders() {
   let version = null;
   try { version = window.hubAPI?.appVersion ? await window.hubAPI.appVersion() : null; } catch { /* ignore */ }
   const stamp = new Date().toISOString();
+  const exported = new Map(archived.map((o) => [o.id, JSON.stringify(o)]));
   const payload = { type: 'khayt-archived-orders', version, exportedAt: stamp, count: archived.length, orders: archived };
   // Export first — always, before anything is removed.
   downloadBlob(
@@ -7566,13 +7567,19 @@ async function pruneArchivedOrders() {
     { danger: true },
   );
   if (!ok) return;
-  const removed = new Set(archived.map((o) => o.id));
-  printLog = printLog.filter((o) => !removed.has(o.id));
+  // Bed Ready has no customer pages. A job whose customer has just approved or paid stays, and is counted.
+  const kept = typeof answersBeforeDelete === 'function' ? await answersBeforeDelete(archived) : new Map();
+  // One that sync changed while the question or the cloud was open stays: the exported file doesn't hold the change.
+  const goes = (o) => !!o && exported.has(o.id) && !kept.has(o.id) && JSON.stringify(o) === exported.get(o.id);
+  const gone = printLog.filter(goes);
+  printLog = printLog.filter((o) => !goes(o));
   saveAll();
+  if (typeof takeDownDeletedPages === 'function') takeDownDeletedPages(gone);
   if (typeof renderLogs === 'function') renderLogs();
   if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof renderStorageUsage === 'function') renderStorageUsage();
-  toast((t('prune.done') || 'Removed {n} archived order(s).').replace('{n}', archived.length), 'success');
+  toast((t('prune.done') || 'Removed {n} archived order(s).').replace('{n}', gone.length), 'success');
+  if (kept.size) saidKept(kept);
 }
 
 

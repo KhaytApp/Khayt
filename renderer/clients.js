@@ -720,19 +720,26 @@ async function deleteClient(clientId) {
  * NOW, because a sync can replace printLog while a request is out.
  */
 let _portalTakedownsRunning = false;
+let _portalTakedownsAgain = false;
 async function runPortalTakedowns() {
-  if (_portalTakedownsRunning) return;
+  if (_portalTakedownsRunning) { _portalTakedownsAgain = true; return; }
   const c = settings.cloud || {};
   if (!(c.enabled && c.shopId && c.url) || !window.hubAPI?.cloudUnpublish) return;
-  const due = printLog.filter(o => o && o.portalTakedownPending && o.trackingToken)
-    .map(o => ({ id: o.id, token: o.trackingToken }));
+  const shop = takedownShop(c);
+  // The job is in the book again with its page (a restored backup): that page is wanted.
+  for (const token of takedownList(shop)) if (printLog.some((o) => o && o.trackingToken === token && o.cloudPublished === true)) forgetTakedown(shop, token);
+  const due = takedownList(shop).map((token) => ({ gone: true, token }))
+    .concat(printLog.filter(o => o && o.portalTakedownPending && o.trackingToken)
+      .map(o => ({ id: o.id, token: o.trackingToken })));
   if (!due.length) return;
   _portalTakedownsRunning = true;
+  _portalTakedownsAgain = false;
   let cleared = 0;
   try {
     for (const d of due) {
       const r = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken: d.token }).catch(() => null);
       if (!r || !r.ok) continue;
+      if (d.gone) { forgetTakedown(shop, d.token); continue; }
       const cur = printLog.find(o => o && o.id === d.id);
       if (cur && cur.trackingToken === d.token && cur.portalTakedownPending) {
         delete cur.portalTakedownPending;
@@ -743,6 +750,80 @@ async function runPortalTakedowns() {
   } finally {
     _portalTakedownsRunning = false;
   }
+  if (_portalTakedownsAgain) await runPortalTakedowns();   // one deleted, or undone, while these were out
+}
+
+/* ── THE PAGE OF A JOB THAT WAS DELETED ────────────────────────────────────
+ *
+ * A delete took the job and left the customer's page up: they could still open the quote and approve
+ * it, and nothing here knew it any more. The Mac takes the page down; so does this now, on the computer
+ * the job was deleted on. The job is gone, so what is still to come down is kept as a list of tokens on
+ * this computer, per cloud shop, and runPortalTakedowns goes on trying until the cloud says yes.
+ */
+const TAKEDOWN_KEY = 'khayt.portalTakedown.v1';
+const takedownShop = (c) => String((c && c.url) || '') + '|' + String((c && c.shopId) || '');
+/** All shops' lists. Unreadable or unwritable storage: this window's own copy. */
+let _takedowns = null;
+function takedownsAll() {
+  if (_takedowns) return _takedowns;
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(TAKEDOWN_KEY) || 'null'); } catch { /* none kept */ }
+  _takedowns = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  return _takedowns;
+}
+const takedownList = (shop) => {
+  const all = takedownsAll();
+  return Object.prototype.hasOwnProperty.call(all, shop) && Array.isArray(all[shop]) ? all[shop].filter((x) => typeof x === 'string' && x) : [];
+};
+function setTakedowns(shop, tokens) {
+  const all = takedownsAll();
+  if (tokens.length) all[shop] = tokens; else delete all[shop];
+  try { localStorage.setItem(TAKEDOWN_KEY, JSON.stringify(all)); } catch { /* kept in this window only */ }
+}
+const forgetTakedown = (shop, token) => setTakedowns(shop, takedownList(shop).filter((x) => x !== token));
+
+/** Has this job a page a customer can open? */
+const hasPortalPage = (o) => !!(o && o.trackingToken && (o.cloudPublished === true || o.portalTakedownPending === true));
+
+/** Jobs that were just deleted: their pages come down, now or when the cloud can be reached. */
+function takeDownDeletedPages(orders) {
+  const tokens = (orders || []).filter(hasPortalPage).map((o) => String(o.trackingToken));
+  if (!tokens.length) return 0;
+  const shop = takedownShop(settings.cloud);
+  setTakedowns(shop, [...new Set(takedownList(shop).concat(tokens))]);
+  runPortalTakedowns();
+  return tokens.length;
+}
+
+/** A publish the cloud has just taken, for a job deleted while it was out: that put the page back up. */
+function takeDownIfDeleted(order) {
+  if (!order || printLog.some((o) => o && o.id === order.id)) return false;
+  return takeDownDeletedPages([Object.assign({}, order, { cloudPublished: true })]) > 0;
+}
+
+/**
+ * Undo of a delete (lib/record-delete.js `deleted`): the jobs as they come back, UNPUBLISHED, as the Mac's
+ * `unpublished`. A page still coming down is marked on the job itself, which keeps it from being published
+ * again until it has. → how many had a page.
+ */
+function unpublishRestored(deleted) {
+  const shop = takedownShop(settings.cloud);
+  let n = 0;
+  for (const d of deleted || []) {
+    const o = d && d.order;
+    if (!hasPortalPage(o)) continue;
+    n += 1;
+    o.cloudPublished = false;
+    const token = String(o.trackingToken);
+    if (takedownList(shop).includes(token)) { o.portalTakedownPending = true; forgetTakedown(shop, token); }
+  }
+  return n;
+}
+/** After the undone delete is saved: what is still to come down goes on, and the shop is told in one line. */
+function saidUnpublished(n) {
+  if (!n) return;
+  runPortalTakedowns();
+  toast(t('oe.restored_unpublished'), 'info', 7000);
 }
 
 /**
@@ -2067,6 +2148,10 @@ function openCampaignModal() {
     openClientEditor,
     deleteClient,
     runPortalTakedowns,
+    takeDownDeletedPages,
+    takeDownIfDeleted,
+    unpublishRestored,
+    saidUnpublished,
     exportClientData,
     checkRecurringOrders,
     checkSubscriptionBilling,

@@ -530,18 +530,23 @@ async function rejectQuote(orderId) {
   }
   const ok = await confirmModal(t('quote.reject_q'), { danger: true });
   if (!ok) return;
+  const kept = await answersBeforeDelete([order]);
+  if (kept.size) { saidKept(kept, true); return; }
   // The same delete as deleteLog: the quote goes, and anything booked to it
   // (an expense, time, waste) stays with its link cleared; Undo relinks it.
   const out = R.deleteOrders({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger }, [orderId]);
   if (!out.deleted.length) return;
   ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book);
   saveAll();
+  takeDownDeletedPages(out.deleted.map((d) => d.order));
   renderKanban(); renderLogs();
   toast(t('quote.rejected'), 'success', 5000, {
     undo: () => {
+      const pages = unpublishRestored(out.deleted);
       const back = R.restoreOrders({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger }, out.deleted);
       ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back);
       saveAll(); renderKanban(); renderLogs();
+      saidUnpublished(pages);
     },
   });
 }
