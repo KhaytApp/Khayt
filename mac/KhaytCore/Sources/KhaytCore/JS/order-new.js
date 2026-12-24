@@ -1078,7 +1078,10 @@
         kept.filter((r) => !credit(r) && milliOf(r.amount) > 0), rowsOf(op.refunds),
         rowsOf(o.paymentLog).filter((e) => milliOf(e.amount) > 0 && e.why !== 'credit_undone')]);
     };
-    if (held(next, next.paidAmount) !== held(their, Pay.paidBeforeVoidOf(their))) return;
+    // A copy that met the credited one before already has the card's part taken off: less what went back, it is the same.
+    const lessCard = Object.assign({}, their, { giftCardDiscount: Math.max(0, num(their.giftCardDiscount) - num(their.giftCardRestored)) });
+    const here = held(next, next.paidAmount);
+    if (![their, lessCard].some((o) => held(o, Pay.paidBeforeVoidOf(their)) === here)) return;
     const live = Object.assign(JSON.parse(JSON.stringify(their)), { price: next.price, creditNotes: next.creditNotes, carriedFrom: next.carriedFrom });
     takeBackCredit(live, undone);
     if (live.creditedAt) return;

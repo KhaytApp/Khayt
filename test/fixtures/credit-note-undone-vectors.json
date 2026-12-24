@@ -2740,6 +2740,140 @@
    }
   },
   {
+   "name": "the same after the card's part was taken off here already: a refund made later still counts",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 60,
+    "currency": "SAR",
+    "paidAt": "2026-12-01",
+    "paymentMethod": "card",
+    "paymentLog": [
+     {
+      "at": "2026-12-01",
+      "amount": 60,
+      "method": "card"
+     }
+    ],
+    "paymentStatus": "partial",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 100,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "giftCardCode": "GC1",
+    "giftCardDiscount": 0
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 60,
+    "currency": "SAR",
+    "paidAt": "2026-12-01",
+    "paymentMethod": "card",
+    "paymentLog": [
+     {
+      "at": "2026-12-01",
+      "amount": 60,
+      "method": "card"
+     }
+    ],
+    "paymentStatus": "paid",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 100,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "creditedAt": "2026-12-21T08:00:00.000Z",
+    "paidAtVoid": 60,
+    "paidAtVoidAt": "2026-12-01",
+    "giftCardCode": "GC1",
+    "giftCardDiscount": 40,
+    "giftCardRestored": 40,
+    "giftCardRestoredAt": "2026-12-21T08:00:00.000Z",
+    "giftCardRestores": [
+     {
+      "at": "2026-12-21T08:00:00.000Z",
+      "amount": 40
+     }
+    ],
+    "paidAfterVoid": {
+     "amount": 0,
+     "refunds": [
+      {
+       "amount": 60,
+       "at": "2026-12-22",
+       "method": "cash"
+      }
+     ],
+     "refunded": 60
+    }
+   },
+   "stands": "held",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 100,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0,
+    "paidAt": "2026-12-01",
+    "paymentStatus": "unpaid",
+    "overpaid": {
+     "receipts": [
+      {
+       "key": "refund:cn-1",
+       "at": "2026-12-21",
+       "amount": 60,
+       "method": "card"
+      }
+     ],
+     "refunds": [
+      {
+       "amount": 60,
+       "at": "2026-12-22",
+       "method": "cash"
+      }
+     ]
+    },
+    "paymentLog": [
+     {
+      "at": "2026-12-01",
+      "amount": 60,
+      "method": "card"
+     },
+     {
+      "at": "2026-12-21",
+      "amount": -60,
+      "method": "card",
+      "why": "credit_note",
+      "key": "refund:cn-1"
+     }
+    ],
+    "giftCardDiscount": 0
+   }
+  },
+  {
    "name": "the undone copy stands and its payments were changed since: its own money stays",
    "held": {
     "id": "INV-2026-0001",
