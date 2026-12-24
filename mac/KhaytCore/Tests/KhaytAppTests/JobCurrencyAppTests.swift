@@ -202,6 +202,31 @@ struct JobCurrencyAppTests {
         }
     }
 
+    @Test("a dinar customer's note on a job that names no currency prints all its decimals; an old one prints as given")
+    func creditNoteOfACustomersCurrency() async throws {
+        var root = PerfBook.synthesize(models: 1)
+        root["settings"] = .object(["bizEn": .string("Athar"), "currency": .string("SAR")])
+        root["clients"] = .array([.object(["id": .string("KW"), "nameEn": .string("Ann"), "currency": .string("KWD")])])
+        root["printLog"] = .array([.object(["id": .string("a1b2c3"), "project": .string("Hook"), "price": .number(20.345),
+                                            "clientId": .string("KW"), "status": .string("completed"), "date": .string("2026-11-28")])])
+        try await withPerfBook(root) { shop, _ in
+            let row = try #require(shop.orderRow("a1b2c3"))
+            let c = try #require(await shop.creditNoteContext("a1b2c3"))
+            let engine = try #require(shop.engine)
+            #expect(c.code == "KWD" && c.places == 3)
+            func note(_ issued: [String: JSONValue]) -> JSONValue {
+                .object(["id": .string("n1"), "amount": .number(2.345), "issuedAt": .string("2026-12-24"), "issued": .object(issued)])
+            }
+            let kept: [String: JSONValue] = ["currencySymbol": .string(c.symbol), "clientName": .string("Ann")]
+            var withDigits = kept
+            withDigits["digits"] = .string("3")
+            let new = try #require(await shop.creditNoteDocument(row: row, note: note(withDigits), context: c, engine: engine, reprint: false))
+            #expect(new.html.contains("2.345") && !new.html.contains("2.350"))
+            let old = try #require(await shop.creditNoteDocument(row: row, note: note(kept), context: c, engine: engine, reprint: true))
+            #expect(!old.html.contains("2.345"))
+        }
+    }
+
     @Test("an order webhook names the currency its price is in", arguments: ["USD", ""])
     func webhookSaysTheJobsCurrency(own: String) async throws {
         let engine = try KhaytEngine()

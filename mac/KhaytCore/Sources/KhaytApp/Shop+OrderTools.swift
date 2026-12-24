@@ -363,6 +363,8 @@ extension Shop {
         var symbolAsBefore: String? = nil
         /// The decimals of `symbol`'s currency: a dinar's three, a yen's none.
         var places = 2
+        /// The code of `symbol`'s currency.
+        var code = ""
 
         /// `note.issued` as the desktop writes it, less what the shared rule
         /// adds itself (title, second language, invoice date). The symbol
@@ -408,7 +410,7 @@ extension Shop {
                                  // The stamp's, read natively; else today's, as loaded.
                                  tax: InvoiceTaxStamp.issuedTaxProfile(row) ?? taxProfile,
                                  symbolAsBefore: symbolOf(job.currency.isEmpty ? currency : job.currency),
-                                 places: CurrencyDigits.minor(code))
+                                 places: CurrencyDigits.minor(code), code: code)
     }
 
     /// Build the credit note's document and open it. `reprint`: "Print
@@ -447,10 +449,11 @@ extension Shop {
         var kept: [String: JSONValue] = [:]
         var hasSnapshot = false
         var note = note
-        var keptSymbol = "", digits = 2
+        var keptSymbol = "", digits = 2, keptDecimals = false
         if case .object(var n) = note, case .object(let k)? = n["issued"] {
             keptSymbol = Self.plainString(k["currencySymbol"]) ?? ""
             digits = Self.keptDigits(k)
+            keptDecimals = k["digits"] != nil
             if k.keys.allSatisfy({ $0 == "currencySymbol" || $0 == "digits" }) {
                 // Only the currency was kept (a carried note's first print): the rest is as
                 // for a note without a snapshot, and its reprint says so.
@@ -473,6 +476,15 @@ extension Shop {
         if kept["zatcaQr"] == .string("1") { qrSettings["enableZatca"] = .bool(true) }
         let ask = CreditNoteFactsAsk(sellerName: seller, vatNumber: vatNumber, qrSettings: qrSettings,
                                      noQr: kept["zatcaQr"] == .string("0"))
+        // The shared paper reads the note's decimals from the job, and does not know the
+        // customer: a job that names no currency is given the one this note was issued in.
+        // Not for a note that kept no decimals: it prints as it was given.
+        var row = row
+        if keptDecimals, keptSymbol == c.symbol, !c.code.isEmpty, case .object(var job) = row,
+           (Self.plainString(job["currency"]) ?? "").isEmpty {
+            job["currency"] = .string(c.code)
+            row = .object(job)
+        }
         guard var doc = try? await engine.creditNoteHtml(
             order: row, note: note, settings: c.settings, language: words.language,
             shopName: hasSnapshot ? c.shopName : shopName, currencySymbol: symbol,
