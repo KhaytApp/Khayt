@@ -6925,6 +6925,8 @@ final class Words {
             "ar": "يُفوتَر هذا العميل بعملة أخرى. يحتفظ الطلب بسعره وعملته."],
         "mac.delete_portal_kept": ["en": "The customer link could not be taken down; remove it from Khayt Cloud.",
                                    "ar": "تعذّر إيقاف رابط العميل؛ احذفه من سحابة خيط."],
+        "mac.pages_list_damaged": ["en": "Khayt couldn't read its list of customer pages still to take down. It kept the file as {file}. Pages of deleted jobs may still be online.",
+                                   "ar": "تعذّر على خيط قراءة قائمة صفحات العملاء التي لم تُوقَف بعد. احتفظ بالملف باسم {file}. قد تكون صفحات طلبات محذوفة ما زالت منشورة."],
         "mac.delete_page_later": ["en": "The customer's page is still up. Khayt takes it down when Khayt Cloud can be reached.",
                                    "ar": "ما زالت صفحة العميل منشورة. سيوقفها خيط عند الاتصال بسحابة خيط."],
         "mac.deleted_was_paid": ["en": "{name} was deleted, but the customer had paid on its page. Check the payment with your payment provider.",

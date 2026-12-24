@@ -580,6 +580,7 @@
  "mac.delete_only_here_too": "Kaldır ve Yalnızca Bu Mac'teki {n} Modeli de Sil",
  "mac.delete_only_here_too_n1": "Kaldır ve Yalnızca Bu Mac'teki Modeli de Sil",
  "mac.delete_portal_kept": "Müşteri bağlantısı kaldırılamadı; Khayt Cloud'dan kaldırın.",
+ "mac.pages_list_damaged": "Khayt, kaldırılmayı bekleyen müşteri sayfalarının listesini okuyamadı. Dosyayı {file} adıyla sakladı. Silinen işlerin sayfaları hâlâ yayında olabilir.",
  "mac.delete_page_later": "Müşterinin sayfası hâlâ yayında. Khayt Cloud'a ulaşılınca Khayt onu kaldırır.",
  "mac.deleted_was_paid": "{name} silindi, ancak müşteri sayfasından ödeme yapmıştı. Ödemeyi ödeme sağlayıcınızda kontrol edin.",
  "mac.deleted_was_approved": "{name} silindi, ancak müşteri sayfasında onaylamıştı.",

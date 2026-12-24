@@ -163,4 +163,8 @@ extension Shop.PortalDepositDone {
         default: true
         }
     }
+
+    /// A payment is there and the job doesn't have it: not written, or its amount can't be read. The page must
+    /// stay. (One held as a question is kept with everything the answer needs.)
+    var isUnwritten: Bool { outcome == nil || outcome == "changed" || outcome == "no_amount" }
 }

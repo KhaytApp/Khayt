@@ -580,6 +580,7 @@
  "mac.delete_only_here_too": "削除し、このMacにしかない {n} 件も削除",
  "mac.delete_only_here_too_n1": "削除し、このMacにしかない1件も削除",
  "mac.delete_portal_kept": "顧客向けリンクを取り下げられませんでした。Khayt Cloudから削除してください。",
+ "mac.pages_list_damaged": "取り下げ待ちのお客様ページの一覧を読み込めませんでした。ファイルは {file} として保管しました。削除したジョブのページがまだ公開されている可能性があります。",
  "mac.delete_page_later": "お客様のページはまだ公開されています。Khayt Cloudに接続できしだい、Khaytが取り下げます。",
  "mac.deleted_was_paid": "{name}は削除されましたが、お客様はページで支払いを済ませていました。決済サービスで支払いを確認してください。",
  "mac.deleted_was_approved": "{name}は削除されましたが、お客様はページで承認していました。",

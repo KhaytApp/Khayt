@@ -580,6 +580,7 @@
  "mac.delete_only_here_too": "Entfernen und die {n} nur auf diesem Mac löschen",
  "mac.delete_only_here_too_n1": "Entfernen und das eine nur auf diesem Mac löschen",
  "mac.delete_portal_kept": "Der Kundenlink konnte nicht entfernt werden; entfernen Sie ihn in Khayt Cloud.",
+ "mac.pages_list_damaged": "Khayt konnte die Liste der Kundenseiten, die noch entfernt werden sollen, nicht lesen. Die Datei wurde als {file} aufbewahrt. Seiten gelöschter Aufträge sind möglicherweise noch online.",
  "mac.delete_page_later": "Die Seite des Kunden ist noch online. Khayt entfernt sie, sobald Khayt Cloud erreichbar ist.",
  "mac.deleted_was_paid": "{name} wurde gelöscht, aber der Kunde hatte auf der Seite bezahlt. Prüfen Sie die Zahlung bei Ihrem Zahlungsanbieter.",
  "mac.deleted_was_approved": "{name} wurde gelöscht, aber der Kunde hatte auf der Seite zugestimmt.",

@@ -340,6 +340,7 @@ extension Shop {
             }
             guard let outcome else { return }
             pending.keepUnlessEmpty([outcome])
+            if full { forgetNameOnPages(of: clientId) }
             if customerSelection == clientId { customerSelection = nil }
             customerSelections.remove(clientId)
             await load(source)

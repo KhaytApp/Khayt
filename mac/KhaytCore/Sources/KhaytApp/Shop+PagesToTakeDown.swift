@@ -20,15 +20,28 @@ enum PagesToTakeDown {
         /// An approval is news only for a quote, and a payment only when none was on the job.
         var wasQuote: Bool
         var hadPayment: Bool
+        /// The job's customer: once they are gone from the book, nothing is written with the job's name.
+        var customerId: String? = nil
     }
+
+    /// The list is there but can't be used. `movedTo`: where the damaged file is kept; nil, it is still in place.
+    struct Unreadable: Error { let movedTo: URL? }
 
     static func url(beside storeURL: URL) -> URL {
         storeURL.deletingLastPathComponent().appending(path: fileName)
     }
 
-    static func load(beside storeURL: URL) -> [Entry] {
-        guard let data = try? Data(contentsOf: url(beside: storeURL)) else { return [] }
-        return (try? JSONDecoder().decode([Entry].self, from: data)) ?? []
+    /// Empty when there is no file. A damaged one is moved aside, never written over: read as empty, the next
+    /// save would forget pages that are still up.
+    static func load(beside storeURL: URL) throws -> [Entry] {
+        let at = url(beside: storeURL)
+        guard FileManager.default.fileExists(atPath: at.path) else { return [] }
+        guard let data = try? Data(contentsOf: at) else { throw Unreadable(movedTo: nil) }
+        if let entries = try? JSONDecoder().decode([Entry].self, from: data) { return entries }
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let aside = at.deletingLastPathComponent().appending(path: "pages-to-take-down.unreadable-\(stamp).json")
+        let moved = (try? FileManager.default.moveItem(at: at, to: aside)) != nil
+        throw Unreadable(movedTo: moved ? aside : nil)
     }
 
     static func save(_ entries: [Entry], beside storeURL: URL) throws {
@@ -52,6 +65,71 @@ enum PagesToTakeDown {
 
 extension Shop {
 
+    /// The list on disk. Damaged, it is said and a new one begun; nil when it can't be read or moved, and then
+    /// nothing may be written over it.
+    private func pagesOnList(_ build: StoreReader.Build) -> [PagesToTakeDown.Entry]? {
+        do { return try PagesToTakeDown.load(beside: build.storeURL) } catch {
+            guard let aside = (error as? PagesToTakeDown.Unreadable)?.movedTo else { return nil }
+            moveNotices.append(words.callIt("mac.pages_list_damaged",
+                                            ["file": .string(Figure.isolated(aside.lastPathComponent))]))
+            return []
+        }
+    }
+
+    /// Is this the page of a job in the book, published now? Any job's: such a page stays up.
+    func pageIsWanted(_ token: String) -> Bool {
+        orderRows.contains {
+            guard case .object(let o) = $0 else { return false }
+            return o["cloudPublished"] == .bool(true) && o["trackingToken"] == .string(token)
+        }
+    }
+
+    /// The job's name, or its id once the customer has left the book (an erase here or on another computer).
+    private func pageName(_ entry: PagesToTakeDown.Entry) -> String {
+        if entry.name.isEmpty { return entry.jobId }
+        if let customer = entry.customerId, !clientRows.contains(where: { Self.recordId($0) == customer }) { return entry.jobId }
+        return entry.name
+    }
+
+    /// An answer on a deleted job's page that nobody here has seen: in the activity log first, where it stays
+    /// (the notice may pass with nobody at the Mac), then said. False when it couldn't be written. `gone`: the
+    /// page is down already, so it is said even then.
+    private func sayDeletedAnswer(_ entry: PagesToTakeDown.Entry, page: JSONValue, build: StoreReader.Build, gone: Bool) async -> Bool {
+        guard let news = PagesToTakeDown.news(entry, page: page) else { return true }
+        let key = entry.token + "|" + news
+        guard !deleteAnswersSaid.contains(key),
+              // The approval the look before the delete already told about.
+              news == "paid" || !deleteAnswersSaid.contains(entry.token + "|" + Self.answeredAt(page)) else { return true }
+        let line = words.callIt(news == "paid" ? "mac.deleted_was_paid" : "mac.deleted_was_approved",
+                                ["name": .string(Figure.isolated(pageName(entry)))])
+        // lock: system — what the customer did on the page, noted; no person acts here.
+        let wrote: Void? = try? await StoreWriter.updateOffMain(build) { root in
+            Self.appendActivity(&root, text: line, ref: entry.jobId, root: root, action: "portal", actor: nil)
+        }
+        guard wrote != nil || gone else { return false }
+        deleteAnswersSaid.insert(key)
+        await load(source)
+        moveNotices.append(line)
+        return true
+    }
+
+    /// What was on a page as it came down (`PortalClient.unpublish`): onto its job when that is in the book
+    /// (undone meanwhile), else said. The cloud tells it once, so a payment that couldn't be written is said too.
+    func heldAsItWentDown(_ entry: PagesToTakeDown.Entry, held: JSONValue, engine: KhaytEngine, build: StoreReader.Build) async {
+        if portalToken(entry.jobId) == entry.token,
+           let took = await takeInAnswer(entry.jobId, token: entry.token, items: .array([held]), engine: engine, quiet: true),
+           took.money?.isUnwritten != true { return }
+        _ = await sayDeletedAnswer(entry, page: held, build: build, gone: true)
+    }
+
+    /// A full erase: the customer's name leaves the list, their pages still come down.
+    func forgetNameOnPages(of customer: String) {
+        guard let build = source.build, var list = pagesOnList(build), list.contains(where: { $0.customerId == customer }) else { return }
+        for i in list.indices where list[i].customerId == customer { list[i].name = "" }
+        // lock: callers — eraseCustomer
+        try? PagesToTakeDown.save(list, beside: build.storeURL)
+    }
+
     var pagesShop: String {
         guard case .object(let c)? = settingsDict["cloud"] else { return "|" }
         return (Self.plainString(c["url"]) ?? "") + "|" + (Self.plainString(c["shopId"]) ?? "")
@@ -63,13 +141,14 @@ extension Shop {
         let paid: Bool = { if case .array(let log)? = row["portalPayments"] { return !log.isEmpty }; return false }()
         let project = Self.plainString(row["project"]) ?? ""
         return .init(shop: pagesShop, token: token, jobId: id, name: project.isEmpty ? id : project,
-                     wasQuote: Self.plainString(row["status"]) == "quote", hadPayment: paid)
+                     wasQuote: Self.plainString(row["status"]) == "quote", hadPayment: paid,
+                     customerId: Self.plainString(row["clientId"]))
     }
 
     /// Kept for `takeDownDeletedPages`. Said once: the page stays up until the cloud can be asked.
     func keepPagesToTakeDown(_ pages: [PagesToTakeDown.Entry]) {
         guard !pages.isEmpty, let build = source.build else { return }
-        let had = PagesToTakeDown.load(beside: build.storeURL)
+        guard let had = pagesOnList(build) else { moveProblem = words.callIt("mac.delete_portal_kept"); return }
         let new = pages.filter { p in !had.contains { $0.shop == p.shop && $0.token == p.token } }
         do {
             try PagesToTakeDown.save(had + new, beside: build.storeURL)
@@ -82,14 +161,12 @@ extension Shop {
     /// The pages of deleted jobs, on the customer-records loop: each looked at, then taken down. A look that
     /// fails takes nothing down. `look` and `unpublish` are a test's.
     func takeDownDeletedPages(look: (@MainActor @Sendable () async throws -> JSONValue)? = nil,
-                              unpublish: (@MainActor @Sendable (String) async throws -> Void)? = nil) async {
+                              unpublish: (@MainActor @Sendable (String) async throws -> JSONValue?)? = nil) async {
         guard let build = source.build, let engine, !takingPagesDown else { return }
         let shop = pagesShop
-        let all = PagesToTakeDown.load(beside: build.storeURL)
-        // A job back in the book with its page (a restored backup): that page is wanted.
-        let wanted = Set(all.filter { e in
-            e.shop == shop && isPortalPublished(e.jobId) && portalToken(e.jobId) == e.token
-        }.map(\.token))
+        guard let all = pagesOnList(build) else { return }
+        // A job back in the book with its page (a restored backup), or another job's page now: wanted.
+        let wanted = Set(all.filter { $0.shop == shop && pageIsWanted($0.token) }.map(\.token))
         if !wanted.isEmpty { forgetPages(wanted, shop: shop, build: build) }
         let due = all.filter { $0.shop == shop && !wanted.contains($0.token) }
         guard !due.isEmpty, portalReachable, cloudRoleCanWrite else { return }
@@ -103,40 +180,34 @@ extension Shop {
                                                           token: creds.token, engine: engine)
         }
         guard let items, case .array = items else { return }
-        for entry in due {
+        for was in due {
+            // As the list is now: an erase may have taken the name off it.
+            guard let entry = pagesOnList(build)?.first(where: { $0.shop == shop && $0.token == was.token }) else { continue }
             // Undone, or another shop's cloud now, while these were out.
-            guard pagesShop == shop, !(isPortalPublished(entry.jobId) && portalToken(entry.jobId) == entry.token) else { continue }
+            guard pagesShop == shop, !pageIsWanted(entry.token) else { continue }
             if portalToken(entry.jobId) == entry.token {
-                // Undone meanwhile: the answer goes on the job, as any other.
-                guard await takeInAnswer(entry.jobId, token: entry.token, items: items, engine: engine, quiet: true) != nil else { continue }
-            } else if let page = PortalQuestions.item(in: items, token: entry.token), let news = PagesToTakeDown.news(entry, page: page) {
-                let key = entry.token + "|" + news
-                if !deleteAnswersSaid.contains(key) {
-                    let line = words.callIt(news == "paid" ? "mac.deleted_was_paid" : "mac.deleted_was_approved",
-                                            ["name": .string(Figure.isolated(entry.name))])
-                    // In the activity log first, where it stays: the notice may pass with nobody at the Mac.
-                    // Not written, the page stays up for the next look.
-                    let wrote: Void? = try? await StoreWriter.updateOffMain(build) { root in
-                        Self.appendActivity(&root, text: line, ref: entry.jobId, root: root, action: "portal", actor: nil)
-                    }
-                    guard wrote != nil else { continue }
-                    deleteAnswersSaid.insert(key)
-                    await load(source)
-                    moveNotices.append(line)
-                }
+                // Undone meanwhile: the answer goes on the job, as any other. A payment that couldn't be
+                // written there keeps the page up for the next look.
+                guard let took = await takeInAnswer(entry.jobId, token: entry.token, items: items, engine: engine, quiet: true),
+                      took.money?.isUnwritten != true else { continue }
+            } else if let page = PortalQuestions.item(in: items, token: entry.token) {
+                guard await sayDeletedAnswer(entry, page: page, build: build, gone: false) else { continue }
             }
             do {
-                if let unpublish { try await unpublish(entry.token) } else {
-                    try await PortalClient.unpublish(pubToken: entry.token, baseUrl: creds.url, shopId: creds.shopId,
-                                                     token: creds.token, engine: engine)
+                let held: JSONValue?
+                if let unpublish { held = try await unpublish(entry.token) } else {
+                    held = try await PortalClient.unpublish(pubToken: entry.token, baseUrl: creds.url, shopId: creds.shopId,
+                                                            token: creds.token, engine: engine)
                 }
+                if let held { await heldAsItWentDown(entry, held: held, engine: engine, build: build) }
                 forgetPages([entry.token], shop: shop, build: build)
             } catch {}
         }
     }
 
     private func forgetPages(_ tokens: Set<String>, shop: String, build: StoreReader.Build) {
-        let left = PagesToTakeDown.load(beside: build.storeURL).filter { !($0.shop == shop && tokens.contains($0.token)) }
+        guard let list = pagesOnList(build) else { return }
+        let left = list.filter { !($0.shop == shop && tokens.contains($0.token)) }
         try? PagesToTakeDown.save(left, beside: build.storeURL)
     }
 }

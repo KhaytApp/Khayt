@@ -1,2 +1,3 @@
 - Mac: before a job with a customer page is deleted, Khayt looks once for an approval or a payment you haven't seen. If there is one, it is taken in and the job stays. If Khayt can't check, the job and its page stay too, and it says so.
 - Mac: if you delete a job while Khayt Cloud is off, its customer page comes down once the cloud is back. Khayt looks at the page first, and tells you if the customer had approved or paid.
+- Mac: if a customer pays or approves in the very moment their page comes down, Khayt now tells you, or puts it on the job if the job is still in the book.

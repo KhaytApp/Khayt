@@ -166,7 +166,7 @@ extension LibraryEditPerfTests {
             await shop.deleteJobs(["Q1"]) { looks.n += 1; return .array([]) }
             #expect(try Self.idsOnDisk(url).isEmpty)
             // The job may go; its page waits on this Mac's list, and nothing took it down unseen.
-            #expect(PagesToTakeDown.load(beside: url).map(\.token) == ["tokQ1"])
+            #expect(try PagesToTakeDown.load(beside: url).map(\.token) == ["tokQ1"])
             #expect(shop.moveProblem == shop.words.callIt("mac.delete_page_later"))
         }
         #expect(looks.n == 0)
@@ -185,16 +185,17 @@ extension LibraryEditPerfTests {
             let down = Looks(), names = Names()
             // No look, nothing comes down.
             struct Offline: Error {}
-            await shop.takeDownDeletedPages(look: { throw Offline() }, unpublish: { _ in down.n += 1 })
+            await shop.takeDownDeletedPages(look: { throw Offline() }, unpublish: { _ in down.n += 1; return nil })
             #expect(down.n == 0)
             await shop.takeDownDeletedPages(look: {
                 .array([Self.page("tokA", action: "approve"), Self.page("tokB", paid: "300"), Self.page("tokC")])
             }, unpublish: { token in
                 if token == "tokC" { throw Offline() }
                 names.all.append(token)
+                return nil
             })
             #expect(names.all == ["tokA", "tokB", "tokD"])
-            #expect(PagesToTakeDown.load(beside: url).map(\.token) == ["tokC", "tokA"])
+            #expect(try PagesToTakeDown.load(beside: url).map(\.token) == ["tokC", "tokA"])
             let said = [shop.words.callIt("mac.deleted_was_approved", ["name": .string(Figure.isolated("Job A"))]),
                         shop.words.callIt("mac.deleted_was_paid", ["name": .string(Figure.isolated("Job B"))])]
             #expect(shop.moveNotices == said)
@@ -204,6 +205,66 @@ extension LibraryEditPerfTests {
                 return s
             }
             #expect(log.suffix(2) == said[...])
+        }
+    }
+
+    @Test("paid between the look and the take-down: the cloud's last word is said, once, and by id once the customer is erased")
+    @MainActor func deletedPages_heldAsTheyWent() async throws {
+        try await withPerfBook(Self.lookBook([Self.publishedQuote("Q9")])) { shop, url in
+            var erased = Self.parked("B"); erased.customerId = "gone"
+            // Q9's page under another job's name on the list: Q9 is published, so its page stays.
+            var stolen = Self.parked("Q9"); stolen.jobId = "OLD"
+            try PagesToTakeDown.save([Self.parked("A"), erased, stolen], beside: url)
+            let names = Names()
+            await shop.takeDownDeletedPages(look: { .array([Self.page("tokA"), Self.page("tokB")]) }, unpublish: { token in
+                names.all.append(token)
+                return Self.page(token, paid: "300")
+            })
+            #expect(names.all == ["tokA", "tokB"])
+            #expect(try PagesToTakeDown.load(beside: url).isEmpty)
+            #expect(shop.moveNotices == ["Job A", "B"].map {
+                shop.words.callIt("mac.deleted_was_paid", ["name": .string(Figure.isolated($0))])
+            })
+        }
+    }
+
+    @Test("undone, and its payment has no readable amount: the page stays for the next look")
+    @MainActor func deletedPages_unwrittenPayment() async throws {
+        try await withPerfBook(Self.lookBook([Self.publishedQuote("Q1", ["cloudPublished": .bool(false)])])) { shop, url in
+            try PagesToTakeDown.save([Self.parked("Q1")], beside: url)
+            let down = Looks()
+            await shop.takeDownDeletedPages(look: { .array([Self.page("tokQ1", paid: "?")]) },
+                                            unpublish: { _ in down.n += 1; return nil })
+            #expect(down.n == 0)
+            #expect(try PagesToTakeDown.load(beside: url).map(\.token) == ["tokQ1"])
+        }
+    }
+
+    @Test("a full erase takes the customer's name off the list; the page still comes down")
+    @MainActor func deletedPages_erasedName() async throws {
+        try await withPerfBook(Self.lookBook([])) { shop, url in
+            var theirs = Self.parked("A"); theirs.customerId = "c1"
+            try PagesToTakeDown.save([theirs, Self.parked("B")], beside: url)
+            shop.forgetNameOnPages(of: "c1")
+            let list = try PagesToTakeDown.load(beside: url)
+            #expect(list.map(\.name) == ["", "Job B"])
+            #expect(list.map(\.token) == ["tokA", "tokB"])
+        }
+    }
+
+    @Test("a damaged list is kept beside the book and said, not written over")
+    @MainActor func deletedPages_damagedList() async throws {
+        try await withPerfBook(Self.lookBook([])) { shop, url in
+            try Data("[{".utf8).write(to: PagesToTakeDown.url(beside: url))
+            shop.keepPagesToTakeDown([Self.parked("A")])
+            #expect(try PagesToTakeDown.load(beside: url).map(\.token) == ["tokA"])
+            let dir = url.deletingLastPathComponent()
+            let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+                .filter { $0.hasPrefix("pages-to-take-down.unreadable-") }
+            #expect(aside.count == 1)
+            let name = try #require(aside.first)
+            #expect(try Data(contentsOf: dir.appending(path: name)) == Data("[{".utf8))
+            #expect(shop.moveNotices.last == shop.words.callIt("mac.pages_list_damaged", ["file": .string(Figure.isolated(name))]))
         }
     }
 
