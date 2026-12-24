@@ -618,6 +618,43 @@
    }
   },
   {
+   "name": "each says it is the other one renumbered: the copy the merge kept stands",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0012",
+    "invoiceNum": "INV-2026-0012",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a",
+    "renumberedFrom": "INV-2026-0010"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a",
+    "renumberedFrom": "INV-2026-0012"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0010",
+     "invoiceNum": "INV-2026-0010",
+     "jobNumber": "QUO-2026-0007",
+     "renumberedFrom": "INV-2026-0012",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a"
+    },
+    "settled": false
+   }
+  },
+  {
    "name": "the new number was undone: the old one stands, and a copy with the new one doesn't bring it back",
    "held": {
     "id": "QUO-2026-0007",

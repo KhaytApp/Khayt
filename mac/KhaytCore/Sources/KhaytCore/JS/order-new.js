@@ -849,8 +849,10 @@
   /**
    * Is `a` the job of `b` after the renumber tool changed its number, `b` a copy from before it? An undone
    * renumber leaves the withdrawn number voided on the job (undoRenumber), which `toSettle` answers first.
+   * Two that each claim the other came first answer nothing: rev decides, as before, or they would swap for ever.
    */
   function renumberOf(a, b) {
+    if (String(b.renumberedFrom || '') === numberOf(a)) return false;
     return String(a.renumberedFrom || '') === numberOf(b) || (!!a.renumberedFrom && !b.renumberedFrom && oneIssue(a, b));
   }
   /** `job` with the number of `from`, another copy of it, and all that goes with the number. */
