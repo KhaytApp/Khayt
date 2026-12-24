@@ -65,7 +65,9 @@ struct OwedView: View {
 
     /// The job behind a line: every owed job is open, so it is in the queue.
     private func order(_ id: String) async -> QueueOrder? {
-        (try? await api.fetchQueue())?.first { $0.id == id }
+        if let live = (try? await api.fetchQueue())?.first(where: { $0.id == id }) { return live }
+        // A finished job still owes, and the queue does not hold it.
+        return (try? await api.fetchRecentOrders(limit: 100_000))?.first { $0.id == id }.map(QueueOrder.init(entry:))
     }
 
     private func row(_ line: OwedLine) -> some View {
@@ -109,8 +111,12 @@ struct OwedView: View {
     /// The reminder, in the shop's words, through the shared WhatsApp rule —
     /// then written to the customer's message log, as every send is.
     private func remind(_ line: OwedLine) async {
+        guard let amount = await api.reminderAmount(orderId: line.id, listed: line.owed, shopCurrency: currency) else {
+            openOrder = await order(line.id)
+            return
+        }
         let text = L10n.format("owed.remind.text", line.project.isEmpty ? (line.reference.isEmpty ? line.id : line.reference) : line.project,
-                               Money.text(line.owed, currency))
+                               amount)
         let (url, reason) = await api.whatsAppLink(orderId: line.id, text: text)
         guard let url else {
             problem = L10n.tr(reason == "no_customer" ? "owed.remind.no_customer" : "owed.remind.no_phone")

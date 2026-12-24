@@ -72,13 +72,17 @@ try {
   await window.click('#modalMount [data-act="add-part"]');
   // set a deterministic part cost: 100g at 100/kg spool = 10 material; everything else 0
   await window.evaluate(() => {
-    const rows = document.querySelectorAll('#partsEditor [data-pi]');
+    // The row itself: buttons inside it carry data-pi too, and the last of those has no fields in it,
+    // so nothing was typed and the product saved at a price of labour alone.
+    const rows = document.querySelectorAll('#partsEditor .part-row');
     const row = rows[rows.length - 1];
     const setF = (f, v) => { const el = row.querySelector(`[data-f="${f}"]`); if (el) { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); } };
     setF('spoolCost', 100); setF('spoolWeight', 1000); setF('printWeight', 100);
     setF('printTime', 0); setF('wearRate', 0); setF('powerDraw', 0); setF('elecRate', 0);
     setF('prepTime', 0); setF('postTime', 0); setF('laborRate', 0); setF('failureRate', 0);
   });
+  const typed = await window.evaluate(() => document.querySelector('#partsEditor .part-row:last-child [data-f="printWeight"]')?.value);
+  ok(Number(typed) === 100, `product: the part's weight was typed (${typed} g)`);
   // live summary shows a price
   const liveShown = await window.evaluate(() => (document.querySelector('#prodPriceVal')?.textContent || '').trim());
   ok(liveShown && liveShown !== '—', `product: live default price shown (${liveShown})`);

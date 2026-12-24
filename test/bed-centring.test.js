@@ -181,7 +181,8 @@ test('a part parked beside the plate stays off the bed; one that stands on it go
     const [on, off, unlisted] = xyz(r);
     assert.deepEqual([on, unlisted], [[135.5, 136, 2.5], [85.5, 86, 2.5]], how);
     assert.ok(off[0] - 10 > 270.5, `${how}: ${off}`);
-    assert.deepEqual(codes(r), [], how);
+    // Not measured, it may have stood on the plate: said, so nobody looks for it in vain.
+    assert.deepEqual(codes(r), how === 'measured' ? [] : ['layout_unread:1'], how);
   }
 });
 

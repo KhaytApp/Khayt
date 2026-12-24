@@ -294,6 +294,46 @@
     return m && m.data != null ? m.data.toString('utf8') : null;
   }
 
+  const HEIGHTS = /(^|\/)Metadata\/layer_heights_profile\.txt$/i;
+  const UNCLEAR_HEIGHTS = 'Khayt can\u2019t tell which object the variable layer heights in this file belong to, so it stopped. Open the file in the slicer it came from.';
+
+  /**
+   * layer_heights_profile.txt with each object named by its place in the build. Snapmaker Orca 2.4.1 and
+   * later says `layer_heights_profile_format_version=2` first and names the 3MF object's id instead;
+   * Bambu Studio, OrcaSlicer, Creality Print and older Snapmaker Orca read that id as a place, so the
+   * heights land on another object. Without the line every one of them reads places, the new one too.
+   * @param {string} text
+   * @param {string} model the root model, or just its <build>
+   * A line for an object that isn't on the plates goes, as Snapmaker Orca skips it.
+   * @returns {{text:string}|{unclear:true}} unclear: two objects have the id, the build can't be read, or a
+   *   later format. '' when no line is left.
+   */
+  function heightsByPlace(text, model) {
+    const head = /^\uFEFF?\s*layer_heights_profile_format_version=(\d+)[^\n]*\n?/.exec(text);
+    if (!head || Number(head[1]) < 2) return { text };
+    // A later format may mean something else again.
+    if (Number(head[1]) > 2) return { unclear: true };
+    const build = (/<build\b[^>]*>([\s\S]*?)<\/build>/.exec(model) || [])[1] || '';
+    const objects = new Set(), places = new Map();
+    for (const [item] of build.matchAll(/<item\b[^>]*>/g)) {
+      const id = (/\bobjectid=["'](\d+)["']/.exec(item) || [])[1], file = (/\bpath=["']([^"']*)["']/.exec(item) || [])[1] || '';
+      if (!id || objects.has(`${id} ${file}`)) continue;
+      objects.add(`${id} ${file}`);
+      places.set(Number(id), places.has(Number(id)) ? null : objects.size);
+    }
+    // Nothing read from the build: whose heights these are can't be known, and dropping them would say nothing.
+    if ([...places.values()].includes(null) || (!places.size && /^object_id=/m.test(text))) return { unclear: true };
+    let left = 0;
+    const out = text.slice(head[0].length).split('\n').flatMap((line) => {
+      const m = /^object_id=(\d+)(\|[\s\S]*)$/.exec(line);
+      if (!m) return [line];
+      if (!places.has(Number(m[1]))) return [];
+      left++;
+      return [`object_id=${places.get(Number(m[1]))}${m[2]}`];
+    }).join('\n');
+    return { text: left ? out : '' };
+  }
+
   function detectFlavour(members) {
     const names = members.map((m) => m.name);
     if (names.some((n) => CFG_BAMBU.test(n))) {
@@ -2425,6 +2465,7 @@
       const known = Array.isArray(sizes[i]), b = known ? sizes[i] : [x, y, x, y];
       if ((it.listed && !known) || onABed(b)) return;
       it.parked = true;
+      it.guessed = !known;
       const w = src.x1 - src.x0, d = src.y1 - src.y0;
       parked.push(known ? b : [x - w, y - d, x + w, y + d]);
     });
@@ -2498,7 +2539,8 @@
     const stayed = (...codes) => plan.why.map((w, k) => (codes.includes(w) && used(k) ? k + 1 : 0)).filter(Boolean);
     say('layout_kept', stayed('object', 'tower'));
     say('layout_beside', stayed('beside'));
-    say('layout_unread', stayed('unread'));
+    // A part put aside without being measured may have stood on a plate: that one is named too.
+    say('layout_unread', [...new Set([...stayed('unread'), ...items.filter((it) => it.guessed).map((it) => it.k + 1)])].sort((a, b) => a - b));
     say('tower_beside', beside);
   }
 
@@ -2604,6 +2646,17 @@
       (_m, attr, code) => `${attr}="${fullSpectrum.remapPaintCode(code, plan.stateMap)}"`);
   }
 
+  /** The layers a project prints with (mm): its own height, the first one, and `span`, see ownLayerHeights. */
+  function printedLayers(members) {
+    const c = tryJson(memberText(members, /project_settings\.config$/i) || '') || {};
+    const mm = (k) => { const v = parseFloat([].concat(c[k])[0]); return v > 0 ? v : undefined; };
+    const meta = extractMeta(members);
+    return {
+      layerHeight: mm('layer_height') || (meta && meta.layerHeight) || undefined, firstLayer: mm('initial_layer_print_height'),
+      span: swapPauses.ownLayerHeights(members.map((m) => ({ name: m.name, text: m.data != null ? m.data.toString('utf8') : null }))),
+    };
+  }
+
   /**
    * Band-swap planning (alternative to Full Spectrum): when a painted file is cleanly VERTICALLY
    * colour-banded, keep EVERY colour exactly by mapping each onto one of the target's physical heads and
@@ -2626,11 +2679,13 @@
     // writes into the output as pauses. See lib/color-bands.js detectColorBandsForMesh.
     const bp = colorBands.detectColorBandsForMesh(mesh, baseState);
     if (!bp.banded || bp.bands.length <= 1) return null;
-    const meta = extractMeta(members);
-    const layerHeight = meta && meta.layerHeight ? meta.layerHeight : undefined;
+    const { layerHeight, firstLayer, span } = printedLayers(members);
     const pauseGcode = opts.pauseGcode || 'M600';
-    const swap = swapPauses.buildBandSwapPlan(bp.bands, pal, pauseGcode, layerHeight, baseState);
+    const planFor = (l) => swapPauses.buildBandSwapPlan(bp.bands, pal, pauseGcode, l.layerHeight, baseState, undefined, { firstLayer: l.firstLayer, span: l.span, strays: bp.strays });
+    const swap = planFor({ layerHeight, firstLayer, span });
     const headOf = swap.headOf; // Map(state → 0-based head)
+    const blocked = ownFilamentClash(members, headOf, swap.instructions) ? 'band_own_filament' : swapHeightsMoved(members, swap.instructions);
+    if (blocked) return { blocked };
     const heads = Math.min(target.maxColors && target.maxColors >= 1 ? target.maxColors : 4, 4);
     const baseHead = (headOf.has(baseState) ? headOf.get(baseState) : 0) + 1; // unpainted faces print here
     const stateMap = (s) => (s === 0 ? baseHead : (headOf.has(s) ? headOf.get(s) + 1 : 1));
@@ -2639,8 +2694,96 @@
     for (let h = 0; h < heads; h++) { const st = firstOnHead(h); headSrcIdx.push(st - 1); headColors.push(normHex(pal[st - 1]) || '#FFFFFF'); }
     // config extruder refs (1-based source slot) → head (0-based); parallels fsPlan.map.
     const map = pal.map((_, i) => (headOf.has(i + 1) ? headOf.get(i + 1) : 0));
-    return { stateMap, map, headColors, headSrcIdx, heads, baseHead, bands: bp.bands, instructions: swap.instructions,
-      customGcodeXml: pausesForEveryPlate(swap.customGcodeXml, plateIds(members)) };
+    return { stateMap, map, headColors, headSrcIdx, heads, baseHead, bands: bp.bands, instructions: swap.instructions, layerHeight,
+      // The pauses for the layers the converted file prints with: another nozzle or preset changes them.
+      pausesFor: planFor };
+  }
+
+  /**
+   * Whether supports, walls or infill printed with a filament of their own would come out in the wrong
+   * colour under a band-swap plan: that filament's head gets another spool partway, or no band prints with
+   * it, so it has no head at all. A head that keeps its spool is fine.
+   *
+   * Sliced by Bed Ready, Dec 24 2026 (Snapmaker Orca and OrcaSlicer, painted parts): support keeps its head
+   * to the top. The project's own wall and infill filaments give way to the paint, an object's don't always
+   * (Snapmaker Orca printed one band's infill with the object's), so only the object's count.
+   *
+   * Supports also print with the switch off: `enforce_support_layers` above 0 prints that many layers of
+   * them, `raft_layers` above 0 a raft in the support filament (both slicers, project or object). Painted
+   * enforcers alone print none. For each key the object's own value replaces the project's, 0 included.
+   */
+  function ownFilamentClash(members, headOf, instructions) {
+    const swapped = new Set(instructions.map((i) => i.toolhead - 1));
+    // Its head has to start with it, not only be the one it is sent to.
+    const starts = new Map();
+    for (const [slot, head] of headOf) if (!starts.has(head)) starts.set(head, slot);
+    const bad = (v) => { const n = parseInt(v, 10); return n > 0 && (!headOf.has(n) || starts.get(headOf.get(n)) !== n || swapped.has(headOf.get(n))); };
+    const SUPPORT = ['support_filament', 'support_interface_filament'];
+    const PART = ['wall_filament', 'sparse_infill_filament', 'solid_infill_filament'];
+    const proj = tryJson(memberText(members, /project_settings\.config$/i)) || {};
+    const one = (k) => { const v = proj[k]; return Array.isArray(v) ? v[0] : v; };
+    const isOn = (v) => String(v) === '1' || v === true;
+    /** Would supports print in a wrong colour, reading each setting with `get`? */
+    const supportsBad = (get) => (isOn(get('enable_support')) || parseInt(get('enforce_support_layers'), 10) > 0 || parseInt(get('raft_layers'), 10) > 0)
+      && SUPPORT.some((k) => bad(get(k)));
+    const meta = (xml) => new Map([...xml.matchAll(/<metadata\b[^>]*>/g)].map(([tag]) => [
+      (/\bkey="([^"]*)"/.exec(tag) || [])[1], (/\bvalue="([^"]*)"/.exec(tag) || [])[1]]));
+    const settings = memberText(members, /model_settings\.config$/i) || '';
+    // An object the settings don't name prints by the project's.
+    const blocks = [...settings.matchAll(/<object\b[\s\S]*?<\/object>/g)].map(([b]) => b);
+    const named = new Set(blocks.map((b) => (/^<object\b[^>]*\bid="([^"]*)"/.exec(b) || [])[1]));
+    const built = [...(memberText(members, /(^|\/)3dmodel\.model$/i) || '').matchAll(/<item\b[^>]*\bobjectid="([^"]*)"/g)].map((m) => m[1]);
+    if ((!built.length || built.some((id) => !named.has(id))) && supportsBad(one)) return true;
+    for (const block of blocks) {
+      // The object's own settings, then each part's.
+      const own = meta(block.replace(/<part\b[\s\S]*?<\/part>/g, ''));
+      if (supportsBad((k) => (own.has(k) ? own.get(k) : one(k)))) return true;
+      const parts = [own, ...[...block.matchAll(/<part\b[\s\S]*?<\/part>/g)].map(([p]) => meta(p))];
+      if (parts.some((m) => PART.some((k) => bad(m.get(k))))) return true;
+    }
+    // Settings for a height range of an object count as the object's.
+    const ranges = memberText(members, /layer_config_ranges\.xml$/i) || '';
+    return [...ranges.matchAll(/<option\b[^>]*\bopt_key="([^"]*)"[^>]*>([^<]*)</g)].some(([, k, v]) => PART.includes(k) && bad(v));
+  }
+  const BAND_HEIGHTS_UNREAD = 'Khayt can\u2019t read the layer heights in this file, so it can\u2019t place filament swaps by height. Convert it without them.';
+  /** Why a band-swap plan is refused, by the code of its sentence. */
+  const BAND_BLOCKED = {
+    band_own_filament: 'Filament swaps by height aren\u2019t possible for this file: its supports, walls or infill use a filament of their own and would come out in the wrong colour.',
+    band_raft: 'With a raft, filament swaps by height would come at the wrong height. Remove the raft in your slicer, save the file and add it again, or convert it without the swaps.',
+    band_by_object: 'Slicers leave out filament swaps by height when a plate prints object by object. Set it to print by layer in your slicer, save the file and add it again, or convert it without the swaps.',
+  };
+
+  /**
+   * Whether swaps by height would come at the wrong moment or not at all: 'band_raft', 'band_by_object' or
+   * null. Neither matters without a swap.
+   *
+   * Sliced by Bed Ready, Dec 24 2026 (Snapmaker Orca and OrcaSlicer): with a raft the pause's height counts
+   * from the bed while the colours rise with the object, so it came five layers early. On a plate printed
+   * object by object no pause is written at all, with a single object too. The object's own raft and the
+   * plate's own order replace the project's.
+   */
+  function swapHeightsMoved(members, instructions) {
+    if (!instructions.length) return null;
+    const proj = tryJson(memberText(members, /project_settings\.config$/i)) || {};
+    const prusa = memberText(members, CFG_PRUSA) || '';
+    const own = (k) => (new RegExp(`^;?\\s*${k}\\s*=\\s*(.*)$`, 'm').exec(prusa) || [])[1];
+    const project = (k) => (proj[k] != null ? [].concat(proj[k])[0] : own(k));
+    const value = (xml, k) => {
+      for (const [tag] of xml.matchAll(/<metadata\b[^>]*>/g)) if ((/\bkey="([^"]*)"/.exec(tag) || [])[1] === k) return (/\bvalue="([^"]*)"/.exec(tag) || [])[1];
+      return undefined;
+    };
+    const settings = memberText(members, /(model_settings|Slic3r_PE_model)\.config$/i) || '';
+    const objects = new Map([...settings.matchAll(/<object\b[\s\S]*?<\/object>/g)].map(([b]) => [(/^<object\b[^>]*\bid="([^"]*)"/.exec(b) || [])[1], b]));
+    const built = [...(memberText(members, /(^|\/)3dmodel\.model$/i) || '').matchAll(/<item\b[^>]*>/g)].map(([t]) => t).filter((t) => !/\bprintable="0"/.test(t));
+    const layers = (id) => { const v = objects.has(id) ? value(objects.get(id).replace(/<part\b[\s\S]*?<\/part>/g, ''), 'raft_layers') : undefined; return parseInt(v !== undefined ? v : project('raft_layers'), 10); };
+    const ids = built.length ? built.map((t) => (/\bobjectid="([^"]*)"/.exec(t) || [])[1]) : [...objects.keys(), undefined];
+    const byObject = (v) => /object/i.test(String(v));
+    const whole = byObject(project('print_sequence')) || own('complete_objects') === '1';
+    const plates = [...settings.matchAll(/<plate\b[\s\S]*?<\/plate>/g)].map(([b]) => b);
+    const used = plates.filter((b) => /<model_instance\b/.test(b));
+    const orders = (used.length ? used : plates.length ? plates : ['']).map((b) => value(b, 'print_sequence'));
+    if (orders.some((o) => (/object|layer/i.test(o || '') ? byObject(o) : whole))) return 'band_by_object';
+    return ids.some((id) => layers(id) > 0) ? 'band_raft' : null;
   }
 
   /**
@@ -3712,6 +3855,17 @@
       if (rest.own) say.add('own_gcode');
       if (rest.heights.length) say.add('height_gcode:' + [...new Set(rest.heights)].join(', '));
     }
+    if (mode === 'retarget') {
+      const at = members.findIndex((m) => HEIGHTS.test(m.name) && m.data != null);
+      const root = at >= 0 ? members.find((m) => /(^|\/)3D\/3dmodel\.model$/i.test(m.name)) : null;
+      const was = at >= 0 ? members[at].data.toString('utf8') : '';
+      const r = heightsByPlace(was, root ? root.build || (root.data != null ? root.data.toString('utf8') : '') : '');
+      if (r.unclear) return { ok: false, code: 'unclear_heights', error: UNCLEAR_HEIGHTS };
+      if (was.trim() && !r.text) say.add('heights_left_out');
+      if (r.text !== was) { // an empty one is an error to the slicers
+        members = members.flatMap((m, i) => (i !== at ? [m] : r.text ? [{ name: m.name, data: r.text }] : []));
+      }
+    }
     if (mode === 'retarget' && (target.flavour === 'orca' || target.flavour === 'bambu')) {
       const at = members.findIndex((m) => /project_settings\.config$/i.test(m.name) && m.data != null);
       const proj = at >= 0 ? tryJson(members[at].data.toString('utf8')) : null;
@@ -3826,6 +3980,7 @@
       // mutually-exclusive colour strategies. Computed first so we skip the (expensive) FS mesh tally when
       // band-swap wins.
       const bandPlan = planBandSwap(members, filaments, target, opts);
+      if (bandPlan && bandPlan.blocked) return { ok: false, code: bandPlan.blocked, error: BAND_BLOCKED[bandPlan.blocked] };
       // Full Spectrum: >4 colours → 4 physical heads + dithered mixes (Snapmaker Orca). When active it
       // fully owns the colour mapping (paint codes + config), so it supersedes the plain slotMap remap.
       const fsPlan = bandPlan ? null : planFS(members, filaments, target, opts);
@@ -4095,11 +4250,46 @@
         centrePlates(out, target, was && was.data != null ? tryJson(was.data.toString('utf8')) : null, report);
       }
 
-      // Band-swap: painted files have no custom_gcode_per_layer.xml, so add the synthesized one carrying the
-      // M600 pauses at each manual-swap height (replacing any existing one).
+      // Band-swap: the M600 pauses at each manual-swap height, next to the pauses and colour changes the
+      // file came with (its colour changes follow each colour to its head).
       if (bandPlan) {
-        out = out.filter((m) => !/Metadata\/custom_gcode_per_layer\.xml$/i.test(m.name));
-        out.push({ name: 'Metadata/custom_gcode_per_layer.xml', data: bandPlan.customGcodeXml });
+        const STOPS = /Metadata\/custom_gcode_per_layer\.xml$/i;
+        const own = memberText(out, STOPS), hasOwn = !!own && /<layer\b/.test(own);
+        // The layers it was made with and the ones it will print with: another nozzle or preset changes
+        // them, and a height profile, ranges or an object's own height make them uneven.
+        const made = printedLayers(members), printed = printedLayers(out), span = printed.span;
+        const plan = bandPlan.pausesFor(printed);
+        bandPlan.instructions = plan.instructions;
+        // A pause that may land on any layer is worse than none: also with a single swap.
+        if (span === null && plan.instructions.length) return { ok: false, code: 'band_heights_unread', error: BAND_HEIGHTS_UNREAD };
+        const moved = swapHeightsMoved(out, plan.instructions); // the target's own settings are in by now
+        if (moved) return { ok: false, code: moved, error: BAND_BLOCKED[moved] };
+        // Seen before anything is saved: the host asks, and converts again with `leaveOutStops`.
+        if (span === null && hasOwn && !opts.leaveOutStops) {
+          return { ok: false, code: 'stops_unread_ask', vars: {}, error: 'Khayt can\u2019t read the layer heights in this file, so it can\u2019t tell whether the file\u2019s own pauses and colour changes fall on the same layer as a filament change. They would all be left out of the converted file.' };
+        }
+        const stops = swapPauses.mergeOwnStops(plan.customGcodeXml, span === null || !hasOwn ? null : remapIndexText(own, bandPlan.map), plateIds(members),
+          printed.layerHeight || bandPlan.layerHeight, span === null ? Infinity : swapPauses.layerReach(made, printed, span));
+        if (stops.lost.length && !opts.leaveOutStops) {
+          const z = stops.lost.join(', ');
+          return { ok: false, code: 'stop_lost_ask', vars: { z }, error: `A colour change or G-code in this file falls on or right next to the layer of a filament change. A layer can hold only one, so it would be left out of the converted file. Height: ${z} mm.` };
+        }
+        out = out.filter((m) => !STOPS.test(m.name));
+        out.push({ name: 'Metadata/custom_gcode_per_layer.xml', data: stops.xml });
+        const tell = [];
+        if (stops.kept && bandPlan.instructions.length) tell.push('own_stops_kept');
+        if (stops.joined.length) tell.push('stop_joined:' + stops.joined.join(', '));
+        if (stops.lost.length) tell.push('stop_lost:' + stops.lost.join(', '));
+        if (span === null && hasOwn) tell.push('stops_left_out');
+        if (stops.close) tell.push('swaps_close:' + stops.close.join(', '));
+        if (stops.unplaced) tell.push('stops_no_plate');
+        if (plan.wrong.length) tell.push('swap_colour_off:' + plan.wrong.join(', '));
+        if (span && plan.instructions.length && swapPauses.layerReach(printed, printed, span)) tell.push('swaps_uneven');
+        for (const code of tell) {
+          const note = profiles.fileNotice(code);
+          report.notices.push(note);
+          report.warnings.push(note.text);
+        }
       }
 
       if (flavour === 'generic') report.warnings.push('Source slicer not recognized — geometry preserved, but no colour/printer settings were found to rewrite.');
@@ -4368,23 +4558,27 @@
     };
     if (!plan.banded || !swapPauses || !swapPauses.buildBandSwapPlan) return base;
     // Layer height (mm) for pause placement — from the source project settings when available.
-    const meta = extractMeta(members);
-    const layerHeight = meta && meta.layerHeight ? meta.layerHeight : undefined;
+    const { layerHeight, firstLayer, span } = printedLayers(members);
     const pauseGcode = opts.pauseGcode || 'M600';
     // heads = physical toolheads (default 4 = U1). heads:1 → a single-extruder M600 plan: a swap at every
     // colour change, so any pause-capable printer can print a vertically-banded multicolour file.
     const heads = opts.heads && opts.heads > 0 ? opts.heads : undefined;
-    const swap = swapPauses.buildBandSwapPlan(plan.bands, palette, pauseGcode, layerHeight, baseState, heads);
+    const swap = swapPauses.buildBandSwapPlan(plan.bands, palette, pauseGcode, layerHeight, baseState, heads, { firstLayer, span, strays: plan.strays });
     return Object.assign(base, {
       heads: heads || swapPauses.N_PHYSICAL,
       swaps: swap.instructions.length,
+      manualSwaps: swap.instructions.length,
+      // Why it can't be offered: the code of its sentence, the one `convert` refuses with. One head prints
+      // everything in one colour at a time, so a filament of its own is no reason there.
+      blocked: span === null && swap.instructions.length ? 'band_heights_unread'
+        : heads !== 1 && ownFilamentClash(members, swap.headOf, swap.instructions) ? 'band_own_filament' : swapHeightsMoved(members, swap.instructions),
       instructions: swap.instructions,
       customGcodeXml: pausesForEveryPlate(swap.customGcodeXml, plateIds(members)),
       headOf: [...swap.headOf.entries()].map(([state, head]) => ({ state, head })),
     });
   }
 
-  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, planCentring, excludedAreas, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
+  const api = { heightsByPlace, UNCLEAR_HEIGHTS, analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, planCentring, excludedAreas, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

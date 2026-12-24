@@ -522,6 +522,13 @@
     } catch (e) { return fail(e); }
   }
 
+  /** Each kept object's place in the build (from 1, each object once) → its place among the ones kept. */
+  function positionsOf(buildOrder, keep) {
+    const out = new Map();
+    buildOrder.forEach((id, i) => { if (keep.has(id)) out.set(i + 1, out.size + 1); });
+    return out;
+  }
+
   /**
    * project_settings.config with this plate's own prime tower place only. wipe_tower_x and _y hold one
    * place PER PLATE, in plate order, and the split plate is plate 1: with the whole list it took plate
@@ -529,21 +536,36 @@
    * family; no other list goes by plate. A tower that is off is moved too: a conversion can turn it on.
    * `index` from 1. A list too short for the plate, or no number there, leaves the first place, as the
    * slicers read it, and is `unclear`: the person is told (not for a file of one filament, no tower).
+   * Anything but a list (one text, a bare number) stays as it is: one place, unclear for any plate but the first.
    * Only those two values change, byte for byte. @returns {{text:string, unclear:boolean}}
    */
   function towerOfPlate(text, index) {
     let unclear = false;
-    const isPlace = (v) => /^"?-?\d+(\.\d+)?(e-?\d+)?"?$/i.test(v || '');
+    const isPlace = (v) => /^("?)-?\d+(\.\d+)?(e[+-]?\d+)?\1$/i.test(v || '');
     const next = text.replace(/("wipe_tower_[xy]"\s*:\s*)(\[[^\][]*\]|"[^"]*"|-?[\d.]+)/g, (whole, key, value) => {
-      const all = value.replace(/^\[|\]$/g, '').split(',').map((v) => v.trim());
+      const all = value.startsWith('[') ? value.slice(1, -1).split(',').map((v) => v.trim()) : [value];
       const own = all[index - 1];
-      if (index > 1 && !isPlace(own)) unclear = true;
+      if (!isPlace(own)) unclear = true;
       if (all.length < 2) return whole;
       return `${key}[${isPlace(own) ? own : all.find(isPlace) || all[0]}]`;
     });
     const colours = /"filament_colou?r"\s*:\s*\[([^\]]*)\]/.exec(text);
     if (colours && (colours[1].match(/"[^"]*"/g) || []).length < 2) unclear = false;
     return { text: next, unclear };
+  }
+
+  /** An "object_id=3|…" file with only the kept objects' lines, renumbered; null when none is left. */
+  function linesForKept(text, places) {
+    let left = 0;
+    const lines = text.split(/\r?\n/).flatMap((line) => {
+      const m = /^object_id=(\d+)(\|.*)$/.exec(line);
+      if (!m) return [line];
+      const to = places.get(Number(m[1]));
+      if (to == null) return [];
+      left++;
+      return [`object_id=${to}${m[2]}`];
+    });
+    return left ? lines.join(text.includes('\r\n') ? '\r\n' : '\n') : null;
   }
 
   function extractCore(members, plateIndex) {
@@ -614,15 +636,12 @@
     const positional = [...ix.byName.keys()].filter((n) => POSITIONAL_LINES.test(n) || POSITIONAL_XML.test(n));
     let posMap = null;
     if (positional.length) {
-      const order = settings.order;
-      const buildOrder = [];
-      for (const it of a.model.items) if (it.objectid != null && !buildOrder.includes(String(it.objectid))) buildOrder.push(String(it.objectid));
-      if (order.join(',') !== buildOrder.join(',')) {
-        refuse('positional-order', 'This project stores per-object settings by position, and its object order is ambiguous, so they cannot be carried over safely.');
-      }
-      posMap = new Map();
-      let next = 1;
-      order.forEach((id, i) => { if (keepRoots.has(id)) posMap.set(i + 1, next++); });
+      // The place in the BUILD, not in model_settings: Bambu Studio and OrcaSlicer make their objects in
+      // build order and look these files up by that number (Format/bbs_3mf.cpp, `object.second + 1`).
+      // One number in two model files is two objects, as heightsByPlace counts them.
+      const buildOrder = new Map();
+      for (const it of a.model.items) if (it.objectid != null) buildOrder.set(`${it.objectid} ${it.path || ''}`, String(it.objectid));
+      posMap = positionsOf([...buildOrder.values()], keepRoots);
     }
 
     // ── assemble the package
@@ -673,12 +692,11 @@
       }
       if (POSITIONAL_LINES.test(n)) {
         const s = ix.text(m) || '';
-        const lines = s.split(/\r?\n/).filter((line) => {
-          const lm = /^object_id=(\d+)\|/.exec(line);
-          return !lm || posMap.has(parseInt(lm[1], 10));
-        }).map((line) => line.replace(/^object_id=(\d+)\|/, (_, d) => `object_id=${posMap.get(parseInt(d, 10))}|`));
-        const next = lines.join(s.includes('\r\n') ? '\r\n' : '\n');
-        if (!/object_id=/.test(next)) continue;
+        const mf = req ? req('./mf-convert') : global.KhaytMfConvert; // at call time: it is loaded after this on the Mac
+        const by = /layer_heights_profile\.txt$/i.test(n) ? mf.heightsByPlace(s, a.rootText) : { text: s };
+        if (by.unclear) refuse('unclear_heights', mf.UNCLEAR_HEIGHTS);
+        const next = linesForKept(by.text, posMap);
+        if (next == null) continue;
         if (next === s) keepAs(m); else write(m.name, next);
         continue;
       }
@@ -891,7 +909,7 @@
     return per.every((c) => c.length <= slots) ? per.length : null;
   }
 
-  const api = { towerOfPlate, platesFitSlots, peekPlates, extractPlate, peekPlatesMembers, extractPlateMembers, checkPackage, readMembers, plateFileName, PEEK_MESH_BYTES };
+  const api = { positionsOf, linesForKept, towerOfPlate, platesFitSlots, peekPlates, extractPlate, peekPlatesMembers, extractPlateMembers, checkPackage, readMembers, plateFileName, PEEK_MESH_BYTES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytPlates = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
