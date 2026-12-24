@@ -50,7 +50,7 @@ extension LibraryEditPerfTests {
         try await withPerfBook(Self.spoolBook()) { shop, _ in
             #expect(shop.noFilamentPriceLine("Lamp")?.contains("Shade") == true)
             #expect(shop.noFilamentPriceLine("Typed") == nil)
-            let lamp = try #require(shop.products.first { $0.id == "Lamp" })
+            let lamp = try #require(await shop.productForEditing("Lamp"))
             #expect(await shop.jobFrom(lamp).parts.allSatisfy(\.uncosted))
         }
     }
