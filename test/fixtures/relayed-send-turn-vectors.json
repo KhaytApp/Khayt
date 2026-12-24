@@ -1,0 +1,445 @@
+{
+ "_about": [
+  "One computer per relayed send (lib/cloud-printer-commands.js; the Mac ports it from here).",
+  "Two computers can carry the same computer id. Before its upload each one posts its answer to the cloud under an event id both make alike; the cloud takes an id once in 24 hours and answers the second with duplicate: true.",
+  "The claim is posted once: never again after an error or a lost reply, never given back after a failure.",
+  "claimIds and answerIds: want null = no id fits the cloud's rule [A-Za-z0-9._:-]{1,64}. A claim without an id is refused as unchecked. An answer without one is posted without an id.",
+  "claims: whether an answer to a send is posted as the claim. repeat = this computer already holds the sendId.",
+  "outcomes: what the cloud's reply to the claim means; status 0 = no reply.",
+  "turns: what the computer does. uploads = files sent to the printer. posts = every event it posts to the cloud for this command, in order, stored or not: claim (under the claim's id) or own (under this computer's own id). relayStatus and wifiRetry = a later question about, or retry of, the same sendId on this computer. null = it stays quiet. A start is checked again (40 s, printer idle, bed) after the claim."
+ ],
+ "claimIds": [
+  {
+   "name": "a phone's sendId",
+   "commandId": "cmd-1",
+   "sendId": "3f0c8a1e-5b7d-4c22-9e61-0a1b2c3d4e5f",
+   "want": "s.3f0c8a1e-5b7d-4c22-9e61-0a1b2c3d4e5f"
+  },
+  {
+   "name": "a retry is a new command with the same sendId: the same claim",
+   "commandId": "cmd-2",
+   "sendId": "3f0c8a1e-5b7d-4c22-9e61-0a1b2c3d4e5f",
+   "want": "s.3f0c8a1e-5b7d-4c22-9e61-0a1b2c3d4e5f"
+  },
+  {
+   "name": "an older phone without a sendId",
+   "commandId": "cmd-1",
+   "want": "c.cmd-1"
+  },
+  {
+   "name": "62 characters fit",
+   "commandId": "cmd-1",
+   "sendId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "want": "s.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "name": "63 do not",
+   "commandId": "cmd-1",
+   "sendId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "want": null
+  },
+  {
+   "name": "a character the cloud does not take",
+   "commandId": "cmd-1",
+   "sendId": "abc/def",
+   "want": null
+  },
+  {
+   "name": "an empty sendId is not a missing one",
+   "commandId": "cmd-1",
+   "sendId": "",
+   "want": null
+  },
+  {
+   "name": "a command id too long to claim",
+   "commandId": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "want": null
+  }
+ ],
+ "answerIds": [
+  {
+   "name": "this computer's own",
+   "commandId": "cmd-1",
+   "word": "9f3a71c2",
+   "want": "r.cmd-1.9f3a71c2"
+  },
+  {
+   "name": "another computer's differs",
+   "commandId": "cmd-1",
+   "word": "04be55d0",
+   "want": "r.cmd-1.04be55d0"
+  },
+  {
+   "name": "64 characters fit",
+   "commandId": "ccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "word": "9f3a71c2",
+   "want": "r.ccccccccccccccccccccccccccccccccccccccccccccccccccccc.9f3a71c2"
+  },
+  {
+   "name": "65 do not: posted without an id",
+   "commandId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "word": "9f3a71c2",
+   "want": null
+  }
+ ],
+ "claims": [
+  {
+   "name": "sending",
+   "answer": {
+    "ok": true,
+    "state": "sending"
+   },
+   "want": true
+  },
+  {
+   "name": "the bed is not clear, or the printer is not idle",
+   "answer": {
+    "ok": false,
+    "reason": "start-refused",
+    "why": "bed-not-clear"
+   },
+   "want": true
+  },
+  {
+   "name": "too late",
+   "answer": {
+    "ok": false,
+    "reason": "stale"
+   },
+   "want": true
+  },
+  {
+   "name": "blocked",
+   "answer": {
+    "ok": false,
+    "reason": "blocked"
+   },
+   "want": true
+  },
+  {
+   "name": "busy",
+   "answer": {
+    "ok": false,
+    "reason": "busy"
+   },
+   "want": false
+  },
+  {
+   "name": "no such file here",
+   "answer": {
+    "ok": false,
+    "reason": "no-file"
+   },
+   "want": false
+  },
+  {
+   "name": "no such job here",
+   "answer": {
+    "ok": false,
+    "reason": "no-job"
+   },
+   "want": false
+  },
+  {
+   "name": "not saved",
+   "answer": {
+    "ok": false,
+    "reason": "send-failed",
+    "why": "not-saved"
+   },
+   "want": false
+  },
+  {
+   "name": "could not check",
+   "answer": {
+    "ok": false,
+    "reason": "send-failed",
+    "why": "not-claimed"
+   },
+   "want": false
+  },
+  {
+   "name": "a role that may not",
+   "answer": {
+    "ok": false,
+    "reason": "role-scope"
+   },
+   "want": false
+  },
+  {
+   "name": "a repeat, still sending",
+   "answer": {
+    "ok": true,
+    "state": "sending"
+   },
+   "repeat": true,
+   "want": false
+  },
+  {
+   "name": "a repeat of a refusal",
+   "answer": {
+    "ok": false,
+    "reason": "stale"
+   },
+   "repeat": true,
+   "want": false
+  },
+  {
+   "name": "a repeat, already sent",
+   "answer": {
+    "ok": true,
+    "state": "sent"
+   },
+   "repeat": true,
+   "want": false
+  }
+ ],
+ "outcomes": [
+  {
+   "name": "taken",
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": 41
+   },
+   "want": "go"
+  },
+  {
+   "name": "another was first",
+   "status": 200,
+   "body": {
+    "ok": true,
+    "duplicate": true
+   },
+   "want": "elsewhere"
+  },
+  {
+   "name": "no reply",
+   "status": 0,
+   "body": null,
+   "want": "unchecked"
+  },
+  {
+   "name": "a reply that cannot be read",
+   "status": 200,
+   "body": null,
+   "want": "unchecked"
+  },
+  {
+   "name": "signed out",
+   "status": 401,
+   "body": {
+    "error": "x"
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "too many",
+   "status": 429,
+   "body": {
+    "error": "x"
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "the server failed",
+   "status": 503,
+   "body": {
+    "error": "x"
+   },
+   "want": "unchecked"
+  }
+ ],
+ "turns": [
+  {
+   "name": "a file, claimed",
+   "start": false,
+   "claim": "go",
+   "uploads": 1,
+   "relayStatus": "sent",
+   "wifiRetry": "sent",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ]
+   ]
+  },
+  {
+   "name": "a start, claimed",
+   "start": true,
+   "claim": "go",
+   "uploads": 1,
+   "relayStatus": "printing",
+   "wifiRetry": "printing",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ]
+   ]
+  },
+  {
+   "name": "a file another computer took",
+   "start": false,
+   "claim": "elsewhere",
+   "uploads": 0,
+   "relayStatus": null,
+   "wifiRetry": "elsewhere",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ]
+   ]
+  },
+  {
+   "name": "a start another computer took",
+   "start": true,
+   "claim": "elsewhere",
+   "uploads": 0,
+   "relayStatus": null,
+   "wifiRetry": "elsewhere",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ]
+   ]
+  },
+  {
+   "name": "a file, not checked: not sent either",
+   "start": false,
+   "claim": "unchecked",
+   "uploads": 0,
+   "relayStatus": null,
+   "wifiRetry": "not-claimed",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ],
+    [
+     "own",
+     "not-claimed"
+    ]
+   ]
+  },
+  {
+   "name": "a start, not checked",
+   "start": true,
+   "claim": "unchecked",
+   "uploads": 0,
+   "relayStatus": null,
+   "wifiRetry": "not-claimed",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ],
+    [
+     "own",
+     "not-claimed"
+    ]
+   ]
+  },
+  {
+   "name": "the bed is not clear before the claim: the refusal claims it",
+   "start": true,
+   "claim": "go",
+   "bedBefore": "not-clear",
+   "uploads": 0,
+   "relayStatus": "failed",
+   "wifiRetry": "start-refused",
+   "posts": [
+    [
+     "claim",
+     "start-refused"
+    ]
+   ]
+  },
+  {
+   "name": "the bed is not clear here, and another computer already has the send: quiet",
+   "start": true,
+   "claim": "elsewhere",
+   "bedBefore": "not-clear",
+   "uploads": 0,
+   "relayStatus": null,
+   "wifiRetry": "elsewhere",
+   "posts": [
+    [
+     "claim",
+     "start-refused"
+    ]
+   ]
+  },
+  {
+   "name": "the bed is no longer clear after the claim",
+   "start": true,
+   "claim": "go",
+   "bedAfter": "not-clear",
+   "uploads": 0,
+   "relayStatus": "failed",
+   "wifiRetry": "start-refused",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ],
+    [
+     "own",
+     "start-refused"
+    ]
+   ]
+  },
+  {
+   "name": "more than 40 s old once claimed",
+   "start": true,
+   "claim": "go",
+   "lateAfter": true,
+   "uploads": 0,
+   "relayStatus": "failed",
+   "wifiRetry": "stale",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ],
+    [
+     "own",
+     "stale"
+    ]
+   ]
+  },
+  {
+   "name": "the upload fails after the claim: nobody else takes it, and it does not go again",
+   "start": false,
+   "claim": "go",
+   "uploadFails": true,
+   "uploads": 1,
+   "relayStatus": "failed",
+   "wifiRetry": "failed",
+   "posts": [
+    [
+     "claim",
+     "sending"
+    ]
+   ]
+  },
+  {
+   "name": "no such file here: nothing is claimed, the other computer may have it",
+   "start": true,
+   "claim": null,
+   "file": "unknown",
+   "uploads": 0,
+   "relayStatus": null,
+   "wifiRetry": "no-file",
+   "posts": [
+    [
+     "own",
+     "no-file"
+    ]
+   ]
+  }
+ ]
+}
