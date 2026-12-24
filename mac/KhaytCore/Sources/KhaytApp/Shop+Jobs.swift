@@ -146,7 +146,6 @@ extension Shop {
         } catch let refused as QcFailureBook.Refusal {
             throw MoveRefused(sentence: words.callIt(Self.qcFailRefusalKey(refused)))
         }
-        Self.dropOnlineToDo(&root, of: made.reprintId)
         return QcFailWrite(recorded: made, undo: Self.undoRecords(made.changes, in: root, then: moved?.undo ?? []),
                            moved: moved, beforeMove: beforeMove)
     }

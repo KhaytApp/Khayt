@@ -1012,16 +1012,6 @@ extension Shop {
         }.joined(separator: "\n")
     }
 
-    /// The same, on a reprint just made in this write.
-    nonisolated static func dropOnlineToDo(_ root: inout [String: JSONValue], of id: String?) {
-        guard let id, case .array(var orders)? = root["printLog"],
-              let i = orders.firstIndex(where: { recordId($0) == id }),
-              case .object(var o) = orders[i], let said = plainString(o["internalNotes"]) else { return }
-        o["internalNotes"] = .string(withoutOnlineToDo(said))
-        orders[i] = .object(o)
-        root["printLog"] = .array(orders)
-    }
-
     /// How many pieces of a product line the job makes: all of them when
     /// the shelf covers the whole order (that job is recorded from stock),
     /// else those still to print. `lib/store-order-job.js` build's count.

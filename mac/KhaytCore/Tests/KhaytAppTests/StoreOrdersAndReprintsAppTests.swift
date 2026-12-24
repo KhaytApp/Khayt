@@ -66,7 +66,7 @@ struct StoreOrdersAndReprintsAppTests {
         #expect(original["status"] == .string("qc"), "not sent back to Pending")
         #expect(original["reprintedInto"] == .array([.string(made ?? "")]))
         #expect(Shop.asObject(log[0])?["reprintCost"] == .string("billable"))
-        #expect(Shop.asObject(log[0])?["internalNotes"] == .string("0.6 nozzle"), "the store's payment was for the other job")
+        #expect(Shop.asObject(log[0])?["internalNotes"] == .string(""), "a reprint starts without the job's notes")
 
         var other: [String: JSONValue] = ["printLog": .array([failed]), "settings": .object([:])]
         let none = try await Shop.applyQcNext(.scrap, failedId: "INV-2026-0003", root: &other,

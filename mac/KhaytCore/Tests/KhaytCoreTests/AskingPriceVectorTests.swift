@@ -13,7 +13,9 @@ struct AskingPriceVectorTests {
         let file = V.obj(try JSONDecoder().decode(JSONValue.self, from: data))
         // The catalogue reads the price a product was saved with. Lantern's is its cost and the
         // vectors' 30%: 50 g at 80 a kilo and 3 h at 1, 7.00, so 9.10.
-        let products = V.rows(file["products"]).map { row -> JSONValue in
+        // Only the catalogue is told: an order's line would take a saved price for the published one.
+        let products = V.rows(file["products"])
+        let saved = products.map { row -> JSONValue in
             var p = V.obj(row)
             if V.str(p["id"]) == "P1" { p["basePrice"] = .number(9.1) }
             return .object(p)
@@ -25,7 +27,7 @@ struct AskingPriceVectorTests {
         let unknown = Set(products.filter(AskingPrice.costUnknown).map { V.str(V.obj($0)["id"]) })
         #expect(unknown.contains("P6") && !unknown.contains("P1"))
         var computed: [String: Double] = [:]
-        for row in try await engine.catalogue(products, language: "en", settings: settings)
+        for row in try await engine.catalogue(saved, language: "en", settings: settings)
         where row.final > 0 && !unknown.contains(row.id) { computed[row.id] = row.final }
         for c in cases {
             let lines = V.rows(c["lines"]), payload = c["payload"] ?? .null
