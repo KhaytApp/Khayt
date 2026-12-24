@@ -1033,6 +1033,14 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   if (order.zatcaSubmission?.status === 'accepted' && !manual) {
     return { ok: true, skipped: true };
   }
+  // The signed XML states the job's own figures as riyals, so a job in another currency (its own, or its
+  // customer's) is never reported; only its QR was refused before (lib/zatca-qr.js phase2Currency).
+  const cur = ZatcaQr().phase2Currency(order, settings, typeof clients !== 'undefined' ? clients : []);
+  if (!cur.ok) {
+    const why = cur.missing.map((k) => t(k)).join(' · ');
+    if (!silent) toast(`${t('zatca2.submit_failed')}: ${why}`, 'error', 9000);
+    return { ok: false, error: why };
+  }
 
   try {
     const payload = await prepareZatcaPhase2Payload(order);
@@ -1181,19 +1189,23 @@ async function renderInvoiceForOrder(order, opts = {}) {
   if (S.enableZatca && !proforma && window.hubAPI?.generateQR) {
     // A QR missing a required tag SCANS and is invalid, which is worse than an
     // empty box: a code that reads invites no question. Refuse to draw one.
-    const ready = zatcaQrReadiness(S, sellerName());
-    // Tags 4 and 5 are riyals. A job saved in a client's currency is converted
-    // at the rate stored on it; with none, there is no honest figure to state
-    // and the QR is refused like a missing VAT number (lib/zatca-qr.js qrAmounts).
-    const qrMoney = ZatcaQr().qrAmounts(order, S, { total: _tax.total, vatAmount: vatAmt });
-    if (!qrMoney.ok) ready.missing = ready.missing.concat(qrMoney.missing);
-    ready.ok = ready.ok && qrMoney.ok;
+    // The shared rule (lib/zatca-qr.js invoiceQr): riyals at the rate stored on the job, refused without
+    // one, and AS ISSUED: the QR or the refusal its first paper had, kept on the job.
+    const book = typeof clients !== 'undefined' ? clients : [];
+    const ready = ZatcaQr().invoiceQr(order, { settings: S, clients: book, sellerName: sellerName(), timestamp: ts,
+      total: _tax.total, vatAmount: vatAmt });
     // Phase 2 signs the job's own figures into the XML and the QR. Converting
     // the whole document belongs with the Phase 2 work, so until then a job in
     // another currency gets no Phase 2 QR rather than a EUR figure signed as
     // riyals (lib/zatca-qr.js phase2Currency).
     const z2on = !!(S.zatcaPhase2?.enabled && (S.zatcaPhase2.csid || S.zatcaPhase2.pcsid));
-    const z2cur = z2on ? ZatcaQr().phase2Currency(order, S) : { ok: true, missing: [] };
+    const z2cur = z2on ? ZatcaQr().phase2Currency(order, S, book) : { ok: true, missing: [] };
+    // Phase 1's is the one kept: Phase 2 signs its own at every print.
+    if (ready.keep && !z2on) {
+      order.invoiceQr = ready.keep;
+      const live = printLog.find((o) => o.id === order.id);
+      if (live) { live.invoiceQr = ready.keep; saveAll(); }
+    }
     if (!z2cur.ok) { ready.missing = ready.missing.concat(z2cur.missing); ready.ok = false; }
     if (!ready.ok) {
       qrProblem = ready.missing.map((k) => t(k)).join(' · ');
@@ -1211,7 +1223,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
           sellerName: sellerName() || '',
           vatNumber:  S.vat || '',
           timestamp:  ts,
-          total, vatAmount,
+          total: fmtMoneyPlain(_tax.total), vatAmount: fmtMoneyPlain(vatAmt),
           canonicalData: xml,
         });
         // Store the UUID on the order for future reference
@@ -1222,8 +1234,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
         }
       } else {
         // Phase 1 fallback
-        tlvB64 = buildZatcaTLV({ sellerName: sellerName() || '', vatNumber: S.vat || '', timestamp: ts,
-          total: fmtMoney(qrMoney.total), vatAmount: fmtMoney(qrMoney.vatAmount) });
+        tlvB64 = ready.text;
       }
       qrSvg = await window.hubAPI.generateQR(tlvB64, { width: 140, margin: 1 });
     } catch (e) {
@@ -1698,6 +1709,7 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
     invoiceNumber: invoiceDocNumber(order) || '',
     jobRef: jobRef(order) || '',
     currencySymbol: String(orderCurrencySymbol(order) || ''),
+    currency: String(orderCurrency(order) || ''),
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
     shopName: String(sellerField('biz') || ''),
@@ -1875,7 +1887,7 @@ async function renderCreditNotePaper(order, note, { R, S, taxProfile, digits, is
   }
   const area = $('#invoice-print-area');
   const doc = R.creditNoteHtml(order, note, {
-    t, i18n, escapeHtml, formatPrintDate, settings: S,
+    t, i18n, escapeHtml, formatPrintDate, settings: S, clients: typeof clients !== 'undefined' ? clients : [],
     // At the job's currency's own digits (a Kuwaiti dinar has three), as the figures were worked out.
     fmtMoney: (n) => R.roundAt(n, digits).toFixed(digits),
     shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,

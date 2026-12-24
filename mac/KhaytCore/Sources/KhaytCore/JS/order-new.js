@@ -1056,6 +1056,12 @@
     // `opts.newlyIssued`: an invoice issued NOW, so it prints in the shop's own words (ownWords);
     // a job already issued is stamped without them (#3396 review).
     if (Doc && typeof Doc.stampInvoiceTax === 'function') Doc.stampInvoiceTax(order, settings || {}, opts);
+    // The currency it was issued in, kept in the tax stamp, when only its CUSTOMER says it (Dec 2026):
+    // its tax QR took the customer's dollars for riyals (lib/zatca-qr.js invoiceQr). Only on one issued
+    // NOW: without this mark an invoice was issued before, and its QR is drawn as it was then.
+    if (opts && opts.newlyIssued === true && order.invoiceTax && !order.currency && client
+      && typeof client.currency === 'string' && client.currency
+      && client.currency !== ((settings && settings.currency) || 'SAR')) order.invoiceTax.currency = client.currency;
     return order;
   }
 

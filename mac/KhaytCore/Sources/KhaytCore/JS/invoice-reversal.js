@@ -176,7 +176,9 @@
   const ISSUED_KEYS = ['clientName', 'clientSub', 'invoiceNumber', 'jobRef', 'currencySymbol', 'titleKey', 'project',
     'shopName', 'invoiceDate', 'secondLang',
     // #3119: the seller as the invoice it reverses names them (lib/invoice-document.js issuedSettings).
-    'vatNumber', 'shopAddress'];
+    'vatNumber', 'shopAddress',
+    // Dec 2026: the currency's CODE ("KWD"), which its tax QR is worked out from (creditNoteQr).
+    'currency'];
   const LANG_RE = /^(none|[a-z]{2,3}(-[A-Za-z]{2,4})?)$/;
   // lib/invoice-document.js invoiceTaxOf's rule for "the shop's settings": not absent, not the numbering
   // counters alone, and not seen LOST (`settingsLostAt`).
@@ -532,7 +534,10 @@
     const vatNumber = String(c.vatNumber || '').trim();
     const ready = Q.readiness(Object.assign({}, s, { vat: vatNumber }), sellerName);
     const f = c.figures || { total: 0, vat: 0 };
-    const money = Q.qrAmounts(order, s, { total: f.total, vatAmount: f.vat });
+    // In the currency it was ISSUED in: a job with none of its own, for a customer in dollars, wrote its
+    // dollars as riyals. A note without the code was issued before Dec 2026: drawn as it was then.
+    const code = note && note.issued && typeof note.issued.currency === 'string' ? note.issued.currency : '';
+    const money = Q.qrAmounts(/^[A-Z]{3}$/.test(code) ? Object.assign({}, order, { currency: code }) : order, s, { total: f.total, vatAmount: f.vat });
     const missing = ready.missing.concat(money.ok ? [] : money.missing);
     if (missing.length) return { show: true, ok: false, missing };
     return { show: true, ok: true, fields: {
