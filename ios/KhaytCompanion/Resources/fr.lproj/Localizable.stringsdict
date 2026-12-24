@@ -194,6 +194,22 @@
 			<string>Bloqué %d fois</string>
 		</dict>
 	</dict>
+	<key>library.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d modèle</string>
+			<key>other</key>
+			<string>%d modèles</string>
+		</dict>
+	</dict>
 	<key>reports.jobs</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

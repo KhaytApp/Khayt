@@ -891,12 +891,12 @@
 /* Library */
 "library.title" = "Library";
 "library.price" = "Price from the library";
-"library.search" = "Search models, folders, tags";
-"library.folders" = "Folders";
+"library.search" = "Search models, groups, tags";
+"library.folders" = "Groups";
 "library.models" = "Models";
 "library.found" = "%d found";
 "library.more" = "Show more";
-"library.empty" = "No models in this folder.";
+"library.empty" = "No models in this group.";
 "library.no_match" = "No models match.";
 "library.favorite" = "Favourite";
 "library.printed" = "Printed %d times";
@@ -945,6 +945,11 @@
 "library.filter.remove" = "Remove %@";
 "library.filter.row" = "%1$@: %2$d";
 "library.filter.chosen" = "%1$@, chosen: %2$d";
+"library.groups.all" = "All %d";
+"library.sort.newest" = "Newest first";
+"library.sort.name" = "By name";
+"library.view.grid" = "Show as pictures";
+"library.view.list" = "Show as a list";
 
 /* Catalogue */
 "catalogue.title" = "Catalogue";

@@ -212,6 +212,7 @@ enum LibraryCopy {
         if case .string(let n)? = o["name"] { title = n }
         if title.trimmingCharacters(in: .whitespaces).isEmpty, case .string(let n)? = o["originalName"] { title = n }
         shaped["name"] = .string(title)
+        if let at = LibrarySort.addedAt(o["createdAt"]) { shaped["addedAt"] = .number(at) }
         var ext = ""
         if case .object(let src)? = o["sourceFile"], case .string(let e)? = src["ext"] { ext = e }
         if ext.isEmpty, case .string(let n)? = o["originalName"], let dot = n.lastIndex(of: ".") {

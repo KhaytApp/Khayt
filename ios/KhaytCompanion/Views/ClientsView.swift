@@ -4,7 +4,10 @@ import SwiftUI
 /// their page (owed, jobs, agreed prices, messages); without one, the
 /// one-tap call / WhatsApp / email it always had.
 struct ClientsView: View {
+    /// Opened over Today, where the bar has no Customers tab.
+    var showsClose = false
     @EnvironmentObject private var api: KhaytAPIClient
+    @Environment(\.dismiss) private var dismiss
 
     @State private var clients: [Client] = []
     @State private var searchText = ""
@@ -80,6 +83,11 @@ struct ClientsView: View {
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic),
                     prompt: L10n.tr("clients.search"))
         .khaytScreen(title: L10n.tr("tab.clients"))
+        .toolbar {
+            if showsClose {
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
+            }
+        }
         .background(KhaytDesign.ground.ignoresSafeArea())
         .task {
             await load()

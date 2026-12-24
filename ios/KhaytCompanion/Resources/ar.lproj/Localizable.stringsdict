@@ -290,6 +290,30 @@
 			<string>لم يُحظر</string>
 		</dict>
 	</dict>
+	<key>library.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا نماذج</string>
+			<key>one</key>
+			<string>نموذج واحد</string>
+			<key>two</key>
+			<string>نموذجان</string>
+			<key>few</key>
+			<string>%d نماذج</string>
+			<key>many</key>
+			<string>%d نموذجًا</string>
+			<key>other</key>
+			<string>%d نموذج</string>
+		</dict>
+	</dict>
 	<key>reports.jobs</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

@@ -891,12 +891,12 @@
 /* Library */
 "library.title" = "库";
 "library.price" = "按模型库定价";
-"library.search" = "搜索模型、文件夹、标签";
-"library.folders" = "文件夹";
+"library.search" = "搜索模型、分组、标签";
+"library.folders" = "分组";
 "library.models" = "模型";
 "library.found" = "找到 %d 个";
 "library.more" = "显示更多";
-"library.empty" = "此文件夹中没有模型。";
+"library.empty" = "此分组中没有模型。";
 "library.no_match" = "没有匹配的模型。";
 "library.favorite" = "收藏";
 "library.printed" = "已打印 %d 次";
@@ -945,6 +945,11 @@
 "library.filter.remove" = "移除%@";
 "library.filter.row" = "%1$@：%2$d";
 "library.filter.chosen" = "%1$@，已选：%2$d";
+"library.groups.all" = "全部 %d";
+"library.sort.newest" = "最新优先";
+"library.sort.name" = "按名称";
+"library.view.grid" = "以图片显示";
+"library.view.list" = "以列表显示";
 
 /* Catalogue */
 "catalogue.title" = "产品目录";

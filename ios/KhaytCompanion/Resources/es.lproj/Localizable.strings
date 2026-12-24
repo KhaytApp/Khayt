@@ -891,12 +891,12 @@
 /* Library */
 "library.title" = "Biblioteca";
 "library.price" = "Precio desde la biblioteca";
-"library.search" = "Buscar modelos, carpetas, etiquetas";
-"library.folders" = "Carpetas";
+"library.search" = "Buscar modelos, grupos, etiquetas";
+"library.folders" = "Grupos";
 "library.models" = "Modelos";
 "library.found" = "%d encontrados";
 "library.more" = "Mostrar más";
-"library.empty" = "No hay modelos en esta carpeta.";
+"library.empty" = "No hay modelos en este grupo.";
 "library.no_match" = "Ningún modelo coincide.";
 "library.favorite" = "Favorito";
 "library.printed" = "Impreso %d veces";
@@ -945,6 +945,11 @@
 "library.filter.remove" = "Quitar %@";
 "library.filter.row" = "%1$@: %2$d";
 "library.filter.chosen" = "%1$@, elegidos: %2$d";
+"library.groups.all" = "Todos: %d";
+"library.sort.newest" = "Más recientes primero";
+"library.sort.name" = "Por nombre";
+"library.view.grid" = "Ver como imágenes";
+"library.view.list" = "Ver como lista";
 
 /* Catalogue */
 "catalogue.title" = "Catálogo";

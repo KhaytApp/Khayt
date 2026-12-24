@@ -15,7 +15,8 @@ struct ContentView: View {
         // pending-tab key still lands where it did.
         KhaytTabItem(id: 3, title: L10n.tr("tab.machines"), icon: "printer.fill"),
         KhaytTabItem(id: 2, title: L10n.tr("tab.inventory"), icon: "shippingbox.fill"),
-        KhaytTabItem(id: 4, title: L10n.tr("tab.clients"), icon: "person.2.fill"),
+        KhaytTabItem(id: MainTabView.libraryTab, title: L10n.tr("library.title"), icon: "books.vertical.fill"),
+        KhaytTabItem(id: MainTabView.clientsTab, title: L10n.tr("tab.clients"), icon: "person.2.fill"),
         KhaytTabItem(id: MainTabView.calculatorTab, title: L10n.tr("tab.calculator"), icon: "function"),
         KhaytTabItem(id: 5, title: L10n.tr("tab.settings"), icon: "gearshape.fill")
     ]
@@ -73,7 +74,8 @@ struct ContentView: View {
         case "orders": selectedTab = 1
         case "inventory": selectedTab = 2
         case "machines": selectedTab = 3
-        case "clients": selectedTab = 4
+        case "clients": selectedTab = MainTabView.clientsTab
+        case "library": selectedTab = MainTabView.libraryTab
         case "settings": selectedTab = 5
         case "calculator": selectedTab = MainTabView.calculatorTab
         default: break
@@ -86,6 +88,11 @@ struct MainTabView: View {
     /// A tab where there is room for one (iPad, iPhone Duo unfolded); on a
     /// compact iPhone the bar is full, and Home's header opens it instead.
     static let calculatorTab = 6
+    /// Customers gave its place in the iPhone's bar to the library (Turki, Dec
+    /// 24 2026; frames 611:2, A): a button at the top of Today opens it, and
+    /// everything that asked for its tab gets it over Today (`keepSelectionShown`).
+    static let clientsTab = 4
+    static let libraryTab = 7
     @Binding var selectedTab: Int
     let tabs: [KhaytTabItem]
     @EnvironmentObject private var health: ConnectionHealth
@@ -95,6 +102,7 @@ struct MainTabView: View {
     /// A job a tapped alert asked for, shown over whichever tab is open.
     @State private var alertOrder: QueueOrder?
     @State private var alertIntake = false
+    @State private var showClients = false
 
     var body: some View {
         // The system's TabView, not a bar of our own: on iPhone Duo only
@@ -104,7 +112,7 @@ struct MainTabView: View {
         // is a bottom bar on iPhone and a sidebar where there is room.
         TabView(selection: $selectedTab) {
             // Five in the bar — an iPhone tab bar holds five, and a sixth put
-            // Clients and Settings behind "More". `.sidebarOnly` alone does
+            // the last two behind "More". `.sidebarOnly` alone does
             // not prevent that on iPhone (measured), so in compact width the
             // Settings tab is not there at all and Home's gear opens it; in
             // regular width (iPad, iPhone Duo's inner display) it is a
@@ -129,6 +137,7 @@ struct MainTabView: View {
         .onChange(of: ordersNav.machinesTabRequest) { _, _ in
             selectedTab = 3
         }
+        .onChange(of: ordersNav.clientsRequest) { _, _ in openClients() }
         // A tapped alert: its job, or the requests waiting. Checked on appear
         // too — an alert that launched the app asked before this view existed.
         .onChange(of: ordersNav.orderToOpen) { _, _ in openAskedOrder() }
@@ -151,6 +160,7 @@ struct MainTabView: View {
             }
         }
         .sheet(isPresented: $alertIntake) { IntakeView() }
+        .sheet(isPresented: $showClients) { ClientsView(showsClose: true) }
         .sheet(isPresented: $health.pairingAgain) { PairAgainSheet() }
         .sheet(isPresented: $health.pairingByNumber) {
             PairingView(onDone: { health.pairingByNumber = false })
@@ -180,21 +190,32 @@ struct MainTabView: View {
     }
 
     private func keepSelectionShown() {
-        if !shownTabs.contains(where: { $0.id == selectedTab }) { selectedTab = 0 }
+        guard !shownTabs.contains(where: { $0.id == selectedTab }) else { return }
+        let asked = selectedTab
+        selectedTab = 0
+        // A link, an alert or Siri asked for Customers where it is no tab.
+        if asked == Self.clientsTab { openClients() }
+    }
+
+    /// Customers: its tab where there is one, over Today on an iPhone; never
+    /// on a floor phone.
+    private func openClients() {
+        guard !settings.isFloorPhone else { return }
+        if shownTabs.contains(where: { $0.id == Self.clientsTab }) { selectedTab = Self.clientsTab } else { showClients = true }
     }
 
     @Environment(\.horizontalSizeClass) private var widthClass
 
     /// A floor phone (operator or viewer, D-P6 a) has Today, Jobs, Printers
-    /// and Stock (frames 255:2–255:55): no Clients and no Calculator, which
-    /// are prices and customers. Settings stays, to unpair.
+    /// and Stock (frames 255:2–255:55): no Clients, no Calculator and no
+    /// Library, which are prices and customers. Settings stays, to unpair.
     private var shownTabs: [KhaytTabItem] {
         let all = Self.shown(tabs, regularWidth: widthClass == .regular)
-        return settings.isFloorPhone ? all.filter { $0.id != 4 && $0.id != Self.calculatorTab } : all
+        return settings.isFloorPhone ? all.filter { ![Self.clientsTab, Self.calculatorTab, Self.libraryTab].contains($0.id) } : all
     }
 
     static func shown(_ tabs: [KhaytTabItem], regularWidth: Bool) -> [KhaytTabItem] {
-        regularWidth ? tabs : tabs.filter { $0.id != settingsTab && $0.id != calculatorTab }
+        regularWidth ? tabs : tabs.filter { ![settingsTab, calculatorTab, clientsTab].contains($0.id) }
     }
 
     /// One tab's page: the screen background, the connection banner, the screen.
@@ -221,7 +242,8 @@ struct MainTabView: View {
         case 1: OrdersView()
         case 2: InventoryView()
         case 3: MachinesView()
-        case 4: ClientsView()
+        case Self.clientsTab: ClientsView()
+        case Self.libraryTab: LibraryView(asTab: true)
         case 5: SettingsView()
         case Self.calculatorTab: CalculatorScreen()
         default: DashboardView()

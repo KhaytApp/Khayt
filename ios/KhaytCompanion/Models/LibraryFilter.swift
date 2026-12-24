@@ -70,11 +70,13 @@ struct LibraryFilter: Equatable, Hashable, Sendable {
     /// The query items of one `GET /api/library`, with the two menus only
     /// when something is chosen in them.
     static func queryItems(query: String, folder: String, offset: Int, limit: Int,
-                           filter: LibraryFilter) -> [URLQueryItem] {
+                           filter: LibraryFilter, sort: LibrarySort = .name, deep: Bool = false) -> [URLQueryItem] {
         var items = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "folder", value: folder),
                      URLQueryItem(name: "offset", value: String(offset)), URLQueryItem(name: "limit", value: String(limit))]
         if let c = filter.colourParam { items.append(URLQueryItem(name: "colour", value: c)) }
         if let t = filter.typeParam { items.append(URLQueryItem(name: "type", value: t)) }
+        if sort != .name { items.append(URLQueryItem(name: "sort", value: sort.rawValue)) }
+        if deep { items.append(URLQueryItem(name: "deep", value: "1")) }
         return items
     }
 

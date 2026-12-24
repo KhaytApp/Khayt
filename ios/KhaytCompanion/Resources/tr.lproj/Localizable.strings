@@ -891,12 +891,12 @@
 /* Library */
 "library.title" = "Kitaplık";
 "library.price" = "Kitaplıktan fiyatla";
-"library.search" = "Model, klasör, etiket ara";
-"library.folders" = "Klasörler";
+"library.search" = "Model, grup, etiket ara";
+"library.folders" = "Gruplar";
 "library.models" = "Modeller";
 "library.found" = "%d bulundu";
 "library.more" = "Daha fazla göster";
-"library.empty" = "Bu klasörde model yok.";
+"library.empty" = "Bu grupta model yok.";
 "library.no_match" = "Eşleşen model yok.";
 "library.favorite" = "Favori";
 "library.printed" = "%d kez basıldı";
@@ -945,6 +945,11 @@
 "library.filter.remove" = "%@ kaldır";
 "library.filter.row" = "%1$@: %2$d";
 "library.filter.chosen" = "%1$@, seçili: %2$d";
+"library.groups.all" = "Tümü %d";
+"library.sort.newest" = "Önce en yeni";
+"library.sort.name" = "Ada göre";
+"library.view.grid" = "Resim olarak göster";
+"library.view.list" = "Liste olarak göster";
 
 /* Catalogue */
 "catalogue.title" = "Ürün Kataloğu";

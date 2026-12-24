@@ -241,6 +241,16 @@ struct DashboardView: View {
 
     @ViewBuilder private var headerButtons: some View {
         if widthClass == .compact {
+            // Customers, beside Settings: the bar's fifth place is the library's.
+            Button { ordersNav.openClients() } label: {
+                Image(systemName: "person.2")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(KhaytDesign.ink)
+                    .frame(width: 44, height: 44)
+                    .background(KhaytDesign.surface, in: Circle())
+                    .overlay(Circle().strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            }
+            .accessibilityLabel(L10n.tr("tab.clients"))
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 17, weight: .medium))

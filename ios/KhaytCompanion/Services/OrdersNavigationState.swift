@@ -24,6 +24,11 @@ final class OrdersNavigationState: ObservableObject {
 
     func openMachines() { machinesTabRequest += 1 }
 
+    /// Bumped by Today's Customers button.
+    @Published private(set) var clientsRequest = 0
+
+    func openClients() { clientsRequest += 1 }
+
     /// Asked for every open job: the list may be on History, a chip or a search.
     @Published var pendingAllJobs = false
 

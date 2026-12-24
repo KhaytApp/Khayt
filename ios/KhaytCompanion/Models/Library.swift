@@ -2,6 +2,65 @@ import Foundation
 import KhaytCore
 
 /// One page of the shop's library, as `GET /api/library` answers it.
+/// The order models are listed in (`lib/lan-library.js` `sort`).
+enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
+    case newest, name
+    var id: String { rawValue }
+    var title: String { L10n.tr(self == .newest ? "library.sort.newest" : "library.sort.name") }
+
+    /// When a model was added, in milliseconds, or nil when its record does not
+    /// say: `lib/lan-library.js` addedAt. A real book holds numbers from the
+    /// apps' own imports and texts from older ones. Read strictly: a time
+    /// without a zone is no date, and 31 February is not 3 March.
+    static func addedAt(_ v: JSONValue?) -> Double? {
+        switch v {
+        case .number(let n)?: return n.isFinite && n > 0 ? (n > 1e11 ? n : n * 1000) : nil
+        case .string(let s)?: return addedAt(Array(s.trimmingCharacters(in: .whitespacesAndNewlines).utf8))
+        default: return nil
+        }
+    }
+
+    /// `YYYY-MM-DD`, or that and `THH:MM:SS`, a fraction, and `Z` or `±HH:MM`.
+    /// By hand: a formatter for each of eighteen thousand models is seconds.
+    private static func addedAt(_ t: [UInt8]) -> Double? {
+        func number(_ from: Int, _ count: Int) -> Int? {
+            guard from + count <= t.count else { return nil }
+            var n = 0
+            for c in t[from..<(from + count)] { guard c >= 48, c <= 57 else { return nil }; n = n * 10 + Int(c - 48) }
+            return n
+        }
+        func at(_ i: Int, _ c: Character) -> Bool { i < t.count && t[i] == c.asciiValue }
+        guard let y = number(0, 4), at(4, "-"), let m = number(5, 2), at(7, "-"), let d = number(8, 2),
+              (1...12).contains(m), d >= 1 else { return nil }
+        let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+        guard d <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1] else { return nil }
+        // Days since 1970 in the Gregorian calendar.
+        let yy = m <= 2 ? y - 1 : y, era = (yy >= 0 ? yy : yy - 399) / 400, yoe = yy - era * 400
+        let doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1
+        let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+        var ms = Double(days) * 86_400_000
+        if t.count > 10 {
+            guard at(10, "T"), let h = number(11, 2), at(13, ":"), let min = number(14, 2), at(16, ":"), let sec = number(17, 2),
+                  h < 24, min < 60, sec < 60 else { return nil }
+            var i = 19, fraction = 0, digits = 0
+            if at(i, ".") {
+                i += 1
+                let from = i
+                while i < t.count, t[i] >= 48, t[i] <= 57 { if digits < 3 { fraction = fraction * 10 + Int(t[i] - 48); digits += 1 }; i += 1 }
+                guard i > from else { return nil }
+                while digits < 3 { fraction *= 10; digits += 1 }
+            }
+            ms += Double(((h * 60 + min) * 60 + sec) * 1000 + fraction)
+            if at(i, "Z") { guard i + 1 == t.count else { return nil } } else {
+                guard at(i, "+") || at(i, "-"), let zh = number(i + 1, 2), at(i + 3, ":"), let zm = number(i + 4, 2),
+                      zh < 24, zm < 60, i + 6 == t.count else { return nil }
+                ms -= Double((zh * 60 + zm) * 60_000) * (at(i, "-") ? -1 : 1)
+            }
+        }
+        return ms > 0 ? ms : nil
+    }
+}
+
 struct LibraryPage: Decodable, Equatable, Sendable {
     let total: Int
     let offset: Int
@@ -22,13 +81,19 @@ struct LibraryPage: Decodable, Equatable, Sendable {
     /// N of "N of M": `matchedTotal`, or `total` from a Mac that sent facets
     /// without it.
     var shownTotal: Int { matchedTotal ?? total }
+    /// What the computer DID, not what was asked: an older one sends neither,
+    /// and the phone then offers no "Newest first" and lists folder by folder.
+    var sort: LibrarySort?
+    var deep = false
     /// Read from the phone's copy because the Mac could not be reached.
     var fromCopy = false
 
-    private enum CodingKeys: String, CodingKey { case total, offset, folders, items, facets, unfilteredTotal, matchedTotal }
+    private enum CodingKeys: String, CodingKey { case total, offset, folders, items, facets, unfilteredTotal, matchedTotal, sort, deep }
 
     init(total: Int, offset: Int, folders: [LibraryFolder], items: [LibraryItem],
-         facets: LibraryFacets? = nil, unfilteredTotal: Int? = nil, matchedTotal: Int? = nil) {
+         facets: LibraryFacets? = nil, unfilteredTotal: Int? = nil, matchedTotal: Int? = nil,
+         sort: LibrarySort? = nil, deep: Bool = false) {
+        self.sort = sort; self.deep = deep
         self.total = total; self.offset = offset; self.folders = folders; self.items = items
         self.facets = facets; self.unfilteredTotal = unfilteredTotal; self.matchedTotal = matchedTotal
     }
@@ -45,6 +110,8 @@ struct LibraryPage: Decodable, Equatable, Sendable {
         facets = try? c.decodeIfPresent(LibraryFacets.self, forKey: .facets)
         unfilteredTotal = (try? c.decodeIfPresent(Int.self, forKey: .unfilteredTotal)).flatMap { $0 }
         matchedTotal = (try? c.decodeIfPresent(Int.self, forKey: .matchedTotal)).flatMap { $0 }
+        sort = (try? c.decode(String.self, forKey: .sort)).flatMap(LibrarySort.init)
+        deep = (try? c.decode(Bool.self, forKey: .deep)) ?? false
     }
 }
 
@@ -116,6 +183,10 @@ struct LibraryItem: Decodable, Equatable, Hashable, Sendable, Identifiable {
     /// works it out from the whole record and sends `fileType`.
     let fileType: String
 
+    /// When it was added, in milliseconds (`LibrarySort.addedAt`). Only the
+    /// phone's copy says; the computer sorts its own answers.
+    let addedAt: Double?
+
     /// Its Colour rows (`ColourFamily.tokens`): each family, `multi` for two
     /// or more, `none` for no colour on the record.
     /// Worked out once: a filter asks every model for them.
@@ -128,7 +199,7 @@ struct LibraryItem: Decodable, Equatable, Hashable, Sendable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, folder, category, tags, material, ext, favorite, timesPrinted, lastPrinted, thumb,
-             estimable, printTimeMins, grams, plates, testedNotes, figuresStale, files, colors, fileType, swapCount, swapsKnown
+             estimable, printTimeMins, grams, plates, testedNotes, figuresStale, files, colors, fileType, swapCount, swapsKnown, addedAt
     }
 
     private struct Swatch: Decodable {
@@ -168,6 +239,7 @@ struct LibraryItem: Decodable, Equatable, Hashable, Sendable, Identifiable {
         colourKeys = ColourFamily.tokens(ofHexes: colors)
         swapCount = (try? c.decode(Int.self, forKey: .swapCount)).flatMap { $0 >= 0 ? $0 : nil }
         swapsKnownSaid = try? c.decode(Bool.self, forKey: .swapsKnown)
+        addedAt = try? c.decode(Double.self, forKey: .addedAt)
         if let said = text(.fileType)?.lowercased(), ModelFileType(rawValue: said) != nil {
             fileType = said
         } else {

@@ -15,6 +15,8 @@ struct LibraryIndex: Sendable {
     }
 
     private let entries: [Entry]
+    /// Where each model stands among the newest, by its id (`newestFirst`).
+    private let newness: [String: Int]
 
     init(_ items: [LibraryItem]) {
         LibraryWork.note(.index)
@@ -25,6 +27,16 @@ struct LibraryIndex: Sendable {
         }.map { item in
             Entry(item: item, words: Self.fold(([item.name, item.folder ?? "", item.category ?? ""] + item.tags).joined(separator: " ")))
         }
+        // Newest first, favourites NOT put first (they would push the new
+        // models off the page); no date last; equal ones by id, so a page
+        // never skips or repeats one. `lib/lan-library.js` newestFirst.
+        var place: [String: Int] = [:]
+        place.reserveCapacity(items.count)
+        for (i, item) in items.sorted(by: { a, b in
+            if a.addedAt != b.addedAt { return (a.addedAt ?? -1) > (b.addedAt ?? -1) }
+            return a.id.utf16.lexicographicallyPrecedes(b.id.utf16)
+        }).enumerated() { place[item.id] = i }
+        newness = place
     }
 
     private static func fold(_ s: String) -> String {
@@ -38,16 +50,20 @@ struct LibraryIndex: Sendable {
     /// One page, as the Mac pages it, with the two menus answered and counted
     /// here (`LibraryFilter`), so a phone-held library always has them.
     func page(query: String, folder: String, offset: Int = 0, limit: Int = 50,
-              filter: LibraryFilter = LibraryFilter()) -> LibraryPage {
+              filter: LibraryFilter = LibraryFilter(), sort: LibrarySort = .name, deep: Bool = false) -> LibraryPage {
         LibraryWork.note(.page)
         let (folders, found) = search(query: query, folder: folder, filter: filter)
-        let kept = filter.isEmpty ? found : found.filter(filter.matches)
         // The menus' reach: the search, or this folder and all under it.
         let reach = Self.words(query).isEmpty ? subtree(folder) : found
+        // `deep` lists everything under the folder, not only what is filed in it.
+        let listed = deep ? reach : found
+        var kept = filter.isEmpty ? listed : listed.filter(filter.matches)
+        if sort == .newest { kept.sort { (newness[$0.id] ?? .max) < (newness[$1.id] ?? .max) } }
         return LibraryPage(total: kept.count, offset: offset, folders: folders,
                            items: Array(kept.dropFirst(offset).prefix(limit)),
                            facets: filter.facets(reach), unfilteredTotal: reach.count,
-                           matchedTotal: filter.isEmpty ? reach.count : reach.filter(filter.matches).count)
+                           matchedTotal: filter.isEmpty ? reach.count : reach.filter(filter.matches).count,
+                           sort: sort, deep: deep)
     }
 
     /// The models filed in `folder` or any folder under it (`""` is all).
@@ -149,9 +165,10 @@ final class LibraryShelf: @unchecked Sendable {
     /// `CancellationError` when the question was dropped, or the shop was
     /// signed out of, before the answer was ready.
     func page(of book: CompanionBook, query: String, folder: String, offset: Int, limit: Int,
-              filter: LibraryFilter) async throws -> LibraryPage? {
+              filter: LibraryFilter, sort: LibrarySort = .name, deep: Bool = false) async throws -> LibraryPage? {
         try await run {
-            self.index(of: book)?.page(query: query, folder: folder, offset: offset, limit: limit, filter: filter)
+            self.index(of: book)?.page(query: query, folder: folder, offset: offset, limit: limit, filter: filter,
+                                       sort: sort, deep: deep)
         }
     }
 

@@ -4523,12 +4523,15 @@ final class KhaytAPIClient: ObservableObject {
     /// Mac — ten thousand models in a real shop — so searching and paging
     /// happen there.
     func fetchLibrary(query: String, folder: String, offset: Int = 0, limit: Int = 50,
-                      filter: LibraryFilter = LibraryFilter()) async throws -> LibraryPage {
+                      filter: LibraryFilter = LibraryFilter(),
+                      sort: LibrarySort = .name, deep: Bool = false) async throws -> LibraryPage {
         if settings.isSampleShop {
-            return SampleLibrary.page(query: query, folder: folder, offset: offset, limit: limit, filter: filter)
+            return SampleLibrary.page(query: query, folder: folder, offset: offset, limit: limit, filter: filter,
+                                      sort: sort, deep: deep)
         }
         do {
-            return try await libraryFromMac(query: query, folder: folder, offset: offset, limit: limit, filter: filter)
+            return try await libraryFromMac(query: query, folder: folder, offset: offset, limit: limit, filter: filter,
+                                            sort: sort, deep: deep)
         } catch {
             // A search typed over: the screen asked again and dropped this
             // one. Not "away from the shop", and no page from the copy.
@@ -4536,7 +4539,8 @@ final class KhaytAPIClient: ObservableObject {
             // Away from the shop: the copy that came with the cloud sync.
             guard Self.isUnreachable(error) || isMissingRoute(error) else { throw error }
             guard let book, var page = try await LibraryShelf.shared.page(of: book, query: query, folder: folder,
-                                                                          offset: offset, limit: limit, filter: filter)
+                                                                          offset: offset, limit: limit, filter: filter,
+                                                                          sort: sort, deep: deep)
             else {
                 throw Self.isUnreachable(error) ? KhaytAPIError.server(L10n.tr("library.no_copy")) : error
             }
@@ -4567,12 +4571,14 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     private func libraryFromMac(query: String, folder: String, offset: Int, limit: Int,
-                                filter: LibraryFilter = LibraryFilter()) async throws -> LibraryPage {
+                                filter: LibraryFilter = LibraryFilter(),
+                                sort: LibrarySort = .name, deep: Bool = false) async throws -> LibraryPage {
         if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.showsLibrary == true {
             throw KhaytAPIError.transport(URLError(.cannotConnectToHost))
         }
         do {
-            let page = try await libraryPage(query: query, folder: folder, offset: offset, limit: limit, filter: filter)
+            let page = try await libraryPage(query: query, folder: folder, offset: offset, limit: limit, filter: filter,
+                                             sort: sort, deep: deep)
             libraryMacDownSince = nil
             return page
         } catch {
@@ -4584,9 +4590,11 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     private func libraryPage(query: String, folder: String, offset: Int, limit: Int,
-                             filter: LibraryFilter = LibraryFilter()) async throws -> LibraryPage {
+                             filter: LibraryFilter = LibraryFilter(),
+                             sort: LibrarySort = .name, deep: Bool = false) async throws -> LibraryPage {
         var q = URLComponents()
-        q.queryItems = LibraryFilter.queryItems(query: query, folder: folder, offset: offset, limit: limit, filter: filter)
+        q.queryItems = LibraryFilter.queryItems(query: query, folder: folder, offset: offset, limit: limit, filter: filter,
+                                                sort: sort, deep: deep)
         let (data, response) = try await request(path: "/api/library?" + (q.percentEncodedQuery ?? ""),
                                                  method: "GET", body: nil, requiresPin: true)
         guard let http = response as? HTTPURLResponse else { throw KhaytAPIError.transport(URLError(.badServerResponse)) }
