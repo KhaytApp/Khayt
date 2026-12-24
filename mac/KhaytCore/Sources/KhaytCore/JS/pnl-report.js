@@ -578,6 +578,38 @@
     }
     return whole > 0 ? stocked / whole : 1;
   }
+  const reportNotes = () => ((typeof global !== 'undefined' && global.KhaytReportNotes)
+    || (typeof require === 'function'
+      ? (() => { try { return require('./print-rates.js').reportNotes; } catch (e) { return null; } })()
+      : null));
+
+  /**
+   * The stocked material a finished job is charged in the period report: its frozen `costBasis` ×
+   * `stockShare`, except for a part saved WITHOUT ITS RATES (lib/print-rates.js KhaytReportNotes filled). Such a part has
+   * only filament to split, so everything it was saved at read as material: 50 g at 80 a kilo with a saved
+   * cost of 20 counted 20 here and 4 in the profit card above it. It counts the 4 its own figures say, in
+   * both (Dev Hub, Dec 24). A part that lacks only some of its rates has something to split and keeps its
+   * frozen cost; one whose filament has no known price stays as saved.
+   */
+  function stockedCost(order, ctx) {
+    const c = ctx || {};
+    const basis = +(order && order.costBasis) || 0;
+    const N = reportNotes();
+    const CC = (typeof global !== 'undefined' && global.KhaytCalculatorCost) || null;
+    const parts = (order && Array.isArray(order.parts) ? order.parts : []).filter((p) => p && +p.baseCost > 0);
+    const whole = parts.reduce((s, p) => s + +p.baseCost, 0);
+    if (!N || !CC || !(whole > 0) || !(basis > 0)) return basis * stockShare(order, c);
+    let sum = 0;
+    for (const p of parts) {
+      const full = N.filled(p, c);
+      const share = stockShare({ parts: [p] }, c);
+      // 1: nothing but material in it (a part's own magnets are not stock, and keep it below 1).
+      sum += full && share === 1
+        ? CC.partTotalCost(full, c) * stockShare({ parts: [Object.assign({}, full, { baseCost: 1 })] }, c)
+        : (basis / whole) * +p.baseCost * share;
+    }
+    return sum;
+  }
   /* An expense's category is read through lib/expense-book.js `categoryOf`,
    * so a row the phone saved as `power` or `resin` lands where it meant to:
    * `resin` is an ordinary expense (`other`), never filament stock. Without
@@ -1040,7 +1072,7 @@
       if (!byQuarter[key]) {
         byQuarter[key] = {
           period: key, orders: 0, revenue: 0, shipping: 0, expenses: 0, inventory: 0, capital: 0, waste: 0,
-          vatCollected: 0, taxableSales: 0, revenueVat: 0, vatReclaimable: 0, cogs: 0, unpriced: 0, labour: 0, payrollExpense: false,
+          vatCollected: 0, taxableSales: 0, revenueVat: 0, vatReclaimable: 0, cogs: 0, unpriced: 0, told: [], labour: 0, payrollExpense: false,
           vatAdjustment: 0, salesAdjustment: 0, adjustments: 0,
         };
       }
@@ -1109,7 +1141,11 @@
         taxRow.taxableSales += revenue;
       }
       if (!countsRevenue) continue;
+      // Nobody has set its price: not a sale at 0 with its full cost, but named under the report.
+      const N = reportNotes();
       const row = at(revKey);
+      row.told.push(o);
+      if (N && N.unpriced(o)) continue;
       row.orders += 1;
       row.revenue += revenue;
       // The tax on the FINISHED work alone, so revenue can be grossed back up
@@ -1130,7 +1166,7 @@
       // is inventoried (cost of goods); its labour is not (2026-09-28).
       const Mo = (typeof global !== 'undefined' && global.KhaytOrderMoney) || null;
       const oncePackaging = Mo && Mo.jobFixedCost ? Mo.jobFixedCost(o, { components: false, overhead: false, labour: false }) : 0;
-      row.cogs += (+o.costBasis || 0) * stockShare(o, c);
+      row.cogs += stockedCost(o, c);
       row.cogs += oncePackaging;
       row.shipping += money
         ? money.orderToBase(+o.shippingCost || 0, o, moneyCtx, known)
@@ -1295,6 +1331,8 @@
       // Only under a span: which of the period's days the row holds. Without
       // one the row is the whole period and the output is as it always was.
       const days = span ? clipped(key) : null;
+      const N = reportNotes();
+      const notes = N && row.told.length ? N.notesOf(row.told, c) : null;
       return {
         period: key,
         ...(days ? { from: days.from, to: days.to } : {}),
@@ -1347,6 +1385,9 @@
         net: round2(row.revenue - row.cogs - row.expenses - row.waste - fixed - depreciation - row.labour),
         cogs: round2(row.cogs),
         unpriced: row.unpriced,
+        // What the screen says under the table (lib/print-rates.js KhaytReportNotes): jobs costed with today's rates,
+        // jobs counted without being converted, and jobs left out because nobody set their price.
+        ...(notes ? { notes } : {}),
         marginPct: row.revenue > 0 ? Math.round(((row.revenue - row.cogs) / row.revenue) * 1000) / 10 : null,
       };
     });
@@ -1563,7 +1604,7 @@
       + '</div>';
   }
 
-  const api = { computePnl, pnlToCsv, pnlByPeriod, isInventoryPurchase, INVENTORY_CATEGORIES, stockShare, isTaxPoint, taxPointDate,
+  const api = { computePnl, pnlToCsv, pnlByPeriod, isInventoryPurchase, INVENTORY_CATEGORIES, stockShare, stockedCost, isTaxPoint, taxPointDate,
     vatCorrections, filedSnapshot,
     reclaimableTaxOf, expenseNetOf,
     capitalPurchases, CAPITAL_CATEGORIES,

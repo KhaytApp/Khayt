@@ -1619,7 +1619,7 @@ function renderBestUseOfPrinter() {
   const report = KhaytProfitPerHour.productRates({
     products: products || [], orders: printLog || [], expenses: expenses || [],
     inventory: inventory || [], consumables: (typeof consumables !== 'undefined' ? consumables : []) || [],
-    settings,
+    settings, noteCtx: reportNoteCtx(),
   }, {
     revenueOf: orderEarnedBase, partCostOf: partTotalCost,
     nameOf: localName, countsForBusiness: _countsForBusiness,
@@ -1632,16 +1632,18 @@ function renderBestUseOfPrinter() {
   const rate = (v) => (v == null ? '—' : t('an.pph_rate', { amount: fmtMoney(v) }));
   const ranked = report.rows.filter((r) => r.perHour != null);
   const widest = Math.max(1, ...ranked.map((r) => Math.abs(r.perHour)));
+  // The sentence is escaped first, then the figure goes in with its mark.
+  const withFigure = (text, v, on) => escapeHtml(text).split('\u0001').join(approxHtml(fmtMoney(v), on));
   const detail = (r) => {
     const parts = [];
-    if (r.hours != null) parts.push(t('an.pph_hours', { n: (Math.round(r.hours * 10) / 10).toString() }));
-    if (r.price != null) parts.push(fmtMoney(r.price));
+    if (r.hours != null) parts.push(escapeHtml(t('an.pph_hours', { n: (Math.round(r.hours * 10) / 10).toString() })));
+    if (r.price != null) parts.push(escapeHtml(fmtMoney(r.price)));
     if (r.actual && r.actual.perHour != null) {
-      parts.push(t(r.actual.jobs === 1 ? 'an.pph_actual_jobs_one' : 'an.pph_actual_jobs',
-        { amount: fmtMoney(r.actual.perHour), n: r.actual.jobs }));
+      parts.push(withFigure(t(r.actual.jobs === 1 ? 'an.pph_actual_jobs_one' : 'an.pph_actual_jobs',
+        { amount: '\u0001', n: r.actual.jobs }), r.actual.perHour, r.actual.estimated));
       const drift = r.actual.hoursDriftPct;
       if (drift != null && Math.abs(drift) >= 5) {
-        parts.push(t(drift > 0 ? 'an.pph_longer' : 'an.pph_shorter', { pct: Math.round(Math.abs(drift)) }));
+        parts.push(escapeHtml(t(drift > 0 ? 'an.pph_longer' : 'an.pph_shorter', { pct: Math.round(Math.abs(drift)) })));
       }
     }
     return parts.join(' · ');
@@ -1650,7 +1652,7 @@ function renderBestUseOfPrinter() {
   el.innerHTML = `
     ${intro}
     ${report.totals.averagePerHour != null ? `<div style="font-size:var(--fs-body, 13px);margin-bottom:4px;text-align:start;">${escapeHtml(t('an.pph_average', { amount: fmtMoney(report.totals.averagePerHour) }))}</div>` : ''}
-    ${report.totals.actualPerHour != null ? `<div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-bottom:8px;text-align:start;">${escapeHtml(t('an.pph_actual_average', { amount: fmtMoney(report.totals.actualPerHour) }))}</div>` : ''}
+    ${report.totals.actualPerHour != null ? `<div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-bottom:8px;text-align:start;">${withFigure(t('an.pph_actual_average', { amount: '\u0001' }), report.totals.actualPerHour, report.totals.actualEstimated)}</div>` : ''}
     <div class="pph-rows" style="display:flex;flex-direction:column;">
       ${ranked.slice(0, PPH_SHOWN).map((r) => {
         const neg = r.perHour < 0;
@@ -1659,7 +1661,7 @@ function renderBestUseOfPrinter() {
         <div class="pph-row" style="display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
           <div style="flex:1;min-width:0;text-align:start;">
             <div style="font-size:var(--fs-body, 13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name || t('an.untagged'))}</div>
-            <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(detail(r))}</div>
+            <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${detail(r)}</div>
             ${r.underpriced && r.suggestedPrice != null ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--warning);">↑ ${escapeHtml(t('an.pph_under', { amount: fmtMoney(r.suggestedPrice) }))}</div>` : ''}
           </div>
           <div style="text-align:end;">
@@ -1669,7 +1671,40 @@ function renderBestUseOfPrinter() {
         </div>`;
       }).join('')}
     </div>
-    ${unranked > 0 ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;text-align:start;">${escapeHtml(t('an.pph_unranked', { n: unranked }))}</div>` : ''}`;
+    ${unranked > 0 ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;text-align:start;">${escapeHtml(t('an.pph_unranked', { n: unranked }))}</div>` : ''}
+    ${reportNotesHtml(report.notes)}`;
+}
+
+/** What lib/print-rates.js KhaytReportNotes needs: today's rates, and the currencies the shop can convert. */
+function reportNoteCtx() {
+  return {
+    settings, clients: clients || [], inventory: inventory || [],
+    preset: (typeof KhaytPrintRates !== 'undefined' && typeof printers !== 'undefined') ? KhaytPrintRates.newJobPreset(printers) : null,
+    currencies: CURRENCIES,
+  };
+}
+
+/** "≈" before a figure that uses today's rates (Figma 426:151). The figure comes as text and is escaped here. */
+function approxHtml(figure, on) {
+  const html = escapeHtml(figure);
+  return on ? `<bdi dir="ltr"><span role="img" aria-label="${escapeHtml(t('rn.estimated'))}">≈</span> <bdi>${html}</bdi></bdi>` : html;
+}
+
+/** The lines under a report: what is estimated, what wasn't converted, what was left out. */
+function reportNotesHtml(notes) {
+  if (!notes) return '';
+  const lang = (typeof i18n !== 'undefined' && i18n.current) || 'en';
+  const sep = lang === 'ar' ? '، ' : (lang === 'zh' || lang === 'ja') ? '、' : ', ';
+  const line = (key, jobs, color) => {
+    if (!jobs.length) return '';
+    const named = jobs.slice(0, 3).map((j) => `\u2068${j.name}${j.currency ? ` (${j.currency})` : ''}\u2069`).join(sep);
+    const list = jobs.length > 3 ? t('sync.and_more', { n: jobs.length - 3 }).split('{list}').join(named) : named;
+    return `<div class="report-note" style="font-size:var(--fs-meta, 11.5px);color:${color};margin-top:6px;text-align:start;">${escapeHtml(countPhrase(key, jobs.length).split('{list}').join(list))}</div>`;
+  };
+  return (notes.estimated > 0
+    ? `<div class="report-note" style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;text-align:start;">${escapeHtml(countPhrase('rn.rates', notes.estimated))}</div>` : '')
+    + line('rn.unconverted', notes.unconverted, 'var(--warning)')
+    + line('rn.unpriced', notes.unpriced, 'var(--text-muted)');
 }
 
 /**
@@ -1964,13 +1999,15 @@ function pnlWaterfallHtml(row) {
   if (!row) return '';
   const steps = [{ label: t('an.revenue'), amount: +row.revenue || 0, anchored: true }];
   const add = (label, v) => { if (+v) steps.push({ label, amount: -(+v) }); };
+  const approx = !!(row.notes && row.notes.estimated > 0);
   add(t('pnl.cogs'), row.cogs);
+  if (steps[1]) steps[1].approx = approx;
   add(t('pnlw.waste'), row.waste);
   add(t('pnlw.depreciation'), row.depreciation);
   add(t('pnlw.labour'), row.labour);
   add(t('an.pnl_expenses'), row.expenses);
   add(t('pnlw.fixed'), row.fixed);
-  steps.push({ label: t('an.pnl_net'), amount: +row.net || 0, anchored: true });
+  steps.push({ label: t('an.pnl_net'), amount: +row.net || 0, anchored: true, approx });
   // Running totals: each step floats from where the last one ended.
   let run = 0;
   const bars = steps.map((st) => {
@@ -1990,8 +2027,8 @@ function pnlWaterfallHtml(row) {
     const x = padL + i * slot + (slot - bw) / 2;
     const color = b.anchored ? (b.amount >= 0 ? 'var(--primary)' : 'var(--danger,#c23b42)') : 'var(--danger,#c23b42)';
     const h = Math.max(1, y(b.lo) - y(b.hi));
-    return `<rect x="${x.toFixed(1)}" y="${y(b.hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color}" opacity="${b.anchored ? 0.9 : 0.55}"><title>${escapeHtml(b.label)}: ${escapeHtml(fmtMoney(b.amount))}</title></rect>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${(y(b.hi) - 4).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${escapeHtml(fmtMoney(Math.abs(b.amount)))}</text>
+    return `<rect x="${x.toFixed(1)}" y="${y(b.hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color}" opacity="${b.anchored ? 0.9 : 0.55}"><title>${escapeHtml(b.label)}: ${b.approx ? '≈ ' : ''}${escapeHtml(fmtMoney(b.amount))}</title></rect>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${(y(b.hi) - 4).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${b.approx ? '≈ ' : ''}${escapeHtml(fmtMoney(Math.abs(b.amount)))}</text>
       <text x="${(x + bw / 2).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" font-size="${_anFs('eyebrow', 9.5)}" fill="var(--text)">${escapeHtml(String(b.label).slice(0, 16))}</text>`;
   }).join('');
   const zero = bottom < 0 ? `<line x1="${padL}" x2="${W - padL}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border)"/>` : '';
@@ -2022,6 +2059,10 @@ function renderPnLSection() {
     machines: (typeof machines !== 'undefined' ? machines : []),
     recentMonthlyHours: (typeof machineRecentHours === 'function' ? machineRecentHours() : {}),
   });
+  // One line for all the periods in the table: how many jobs, and which.
+  const notes = rows.reduce((a, r) => (r.notes ? {
+    estimated: a.estimated + r.notes.estimated, unconverted: a.unconverted.concat(r.notes.unconverted), unpriced: a.unpriced.concat(r.notes.unpriced),
+  } : a), { estimated: 0, unconverted: [], unpriced: [] });
   if (rows.length === 0) { el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.pnl_empty'))}</p>`; return; }
   const hasFixed = rows.some((r) => r.fixed > 0);
   // Filament lost to failed prints: its own column, where there is any.
@@ -2055,17 +2096,18 @@ function renderPnLSection() {
         <tbody>
           ${rows.map(r => {
             const netCol = r.net >= 0 ? 'var(--success)' : 'var(--danger)';
+            const est = !!(r.notes && r.notes.estimated > 0);
             return `<tr style="border-top:1px solid rgba(255,255,255,0.06);">
               <td style="padding:6px 8px; font-weight:600;">${escapeHtml(r.period)}</td>
               <td style="padding:6px 8px; text-align:end;">${r.orders}</td>
               <td style="padding:6px 8px; text-align:end; font-variant-numeric:tabular-nums;">${fmtMoney(r.revenue)}</td>
-              <td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">−${fmtMoney(r.cogs || 0)}</td>
+              <td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${approxHtml(`−${fmtMoney(r.cogs || 0)}`, est)}</td>
               <td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">−${fmtMoney(r.expenses + r.fixed)}</td>
               ${hasWaste ? `<td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.waste > 0 ? '−' + fmtMoney(r.waste) : '—'}</td>` : ''}
               ${hasDep ? `<td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.depreciation > 0 ? '−' + fmtMoney(r.depreciation) : '—'}</td>` : ''}
               ${hasLabour ? `<td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.labour > 0 ? '−' + fmtMoney(r.labour) : '—'}</td>` : ''}
               <td style="padding:6px 8px; text-align:end; color:var(--text-muted); font-variant-numeric:tabular-nums;">${fmtMoney(r.vatCollected)}</td>
-              <td style="padding:6px 8px; text-align:end; font-weight:700; color:${netCol}; font-variant-numeric:tabular-nums;">${fmtMoney(r.net)}</td>
+              <td style="padding:6px 8px; text-align:end; font-weight:700; color:${netCol}; font-variant-numeric:tabular-nums;">${approxHtml(fmtMoney(r.net), est)}</td>
             </tr>`;
           }).join('')}
         </tbody>
@@ -2092,6 +2134,7 @@ function renderPnLSection() {
         // rule cannot know whether they are the same money, so it says so.
         ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--warning, var(--text-muted));margin-top:6px;">${escapeHtml(t('pnl.labour_overlap'))}</div>`
         : ''}
+      ${reportNotesHtml(notes)}
     </div>`;
 }
 
@@ -2117,16 +2160,17 @@ function renderProductProfitability() {
     orders: (printLog || []).filter(o => inRange(o.date, analyticsRange, 'analytics')),
     products: products || [], expenses: expenses || [], untagged: t('an.untagged'),
     settings,   // linked expenses net of reclaimable tax, as the P&L
+    noteCtx: reportNoteCtx(),
   }, {
     revenueOf: orderEarnedBase, partCostOf: partTotalCost,
     nameOf: localName, countsForBusiness: _countsForBusiness,
   });
   if (report.rows.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data'))}</p>${reportNotesHtml(report.notes)}`;
     return;
   }
   const rows = report.rows.map(r => ({
-    name: r.name, revenue: r.revenue, cost: r.cost, count: r.jobs,
+    name: r.name, revenue: r.revenue, cost: r.cost, count: r.jobs, estimated: !!r.estimated,
   }));
   const maxRev = Math.max(...rows.map(r => r.revenue), 1);
 
@@ -2153,8 +2197,8 @@ function renderProductProfitability() {
               <td style="padding:7px 8px; font-weight:500;">${escapeHtml(r.name)}</td>
               <td style="padding:7px 8px; text-align:center;">${r.count}</td>
               <td style="padding:7px 8px; text-align:end; font-variant-numeric:tabular-nums;">${fmtPrice(r.revenue)}</td>
-              <td style="padding:7px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.cost > 0 ? fmtPrice(r.cost) : '—'}</td>
-              <td style="padding:7px 8px; text-align:end; font-weight:600; color:${marginCol};">${marginStr}</td>
+              <td style="padding:7px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.cost > 0 ? approxHtml(fmtPrice(r.cost), r.estimated) : '—'}</td>
+              <td style="padding:7px 8px; text-align:end; font-weight:600; color:${marginCol};">${margin !== null ? approxHtml(marginStr, r.estimated) : marginStr}</td>
               <td style="padding:7px 8px;">
                 <div style="background:rgba(255,255,255,0.08);border-radius:3px;height:8px;">
                   <div style="background:var(--primary);width:${barPct}%;height:100%;border-radius:3px;transition:width 0.4s;"></div>
@@ -2164,7 +2208,8 @@ function renderProductProfitability() {
           }).join('')}
         </tbody>
       </table>
-    </div>`;
+    </div>
+    ${reportNotesHtml(report.notes)}`;
 }
 
 /* ============================================================
@@ -3763,6 +3808,7 @@ function computeBreakEven() {
     completed: printLog.filter(o => KhaytOrderStatus.isFinished(o) && !o.voidedAt && _countsForBusiness(o)),
     since: localDateStr(cutoff),
     month: localMonthStr(new Date()),
+    noteCtx: reportNoteCtx(),
   }, { revenueOf: orderEarnedBase, partCostOf: partTotalCost });
   // The callers below have always read `null` as "no fixed costs at all".
   return r.totalFixed === 0 ? null : {
@@ -3770,6 +3816,7 @@ function computeBreakEven() {
     breakEvenRevenue: r.breakEvenRevenue,
     avgMarginPct: r.marginPct,
     avgRevPerOrder: r.avgRevenuePerJob,
+    notes: r.notes,
   };
 }
 
@@ -3796,6 +3843,7 @@ function renderBreakEvenCard() {
 
   const progress = be?.breakEvenRevenue ? Math.min(100, (monthRev / be.breakEvenRevenue) * 100) : 0;
   const surplus  = be?.breakEvenRevenue ? monthRev - be.breakEvenRevenue : null;
+  const est = !!(be?.notes && be.notes.estimated > 0);
 
   el.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
@@ -3806,23 +3854,24 @@ function renderBreakEvenCard() {
       ${be?.breakEvenRevenue ? `
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);">
         <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Break-Even Revenue</div>
-        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--warning);">${fmtPrice(be.breakEvenRevenue)}</div>
+        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--warning);">${approxHtml(fmtPrice(be.breakEvenRevenue), est)}</div>
       </div>
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:3px solid ${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">
         <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${surplus >= 0 ? 'Above Break-Even' : 'Below Break-Even'}</div>
-        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">${surplus >= 0 ? '+' : ''}${fmtPrice(surplus || 0)}</div>
+        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">${approxHtml(`${surplus >= 0 ? '+' : ''}${fmtPrice(surplus || 0)}`, est)}</div>
       </div>` : ''}
     </div>
     ${be?.breakEvenRevenue ? `
     <div style="margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:4px;">
         <span>This month: ${fmtPrice(monthRev)}</span>
-        <span>Target: ${fmtPrice(be.breakEvenRevenue)}</span>
+        <span>Target: ${approxHtml(fmtPrice(be.breakEvenRevenue), est)}</span>
       </div>
       <div style="background:var(--bg);border-radius:var(--r-sm, 6px);height:10px;overflow:hidden;">
         <div style="height:100%;width:${progress}%;background:${progress >= 100 ? 'var(--success)' : 'var(--primary)'};border-radius:var(--r-sm, 6px);transition:width .5s;"></div>
       </div>
     </div>` : '<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin-bottom:12px;">Not enough order history to compute break-even. Add more completed orders.</p>'}
+    ${be?.notes ? reportNotesHtml(be.notes) + '<div style="height:10px;"></div>' : ''}
     <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12.5px);">
       <thead><tr style="color:var(--text-dim);">
         <th style="text-align:start;padding:4px 6px;">Fixed Cost</th>

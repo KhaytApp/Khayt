@@ -30,7 +30,7 @@ const ALLOWED = {
   'lib/lan-server.js': 4,
   'lib/location-pl.js': 1,
   'lib/order-edit.js': 1, // Recalculate: a part saved without rates; the reprice adds labourCost / packagingCost
-  'lib/pnl-report.js': 2, // stockShare: + the once packaging (pnlByPeriod)
+  'lib/pnl-report.js': 3, // stockShare and stockedCost: + the once packaging (pnlByPeriod)
   'lib/print-energy.js': 1,
   'lib/print-rates.js': 1,
   'lib/product-pricing.js': 9, // the catalogue itself

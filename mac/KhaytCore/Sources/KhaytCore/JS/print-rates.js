@@ -355,3 +355,90 @@
   global.KhaytPrintRates = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
+
+(function (global) {
+/**
+ * WHAT A MONEY REPORT HAS TO SAY ABOUT ITS OWN FIGURES (Figma 426:151; Dev Hub, Dec 24).
+ *
+ *   estimated    a printed part saved without its rates costs filament alone, so the product looked
+ *                more profitable than it is. It is costed with today's rates, and the figure is marked.
+ *                What isn't known stays as saved: a part whose filament has no price anywhere
+ *                (lib/part-from-print-file.js materialUnknown), one with neither weight nor time, and one
+ *                sold at an agreed price.
+ *   unconverted  a job in another currency with no exchange rate, on the job or in Settings: its
+ *                amount counts as if it were the shop's (lib/order-money.js convertToBase), and it is named.
+ *   unpriced     a job whose price nobody has set (priceNeeded): left out of the totals, not counted as
+ *                a sale at 0 with its full cost, and named.
+ *
+ * Nothing stored changes. One rule for break-even, profit by product, best use of the printer and profit
+ * and loss by period, in both apps. KhaytReportNotes, here because it is about parts saved without their rates: test/fixtures/report-notes-vectors.json.
+ *
+ * `ctx`: { settings, clients, inventory, preset, currencies }. `preset` is the one new jobs start with
+ * (newJobPreset, above); `currencies` the codes the app knows.
+ */
+const reach = (name, file) => global[name]
+  || (typeof require === 'function' ? (() => { try { return require(file); } catch (_) { return null; } })() : null);
+const Rates = () => global.KhaytPrintRates;
+const Figures = () => reach('KhaytPartFromPrintFile', './part-from-print-file.js');
+const Money = () => reach('KhaytOrderMoney', './order-money.js');
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const partsOf = (o) => (isObj(o) && Array.isArray(o.parts) ? o.parts : []);
+
+/** The part with today's rates where it was saved without its own, or null when it is costed as saved. */
+function filled(part, ctx) {
+  const R = Rates();
+  const F = Figures();
+  if (!R || !F || !isObj(part)) return null;
+  const agreed = part.agreedPrice;
+  if (typeof agreed === 'number' && agreed >= 0) return null;
+  if (!R.missing(part) || !F.measured(part)) return null;
+  const c = ctx || {};
+  const made = R.forCopy(part, { settings: c.settings, preset: c.preset, inventory: c.inventory });
+  return F.materialUnknown(part, made) ? null : made;
+}
+
+/** The part to cost in a report. */
+const costed = (part, ctx) => filled(part, ctx) || part;
+
+const estimated = (order, ctx) => partsOf(order).some((p) => filled(p, ctx) !== null);
+
+/** The currency code of a job counted without being converted, or null. */
+function unconverted(order, ctx) {
+  const M = Money();
+  if (!M || !isObj(order)) return null;
+  const c = ctx || {};
+  const settings = c.settings || {};
+  const base = settings.currency || 'SAR';
+  const code = M.orderCurrency(order, { settings, clients: c.clients || [] }, c.currencies);
+  if (!code || code === base) return null;
+  const saved = Number(order.fxRate);
+  if (order.currency === code && Number.isFinite(saved) && saved > 0) return null;
+  return +((settings.exchangeRates || {})[code]) > 0 ? null : code;
+}
+
+/** Has nobody set this job's price yet? */
+function unpriced(order) {
+  const F = Figures();
+  return !!(F && F.priceNeeded(order));
+}
+
+const nameOf = (o) => String(o.project || '').trim() || String(o.id || '');
+
+/** What to say under a report made of these jobs. */
+function notesOf(orders, ctx) {
+  const out = { estimated: 0, unconverted: [], unpriced: [] };
+  for (const o of Array.isArray(orders) ? orders : []) {
+    if (!isObj(o)) continue;
+    if (unpriced(o)) { out.unpriced.push({ id: o.id, name: nameOf(o) }); continue; }
+    if (estimated(o, ctx)) out.estimated += 1;
+    const code = unconverted(o, ctx);
+    if (code) out.unconverted.push({ id: o.id, name: nameOf(o), currency: code });
+  }
+  return out;
+}
+
+const api = { filled, costed, estimated, unconverted, unpriced, notesOf };
+if (typeof module !== 'undefined' && module.exports) module.exports.reportNotes = api;
+global.KhaytReportNotes = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

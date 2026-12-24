@@ -30,7 +30,7 @@ const walk = require('acorn-walk');
 
 const ROOT = path.join(__dirname, '..');
 const ESCAPERS = new Set(['escapeHtml', 'esc', 'escapeAttr', 'escAttr', 'attr', 'lanEscapeHtml', 'safeImageSrc', 'safeHttpUrl',
-  'safeCssColor', 'countPhraseHtml', 'scriptSafeJson', 'scriptJson', 'encodeURIComponent']);
+  'safeCssColor', 'countPhraseHtml', 'approxHtml', 'reportNotesHtml', 'scriptSafeJson', 'scriptJson', 'encodeURIComponent']);
 const TRANSLATE = new Set(['t', 'tr', 'tt', '_t']);
 const NUMERIC = new Set(['Number', 'parseInt', 'parseFloat', 'Math.round', 'Math.floor', 'Math.ceil', 'Math.max', 'Math.min', 'Math.abs']);
 const NUMERIC_METHODS = new Set(['toFixed', 'toPrecision']);
