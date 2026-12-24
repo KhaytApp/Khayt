@@ -305,8 +305,10 @@
       if (!m) return err(404, 'Machine not found');
       machineName = m.name;
     }
-    const priceIn = parsed.price != null ? +parsed.price : null;
-    const price = priceIn != null && Number.isFinite(priceIn) ? Math.max(0, priceIn) : null;
+    const price = PartFigures().givenPrice(parsed.price);
+    if (price !== null && !PartFigures().canBePrice(price)) {
+      return { status: 400, body: { error: price < 0 ? 'The price cannot be below 0.' : 'The price is too high.', code: 'bad_price' } };
+    }
     const dueDate = typeof parsed.dueDate === 'string' && parsed.dueDate.trim() ? parsed.dueDate.trim().slice(0, 32) : null;
     const N = OrderNew();
     if (!N || typeof N.newOrder !== 'function') return err(500, 'The order rules could not be loaded');
@@ -336,6 +338,9 @@
     // Sent without a price: 0 on it is not an offer (lib/part-from-print-file.js priceNeeded). A 0 sent is one.
     if (price === null) order.priceToSet = true;
     if (dueDate && !asQuote) order.dueDate = dueDate;
+    // Sent without a price (an empty box on a phone with no book of its own): still to be set, not free.
+    const unpriced = PartFigures().leftUnpriced(price, order);
+    if (unpriced) Object.assign(order, { price: 0, priceToSet: true });
     return {
       status: 201,
       body: {
@@ -344,6 +349,7 @@
           id: order.id, project: order.project, client: order.client,
           status: order.status, price: order.price, material: order.material || null,
           dueDate: order.dueDate, quoteExpiresAt: order.quoteExpiresAt,
+          ...(unpriced ? { priceToSet: true, uncosted: unpriced } : {}),
         },
       },
       store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
@@ -553,6 +559,9 @@
     const machineIn = wireId(p.machineId);
     const machine = machineIn ? list(cur, 'machines').find((m) => m && m.id === machineIn) : null;
     const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+    // The job's price may come as text ("40"), as on POST /api/orders; below 0 or too high is no price.
+    const given = PartFigures().givenPrice(p.price);
+    const price = PartFigures().canBePrice(given) ? given : null;
     // The parts, each through the part allowlist: one that cannot be read
     // refuses the job (the owner sees why), never half of it.
     const parts = [];
@@ -576,7 +585,7 @@
       clientId: client ? client.id : null,
       machineId: machine ? machine.id : null,
       notes: str(p.notes, 2000) || '',
-      priceOverride: num(p.price),
+      priceOverride: price,
       discountPct: num(p.discountPct) || 0,
       shippingCost: num(p.shippingCost) || 0,
       asQuote,
@@ -584,17 +593,16 @@
     // Then the parts through the job sheet's own rule (applyJobEdit's parts
     // step): the phone's price kept when it set one.
     if (parts.length) {
-      const r = E.applyJobEdit(order, { parts }, { keepPrice: num(p.price) !== null, clients, settings,
+      const r = E.applyJobEdit(order, { parts }, { keepPrice: price !== null, clients, settings,
         // Priced here: at the shop's own markup, as a new job is.
         marginPct: num(settings.defaultMargin) === null ? 30 : settings.defaultMargin,
         now: nowOf(ctx), id: `${id}-import`, priceId: `${id}-import`, ids: [] });
       if (!r.ok) return { status: 400, body: { error: 'The parts of this job were refused.', code: r.reason || 'bad_part' } };
     }
-    // No price given, and a part no cost can be made of: the price is still to be set, never a 0 that
-    // reads as free, nor the price of the other parts (lib/part-from-print-file.js priceNeeded).
-    const noCost = num(p.price) === null ? PartFigures().uncosted(order.parts) : [];
-    const toSet = noCost.length > 0 || (num(p.price) === null && !parts.length);
-    if (toSet) Object.assign(order, { price: 0, priceToSet: true });
+    // No price given, and nothing one can be made of: the price is still to be set, never a 0 that
+    // reads as free, nor the price of the other parts (lib/part-from-print-file.js leftUnpriced).
+    const noCost = PartFigures().leftUnpriced(price, order);
+    if (noCost) Object.assign(order, { price: 0, priceToSet: true });
     if (filled.length) order.editHistory = [...(order.editHistory || []), KhaytRates().filledEntry(filled, `${id}-rates`, new Date(nowOf(ctx)).toISOString())];
     order.id = id;
     order.client = client ? (ContentLanguages().read(client, 'name', settings.lang || 'en', settings) || null) : null;
@@ -620,7 +628,7 @@
     return {
       status: 201,
       body: { ok: true, order: Object.assign({ id: order.id, status: order.status, jobNumber: order.jobNumber },
-        toSet ? { priceToSet: true, uncosted: noCost } : {}) },
+        noCost ? { priceToSet: true, uncosted: noCost } : {}) },
       store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
       emit: { channel: 'lan-order-created', payload: { order, settingsChanged: changedKeys((cur && cur.settings) || {}, settings) } },
     };
