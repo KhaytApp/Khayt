@@ -6797,6 +6797,7 @@
   "jp.quote_money_note": "Nothing is owed on a quote. It is owed once the customer approves it and it becomes a job.",
   "jp.portal_not_updated": "The customer's page wasn't updated: the cloud refused it. Open the customer portal for this job and publish it again.",
   "jp.portal_other_computer": "The customer's page wasn't updated: another computer published it last. To update it from here, open the customer portal for this job and publish it again.",
+  "jp.portal_no_name": "The customer's page wasn't updated: no business name is entered on this computer. Enter it in Settings, then Khayt updates the page.",
   "jp.no_parts": "No parts yet",
   "jp.no_activity": "Nothing yet",
   "jp.moved": "Moved to {stage}",

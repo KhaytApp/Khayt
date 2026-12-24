@@ -54,7 +54,7 @@ async function look(job, { page, publish, times = 1 }) {
   const inte = read('renderer/integrations.js');
   const at = inte.indexOf('function applyPortalResponse(');
   const g = globalThis;
-  const names = ['window', 'settings', 'printLog', 'operatorCan', 'republishPortalIfPublished', 'applyPortalResponse', 'KhaytPortalRefresh', 'KhaytPortalOwner', 'updateStatus', 'saveAll', 'toast', 't', 'clients', 'localDateStr', 'noteHeldApproval', 'heldApprovalLine', 'heldApprovalsOf', 'renderDashboard'];
+  const names = ['window', 'settings', 'printLog', 'operatorCan', 'republishPortalIfPublished', 'applyPortalResponse', 'KhaytPortalRefresh', 'KhaytPortalOwner', 'updateStatus', 'saveAll', 'toast', 't', 'clients', 'localDateStr', 'noteHeldApproval', 'heldApprovalLine', 'heldApprovalsOf', 'renderDashboard', 'shopField'];
   const saved = names.map((n) => [n, Object.getOwnPropertyDescriptor(g, n)]);
   const order = { id: 'J', status: 'quote', price: 100, cloudPublished: true, trackingToken: 'T', ...job };
   const cloud = { price: page };
@@ -62,6 +62,7 @@ async function look(job, { page, publish, times = 1 }) {
   try {
     Object.assign(g, { settings: { cloud: { enabled: true, shopId: 's' } }, printLog: [order], operatorCan: () => true, saveAll() {}, toast() {}, t: (k) => k,
       clients: [], localDateStr: () => '2030-01-01', renderDashboard() { drawn++; },
+      shopField: (f) => (f === 'biz' ? 'Najd Prints' : ''),
       KhaytPortalRefresh: PR, KhaytPortalOwner: O, updateStatus: (id, st) => { order.status = st; } });
     g.window = { hubAPI: { cloudPublishedList: async () => ({ ok: true,
       items: [{ token: 'T', action: { type: 'approve', ...(job.priceSeen ? { priceSeen: job.priceSeen } : {}) }, actionStale: cloud.price > job.approvedAt }] }) } };
