@@ -34,7 +34,7 @@ extension Shop {
         return WaTemplate.fill(template.body, values: [
             "client": name,
             "id": job.id,
-            "price": Money.figure(job.price),
+            "price": Money.figure(job.price, in: jobMoneyCode(job)),
             "currency": Money.mark(jobMoneyCode(job)),
             "due": job.dueDate ?? "",
             "status": stage.map { words.callIt("queue." + $0.rawValue, fallback: $0.rawValue) } ?? "",

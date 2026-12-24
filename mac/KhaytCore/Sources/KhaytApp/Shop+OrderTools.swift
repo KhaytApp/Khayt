@@ -191,7 +191,7 @@ extension Shop {
         let nothing = words.callIt("cn.nothing_left")
         let noAmount = words.callIt("cn.no_amount")
         let gone = words.callIt("mac.move_gone")
-        let code = orders.first { $0.id == id }.map { $0.currency.isEmpty ? currency : $0.currency } ?? currency
+        let code = orders.first { $0.id == id }.map(jobMoneyCode) ?? currency
         let roomChanged: (Double) -> String = { [words] now in
             words.callIt("cn.room_changed", ["amount": .string(Money.text(now, code))])
         }
@@ -353,6 +353,10 @@ extension Shop {
         /// The settings the invoice is drawn with (`issuedSettings`), and its tax.
         var settings: [String: JSONValue] = [:]
         var tax: TaxProfile? = nil
+        /// The symbol this app printed before it asked for the customer's currency too: the
+        /// job's own, else the shop's. A note that kept no symbol is reprinted with it, so a
+        /// paper already given does not change.
+        var symbolAsBefore: String? = nil
 
         /// `note.issued` as the desktop writes it, less what the shared rule
         /// adds itself (title, second language, invoice date). The symbol
@@ -371,11 +375,12 @@ extension Shop {
 
     func creditNoteContext(_ id: Order.ID) async -> CreditNoteContext? {
         guard let row = orderRow(id), let job = orders.first(where: { $0.id == id }) else { return nil }
-        let code = job.currency.isEmpty ? currency : job.currency
-        var symbol = code
-        if case .object(let entry)? = Invoice.currencyTable(self)[code], case .string(let s)? = entry["symbol"] {
-            symbol = s
+        let table = Invoice.currencyTable(self)
+        let symbolOf = { (code: String) -> String in
+            if case .object(let entry)? = table[code], case .string(let s)? = entry["symbol"] { return s }
+            return code
         }
+        let symbol = symbolOf(jobMoneyCode(job))
         var invoiceNumber = job.reference
         if case .number(let n)? = await invoiceNumbering(of: row) { invoiceNumber = n }
         let client = job.clientId.flatMap { cid in clients.first { $0.id == cid } }
@@ -394,7 +399,8 @@ extension Shop {
                                  vatNumber: vat, shopAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
                                  settings: issued,
                                  // The stamp's, read natively; else today's, as loaded.
-                                 tax: InvoiceTaxStamp.issuedTaxProfile(row) ?? taxProfile)
+                                 tax: InvoiceTaxStamp.issuedTaxProfile(row) ?? taxProfile,
+                                 symbolAsBefore: symbolOf(job.currency.isEmpty ? currency : job.currency))
     }
 
     /// Build the credit note's document and open it. `reprint`: "Print
@@ -434,6 +440,8 @@ extension Shop {
         var hasSnapshot = false
         if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k; hasSnapshot = true }
         let seller = Self.plainString(kept["shopName"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.shopName
+        // A note that kept its symbol prints that one; one from before keeps what it was printed with.
+        let symbol = (Self.plainString(kept["currencySymbol"]) ?? "").isEmpty ? (c.symbolAsBefore ?? c.symbol) : c.symbol
         // A note with NO snapshot (issued before #2977) was printed with the
         // shop's name of the day, and the Mac printed today's: its reprint
         // keeps that name, as the phone's does, not the stamped invoice's
@@ -448,7 +456,7 @@ extension Shop {
                                      noQr: kept["zatcaQr"] == .string("0"))
         guard var doc = try? await engine.creditNoteHtml(
             order: row, note: note, settings: c.settings, language: words.language,
-            shopName: hasSnapshot ? c.shopName : shopName, currencySymbol: c.symbol,
+            shopName: hasSnapshot ? c.shopName : shopName, currencySymbol: symbol,
             invoiceNumber: c.invoiceNumber,
             jobRef: c.jobRef, clientName: c.clientName,
             clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint,

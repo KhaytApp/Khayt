@@ -159,13 +159,21 @@ enum Money {
 
     /// Just the figure, for columns where the currency is stated once at the top
     /// rather than repeated on all forty rows.
-    static func figure(_ amount: Double) -> String {
+    static func figure(_ amount: Double) -> String { figure(amount, places: 2) }
+
+    /// The same at a currency's own places, for a text that names the currency
+    /// apart: 10.345 KWD, 500 JPY.
+    static func figure(_ amount: Double, in code: String) -> String {
+        figure(amount, places: CurrencyDigits.minor(code))
+    }
+
+    private static func figure(_ amount: Double, places: Int) -> String {
         let f = NumberFormatter()
         f.numberStyle = .decimal
         f.locale = digits
-        f.minimumFractionDigits = 2
-        f.maximumFractionDigits = 2
-        let amount = unsignedZero(amount, decimals: 2)
+        f.minimumFractionDigits = places
+        f.maximumFractionDigits = places
+        let amount = unsignedZero(amount, decimals: places)
         return held(f.string(from: amount as NSNumber) ?? "\(amount)")
     }
 

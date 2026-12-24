@@ -45,8 +45,8 @@ extension Shop {
         // The JOB's currency: `price` is in it, and since a job is converted
         // into the client's currency when it is saved, a EUR job's message
         // read "100.00 SAR" with the shop's code here.
-        ["price": Money.figure(job.price), "currency": jobMoneyCode(job),
-         "due": job.dueDate ?? ""]
+        let code = jobMoneyCode(job)
+        return ["price": Money.figure(job.price, in: code), "currency": code, "due": job.dueDate ?? ""]
     }
 
     /// The update for a job, at its own milestone and the customer's language

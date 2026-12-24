@@ -275,8 +275,9 @@ extension Shop {
         guard wrote else { moveProblem = keptProblem; moveNotices = keptNotices; return }
         moveNotices = keptNotices
         guard outcome == "paid" else { return }
-        let code = link.currency.flatMap { $0.isEmpty ? nil : $0 }
-            ?? Self.plainString(raw["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? currency
+        // The link's amount is in the provider's currency; what is owed back is in the job's.
+        let jobCode = PortalPaymentQuestion.jobCurrency(.object(raw), settings: settingsDict, clients: clientRows)
+        let code = link.currency.flatMap { $0.isEmpty ? nil : $0 } ?? jobCode
         if unapplied {
             // Already paid in full: nothing moved, the link waits on the job
             // and in Needs attention for Apply or "It was the same payment".
@@ -288,7 +289,7 @@ extension Shop {
         }
         if overpaid > 0.0005 {
             moveNotices.append(words.callIt("pay.overpaid", [
-                "amount": .string(Money.text(overpaid, code, digits: CurrencyDigits.minor(code)))]))
+                "amount": .string(Money.text(overpaid, jobCode, digits: CurrencyDigits.minor(jobCode)))]))
         }
         if afterVoid { moveNotices.append(words.callIt("inv.paid_after_void")) }
         if let mail { await post(mail) }

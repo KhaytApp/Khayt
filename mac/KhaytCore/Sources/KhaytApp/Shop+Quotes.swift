@@ -86,7 +86,7 @@ extension Shop {
         return words.callIt("quote.followup_msg", [
             "name": .string(name), "id": .string(job.id),
             "project": .string(job.project.isEmpty ? job.reference : job.project),
-            "total": .string(Money.text(job.price, jobMoneyCode(job))),
+            "total": .string(Money.text(job.price, jobMoneyCode(job), digits: CurrencyDigits.minor(jobMoneyCode(job)))),
             "expires": .string(expires),
         ])
     }

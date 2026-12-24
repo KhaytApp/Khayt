@@ -115,6 +115,44 @@ struct JobCurrencyAppTests {
         #expect(shop.followUpText(for: job).contains(Money.text(100, "USD")))
     }
 
+    @Test("a figure in a message keeps its currency's own places")
+    func places() throws {
+        #expect(Money.figure(10.345, in: "KWD") == "10.345")
+        #expect(Money.figure(500, in: "JPY") == "500")
+        #expect(Money.figure(100, in: "SAR") == Money.figure(100))
+    }
+
+    /// A job that names no currency is in its customer's (`orderCurrency`), and so is its new
+    /// credit note; a note issued before the symbol was kept is not reprinted in another one.
+    @Test("a job without a currency of its own is said in its customer's, and an old credit note keeps its symbol")
+    func customersCurrency() async throws {
+        var root = PerfBook.synthesize(models: 1)
+        root["settings"] = .object(["bizEn": .string("Athar"), "currency": .string("SAR")])
+        root["clients"] = .array([.object(["id": .string("US"), "nameEn": .string("Ann"), "currency": .string("USD")])])
+        root["printLog"] = .array([.object(["id": .string("a1b2c3"), "project": .string("Hook"), "price": .number(100),
+                                            "clientId": .string("US"), "status": .string("completed"), "date": .string("2026-11-28")])])
+        try await withPerfBook(root) { shop, _ in
+            let job = try #require(shop.orders.first { $0.id == "a1b2c3" })
+            let row = try #require(shop.orderRow("a1b2c3"))
+            let engine = try #require(shop.engine)
+            #expect(shop.jobMoneyCode(job) == "USD")
+            #expect(shop.whatsAppValues(for: job)["currency"] == "USD")
+            var c = try #require(await shop.creditNoteContext("a1b2c3"))
+            #expect(c.snapshot["currencySymbol"] == c.symbol)
+            #expect(c.symbolAsBefore != c.symbol)
+            // Marks no other part of the paper can hold.
+            c.symbol = "NEWMARK"
+            c.symbolAsBefore = "OLDMARK"
+            let old: JSONValue = .object(["id": .string("n1"), "amount": .number(40), "issuedAt": .string("2026-11-29")])
+            let reprinted = try #require(await shop.creditNoteDocument(row: row, note: old, context: c, engine: engine, reprint: true))
+            #expect(reprinted.html.contains("OLDMARK") && !reprinted.html.contains("NEWMARK"))
+            let kept: JSONValue = .object(["id": .string("n2"), "amount": .number(40), "issuedAt": .string("2026-12-24"),
+                                           "issued": .object(["currencySymbol": .string("KEPTMARK")])])
+            let new = try #require(await shop.creditNoteDocument(row: row, note: kept, context: c, engine: engine, reprint: true))
+            #expect(new.html.contains("KEPTMARK") && !new.html.contains("OLDMARK"))
+        }
+    }
+
     @Test("an order webhook names the currency its price is in", arguments: ["USD", ""])
     func webhookSaysTheJobsCurrency(own: String) async throws {
         let engine = try KhaytEngine()
