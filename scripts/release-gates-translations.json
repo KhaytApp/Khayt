@@ -165,17 +165,6 @@
    "pt-BR": "O Khayt não envia mais faturas à ZATCA (Fase 2). As faturas do Khayt ainda não cumprem as regras da Fase 2, então, se você tinha ativado o envio, não conte com que elas tenham sido informadas e consulte a ZATCA ou seu contador. As Configurações mostram as faturas que o Khayt tentou enviar. As novas faturas têm o código QR da Fase 1. Uma fatura emitida inicialmente com um código QR da Fase 2 é reimpressa com o da Fase 1.",
    "tr": "Khayt artık ZATCA’ya fatura göndermiyor (2. Aşama). Khayt’ın faturaları henüz 2. Aşama kurallarını karşılamıyor; göndermeyi açtıysanız bildirildiklerine güvenmeyin ve ZATCA’ya veya mali müşavirinize danışın. Ayarlar, Khayt’ın göndermeyi denediği faturaları gösterir. Yeni faturalarda 1. Aşama QR kodu bulunur. İlk olarak 2. Aşama QR koduyla kesilen bir fatura, yeniden yazdırıldığında 1. Aşama QR koduyla çıkar.",
    "zh": "Khayt 不再向 ZATCA 发送发票（第二阶段）。Khayt 的发票尚不符合第二阶段的要求；如果您曾开启发送，请不要认为它们已经上报，并向 ZATCA 或您的税务顾问确认。设置中会列出 Khayt 曾尝试发送的发票。新发票带有第一阶段二维码。最初以第二阶段二维码开具的发票，重新打印时会带有第一阶段二维码。"
-   },
-  "7563c7802e301a88": {
-   "en": "Update Khayt on all your computers. Until each one has this fix, a computer that doesn't can still replace another computer's change, even a payment, without telling you. On a Mac the fix is in this beta; on Windows and Linux it is in Khayt 4.17.1.",
-   "ar": "حدّث خيط على كل أجهزة الكمبيوتر لديك. إلى أن يصل هذا الإصلاح إليها كلها، يمكن لجهاز لم يُحدَّث أن يستبدل تغييرًا أُجري على جهاز آخر، حتى لو كان دفعة، من دون أن يخبرك. على ماك يوجد الإصلاح في هذا الإصدار التجريبي، وعلى Windows وLinux في خيط 4.17.1.",
-   "de": "Aktualisieren Sie Khayt auf allen Ihren Computern. Solange einer davon diese Korrektur nicht hat, kann er die Änderung eines anderen Computers, sogar eine Zahlung, ohne Meldung ersetzen. Auf dem Mac ist die Korrektur in dieser Beta enthalten, unter Windows und Linux in Khayt 4.17.1.",
-   "es": "Actualiza Khayt en todos tus ordenadores. Mientras alguno no tenga esta corrección, puede reemplazar sin avisar un cambio hecho en otro ordenador, incluso un pago. En el Mac, la corrección está en esta beta; en Windows y Linux, en Khayt 4.17.1.",
-   "fr": "Mettez à jour Khayt sur tous vos ordinateurs. Tant que l'un d'eux n'a pas cette correction, il peut remplacer sans vous prévenir une modification faite sur un autre ordinateur, même un paiement. Sur Mac, la correction est dans cette bêta ; sous Windows et Linux, elle est dans Khayt 4.17.1.",
-   "ja": "お使いのすべてのコンピューターで Khayt をアップデートしてください。この修正が入っていないコンピューターが残っていると、ほかのコンピューターでの変更が、支払いであっても、通知なしに置き換えられることがあります。Mac ではこのベータ版、Windows と Linux では Khayt 4.17.1 に修正が入っています。",
-   "pt-BR": "Atualize o Khayt em todos os seus computadores. Enquanto algum deles não tiver esta correção, ele ainda pode substituir, sem avisar, uma alteração feita em outro computador, até mesmo um pagamento. No Mac, a correção está nesta versão beta; no Windows e no Linux, no Khayt 4.17.1.",
-   "tr": "Khayt'ı tüm bilgisayarlarınızda güncelleyin. Bu düzeltmeyi almamış bir bilgisayar, başka bir bilgisayarda yapılan bir değişikliğin, hatta bir ödemenin yerine size haber vermeden kendi kopyasını koyabilir. Mac'te düzeltme bu beta sürümünde, Windows ve Linux'ta Khayt 4.17.1'dedir.",
-   "zh": "请在您的所有电脑上更新 Khayt。只要还有一台电脑没有这项修复，它仍可能在不提示的情况下替换另一台电脑上的更改，甚至是付款。Mac 上的修复包含在此测试版中，Windows 和 Linux 上的修复包含在 Khayt 4.17.1 中。"
   }
  }
 }
