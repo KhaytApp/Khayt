@@ -107,7 +107,7 @@ function said(r) {
 }
 const inTree = (c) => said(P.choosePresets(memIo(Object.fromEntries(Object.entries(c.files).map(([p, v]) => [p, JSON.stringify(v)]))),
   { conf: JSON.stringify({ presets: { machine: c.machine } }), bundled: 'app/profiles' }, { filaments: c.heads }));
-module.exports = { answer, agrees, inTree };
+module.exports = { answer, agrees, inTree, memIo };
 if (require.main === module) {
   const cases = rows.map(([why, filaments, last, heads, want]) => ({ why, filaments, last, byDefault: 'Generic PLA @U1', heads, want }));
   for (const c of cases) if (JSON.stringify(answer(c)) !== JSON.stringify(c.want)) throw new Error(c.why + ': ' + JSON.stringify(answer(c)));
