@@ -104,12 +104,12 @@
     "paid": false,
     "advance": false,
     "stale": false,
-    "held": "behind",
+    "held": "gave_up",
     "declinedNew": false,
     "note": ""
    },
    "line": {
-    "key": "cloud.portal_approved_behind",
+    "key": "cloud.portal_approved_gave_up",
     "tone": "wait",
     "mark": "",
     "paidNote": false
@@ -814,6 +814,107 @@
     "key": "cloud.portal_approved",
     "tone": "live",
     "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved at 0 with the 0 confirmed: nothing was held back from them",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "0.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 0,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "saw 100, the job is 150 and the cloud refused the new page: it is not on its way",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 150,
+    "currency": "SAR",
+    "portalRepublishGaveUp": true
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "gave_up",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_gave_up",
+    "tone": "wait",
+    "mark": "",
     "paidNote": false
    }
   },

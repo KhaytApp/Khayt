@@ -4886,6 +4886,7 @@
   "cloud.portal_declined_earlier": "Le client a refusé la version précédente ; en attente de sa réponse à la nouvelle",
   "cloud.portal_approved_earlier": "Le client a approuvé le prix précédent ; en attente de sa réponse au nouveau",
   "cloud.portal_approved_behind": "Le client a approuvé, mais sa page n’affiche pas encore la dernière version de la commande. La commande reste un devis jusque-là",
+  "cloud.portal_approved_gave_up": "Le client a approuvé, mais Khayt n’a pas pu mettre à jour sa page. Renvoyez le devis.",
   "cloud.portal_approved_unpriced": "Le client a approuvé, mais le prix de cette commande n’est pas encore fixé. Elle reste un devis jusque-là",
   "cloud.portal_declined_new": "Le client a approuvé le prix précédent et refusé le nouveau",
   "cloud.portal_approved_advanced": "Client a approuvé — commande passée en attente",

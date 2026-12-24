@@ -4886,6 +4886,7 @@
   "cloud.portal_declined_earlier": "Müşteri önceki sürümü reddetti; yenisine yanıt bekleniyor",
   "cloud.portal_approved_earlier": "Müşteri önceki fiyatı onayladı; yenisine yanıt bekleniyor",
   "cloud.portal_approved_behind": "Müşteri onayladı, ancak sayfası işin son hâlini henüz göstermiyor. O zamana kadar iş teklif olarak kalır",
+  "cloud.portal_approved_gave_up": "Müşteri onayladı, ancak Khayt müşterinin sayfasını güncelleyemedi. Teklifi yeniden gönderin.",
   "cloud.portal_approved_unpriced": "Müşteri onayladı, ancak bu işin fiyatı henüz belirlenmedi. O zamana kadar iş teklif olarak kalır",
   "cloud.portal_declined_new": "Müşteri önceki fiyatı onayladı, yenisini reddetti",
   "cloud.portal_approved_advanced": "Müşteri onayladı — sipariş Beklemede durumuna taşındı",

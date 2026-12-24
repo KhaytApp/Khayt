@@ -4887,6 +4887,7 @@
   "cloud.portal_declined_earlier": "Customer declined the earlier version; waiting for an answer to the new one",
   "cloud.portal_approved_earlier": "Customer approved the earlier price; waiting for an answer to the new one",
   "cloud.portal_approved_behind": "Customer approved, but their page doesn’t show the latest version of this job yet. It stays a quote until it does",
+  "cloud.portal_approved_gave_up": "Customer approved, but Khayt couldn’t update their page. Send the quote again.",
   "cloud.portal_approved_unpriced": "Customer approved, but this job’s price is still to be set. It stays a quote until then",
   "cloud.portal_declined_new": "Customer approved the earlier price and declined the new one",
   "cloud.portal_approved_advanced": "Customer approved — order moved to Pending",

@@ -4886,6 +4886,7 @@
   "cloud.portal_declined_earlier": "Kunde hat die frühere Version abgelehnt; Antwort auf die neue steht noch aus",
   "cloud.portal_approved_earlier": "Kunde hat den früheren Preis angenommen; Antwort auf den neuen steht noch aus",
   "cloud.portal_approved_behind": "Kunde hat angenommen, aber seine Seite zeigt noch nicht den neuesten Stand. Der Auftrag bleibt so lange ein Angebot",
+  "cloud.portal_approved_gave_up": "Kunde hat angenommen, aber Khayt konnte seine Seite nicht aktualisieren. Senden Sie das Angebot erneut.",
   "cloud.portal_approved_unpriced": "Kunde hat angenommen, aber für diesen Auftrag ist noch kein Preis festgelegt. Er bleibt so lange ein Angebot",
   "cloud.portal_declined_new": "Kunde hat den früheren Preis angenommen und den neuen abgelehnt",
   "cloud.portal_approved_advanced": "Kunde hat angenommen — Auftrag auf Ausstehend verschoben",
