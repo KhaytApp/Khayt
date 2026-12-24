@@ -7742,6 +7742,7 @@
   "store.partly_paid": "在商店已部分付款。请在商店核对已付金额，并自行在此记录。",
   "store.refunded": "商店已全额或部分退款。开始制作前，请先在商店核对订单。",
   "store.cancelled": "商店已取消此订单。开始制作前，请先在商店核对订单。",
+  "store.unpaid": "订单送达时尚未付款。向客户收款前，请先在商店核对。",
   "dash.attn_store_over": "{name}：应收 {billed}，从 {service} 传入时为 {total}（多 {over}）。税可能被计算了两次",
   "dash.attn_store_over_inv": "{name}：已开票 {billed}，从 {service} 传入时为 {total}（多 {over}）。税可能被计算了两次",
 };

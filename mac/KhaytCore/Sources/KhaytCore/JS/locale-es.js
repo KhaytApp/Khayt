@@ -7742,6 +7742,7 @@
   "store.partly_paid": "Pagado en parte en la tienda. Comprueba allí cuánto se pagó y regístralo aquí a mano.",
   "store.refunded": "Reembolsado en la tienda, en todo o en parte. Revisa allí el pedido antes de empezarlo.",
   "store.cancelled": "Cancelado en la tienda. Revisa allí el pedido antes de empezarlo.",
+  "store.unpaid": "Sin pagar cuando llegó el pedido. Compruébalo en la tienda antes de pedir el dinero al cliente.",
   "dash.attn_store_over": "{name}: se cobran {billed}, llegó de {service} por {total} ({over} más). Puede llevar el impuesto dos veces",
   "dash.attn_store_over_inv": "{name}: facturado por {billed}, llegó de {service} por {total} ({over} más). Puede llevar el impuesto dos veces",
 };

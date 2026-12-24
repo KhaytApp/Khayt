@@ -108,8 +108,8 @@ test('import: no amount is a mark and no payment; a line sum says so', async () 
   assert.deepEqual([global.printLog[0].storePaidFrom, global.printLog[0].paidAmount], ['lines', 100]);
 });
 
-test('import: partly paid, refunded and cancelled say so on the job, and record nothing', async () => {
-  for (const [why, key] of [['partly paid: the price stays, a person decides', 'store.partly_paid'], ['refunded', 'store.refunded'], ['cancelled', 'store.cancelled']]) {
+test('import: partly paid, refunded, cancelled and unpaid say so on the job, and record nothing', async () => {
+  for (const [why, key] of [['partly paid: the price stays, a person decides', 'store.partly_paid'], ['refunded', 'store.refunded'], ['cancelled', 'store.cancelled'], ['unpaid, no amount', 'store.unpaid']]) {
     const s = shop(none);
     await s.take(item(why), CLOUD);
     assert.ok(global.printLog[0].internalNotes.split('\n').includes(key), why);
@@ -132,10 +132,10 @@ test('import: a form that says it is paid, in any words, records nothing', async
 
 test('a copy was not paid at the store: no mark, and none of the sentences', () => {
   const LANGS = ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh'];
-  assert.equal(D.STORE_NOTES.length, 45);
+  assert.equal(D.STORE_NOTES.length, 54);
   for (const l of LANGS) {
     const src = read(`renderer/locales/${l}.js`);
-    for (const k of ['store.partly_paid', 'store.refunded', 'store.cancelled']) {
+    for (const k of ['store.partly_paid', 'store.refunded', 'store.cancelled', 'store.unpaid']) {
       const text = JSON.parse(new RegExp(`^  "${k.replace('.', '\\.')}": (".*"),?$`, 'm').exec(src)[1]);
       assert.ok(D.STORE_NOTES.includes(text), `${l} ${k}: the language file and lib/record-duplicate.js differ`);
     }

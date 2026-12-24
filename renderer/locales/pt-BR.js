@@ -7743,6 +7743,7 @@
   "store.partly_paid": "Pago em parte na loja. Confira lá quanto foi pago e registre aqui manualmente.",
   "store.refunded": "Reembolsado na loja, no todo ou em parte. Confira o pedido lá antes de começar.",
   "store.cancelled": "Cancelado na loja. Confira o pedido lá antes de começar.",
+  "store.unpaid": "Não estava pago quando o pedido chegou. Confira na loja antes de pedir o dinheiro ao cliente.",
   "dash.attn_store_over": "{name}: cobrança de {billed}, chegou de {service} por {total} ({over} a mais). O imposto pode estar em dobro",
   "dash.attn_store_over_inv": "{name}: faturado em {billed}, chegou de {service} por {total} ({over} a mais). O imposto pode estar em dobro",
 };

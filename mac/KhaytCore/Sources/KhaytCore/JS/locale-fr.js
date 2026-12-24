@@ -7742,6 +7742,7 @@
   "store.partly_paid": "Payée en partie sur la boutique. Vérifiez-y le montant payé et enregistrez-le ici vous-même.",
   "store.refunded": "Remboursée sur la boutique, en tout ou en partie. Vérifiez-y la commande avant de la commencer.",
   "store.cancelled": "Annulée sur la boutique. Vérifiez-y la commande avant de la commencer.",
+  "store.unpaid": "Non payée à l’arrivée de la commande. Vérifiez sur la boutique avant de demander l’argent au client.",
   "dash.attn_store_over": "{name} : {billed} demandés, commande arrivée de {service} à {total} ({over} de plus). La taxe y est peut-être deux fois",
   "dash.attn_store_over_inv": "{name} : facturé {billed}, commande arrivée de {service} à {total} ({over} de plus). La taxe y est peut-être deux fois",
 };

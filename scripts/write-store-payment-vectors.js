@@ -64,6 +64,12 @@ const cases = [
   C('refunded', 'etsy', P('refunded', 0, 'SAR'), [L(100)], W('refunded', 'refunded', 100, nothing, 0, 100)),
   C('cancelled', 'medusa', { paid: true, ...P('cancelled') }, [L(100)], W('cancelled', 'cancelled', 100, nothing, 0, 100)),
   C('unpaid', 'zid', P('unpaid', 0, 'SAR'), [L(100)], W('unpaid', 'unpaid', 100, nothing, 0, 100)),
+  // As Khayt Cloud sends them when the store gives no amount (its review, Dec 24).
+  C('partly paid, no amount: a person decides, the lines are not what was paid', 'medusa', P('partly_paid', undefined, 'SAR'), [L(100)], W('partly_paid', 'partly_paid', 100, nothing, 0, 100)),
+  C('partly refunded, no amount', 'shopify', P('partly_refunded', undefined, 'SAR'), [L(100)], W('refunded', 'refunded', 100, nothing, 0, 100)),
+  C('refunded, no amount', 'medusa', P('refunded', undefined, 'SAR'), [L(100)], W('refunded', 'refunded', 100, nothing, 0, 100)),
+  C('unpaid, no amount', 'shopify', P('unpaid', undefined, 'SAR'), [L(100)], W('unpaid', 'unpaid', 100, nothing, 0, 100)),
+  C('cancelled, with a currency', 'zid', P('cancelled', undefined, 'SAR'), [L(100)], W('cancelled', 'cancelled', 100, nothing, 0, 100)),
   C('storePayment wins over the older words', 'shopify', { paid: false, paymentStatus: 'pending', ...P('paid', 100, 'SAR') }, [L(100)], W('paid', 'ok', 100, rec(100, 'store'), 100, 0)),
   C('a state this Khayt does not know: the older words are read', 'shopify', { paymentStatus: 'paid', ...P('charged_back', 100, 'SAR') }, [L(100)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0)),
   C('storePayment that is no object', 'shopify', { paymentStatus: 'paid', storePayment: 'paid' }, [L(100)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0)),

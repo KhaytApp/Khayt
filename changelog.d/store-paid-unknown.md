@@ -1,4 +1,4 @@
 - **Orders from your online store that were already paid now arrive as paid.** When you import one, Khayt records the amount the store received and prices the job at it, so a store discount or shipping no longer leaves a difference. If the store sent no total, the amount is worked out from the order's lines and the job says so.
 - **An order the store calls paid without saying how much is marked "Paid at the store, amount unknown".** Until you record the payment or say it wasn't paid, Khayt sends the customer no payment link and no reminder. Once the job has a price, one button records it. Money that is only reserved on the customer's card is marked the same way.
-- **Orders that were partly paid, refunded or cancelled at the store say so** in Order requests and in the job's internal notes, and wait for you.
+- **Orders that were partly paid, refunded, cancelled or not yet paid at the store say so** in Order requests and in the job's internal notes, and wait for you.
 - Copying a job, or repeating it, no longer copies what Khayt noted about the first order's payment at the store.

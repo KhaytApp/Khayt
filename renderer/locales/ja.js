@@ -7742,6 +7742,7 @@
   "store.partly_paid": "ストアで一部支払い済みです。支払額をストアで確認し、ここにご自身で記録してください。",
   "store.refunded": "ストアで全額または一部が返金されています。始める前に、ストアで注文を確認してください。",
   "store.cancelled": "ストアでキャンセルされています。始める前に、ストアで注文を確認してください。",
+  "store.unpaid": "注文が届いた時点では未払いでした。お客様に支払いを求める前に、ストアで確認してください。",
   "dash.attn_store_over": "{name}：請求額{billed}、{service}から届いた金額{total}（差額{over}）。税が二重になっている可能性があります",
   "dash.attn_store_over_inv": "{name}：請求書{billed}、{service}から届いた金額{total}（差額{over}）。税が二重になっている可能性があります",
 };

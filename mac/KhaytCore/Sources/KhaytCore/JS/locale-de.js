@@ -7742,6 +7742,7 @@
   "store.partly_paid": "Im Shop teilweise bezahlt. Prüfen Sie dort, wie viel bezahlt wurde, und erfassen Sie es hier selbst.",
   "store.refunded": "Im Shop ganz oder teilweise erstattet. Prüfen Sie die Bestellung dort, bevor Sie damit beginnen.",
   "store.cancelled": "Im Shop storniert. Prüfen Sie die Bestellung dort, bevor Sie damit beginnen.",
+  "store.unpaid": "Beim Eingang der Bestellung noch nicht bezahlt. Prüfen Sie es im Shop, bevor Sie das Geld vom Kunden verlangen.",
   "dash.attn_store_over": "{name}: {billed} berechnet, kam von {service} mit {total} ({over} mehr). Die Steuer ist vielleicht doppelt enthalten",
   "dash.attn_store_over_inv": "{name}: Rechnung über {billed}, kam von {service} mit {total} ({over} mehr). Die Steuer ist vielleicht doppelt enthalten",
 };

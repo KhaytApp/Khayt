@@ -982,6 +982,181 @@
    }
   },
   {
+   "why": "partly paid, no amount: a person decides, the lines are not what was paid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "medusa",
+    "ref": "medusa:1",
+    "storePayment": {
+     "state": "partly_paid",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "partly_paid",
+    "reason": "partly_paid",
+    "price": 100,
+    "payment": {
+     "action": "none"
+    },
+    "paid": 0,
+    "owed": 100,
+    "marks": {}
+   }
+  },
+  {
+   "why": "partly refunded, no amount",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "partly_refunded",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "refunded",
+    "reason": "refunded",
+    "price": 100,
+    "payment": {
+     "action": "none"
+    },
+    "paid": 0,
+    "owed": 100,
+    "marks": {}
+   }
+  },
+  {
+   "why": "refunded, no amount",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "medusa",
+    "ref": "medusa:1",
+    "storePayment": {
+     "state": "refunded",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "refunded",
+    "reason": "refunded",
+    "price": 100,
+    "payment": {
+     "action": "none"
+    },
+    "paid": 0,
+    "owed": 100,
+    "marks": {}
+   }
+  },
+  {
+   "why": "unpaid, no amount",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "unpaid",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "unpaid",
+    "reason": "unpaid",
+    "price": 100,
+    "payment": {
+     "action": "none"
+    },
+    "paid": 0,
+    "owed": 100,
+    "marks": {}
+   }
+  },
+  {
+   "why": "cancelled, with a currency",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "zid",
+    "ref": "zid:1",
+    "storePayment": {
+     "state": "cancelled",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "cancelled",
+    "reason": "cancelled",
+    "price": 100,
+    "payment": {
+     "action": "none"
+    },
+    "paid": 0,
+    "owed": 100,
+    "marks": {}
+   }
+  },
+  {
    "why": "storePayment wins over the older words",
    "settings": {
     "currency": "SAR",

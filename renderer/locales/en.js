@@ -7743,6 +7743,7 @@
   "store.partly_paid": "Partly paid at the store. Check there how much was paid, and record it here yourself.",
   "store.refunded": "Refunded at the store, in full or in part. Check the order there before you start it.",
   "store.cancelled": "Cancelled at the store. Check the order there before you start it.",
+  "store.unpaid": "Not paid when the order came in. Check at the store before you ask the customer for the money.",
   "dash.attn_store_over": "{name}: billed {billed}, came in from {service} at {total} ({over} more). It may have the tax twice",
   "dash.attn_store_over_inv": "{name}: invoiced at {billed}, came in from {service} at {total} ({over} more). It may have the tax twice",
 };

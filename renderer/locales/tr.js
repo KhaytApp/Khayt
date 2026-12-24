@@ -7742,6 +7742,7 @@
   "store.partly_paid": "Mağazada kısmen ödendi. Ne kadar ödendiğini orada kontrol edip buraya kendiniz kaydedin.",
   "store.refunded": "Mağazada tamamen ya da kısmen iade edildi. Başlamadan önce siparişi orada kontrol edin.",
   "store.cancelled": "Mağazada iptal edildi. Başlamadan önce siparişi orada kontrol edin.",
+  "store.unpaid": "Sipariş geldiğinde ödenmemişti. Müşteriden parayı istemeden önce mağazada kontrol edin.",
   "dash.attn_store_over": "{name}: istenen {billed}, {service} üzerinden gelen {total} ({over} fazla). Vergi iki kez eklenmiş olabilir",
   "dash.attn_store_over_inv": "{name}: {billed} faturalandı, {service} üzerinden gelen {total} ({over} fazla). Vergi iki kez eklenmiş olabilir",
 };

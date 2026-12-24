@@ -2410,7 +2410,7 @@ function trackShipment(trackingNumber, carrier) {
       ${(Array.isArray(p.files) && p.files.length ? p.files : [p.file]).map(intakeFileLine).join('')}
       ${intakeChoiceNotes(p).map((line) => `<div style="font-size:var(--fs-meta, 12.5px);margin-top:4px;color:var(--text-muted);">${escapeHtml(line)}</div>`).join('')}
       ${intakeShelfLine(p)}
-      ${((said) => (said ? `<div role="note" style="font-size:var(--fs-meta, 12.5px);margin-top:4px;">⚠ ${escapeHtml(said)}</div>` : ''))(intakeStoreSaid(p))}
+      ${((said) => (said ? `<div role="note" style="font-size:var(--fs-meta, 12.5px);margin-top:4px;">${escapeHtml(said)}</div>` : ''))(intakeStoreSaid(p))}
       <div style="display:flex;gap:8px;margin-top:10px;">
         <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t('intake.import'))}</button>
         <button class="btn ghost small" data-intake-dismiss="${escapeHtml(it.id)}">${escapeHtml(t('intake.dismiss'))}</button>
@@ -2739,11 +2739,12 @@ function trackShipment(trackingNumber, carrier) {
     return (sf.stockQty && typeof sf.stockQty === 'object') ? sf.stockQty : {};
   }
 
-  /** Partly paid, refunded or cancelled at the store: what the shop must look at, or ''. */
+  /** Partly paid, refunded, cancelled or not paid at the store: what the shop must look at, or ''. The state is
+   *  the one at import; a later payment there never reaches Khayt. */
   function intakeStoreSaid(p) {
     const W = global.KhaytWebstoreOrder;
     if (!W || (p && p.quote) || !W.platformOf(p)) return '';
-    const key = { partly_paid: 'store.partly_paid', refunded: 'store.refunded', cancelled: 'store.cancelled' }[W.paidState(p)];
+    const key = { partly_paid: 'store.partly_paid', refunded: 'store.refunded', cancelled: 'store.cancelled', unpaid: 'store.unpaid' }[W.paidState(p)];
     return key ? t(key) : '';
   }
 

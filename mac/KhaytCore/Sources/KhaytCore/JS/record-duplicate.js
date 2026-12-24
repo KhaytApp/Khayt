@@ -55,7 +55,7 @@
   const JOB_NOTES = ['notes', 'internalNotes', 'invoiceNotes'];
 
   // What Khayt wrote in `internalNotes` about THIS order's payment at the store, one sentence a line, in any
-  // of the nine languages (the Mac's two, the desktop's three; {products} is names). A copy was not paid
+  // of the nine languages (the Mac's two, the desktop's four; {products} is names). A copy was not paid
   // there. test/store-note.test.js holds the desktop's to the language files.
   const STORE_NOTES = [
     // mac.online_no_price
@@ -108,6 +108,16 @@
     "Cancelado na loja. Confira o pedido lá antes de começar.",
     "Mağazada iptal edildi. Başlamadan önce siparişi orada kontrol edin.",
     "商店已取消此订单。开始制作前，请先在商店核对订单。",
+    // store.unpaid
+    "Not paid when the order came in. Check at the store before you ask the customer for the money.",
+    "لم يكن مدفوعًا عند وصول الطلب. تحقّق في المتجر قبل أن تطلب المبلغ من العميل.",
+    "Beim Eingang der Bestellung noch nicht bezahlt. Prüfen Sie es im Shop, bevor Sie das Geld vom Kunden verlangen.",
+    "Sin pagar cuando llegó el pedido. Compruébalo en la tienda antes de pedir el dinero al cliente.",
+    "Non payée à l’arrivée de la commande. Vérifiez sur la boutique avant de demander l’argent au client.",
+    "注文が届いた時点では未払いでした。お客様に支払いを求める前に、ストアで確認してください。",
+    "Não estava pago quando o pedido chegou. Confira na loja antes de pedir o dinheiro ao cliente.",
+    "Sipariş geldiğinde ödenmemişti. Müşteriden parayı istemeden önce mağazada kontrol edin.",
+    "订单送达时尚未付款。向客户收款前，请先在商店核对。",
   ];
   const STORE_NOTE = new RegExp('^\\s*(?:' + STORE_NOTES.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     .replace('\\{products\\}', '.+')).join('|') + ')\\s*$');
