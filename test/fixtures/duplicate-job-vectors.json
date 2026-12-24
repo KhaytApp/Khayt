@@ -66,6 +66,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -85,6 +92,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 3,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -131,6 +145,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -141,6 +162,13 @@
               "baseCost": 3.5999999999999996
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Lid",
               "material": "PLA",
               "printWeight": 15,
@@ -211,6 +239,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -220,9 +255,16 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Lid",
               "material": "PLA",
               "printWeight": 15,
@@ -232,7 +274,228 @@
               "qty": 3,
               "baseCost": 4.05,
               "partStatus": "pending",
-              "id": "PRT-06hp9o9xlus"
+              "id": "PRT-0kcfn4vvssq"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {},
+            "ownWords": true
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a part saved without the shop's rates: today's fill the missing ones, and stay on the copy",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 3.6,
+                "partStatus": "done"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 107.89,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "wearRate": 0.75,
+              "powerDraw": 150,
+              "elecRate": 0.18,
+              "prepTime": 0.25,
+              "postTime": 0.5,
+              "laborRate": 90,
+              "failureRate": 10,
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 79.9194
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 107.89,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "wearRate": 0.75,
+              "powerDraw": 150,
+              "elecRate": 0.18,
+              "prepTime": 0.25,
+              "postTime": 0.5,
+              "laborRate": 90,
+              "failureRate": 10,
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 79.9194,
+              "partStatus": "pending",
+              "id": "PRT-1gmdwg901qz"
             }
           ],
           "components": [],
@@ -321,6 +584,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -367,6 +637,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -437,6 +714,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -446,7 +730,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-1b3ygqtah5z"
+              "id": "PRT-1uy69l603ro"
             }
           ],
           "components": [],
@@ -526,6 +810,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -572,6 +863,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -642,6 +940,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -651,7 +956,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-1b3ygqtah5z"
+              "id": "PRT-1uy69l603ro"
             }
           ],
           "components": [],
@@ -731,6 +1036,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -751,6 +1063,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -805,6 +1124,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -816,6 +1142,13 @@
               "agreedPrice": 61.5
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Lid",
               "material": "PLA",
               "printWeight": 40,
@@ -900,6 +1233,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -910,9 +1250,16 @@
               "baseCost": 3.5999999999999996,
               "agreedPrice": 15,
               "partStatus": "pending",
-              "id": "PRT-22c52osp0dd"
+              "id": "PRT-1odg7mrgdwc"
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Lid",
               "material": "PLA",
               "printWeight": 40,
@@ -922,7 +1269,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-02vldzw2f9x"
+              "id": "PRT-1kmzti1kbx4"
             }
           ],
           "components": [],
@@ -1009,6 +1356,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -1062,6 +1416,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1144,6 +1505,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1153,7 +1521,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -1242,6 +1610,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0.5,
+                "postTime": 0.25,
+                "laborRate": 40,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -1252,10 +1627,7 @@
                 "actualGrams": 41,
                 "actualPrintTime": 2.1,
                 "qcStatus": "pass",
-                "orderLevelCosts": true,
-                "prepTime": 0.5,
-                "postTime": 0.25,
-                "laborRate": 40
+                "orderLevelCosts": true
               },
               {
                 "id": "P-y",
@@ -1265,6 +1637,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0.5,
+                "postTime": 0,
+                "laborRate": 40,
+                "failureRate": 0,
                 "qty": 2,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -1275,9 +1654,7 @@
                 "actualGrams": 41,
                 "actualPrintTime": 2.1,
                 "qcStatus": "pass",
-                "orderLevelCosts": true,
-                "prepTime": 0.5,
-                "laborRate": 40
+                "orderLevelCosts": true
               }
             ],
             "productId": "PR1",
@@ -1318,6 +1695,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.5,
+              "postTime": 0.25,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1327,12 +1711,16 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "orderLevelCosts": true,
-              "prepTime": 0.5,
-              "postTime": 0.25,
-              "laborRate": 40,
               "onceGroup": "JOB"
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.5,
+              "postTime": 0,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1342,8 +1730,6 @@
               "qty": 2,
               "baseCost": 7.199999999999999,
               "orderLevelCosts": true,
-              "prepTime": 0.5,
-              "laborRate": 40,
               "onceGroup": "JOB"
             }
           ],
@@ -1409,6 +1795,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.5,
+              "postTime": 0.25,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1418,13 +1811,17 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "orderLevelCosts": true,
-              "prepTime": 0.5,
-              "postTime": 0.25,
-              "laborRate": 40,
               "partStatus": "pending",
-              "id": "PRT-0fuxfct71ny"
+              "id": "PRT-1sla2i2usph"
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.5,
+              "postTime": 0,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1434,10 +1831,8 @@
               "qty": 2,
               "baseCost": 7.199999999999999,
               "orderLevelCosts": true,
-              "prepTime": 0.5,
-              "laborRate": 40,
               "partStatus": "pending",
-              "id": "PRT-0rj90amf8l0"
+              "id": "PRT-1cs2tvuonvr"
             }
           ],
           "components": [],
@@ -1528,6 +1923,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0.5,
+                "postTime": 0,
+                "laborRate": 40,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -1538,9 +1940,7 @@
                 "actualGrams": 41,
                 "actualPrintTime": 2.1,
                 "qcStatus": "pass",
-                "orderLevelCosts": true,
-                "prepTime": 0.5,
-                "laborRate": 40
+                "orderLevelCosts": true
               },
               {
                 "id": "P-h",
@@ -1550,6 +1950,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0.25,
+                "postTime": 0.25,
+                "laborRate": 40,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -1559,10 +1966,7 @@
                 "actualWeight": 41,
                 "actualGrams": 41,
                 "actualPrintTime": 2.1,
-                "qcStatus": "pass",
-                "prepTime": 0.25,
-                "postTime": 0.25,
-                "laborRate": 40
+                "qcStatus": "pass"
               }
             ],
             "productId": "PR1",
@@ -1603,6 +2007,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.5,
+              "postTime": 0,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1612,11 +2023,16 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "orderLevelCosts": true,
-              "prepTime": 0.5,
-              "laborRate": 40,
               "onceGroup": "JOB"
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.25,
+              "postTime": 0.25,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Hand part",
               "material": "PLA",
               "printWeight": 40,
@@ -1624,10 +2040,7 @@
               "spoolCost": 90,
               "spoolWeight": 1000,
               "qty": 1,
-              "baseCost": 23.6,
-              "prepTime": 0.25,
-              "postTime": 0.25,
-              "laborRate": 40
+              "baseCost": 23.6
             }
           ],
           "discountPct": 0,
@@ -1692,6 +2105,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.5,
+              "postTime": 0,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1701,12 +2121,17 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "orderLevelCosts": true,
-              "prepTime": 0.5,
-              "laborRate": 40,
               "partStatus": "pending",
-              "id": "PRT-2femao88v6h"
+              "id": "PRT-07bpzqgh84s"
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.25,
+              "postTime": 0.25,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Hand part",
               "material": "PLA",
               "printWeight": 40,
@@ -1715,11 +2140,8 @@
               "spoolWeight": 1000,
               "qty": 1,
               "baseCost": 23.6,
-              "prepTime": 0.25,
-              "postTime": 0.25,
-              "laborRate": 40,
               "partStatus": "pending",
-              "id": "PRT-0w6c7w8kx6g"
+              "id": "PRT-1mkuimb59fm"
             }
           ],
           "components": [],
@@ -1809,6 +2231,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0.5,
+                "postTime": 0,
+                "laborRate": 40,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -1818,9 +2247,7 @@
                 "actualWeight": 41,
                 "actualGrams": 41,
                 "actualPrintTime": 2.1,
-                "qcStatus": "pass",
-                "prepTime": 0.5,
-                "laborRate": 40
+                "qcStatus": "pass"
               }
             ],
             "labourCost": 70,
@@ -1859,6 +2286,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.5,
+              "postTime": 0,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1867,8 +2301,6 @@
               "spoolWeight": 1000,
               "qty": 1,
               "baseCost": 3.5999999999999996,
-              "prepTime": 0.5,
-              "laborRate": 40,
               "orderLevelCosts": true,
               "onceGroup": "JOB"
             }
@@ -1935,6 +2367,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0.5,
+              "postTime": 0,
+              "laborRate": 40,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -1943,11 +2382,9 @@
               "spoolWeight": 1000,
               "qty": 1,
               "baseCost": 3.5999999999999996,
-              "prepTime": 0.5,
-              "laborRate": 40,
               "orderLevelCosts": true,
               "partStatus": "pending",
-              "id": "PRT-2femao88v6h"
+              "id": "PRT-07bpzqgh84s"
             }
           ],
           "components": [],
@@ -2038,6 +2475,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -2096,6 +2540,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -2189,6 +2640,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -2198,7 +2656,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -2287,6 +2745,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -2343,6 +2808,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -2420,6 +2892,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -2429,7 +2908,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [
@@ -2524,6 +3003,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -2571,6 +3057,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -2641,6 +3134,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -2650,7 +3150,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -2735,6 +3235,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -2817,6 +3324,13 @@
           "invoiceNotes": "thanks",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -2887,6 +3401,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -2896,7 +3417,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -2985,6 +3506,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -3032,6 +3560,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -3102,6 +3637,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -3111,7 +3653,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -3200,6 +3742,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -3250,6 +3799,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -3320,6 +3876,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -3329,7 +3892,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -3418,6 +3981,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -3457,6 +4027,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -3535,6 +4112,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -3573,6 +4157,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -3651,6 +4242,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -3689,6 +4287,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -3767,6 +4372,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -3805,6 +4417,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -3883,6 +4502,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -3920,6 +4546,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4082,6 +4715,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -4103,6 +4743,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -4149,6 +4796,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4159,6 +4813,13 @@
               "baseCost": 3.5999999999999996
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Lid",
               "material": "PLA",
               "printWeight": 40,
@@ -4229,6 +4890,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4238,9 +4906,16 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             },
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Lid",
               "material": "PLA",
               "printWeight": 40,
@@ -4250,7 +4925,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-02vldzw2f9x"
+              "id": "PRT-1kmzti1kbx4"
             }
           ],
           "components": [],
@@ -4339,6 +5014,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -4386,6 +5068,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4456,6 +5145,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4465,7 +5161,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-20w7p8ftgqo"
+              "id": "PRT-2c48zq3uwhw"
             }
           ],
           "components": [],
@@ -4545,6 +5241,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -4592,6 +5295,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4662,6 +5372,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4671,7 +5388,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-20w7p8ftgqo"
+              "id": "PRT-2c48zq3uwhw"
             }
           ],
           "components": [],
@@ -4761,6 +5478,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -4807,6 +5531,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4878,6 +5609,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -4887,7 +5625,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -4978,6 +5716,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -5033,6 +5778,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5117,6 +5869,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5127,7 +5886,7 @@
               "baseCost": 3.5999999999999996,
               "agreedPrice": 600,
               "partStatus": "pending",
-              "id": "PRT-1iupcpsejac"
+              "id": "PRT-2fo1evw08f1"
             }
           ],
           "components": [],
@@ -5216,6 +5975,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -5263,6 +6029,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5333,6 +6106,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5342,7 +6122,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -5431,6 +6211,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -5468,6 +6255,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5546,6 +6340,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -5587,6 +6388,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5665,6 +6473,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -5713,6 +6528,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5783,6 +6605,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5792,7 +6621,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],
@@ -5881,6 +6710,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -5919,6 +6755,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -5997,6 +6840,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -6085,6 +6935,13 @@
                 "printTime": 2,
                 "spoolCost": 90,
                 "spoolWeight": 1000,
+                "wearRate": 0,
+                "powerDraw": 0,
+                "elecRate": 0,
+                "prepTime": 0,
+                "postTime": 0,
+                "laborRate": 0,
+                "failureRate": 0,
                 "qty": 1,
                 "baseCost": 9.99,
                 "partStatus": "done",
@@ -6131,6 +6988,13 @@
           "invoiceNotes": "",
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -6201,6 +7065,13 @@
           "printPhotos": [],
           "parts": [
             {
+              "wearRate": 0,
+              "powerDraw": 0,
+              "elecRate": 0,
+              "prepTime": 0,
+              "postTime": 0,
+              "laborRate": 0,
+              "failureRate": 0,
               "name": "Bracket",
               "material": "PLA",
               "printWeight": 40,
@@ -6210,7 +7081,7 @@
               "qty": 1,
               "baseCost": 3.5999999999999996,
               "partStatus": "pending",
-              "id": "PRT-237ohqc5spt"
+              "id": "PRT-0aryvwl891t"
             }
           ],
           "components": [],

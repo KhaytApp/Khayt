@@ -456,12 +456,89 @@
       "printFileId": "PF1",
       "qty": 1,
       "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     }
+    ]
+   },
+   "fresh": [
+    81.2141
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "a weight, no price for its filament and no rate: today's rates alone are no cost",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "fresh": [
+    76.8141
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "marked": [
+    true
+   ]
+  },
+  {
+   "why": "the same with other materials priced",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "extraMaterials": [
+       {
+        "material": "PETG",
+        "weight": 5
+       }
+      ]
+     }
+    ]
+   },
+   "fresh": [
+    77
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "a time alone, no rate: worked out at today's rates",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
       "printTime": 3
      }
     ]
    },
    "fresh": [
-    18
+    76.8141
    ],
    "refusal": null,
    "marked": [
@@ -701,7 +778,8 @@
       "qty": 1,
       "printWeight": 50,
       "printTime": 3,
-      "baseCost": 20
+      "baseCost": 20,
+      "spoolCost": 80
      },
      {
       "name": "Lid",
@@ -736,7 +814,8 @@
       "qty": 1,
       "printWeight": 50,
       "printTime": 3,
-      "baseCost": 20
+      "baseCost": 20,
+      "spoolCost": 80
      },
      {
       "name": "Lid",

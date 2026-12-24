@@ -24,6 +24,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      }
     ]
@@ -54,6 +60,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      },
      {
@@ -90,6 +102,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      },
      {
@@ -129,6 +147,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      },
      {
@@ -197,6 +221,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      },
      {
@@ -234,6 +264,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      },
      {
@@ -326,6 +362,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      },
      {
@@ -393,6 +435,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      }
     ]
@@ -425,6 +473,12 @@
       "spoolCost": 90,
       "spoolWeight": 1000,
       "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
       "baseCost": 11
      },
      {
@@ -474,6 +528,12 @@
      "spoolCost": 90,
      "spoolWeight": 1000,
      "wearRate": 1,
+     "powerDraw": 0,
+     "elecRate": 0,
+     "prepTime": 0,
+     "postTime": 0,
+     "laborRate": 0,
+     "failureRate": 0,
      "baseCost": 11,
      "unitCost": 11
     },
@@ -498,6 +558,12 @@
      "spoolCost": 90,
      "spoolWeight": 1000,
      "wearRate": 1,
+     "powerDraw": 0,
+     "elecRate": 0,
+     "prepTime": 0,
+     "postTime": 0,
+     "laborRate": 0,
+     "failureRate": 0,
      "baseCost": 11,
      "unitCost": 11
     },

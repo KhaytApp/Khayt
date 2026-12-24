@@ -118,6 +118,8 @@
     const settings = b.settings || {};
     const N = sibling('KhaytOrderNew', './order-new.js');
     const CC = sibling('KhaytCalculatorCost', './calculator-cost.js');
+    const PR = sibling('KhaytPrintRates', './print-rates.js');
+    if (!PR) throw new Error('KhaytReprint needs KhaytPrintRates');
     const shop = N && typeof N.inShopCurrency === 'function'
       ? N.inShopCurrency(o, settings)
       : { shippingCost: o.shippingCost, extraLines: arrayOf(o.extraLines), parts: arrayOf(o.parts) };
@@ -128,7 +130,8 @@
     // money review M1: an order-wide option dropped ~164 from a reprint).
     const once = num(o.labourCost, 0) > 0 || num(o.packagingCost, 0) > 0;
     const costed = arrayOf(shop.parts).filter((p) => p && typeof p === 'object' && !Array.isArray(p)).map((p, i) => {
-      const copy = Object.assign({}, p, { id: `${idBase}-P${i + 1}`, partStatus: 'pending' });
+      // Rates the part does not say, filled as a new job's are, and kept on the new part.
+      const copy = Object.assign(PR.forCopy(p, { settings }), { id: `${idBase}-P${i + 1}`, partStatus: 'pending' });
       copy.baseCost = CC && typeof CC.partTotalCost === 'function' ? +CC.partTotalCost(copy, ctx) || 0 : num(p.baseCost, 0);
       return copy;
     });

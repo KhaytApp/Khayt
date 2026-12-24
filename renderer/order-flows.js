@@ -3247,7 +3247,7 @@ function createLinkedReprint(original, reason, costMode) {
     ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
     : { labourCost: 0, packagingCost: 0 };
   const costed = (shop.parts || []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => {
-    const copy = { ...p, id: uid('PRT') };
+    const copy = { ...KhaytPrintRates.forCopy(p, { settings }), id: uid('PRT') };   // as lib/reprint.js input
     // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
     // when the part is first added. Using the per-unit cost here re-quoted a duplicated
     // or reprinted order at 1/qty of its real cost while still printing every unit.

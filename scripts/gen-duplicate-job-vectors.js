@@ -59,6 +59,7 @@ const book = (printLog, over) => Object.assign({
 // A part as a stored job holds it, run fields and all.
 const part = (over) => Object.assign({
   id: 'P-x', name: 'Bracket', material: 'PLA', printWeight: 40, printTime: 2, spoolCost: 90, spoolWeight: 1000,
+  wearRate: 0, powerDraw: 0, elecRate: 0, prepTime: 0, postTime: 0, laborRate: 0, failureRate: 0,
   qty: 1, baseCost: 9.99, partStatus: 'done', partMachineId: 'M1', startedAt: '2025-11-01T10:00:00Z',
   completedAt: '2025-11-01T12:00:00Z', actualWeight: 41, actualGrams: 41, actualPrintTime: 2.1, qcStatus: 'pass',
 }, over || {});
@@ -70,6 +71,8 @@ const job = (over) => Object.assign({
 const CASES = [
   { name: 'a plain job: parts costed again as LINE totals, their run gone', role: 'operator', body: {},
     book: book([job({ parts: [part(), part({ id: 'P-y', name: 'Lid', printWeight: 15, qty: 3 })] })]) },
+  { name: 'a part saved without the shop\'s rates: today\'s fill the missing ones, and stay on the copy', role: 'operator', body: {},
+    book: book([job({ parts: [{ id: 'P-x', name: 'Bracket', material: 'PLA', printWeight: 40, printTime: 2, spoolCost: 90, spoolWeight: 1000, qty: 1, baseCost: 3.6, partStatus: 'done' }] })]) },
   { name: 'a quote copies as a quote: QUO number, no invoice, no due date, quote:write', role: 'operator', body: {},
     book: book([job({ id: 'QUO-2025-0003-bbbb', jobNumber: 'QUO-2025-0003', invoiceNum: null, status: 'quote' })]) },
   { name: 'the same quote by a manager', role: 'manager', body: {},

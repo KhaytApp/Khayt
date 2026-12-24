@@ -7,7 +7,7 @@ const path = require('path');
 for (const f of ['tax', 'pricing', 'order-money', 'order-payment', 'part-ids', 'print-rates', 'calculator-cost', 'part-from-print-file', 'order-new', 'reprint']) require('../lib/' + f + '.js');
 const R = globalThis.KhaytReprint, F = globalThis.KhaytPartFromPrintFile;
 const settings = { currency: 'SAR', defaultMargin: 30, invNumNext: 8, invNumYear: 2026 };
-const full = { name: 'Lantern', printFileId: 'PF1', qty: 1, printWeight: 100, printTime: 2, spoolCost: 90, spoolWeight: 1000, wearRate: 1, baseCost: 11 };
+const full = { name: 'Lantern', printFileId: 'PF1', qty: 1, printWeight: 100, printTime: 2, spoolCost: 90, spoolWeight: 1000, wearRate: 1, powerDraw: 0, elecRate: 0, prepTime: 0, postTime: 0, laborRate: 0, failureRate: 0, baseCost: 11 };
 const bare = { name: 'Hook', printFileId: 'PF2', qty: 1 };
 const labour = { ...bare, laborRate: 90, prepTime: 0.25, postTime: 0.5 };
 const job = (parts, more) => ({ id: 'INV-2026-0007', project: 'Lamp', status: 'completed', price: 120, parts, ...more });
