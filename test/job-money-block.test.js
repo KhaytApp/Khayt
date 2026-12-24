@@ -41,7 +41,7 @@ function page(job, { canEdit = true, vat = true } = {}) {
     t: (k, v) => (v ? `${k}(${Object.keys(v).sort().map((x) => `${x}=${v[x]}`).join(',')})` : k),
     localeTag: () => 'en', localName: (c) => c.nameEn, jobRef: (o) => o.id, localDateStr: () => ymd(0),
     fmtMoneyMinor: (n) => (Math.round(n * 100) / 100).toFixed(2), fmtMoney: (n) => String(n),
-    shownMaterial: require('../lib/material-words.js').shown, escapeHtml: (s) => String(s), uid: () => 'u', toast: () => {}, saveAll: () => {}, isoToLocalInput: () => '',
+    shownMaterial: require('../lib/invoice-document.js').shownMaterial, escapeHtml: (s) => String(s), uid: () => 'u', toast: () => {}, saveAll: () => {}, isoToLocalInput: () => '',
     operatorCan: () => canEdit, openPaymentModal: (id) => calls.pay.push(id), sendPaymentReminder: (id) => calls.remind.push(id),
   });
   w.eval(read('renderer/job-page.js'));

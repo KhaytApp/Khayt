@@ -1,10 +1,10 @@
 'use strict';
 /** test/fixtures/material-words-vectors.json, for all apps: a part's or a job's material as it is shown, printed or sent
- *  (lib/material-words.js). Only the low-stock sign at the end of a material goes; the saved record never changes.
+ *  (lib/invoice-document.js shownMaterial). Only the low-stock sign at the end of a material goes; the saved record never changes.
  *  Run: node scripts/write-material-words-vectors.js */
 const fs = require('fs');
 const path = require('path');
-const W = require('../lib/material-words.js');
+const { shownMaterial } = require('../lib/invoice-document.js');
 const shown = [
   ['as the calculator saved it', 'PLA Black  \u26a0', 'PLA Black'],
   ['one space', 'PLA Black \u26a0', 'PLA Black'],
@@ -32,6 +32,6 @@ const run = {
 };
 module.exports = { run };
 if (require.main === module) {
-  for (const c of shown) if (W.shown(c.material) !== c.want) throw new Error(c.why + ': ' + JSON.stringify(W.shown(c.material)));
+  for (const c of shown) if (shownMaterial(c.material) !== c.want) throw new Error(c.why + ': ' + JSON.stringify(shownMaterial(c.material)));
   fs.writeFileSync(path.join(__dirname, '..', 'test/fixtures/material-words-vectors.json'), JSON.stringify({ shown, job }, null, 1) + '\n');
 }

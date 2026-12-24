@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const cc = require('../lib/cloud-client.js');
 const Q = require('../lib/quote-form-intake.js');
-globalThis.shownMaterial = require('../lib/material-words.js').shown;
+globalThis.shownMaterial = require('../lib/invoice-document.js').shownMaterial;
 
 async function withServer(handler, fn) {
   const seen = [];

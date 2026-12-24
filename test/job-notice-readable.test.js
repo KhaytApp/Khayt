@@ -59,7 +59,7 @@ test('the header puts "·" only between two things that are there', () => {
     w.eval(`var settings = { currency: 'SAR' }, clients = [{ id: 'c1', nameEn: 'Noura' }], machines = [], operators = ${JSON.stringify(operators)},
       printLog = [${JSON.stringify({ id: 'J', status: 'pending', date: '2026-12-24', price: 10, parts: [], statusHistory: [], ...job })}];`);
     Object.assign(w, { t: (k) => k, localeTag: () => 'en', localName: (c) => c.nameEn, jobRef: (o) => o.id, localDateStr: () => '2026-12-24',
-      fmtMoneyMinor: String, fmtMoney: String, shownMaterial: require('../lib/material-words.js').shown, escapeHtml: String, toast() {}, saveAll() {}, isoToLocalInput: () => '', operatorCan: () => true });
+      fmtMoneyMinor: String, fmtMoney: String, shownMaterial: require('../lib/invoice-document.js').shownMaterial, escapeHtml: String, toast() {}, saveAll() {}, isoToLocalInput: () => '', operatorCan: () => true });
     w.eval(read('renderer/job-page.js'));
     w.openJobPage('J');
     const el = w.document.querySelector('.jp-head-text > .jp-sub');

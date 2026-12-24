@@ -31,7 +31,7 @@ function sheet(job, mode = 'business') {
   w.eval(`var settings = { currency: "SAR", mode: "${mode}" }, printLog = ${JSON.stringify(job ? [job] : [])}, clients = [], inventory = ${JSON.stringify(INV)}, machines = [], products = [], expenses = [], consumables = [];`);
   w.t = (k, v) => (v ? `${k} ${JSON.stringify(v)}` : k);
   w.i18n = { current: 'en', t: w.t };
-  w.shownMaterial = require('../lib/material-words.js').shown;
+  w.shownMaterial = require('../lib/invoice-document.js').shownMaterial;
   w.escapeHtml = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   w.CSS = { escape: (v) => String(v).replace(/[^a-zA-Z0-9_-]/g, (c) => '\\' + c) };
   w.toast = () => {}; w.localeTag = () => 'en-US'; w.saved = 0; w.saveAll = () => { w.saved++; };

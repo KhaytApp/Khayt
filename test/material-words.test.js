@@ -7,14 +7,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const W = require('../lib/material-words.js');
+const { shownMaterial } = require('../lib/invoice-document.js');
 const V = require('./fixtures/material-words-vectors.json');
 const { run } = require('../scripts/write-material-words-vectors.js');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('the shared cases', () => {
   assert.ok(V.shown.length >= 14);
-  for (const c of V.shown) assert.equal(W.shown(c.material), c.want, c.why);
+  for (const c of V.shown) assert.equal(shownMaterial(c.material), c.want, c.why);
 });
 
 test('the REST list, an app connected to the shop and the CSV don\'t carry the sign', () => {

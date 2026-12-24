@@ -39,8 +39,8 @@
  */
 (function (global) {
 
-  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
-  const shownMaterial = (m) => { const W = global.KhaytMaterialWords || (typeof require === 'function' ? require('./material-words.js') : null); return W ? W.shown(m) : m; };
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
 
   /*
    * ONE RULE FOR AN IMAGE DATA URL, everywhere a picture from the book is written into src="…": these

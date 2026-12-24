@@ -24,8 +24,14 @@
  */
 (function (global) {
 
-  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
-  const shownMaterial = (m) => { const W = global.KhaytMaterialWords || (typeof require === 'function' ? require('./material-words.js') : null); return W ? W.shown(m) : m; };
+  /**
+   * A PART'S MATERIAL, AS IT IS SHOWN (material words). Up to 4.17.2 the calculator saved the text of its spool list
+   * as the part's material, and that list marks a low spool with a warning sign: jobs hold "PLA Black ⚠", and
+   * invoices printed it (Dev Hub, Dec 24 2026). The saved record is never changed; whatever shows, prints, sends or
+   * groups by a material asks here. Only that sign, at the end of a material: a job's own text joins its parts'
+   * with commas. Cases: test/fixtures/material-words-vectors.json, shared with the Mac and the iPhone.
+   */
+  const shownMaterial = (m) => (typeof m === 'string' ? m.replace(/\s*\u26a0\ufe0f?\s*(?=,|$)/g, '') : m);
 
   /**
    * The date formatter, however this file happens to be loaded. Both hosts
@@ -1583,7 +1589,7 @@ function invoiceHtml(order, ctx) {
            selector: NUMERAL_SELECTOR };
 }
 const api = { invoiceTaxOf, stampInvoiceTax, taxWordsOf, ownTaxLine, ownTaxLineHtml, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, invoicePaidRows, payQrAmount, groupDigits, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
-  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, sayZatca, chargesNoTax };
+  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, shownMaterial, sayZatca, chargesNoTax };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

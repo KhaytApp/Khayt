@@ -33,8 +33,8 @@
   // change where the URL points.
   const SECRET_IN_URL_RE = /^[A-Za-z0-9._~-]+(\/[A-Za-z0-9._~-]+)*$/;
 
-  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
-  const shownMaterial = (m) => { const W = globalThis.KhaytMaterialWords || (typeof require === 'function' ? require('./material-words.js') : null); return W ? W.shown(m) : m; };
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = globalThis.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 
   // ISO 4217 minor-unit exponents that are not 2. Every other code has 2.

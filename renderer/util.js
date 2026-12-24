@@ -157,9 +157,9 @@
     })[c]);
   }
 
-  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
   function shownMaterial(m) {
-    const W = global.KhaytMaterialWords || (typeof require === 'function' ? require('../lib/material-words.js') : null);
+    const W = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('../lib/invoice-document.js') : null);
     return W ? W.shown(m) : m;
   }
 
