@@ -4091,6 +4091,7 @@
  "mac.rma_refund_hint": "İade bir alacak dekontu olarak yazılır; ardından açılır.",
  "mac.reprint_waits": "Kaydedildi, ancak yeniden baskı henüz oluşturulmadı. Daha sonra bu işten de oluşturabilirsiniz.",
  "mac.reprint_no_cost": "{parts} için bilinen bir maliyet yok, bu yüzden Khayt fiyat hesaplayamıyor. Bir fiyat yazın.",
+ "mac.reprint_no_rate": "Bu işte {currency} cinsinden tutarlar var ve Khayt'ta bu para birimi için kur yok. Yeniden baskının fiyatını yazın ya da Ayarlar ▸ Para birimi'nden bir kur ekleyin.",
  "mac.reprint_shop_no_cost": "Bu yeniden baskının masrafı size ait, ancak Khayt {parts} maliyetini bilmiyor; bu yüzden gösterilen maliyet olduğundan düşük.",
  "mac.reprint_was": "Orijinalin toplamı: {price}",
  "mac.job_no_rate": "Ayarlarda {currency} için döviz kuru yok, bu yüzden bu iş {shop} cinsinden.",

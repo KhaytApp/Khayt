@@ -1397,6 +1397,8 @@ extension Shop {
     /// `lib/order-edit.js`'s reasons.
     static func partsRefusalWords(_ words: Words) -> [String: String] {
         ["zatca": words.callIt("mac.parts_locked_zatca"),
+         // With `{currency}`, filled in where it is said.
+         "no_rate": words.callIt("js.reprice_no_rate"),
          "voided": words.callIt("mac.parts_locked_voided"),
          "credited": words.callIt("mac.parts_locked_credited"),
          "cancelled": words.callIt("mac.parts_locked_cancelled"),

@@ -82,7 +82,9 @@ extension Shop {
             }
             guard let moved else {
                 if let reprintId { goToJob(reprintId) }
-                if !done.recorded.reprintUncosted.isEmpty { askReprintPrice(id, for: "qc_fail") }
+                if !done.recorded.reprintUncosted.isEmpty || done.recorded.reprintNoRate != nil {
+                    askReprintPrice(id, for: "qc_fail")
+                }
                 return
             }
             // The move's own news, now that it is written with the failure.

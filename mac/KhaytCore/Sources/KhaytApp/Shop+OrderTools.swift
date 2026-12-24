@@ -754,7 +754,7 @@ extension Shop {
             }
             await load(source)
             if let new = made.id { goToJob(new) }
-            else if !made.uncosted.isEmpty { askReprintPrice(id, for: "rma") }
+            else if made.waits { askReprintPrice(id, for: "rma") }
             else if resolution == "refund", let job = orders.first(where: { $0.id == id }) {
                 pendingCredit = PendingHold(id: id, project: job.project)
             }
@@ -765,10 +765,20 @@ extension Shop {
         }
     }
 
-    /// The reprint a write made; or none, and the parts a billable one has no cost for.
+    /// The reprint a write made; or none, and the parts a billable one has no cost for,
+    /// or the currency nobody has a rate for.
     struct ReprintDone: Equatable {
         var id: String?
         var uncosted: [String] = []
+        var noRate: String? = nil
+        var waits: Bool { !uncosted.isEmpty || noRate != nil }
+    }
+
+    /// Why a billable reprint needs a typed price, in words; nil when it does not.
+    func reprintWaitsText(uncosted: [String], noRate: String?) -> String? {
+        if let noRate { return words.callIt("mac.reprint_no_rate", ["currency": .string(noRate)]) }
+        guard !uncosted.isEmpty else { return nil }
+        return words.callIt("mac.reprint_no_cost", ["parts": .string(uncosted.joined(separator: ", "))])
     }
 
     /// What it is for is saved and only the reprint waits: its sheet, for a price.
@@ -784,12 +794,12 @@ extension Shop {
         return PartFigures.uncosted(parts)
     }
 
-    /// The parts a billable reprint of this job has no cost for. The rule is asked again
+    /// The parts a billable reprint of this job has no cost for, or the currency it has no rate for. The rule is asked again
     /// inside the write, so a failure here only means the sheet does not say it first.
-    func reprintUncosted(_ id: Order.ID) async -> [String] {
-        guard let engine, let row = orderRow(id) else { return [] }
-        return (try? await engine.reprintUncosted(row, settings: settingsDict, inventory: inventoryRows,
-                                                  consumables: consumableRows)) ?? []
+    func reprintBlocked(_ id: Order.ID) async -> (uncosted: [String], noRate: String?) {
+        guard let engine, let row = orderRow(id) else { return ([], nil) }
+        return (try? await engine.reprintBlocked(row, settings: settingsDict, inventory: inventoryRows,
+                                                 consumables: consumableRows)) ?? ([], nil)
     }
 
     /// The RMA's write, on a book in memory. A report whose billable reprint waits for a
@@ -834,7 +844,7 @@ extension Shop {
             }
             await load(source)
             if let new = made.id { goToJob(new) }
-            if !made.uncosted.isEmpty { moveProblem = words.callIt("mac.reprint_no_cost", ["parts": .string(made.uncosted.joined(separator: ", "))]) }
+            if made.id == nil, let why = reprintWaitsText(uncosted: made.uncosted, noRate: made.noRate) { moveProblem = why }
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {
@@ -855,6 +865,7 @@ extension Shop {
             partIdBase: uid("PRT")) else { return ReprintDone() }
         guard case .made(let made) = answer else {
             if case .uncosted(let parts) = answer { return ReprintDone(uncosted: parts) }
+            if case .noRate(let code) = answer { return ReprintDone(noRate: code) }
             return ReprintDone()
         }
         root["printLog"] = .array(made.printLog.map { row in

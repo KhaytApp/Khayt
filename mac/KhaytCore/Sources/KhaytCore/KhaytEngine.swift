@@ -15222,9 +15222,11 @@ public actor KhaytEngine {
     public enum ReprintAnswer: Sendable {
         case made(LinkedReprint)
         case uncosted([String])
+        /// The original has amounts in this currency, and nobody has a rate for it.
+        case noRate(String)
     }
     private struct ReprintReply: Decodable {
-        struct Refused: Decodable { let parts: [String]? }
+        struct Refused: Decodable { let parts: [String]?; let currency: String? }
         let refused: Refused?
         let order: JSONValue?
         let printLog: [JSONValue]?
@@ -15245,6 +15247,7 @@ public actor KhaytEngine {
         guard let reply = try reprint(of: originalId, printLog: printLog, settings: settings, now: now, tokens: tokens,
                                       inventory: inventory, consumables: consumables, clients: clients, reason: reason,
                                       cost: cost, price: price, partIdBase: partIdBase, offlineIdTag: offlineIdTag) else { return nil }
+        if let code = reply.refused?.currency { return .noRate(code) }
         if let refused = reply.refused { return .uncosted(refused.parts ?? []) }
         guard let order = reply.order, let log = reply.printLog, let settings = reply.settings else {
             throw KhaytJSError.unexpectedResult("KhaytReprint.create")
@@ -15256,9 +15259,17 @@ public actor KhaytEngine {
     /// none when it can be priced.
     public func reprintUncosted(_ order: JSONValue, settings: [String: JSONValue],
                                 inventory: [JSONValue], consumables: [JSONValue]) throws -> [String] {
-        try reprint(of: "", printLog: [order], settings: settings, now: Date(), tokens: (tracking: [], quoteApproval: []),
-                    inventory: inventory, consumables: consumables, clients: [], reason: "", cost: "billable", price: nil,
-                    partIdBase: "ask", offlineIdTag: nil, askOnly: true)?.refused?.parts ?? []
+        try reprintBlocked(order, settings: settings, inventory: inventory, consumables: consumables).uncosted
+    }
+
+    /// Why a billable reprint of `order` needs a typed price: the parts nobody can cost, or
+    /// the currency nobody has a rate for. Neither when it can be priced.
+    public func reprintBlocked(_ order: JSONValue, settings: [String: JSONValue], inventory: [JSONValue],
+                               consumables: [JSONValue]) throws -> (uncosted: [String], noRate: String?) {
+        let refused = try reprint(of: "", printLog: [order], settings: settings, now: Date(), tokens: (tracking: [], quoteApproval: []),
+                                  inventory: inventory, consumables: consumables, clients: [], reason: "", cost: "billable", price: nil,
+                                  partIdBase: "ask", offlineIdTag: nil, askOnly: true)?.refused
+        return (refused?.parts ?? [], refused?.currency)
     }
 
     private func reprint(of originalId: String, printLog: [JSONValue], settings: [String: JSONValue], now: Date,

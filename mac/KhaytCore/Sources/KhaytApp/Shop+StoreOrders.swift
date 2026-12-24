@@ -50,9 +50,10 @@ extension Shop {
     /// the SAME write as the failure itself (`QcFailureBook.applyNext`, in
     /// KhaytCore). This app mints the tokens and the part id base.
     ///
-    /// Returns the new job's id, if one was made, or the parts a billable one has no cost for.
+    /// Returns the new job's id, if one was made, or the parts a billable one has no cost for,
+    /// or the currency it has no rate for.
     static func applyQcNext(_ next: QcNext, failedId: String, root: inout [String: JSONValue],
-                            engine: KhaytEngine, now: Date) async throws -> (reprintId: String?, uncosted: [String]) {
+                            engine: KhaytEngine, now: Date) async throws -> (reprintId: String?, uncosted: [String], noRate: String?) {
         try await QcFailureBook.applyNext(next, failedId: failedId, root: &root, engine: engine, now: now,
                                           tokens: (tracking: randomBytes(16), quoteApproval: randomBytes(16)),
                                           partIdBase: uid("PRT"))

@@ -174,6 +174,8 @@ extension Shop {
         /// `orderLevelCosts` and are costed without them, so without these
         /// the copy lost them (money review of #2577, HIGH).
         var onceCosts: ProductOnceCosts = .none
+        /// A copied job has amounts in this currency, and nobody has a rate for it: not opened.
+        var noRate: String? = nil
     }
 
     /// Open the job sheet on `seed`.

@@ -434,6 +434,7 @@ extension Shop {
             seed.onceCosts = ProductOnceCosts(labour: max(0, Self.plainNumber(o["labourCost"]) ?? 0),
                                               packaging: max(0, Self.plainNumber(o["packagingCost"]) ?? 0))
         }
+        seed.noRate = DuplicateJob.noRate(input)
         return seed
     }
 
@@ -458,6 +459,10 @@ extension Shop {
         guard permitted("orders", "create") else { return }
         guard let row = orderRow(id), let seed = await duplicateSeed(of: row) else {
             moveProblem = words.callIt("mac.move_gone"); return
+        }
+        // Amounts in a currency nobody has a rate for: 10 pounds are not 10 riyals.
+        if let code = seed.noRate {
+            moveProblem = words.callIt("calc.copy_no_rate", ["currency": .string(code)]); return
         }
         // No part and no component: nothing to price a copy from.
         if seed.parts.isEmpty, PartFigures.copyRefusal(row, costed: [])?.reason == "nothing_to_price" {

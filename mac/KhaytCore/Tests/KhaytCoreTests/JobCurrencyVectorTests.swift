@@ -39,4 +39,27 @@ struct JobCurrencyVectorTests {
             #expect(money.withoutRate == (c.why.hasPrefix("no rate") ? "USD" : nil), "\(c.why)")
         }
     }
+
+    /// `product-job-price-vectors.json`: the Mac's sheet takes ONE product at its own price, so
+    /// the cases with one piece are its cases (more pieces or parts end the product's price).
+    @Test("one product's typed price, as the desktop's jobPrice makes it")
+    func oneProduct() throws {
+        typealias V = DuplicateJobVectorTests
+        let data = try Data(contentsOf: CrossAppFixtureTests.fixture("product-job-price-vectors.json"))
+        let file = V.obj(try JSONDecoder().decode(JSONValue.self, from: data))
+        var held = 0
+        for c in V.cases(file) where V.rows(c["add"]).count == 1 {
+            guard let product = V.rows(c["products"]).first(where: { V.obj($0)["id"] == V.rows(c["add"])[0] }),
+                  let typed = V.num(V.obj(product)["priceOverride"]), let want = V.num(V.obj(c["want"])["typed"]) else { continue }
+            let settings = V.obj(file["settings"]).merging(V.obj(c["settings"])) { $1 }
+            // A currency picked on the job itself has no field on the Mac: the customer's stands in.
+            let picked = V.str(c["currency"])
+            let clients = picked.isEmpty ? V.rows(c["clients"]) : [.object(["id": .string("CL"), "currency": .string(picked)])]
+            let id = picked.isEmpty ? V.str(c["clientId"]) : "CL"
+            let money = JobCurrency.of(clientId: id, settings: settings, clients: clients)
+            #expect(money.price(ofShopPrice: typed) == want, "\(V.str(c["why"]))")
+            held += 1
+        }
+        #expect(held >= 8)
+    }
 }

@@ -37,14 +37,14 @@ struct RecalculateSheet: View {
                 Text(shop.words.callIt("mac.rc_markup_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             switch preview {
-            case .ready(_, let was, let now, _, let notes)?:
+            case .ready(let out, let was, let now, _, let notes)?:
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                     // The repriced job's cost (Figma 174:235) by the shared
                     // rule, in the JOB's currency: `Shop.repriceCost`.
                     if let cost {
                         GridRow {
                             Text(shop.words.callIt("mac.rc_cost"))
-                            Text(Money.text(cost, currency)).monospacedDigit().gridColumnAlignment(.trailing)
+                            Text(Money.text(cost, Shop.repricedCurrency(out, else: currency))).monospacedDigit().gridColumnAlignment(.trailing)
                         }
                     }
                     GridRow {
@@ -53,7 +53,7 @@ struct RecalculateSheet: View {
                     }
                     GridRow {
                         Text(shop.words.callIt("mac.rc_new_price")).fontWeight(.semibold)
-                        Text(Money.text(now, currency)).monospacedDigit().fontWeight(.semibold)
+                        Text(Money.text(now, Shop.repricedCurrency(out, else: currency))).monospacedDigit().fontWeight(.semibold)
                     }
                 }
                 ForEach([("js.reprice_rates", notes.ratesFilled), ("js.reprice_kept", notes.costKept)].filter { !$0.1.isEmpty },
@@ -70,7 +70,7 @@ struct RecalculateSheet: View {
             default:
                 ProgressView().controlSize(.small)
             }
-            if let asking, case .ready(_, let was, let now, _, _)? = preview {
+            if let asking, case .ready(let out, let was, let now, _, _)? = preview {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(asking == "ask_price"
                          ? shop.words.callIt("mac.rc_seen_title", ["price": .string(Money.text(was, currency))])
@@ -78,7 +78,7 @@ struct RecalculateSheet: View {
                         .font(TypeScale.body(weight: .semibold)).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                     if asking == "ask_price" {
-                        Text(shop.words.callIt("mac.rc_seen_body", ["new": .string(Money.text(now, currency))]))
+                        Text(shop.words.callIt("mac.rc_seen_body", ["new": .string(Money.text(now, Shop.repricedCurrency(out, else: currency)))]))
                             .font(TypeScale.body())
                     }
                     HStack {
@@ -96,8 +96,8 @@ struct RecalculateSheet: View {
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { done(false) }.keyboardShortcut(.cancelAction)
-                if case .ready(_, _, let now, _, _)? = preview, asking == nil {
-                    Button(shop.words.callIt("mac.rc_use", ["price": .string(Money.text(now, currency))])) {
+                if case .ready(let out, _, let now, _, _)? = preview, asking == nil {
+                    Button(shop.words.callIt("mac.rc_use", ["price": .string(Money.text(now, Shop.repricedCurrency(out, else: currency)))])) {
                         Task { await save(saidYes: nil) }
                     }
                     .buttonStyle(.borderedProminent)

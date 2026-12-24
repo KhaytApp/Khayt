@@ -4091,6 +4091,7 @@
  "mac.rma_refund_hint": "Um reembolso é registrado como nota de crédito, que abre em seguida.",
  "mac.reprint_waits": "Salvo, mas a reimpressão ainda não foi criada. Você também pode criá-la depois, a partir deste pedido.",
  "mac.reprint_no_cost": "Não há custo conhecido para {parts}, então o Khayt não consegue calcular um preço. Digite um.",
+ "mac.reprint_no_rate": "Este trabalho tem valores em {currency} e o Khayt não tem uma taxa para essa moeda. Digite o preço da reimpressão ou adicione uma taxa em Configurações ▸ Moeda.",
  "mac.reprint_shop_no_cost": "Esta reimpressão é por sua conta, mas o Khayt não sabe quanto custa {parts}, então o custo mostrado está baixo demais.",
  "mac.reprint_was": "Total do original: {price}",
  "mac.job_no_rate": "Não há taxa de câmbio para {currency} nos ajustes, então este pedido está em {shop}.",
