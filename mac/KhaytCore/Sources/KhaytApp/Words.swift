@@ -2168,6 +2168,8 @@ final class Words {
                                "ar": "لم تتوقف الطابعة. وصل أمر الإيقاف متأخرًا جدًا. إن كان يجب أن تتوقف فاضغط «إيقاف» مرة أخرى."],
         "mac.relay_stop_waiting": ["en": "The print was just being sent, so it isn’t known yet whether it stopped. Khayt stops it as soon as the printer has it. Look at the printer.",
                  "ar": "كانت الطباعة تُرسل للتو، فلا يُعرف بعد إن كانت قد توقفت. سيوقفها خيط فور وصولها إلى الطابعة. تحقق من الطابعة."],
+        "mac.relay_not_printing": ["en": "The printer isn’t printing now. If a print was just sent to it, look at the printer.",
+                 "ar": "الطابعة لا تطبع الآن. إن أُرسلت إليها طباعة للتو فتحقق من الطابعة."],
         "mac.relay_resume_replaced": ["en": "Not resumed: a Stop or Pause came after this Resume, so nothing was sent to the printer.",
                  "ar": "لم تُستأنف الطباعة: جاء أمر إيقاف أو إيقاف مؤقت بعد هذا الأمر، فلم يُرسل شيء إلى الطابعة."],
         "mac.relay_resume_late": ["en": "Not resumed: it came too late, or the printer has changed since. Check the printer, then try again.",

@@ -4900,6 +4900,7 @@
  "mac.sendlog_not_cleared": "无法清空列表。请确认磁盘未满，然后重试。",
  "mac.relay_stop_late": "打印机没有停止。您的停止指令到达得太晚。如果仍需停止，请再次按“停止”。",
  "mac.relay_stop_waiting": "打印任务刚才正在发送，因此还不知道是否已停止。打印机一收到，Khayt 就会将其停止。请查看打印机。",
+ "mac.relay_not_printing": "打印机现在没有在打印。如果刚刚发送过打印任务，请查看打印机。",
  "mac.relay_resume_replaced": "未继续：之后又有停止或暂停指令，因此没有向打印机发送任何内容。",
  "mac.relay_resume_late": "没有继续打印：指令到达得太晚，或打印机的状态此后已改变。请先检查打印机，然后重试。",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud 已保存你的新同步密码，但这台 Mac 未能完成登录。请用新的同步密码登录。"

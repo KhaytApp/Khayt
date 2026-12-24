@@ -79,7 +79,7 @@ final class PhoneTurns {
 
     private(set) var starts: [Start] = []
     private(set) var controls: [Control] = []
-    private var gone: [(machineId: String, said: RelayedSendTurn.Said, at: Date)] = []
+    private var gone: [(machineId: String, said: RelayedSendTurn.Said, at: Date, turn: RelayedSendTurn.Outcome?)] = []
     /// The last start or Resume that went out to each printer: a Stop still waiting for an
     /// older start ends there.
     var lastOut: [String: Int] = [:]
@@ -98,7 +98,7 @@ final class PhoneTurns {
         guard start.over.value == nil else { return }
         starts.removeAll { $0 === start }
         // Not this computer's: another may have it, and its answer to a Stop counts.
-        if start.relayed, start.turn != .go { gone.append((start.machineId, start.said, at)) }
+        if start.relayed, start.turn != .go { gone.append((start.machineId, start.said, at, start.turn)) }
         start.over.open(Ended(started: started, at: at))
     }
 
@@ -114,9 +114,10 @@ final class PhoneTurns {
         control.done.open(true)
     }
 
-    func tookElsewhere(_ machineId: String, _ stop: RelayedSendTurn.Said, now: Date) -> Bool {
+    /// How the claims went on the sends this Mac did not take, that a Stop is for.
+    func notTaken(_ machineId: String, _ stop: RelayedSendTurn.Said, now: Date) -> [RelayedSendTurn.Outcome?] {
         gone.removeAll { now.timeIntervalSince($0.at) > Self.goneFor }
-        return gone.contains { $0.machineId == machineId && RelayedSendTurn.stopReaches(stop, $0.said) }
+        return gone.filter { $0.machineId == machineId && RelayedSendTurn.stopReaches(stop, $0.said) }.map(\.turn)
     }
 
     /// Until every one of `latches` is open, for `limit` in all.
@@ -139,6 +140,15 @@ final class PhoneTurns {
 /// `RelayedSendTurn` (`stopReaches`, `stopPlan`, `followStop`); the desktop's host is
 /// lib/phone-printer-send-host.js.
 extension Shop {
+    /// What the relay must know of an answer besides its words.
+    @MainActor
+    final class RelayNote {
+        /// The command reached the shop: before that the answer is about who asked.
+        var asked = false
+        /// Refused without a current reading of the printer.
+        var unsure = false
+    }
+
     /// A command that came through the relay.
     struct RelayedCommand {
         /// When it was said, and "now", both on the server's clock.
@@ -147,6 +157,7 @@ extension Shop {
         let order: Int?
         /// Why it is too late to be sent, on the server's clock; nil to send it.
         let late: @MainActor (Date) async -> [String: JSONValue]?
+        var note: RelayNote? = nil
     }
 
     /// When something was said, on this Mac's clock.
@@ -199,14 +210,21 @@ extension Shop {
         if let out = hit.first(where: \.out) {
             return await stopAsItStarts(machine, out).wait(atMost: phoneTurns.stopSay)?.reply ?? notKnown
         }
-        let elsewhere = hit.contains { $0.relayed && $0.turn != .go }
-            || phoneTurns.tookElsewhere(machine.id, stop, now: phoneSendClock())
-        guard elsewhere || !hit.isEmpty else { return await commandByPhone(machine, me, relayed, came: came) }
+        let notOurs = hit.filter { $0.relayed && $0.turn != .go }.map(\.turn)
+            + phoneTurns.notTaken(machine.id, stop, now: phoneSendClock())
+        guard !notOurs.isEmpty || !hit.isEmpty else { return await commandByPhone(machine, me, relayed, came: came) }
+        let under: RelayedSendTurn.Under = notOurs.contains(.elsewhere) ? .elsewhere : notOurs.isEmpty ? .waiting : .maybe
         let says = await printers.saysNow(machine, shop: self)
-        let plan = RelayedSendTurn.stopPlan(elsewhere ? .elsewhere : .waiting, active: RelayedSendTurn.isActive(says?.state))
+        let plan = RelayedSendTurn.stopPlan(under, active: RelayedSendTurn.isActive(says?.state))
         let answer = plan.command == .now ? await commandByPhone(machine, me, relayed, came: came) : nil
         switch plan.say {
-        case .printer: return answer ?? notKnown
+        case .printer:
+            // The printer does not answer here: a computer it does answer speaks first.
+            if under == .maybe, says == nil, let answer, answer.0 != 200 { relayed?.note?.unsure = true }
+            return answer ?? notKnown
+        case .idle:
+            // This may be the shop's only computer, so it answers.
+            return Self.refusedCommand(502, "refused", words.callIt("mac.relay_not_printing"), why: "not-printing")
         case .done:
             return (200, Self.jsonText(["ok": .bool(true), "state": says.map { .string($0.state) } ?? .null]))
         case .success:

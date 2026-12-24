@@ -104,6 +104,12 @@ extension Shop {
                                           busy: printerBusy.contains(id) || sendingTo[id] != nil)
     }
 
+    /// Whether this Mac has a current reading of the printer: what `phoneStartGate` goes by.
+    func phoneSees(_ id: Machine.ID, now: Date = Date()) -> Bool {
+        guard let seen = printers.readings[id], let state = seen.status?.state, !state.isEmpty else { return false }
+        return now.timeIntervalSince(seen.at) <= Self.phoneStartFreshFor
+    }
+
     private nonisolated static func refuse(_ status: Int, _ reason: String,
                                            _ more: [String: JSONValue] = [:]) -> (Int, String) {
         var body: [String: JSONValue] = ["ok": .bool(false), "reason": .string(reason)]
@@ -221,7 +227,7 @@ extension Shop {
     /// `again`: a repeat that waited for the first one's answer.
     func phonePrinterSend(_ machineId: String, body value: JSONValue?, who: String, relayedAt: Date? = nil,
                           now: Date = Date(), askTurn: SendClaim? = nil, order: Int? = nil,
-                          again: Bool = false) async -> (Int, String) {
+                          note: RelayNote? = nil, again: Bool = false) async -> (Int, String) {
         // lock: system — a paired phone's send; the LAN route takes a signed enrolled device whose role allows machines:control and the shop's per-printer "send", the relay a sealed command from a write-role member holding the shop key; the phone's role is the authority, so this Mac's staff lock is not asked (sendToPrinter byPhone)
         guard engine != nil else { return Self.refuse(503, "busy") }
         keepPhoneSendsOnDisk()
@@ -245,9 +251,12 @@ extension Shop {
             // Its claim is still being asked: whose it is is not known yet.
             if held.unclaimed, held.state == "sending" {
                 guard !again, let first = phoneTurns.underway[body.sendId] else { return Self.refuse(503, "busy") }
-                return await repeatedAfter(first, machineId, body: value, who: who, relayedAt: relayedAt, now: now, askTurn: askTurn, order: order)
+                return await repeatedAfter(first, machineId, body: value, who: who, relayedAt: relayedAt, now: now, askTurn: askTurn, order: order, note: note)
             }
-            if let refused = held.refused { return (refused.status, refused.answer) }
+            if let refused = held.refused {
+                if held.unsure == true { note?.unsure = true }
+                return (refused.status, refused.answer)
+            }
             return (200, Self.jsonText(held.answer(body.sendId)))
         }
         // CLAIMED NOW, before the first await (Fable, #3504 review): this runs on
@@ -306,8 +315,17 @@ extension Shop {
             } else {
                 phoneSends.release(sendId)
             }
+            // Made without a current reading of the printer: it takes the send from nobody,
+            // and a computer that can see the printer speaks first.
+            let said = Self.object(answer.1)
+            if askTurn != nil, !claimAsked, RelayedSendTurn.claims(said),
+               !RelayedSendTurn.claims(said, knows: phoneSees(machineId)) {
+                phoneSends.keepUnsure(sendId)
+                note?.unsure = true
+                return answer
+            }
             // The other computer must hear it too, or it starts what this one refused.
-            if RelayedSendTurn.claims(Self.object(answer.1)), await turn(answer.1) == .elsewhere { return Self.notMine }
+            if RelayedSendTurn.claims(said), await turn(answer.1) == .elsewhere { return Self.notMine }
             return answer
         }
         // NOT WRITTEN DOWN, NOT SENT: after a restart this Mac would not know the send,
@@ -420,13 +438,13 @@ extension Shop {
 
     /// The same send again, while whose it is is still being asked: answered as the first was.
     private func repeatedAfter(_ first: PhoneLatch<Bool>, _ machineId: String, body: JSONValue?, who: String, relayedAt: Date?,
-                               now: Date, askTurn: SendClaim?, order: Int?) async -> (Int, String) {
+                               now: Date, askTurn: SendClaim?, order: Int?, note: RelayNote?) async -> (Int, String) {
         // lock: callers — phonePrinterSend
         let began = phoneSendClock()
         await first.wait(atMost: phoneTurns.turnWait)
         return await phonePrinterSend(machineId, body: body, who: who, relayedAt: relayedAt,
                                       now: now.addingTimeInterval(phoneSendClock().timeIntervalSince(began)),
-                                      askTurn: askTurn, order: order, again: true)
+                                      askTurn: askTurn, order: order, note: note, again: true)
     }
 
     /// A relayed send's claim in the cloud: posts what is given as this Mac's answer.
@@ -508,6 +526,8 @@ final class PhoneSendLog {
         /// Both missing in a list written before beta.49.
         let relayed: Bool?
         var claimed: Bool?
+        /// Refused without a current reading of the printer: nobody was told by a claim.
+        var unsure: Bool?
         var unclaimed: Bool { relayed == true && claimed != true }
 
         struct Refused: Codable, Equatable { let status: Int; let answer: String }
@@ -650,6 +670,12 @@ final class PhoneSendLog {
         e.message = text("message")
         e.refused = .init(status: status, answer: answer)
         entries[sendId] = e
+        save()
+    }
+
+    func keepUnsure(_ sendId: String) {
+        guard entries[sendId] != nil else { return }
+        entries[sendId]?.unsure = true
         save()
     }
 

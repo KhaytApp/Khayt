@@ -4900,6 +4900,7 @@
  "mac.sendlog_not_cleared": "No se pudo borrar la lista. Comprueba que el disco no esté lleno e inténtalo de nuevo.",
  "mac.relay_stop_late": "La impresora NO se detuvo. Tu orden de detener llegó demasiado tarde. Si aún debe detenerse, pulsa Detener otra vez.",
  "mac.relay_stop_waiting": "La impresión se estaba enviando, así que aún no se sabe si se detuvo. Khayt la detendrá en cuanto la impresora la tenga. Mira la impresora.",
+ "mac.relay_not_printing": "La impresora no está imprimiendo ahora. Si se le acaba de enviar una impresión, mira la impresora.",
  "mac.relay_resume_replaced": "No se reanudó: después llegó una orden de detener o pausar, así que no se envió nada a la impresora.",
  "mac.relay_resume_late": "No se reanudó: llegó demasiado tarde o la impresora ha cambiado desde entonces. Revisa la impresora y vuelve a intentarlo.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud guardó tu nueva frase de sincronización, pero este Mac no pudo terminar de iniciar sesión. Inicia sesión con la nueva frase de sincronización."

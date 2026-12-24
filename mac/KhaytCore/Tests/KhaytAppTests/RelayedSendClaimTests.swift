@@ -88,10 +88,19 @@ struct RelayedSendClaimTests {
         func idle(_ yes: Bool) {
             state = yes ? "IDLE" : "PRINTING"
             guard let status = try? Self.says(state, "") else { Issue.record("no status"); return }
-            shop.printers.setReadingForTesting("PM1", .init(status: status, problem: nil, at: Date()))
+            shop.printers.setReadingForTesting("PM1", .init(status: status, problem: nil, at: Date(), lastOkAt: Date()))
+        }
+        /// How long each held answer was to wait, and whether it is then said.
+        var held: [Duration] = [], saysHeld = false
+        /// The printer as this Mac has it: last heard long ago, or never.
+        func unseen(ever: Bool = true) {
+            guard ever, let status = try? Self.says("IDLE", "") else { return shop.printers.forgetReadingForTesting("PM1") }
+            let old = Date().addingTimeInterval(-600)
+            shop.printers.setReadingForTesting("PM1", .init(status: status, problem: nil, at: old, lastOkAt: old))
         }
         func run(_ command: CloudPrinterCommands.Command, on cloud: Cloud) async {
             await CloudPrinterCommands.run(command, shop: shop, now: Date(), dek: RelayedSendClaimTests.dek, word: word,
+                                           held: { self.held.append($0); return self.saysHeld },
                                            post: { await cloud.post($0, $1) })
         }
         /// Every upload that was begun is over.
@@ -145,12 +154,13 @@ struct RelayedSendClaimTests {
     @Test("each turn of the shared file: what is uploaded, posted, and said later")
     func turns() async throws {
         let turns = try V.section("relayed-send-turn-vectors", "turns")
-        #expect(turns.count == 12)
+        #expect(turns.count == 13)
         for v in turns {
             let note = V.note(v)
             try await Self.shops(["one"]) { macs, cloud, file in
                 let mac = macs[0]
                 if v["bedBefore"] != nil { mac.idle(false) }
+                if v["unseen"] == .bool(true) { mac.unseen() }
                 mac.uploadFails = v["uploadFails"] == .bool(true)
                 cloud.claimSays = V.str(v["claim"]).flatMap(RelayedSendTurn.Outcome.init(rawValue:))
                 cloud.onClaim = {
@@ -284,6 +294,66 @@ struct RelayedSendClaimTests {
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "CloudPrinterCommands.swift" }?.text)
         #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek)"))
         #expect(!src.contains("ShopEventPublisher.send("), "an answer without its id can hide another computer's")
+    }
+
+    // MARK: - Who speaks first
+
+    @Test("a start refused without seeing the printer takes the send from nobody: the Mac beside it sends it")
+    func unseenLeavesItFree() async throws {
+        try await Self.shops(["away", "shop"]) { macs, cloud, file in
+            macs[0].unseen()
+            for mac in macs { await mac.run(Self.send(1, "c1", file: file), on: cloud); await mac.settle() }
+            #expect(macs.map(\.uploads) == [0, 1])
+            #expect(cloud.posts.map(\.id) == ["s." + T.sendId], "the refusal was held, and claimed nothing")
+            #expect(macs[0].held.count == 1 && macs[1].held.isEmpty)
+            // Asked again: held again, for the same reason.
+            macs[0].idle(true)
+            await macs[0].run(Self.send(3, "c3", file: file), on: cloud)
+            #expect(macs[0].held.count == 2 && macs[0].uploads == 0)
+        }
+    }
+
+    @Test("the only Mac, and it can't see the printer: the refusal is said in the end, under its own id")
+    func unseenAlone() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            macs[0].unseen(ever: false)
+            macs[0].saysHeld = true
+            await macs[0].run(Self.send(1, "c1", file: file), on: cloud)
+            #expect(cloud.posts.map(\.id) == ["r.c1.one"] && Self.told(cloud, "c1") == ["not-idle"])
+        }
+    }
+
+    @Test("a Stop after a send this Mac refused without a claim is answered: nothing prints, or how the printer took it")
+    func stopAfterAFreeRefusal() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0]
+            await mac.run(Self.send(1, "c1", file: "f" + String(repeating: "1", count: 31)), on: cloud)
+            await mac.run(Self.stop(2), on: cloud)
+            #expect(Self.told(cloud, "c2") == ["not-printing"] && mac.did.isEmpty)
+            mac.printing("other.gcode")
+            await mac.run(Self.stop(3, "c3"), on: cloud)
+            #expect(Self.told(cloud, "c3") == ["IDLE"] && mac.stops == ["other.gcode"])
+        }
+    }
+
+    @Test("a Stop that failed at a Mac that has not heard the printer lately is held; a file list is left to the other")
+    func notHeard() async throws {
+        try await Self.shops(["one"]) { macs, cloud, _ in
+            let mac = macs[0]
+            mac.unseen()
+            mac.shop.commandInstead = { _, _ in throw CocoaError(.fileReadUnknown) }
+            await mac.run(Self.stop(1), on: cloud)
+            #expect(cloud.posts.isEmpty && mac.held.count == 1)
+            mac.unseen()
+            var files = CloudPrinterCommands.Command(id: "c4", machineId: "PM1", action: .files(jobId: nil), role: "owner", account: "acct-1")
+            files.order = 4
+            await mac.run(files, on: cloud)
+            #expect(cloud.posts.isEmpty && mac.held.count == 1)
+            // Who asked may not: said at once, whatever was heard.
+            let viewer = CloudPrinterCommands.Command(id: "c5", machineId: "PM1", verb: .cancel, role: "viewer", account: "acct-1")
+            await mac.run(viewer, on: cloud)
+            #expect(Self.told(cloud, "c5") == ["role-scope"])
+        }
     }
 
     // MARK: - A Stop while the start is under way (the desktop's cases, test/relayed-send-turn.test.js)

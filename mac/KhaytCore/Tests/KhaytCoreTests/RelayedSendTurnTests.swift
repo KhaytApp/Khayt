@@ -33,9 +33,10 @@ struct RelayedSendTurnTests {
 
     @Test("which answers claim the send, and what the cloud's reply means")
     func claimsAndOutcomes() {
-        #expect(Self.section("claims").count == 13 && Self.section("outcomes").count == 7)
+        #expect(Self.section("claims").count == 19 && Self.section("outcomes").count == 7)
         for v in Self.section("claims") {
-            #expect(RelayedSendTurn.claims(V.obj(v["answer"]), again: v["repeat"] == .bool(true)) == (v["want"] == .bool(true)), Self.note(v))
+            #expect(RelayedSendTurn.claims(V.obj(v["answer"]), again: v["repeat"] == .bool(true),
+                                           knows: v["knows"] != .bool(false)) == (v["want"] == .bool(true)), Self.note(v))
         }
         for v in Self.section("outcomes") {
             guard case .number(let status)? = v["status"] else { Issue.record("no status"); continue }
@@ -59,7 +60,7 @@ struct RelayedSendTurnTests {
 
     @Test("which start a Stop is for, what it does to it, and what becomes of one that waits")
     func stops() {
-        #expect(Self.section("stopReaches").count == 7 && Self.section("stopPlan").count == 7 && Self.section("followStop").count == 10)
+        #expect(Self.section("stopReaches").count == 7 && Self.section("stopPlan").count == 10 && Self.section("followStop").count == 13)
         for v in Self.section("stopReaches") {
             #expect(RelayedSendTurn.stopReaches(Self.said(v["stop"]), Self.said(v["start"])) == (v["want"] == .bool(true)), Self.note(v))
         }
@@ -77,8 +78,6 @@ struct RelayedSendTurnTests {
                 newer: v["newer"] == .bool(true))
             #expect(next.rawValue == V.str(v["want"]), Self.note(v))
         }
-        // A printer that keeps refusing its Stop is not asked for ever.
-        #expect(RelayedSendTurn.followStop(over: true, started: false, overAgo: 61, active: true, file: .ours, newer: false) == .drop)
     }
 
     @Test("a file's name and a printer's state are read as the desktop reads them")

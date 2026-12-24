@@ -42,8 +42,11 @@ public enum RelayedSendTurn {
     /// Whether a relayed send's answer is posted as the claim: "sending", and the refusals
     /// that must stop the other computer too (it may hold an older picture of the bed).
     /// Busy, no such file and the rest leave the send free. `again`: the answer to a
-    /// sendId this computer already holds, which claims nothing.
-    public static func claims(_ answer: [String: JSONValue], again: Bool = false) -> Bool {
+    /// sendId this computer already holds, which claims nothing. `knows` false: no current
+    /// reading of the printer, so its "not idle" is only "I can't see it" (a laptop away from
+    /// the shop) and must not take the send from the computer that can. "Too late" and
+    /// "stopped" need no reading.
+    public static func claims(_ answer: [String: JSONValue], again: Bool = false, knows: Bool = true) -> Bool {
         if again { return false }
         if answer["ok"] == .bool(true) {
             // "stopped": a start a Stop called off, which the other computer must not start either.
@@ -51,7 +54,7 @@ public enum RelayedSendTurn {
                 || (answer["state"] == .string("failed") && answer["reason"] == .string(stopped))
         }
         guard case .string(let reason)? = answer["reason"] else { return false }
-        return ["start-refused", "stale", "blocked"].contains(reason)
+        return reason == "stale" || (knows && ["start-refused", "blocked"].contains(reason))
     }
 
     /// What the cloud's answer to the claim says. `status` 0: no answer.
@@ -90,16 +93,17 @@ public enum RelayedSendTurn {
         return a + sameMs >= b
     }
 
-    /// Where a start is: nothing has told the printer to start; that may be on its way; or
-    /// another computer has the send, or may have it.
-    public enum Under: String, Sendable { case waiting, out, elsewhere }
+    /// Where a start is: nothing has told the printer to start; that may be on its way;
+    /// another computer has the send; or this one did not take it, and there may be no other.
+    public enum Under: String, Sendable { case waiting, out, elsewhere, maybe }
     public struct StopPlan: Sendable, Equatable {
         /// `now`, `after` (as soon as it prints or the upload returns: before that an idle
         /// printer has nothing to stop) or `none`.
         public enum Command: String, Sendable { case now, after, none }
         /// `done`: it will not start. `printer`: how the printer's Stop went. `success`:
         /// that, when it worked; else quiet, for the other computer's answer counts.
-        public enum Say: String, Sendable { case done, printer, success }
+        /// `idle`: it isn't printing now; a print may be on its way from elsewhere.
+        public enum Say: String, Sendable { case done, printer, success, idle }
         public let cancel: Bool, command: Command, say: Say
     }
     /// `active`: the printer is printing or paused now; true also when it did not say.
@@ -108,6 +112,7 @@ public enum RelayedSendTurn {
         case .out: return .init(cancel: false, command: .after, say: .printer)
         case .elsewhere: return .init(cancel: false, command: active ? .now : .none, say: .success)
         case .waiting: return .init(cancel: true, command: active ? .now : .none, say: active ? .printer : .done)
+        case .maybe: return .init(cancel: true, command: active ? .now : .none, say: active ? .printer : .idle)
         }
     }
 
