@@ -42,7 +42,11 @@ extension Shop {
         guard r.ok else {
             let code = r.reason ?? "unknown"
             if code == "ask_price" || code == "milestones_issued" { return .ask(code) }
-            return .refused(refusals["price." + code] ?? refusals[code] ?? refusals["unknown"] ?? code)
+            let said = refusals["price." + code] ?? refusals[code] ?? refusals["unknown"] ?? code
+            let o = asObject(order) ?? [:]
+            let price = Money.text(plainNumber(o["price"]) ?? 0, plainString(o["currency"]) ?? plainString(settings["currency"]) ?? "")
+            return .refused(said.replacingOccurrences(of: "{price}", with: price)
+                .replacingOccurrences(of: "{parts}", with: (r.parts ?? []).joined(separator: ", ")))
         }
         let was = plainNumber(asObject(order)?["price"]) ?? 0
         let now = plainNumber(asObject(r.order)?["price"]) ?? was
@@ -67,7 +71,10 @@ extension Shop {
 
     /// The refusals a reprice can say: the price lock's and the parts rule's.
     static func repriceRefusalWords(_ words: Words) -> [String: String] {
-        jobSaveRefusalWords(words)
+        // With `{parts}` and `{price}`, filled in by `repriced`.
+        jobSaveRefusalWords(words).merging([
+            "nothing_to_price": words.callIt("js.reprice_nothing"),
+            "parts_uncosted": words.callIt("js.reprice_uncosted")]) { $1 }
     }
 
     /// The preview the sheet shows, as if the shop had said yes to every

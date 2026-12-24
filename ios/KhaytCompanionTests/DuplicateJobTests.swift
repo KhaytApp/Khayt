@@ -112,6 +112,10 @@ final class DuplicateJobTests: XCTestCase {
         XCTAssertEqual(said(404, #"{"error":"Order not found","code":"gone"}"#), .refused(L10n.tr("dup.gone")))
         XCTAssertEqual(said(409, #"{"code":"voided"}"#), .refused(L10n.tr("dup.voided")))
         XCTAssertEqual(said(409, #"{"code":"no_parts"}"#), .refused(L10n.tr("dup.no_parts")))
+        let uncosted = #"{"error":"These parts have no cost to price a copy from","code":"parts_uncosted","parts":["Hook","Arm"]}"#
+        guard case .refused(let why) = said(409, uncosted) else { return XCTFail() }
+        XCTAssertTrue(why.contains("Hook") && why.contains("Arm"), why)
+        XCTAssertEqual(said(409, #"{"code":"parts_uncosted"}"#), .refused(L10n.tr("dup.refused")), "no names, no half a sentence")
         XCTAssertEqual(said(400, #"{"code":"bad_field","field":"price"}"#), .refused(L10n.tr("dup.bad_field")))
         XCTAssertEqual(said(400, #"{"code":"quote_has_no_due"}"#), .refused(L10n.tr("dup.quote_has_no_due")))
         XCTAssertEqual(said(404, #"{"error":"Machine not found"}"#), .refused(L10n.tr("dup.no_machine")))

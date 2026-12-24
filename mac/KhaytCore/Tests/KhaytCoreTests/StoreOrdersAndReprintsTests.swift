@@ -97,15 +97,14 @@ import Testing
         #expect(Self.object(scrapped)["scrapped"] == .bool(true))
         #expect(Self.object(scrapped)["status"] == .string("qc"))
 
-        guard let made = try await engine.linkedReprint(
+        let answer = try await engine.linkedReprint(
             of: "INV-2026-0003", printLog: [scrapped],
             settings: ["invNumNext": .number(4), "invNumYear": .number(2026)],
             now: ISO8601DateFormatter().date(from: "2026-11-04T09:00:00Z")!,
             tokens: (tracking: Array(repeating: 1, count: 16), quoteApproval: Array(repeating: 2, count: 16)),
             inventory: [], consumables: [], clients: [], reason: "qc_fail", cost: "shop",
-            partIdBase: "PRT-R") else {
-            Issue.record("no reprint made"); return
-        }
+            partIdBase: "PRT-R")
+        guard case .made(let made)? = answer else { Issue.record("no reprint made"); return }
         let job = Self.object(made.order)
         #expect(job["jobNumber"] == .string("INV-2026-0004"))
         #expect(job["reprintOf"] == .string("INV-2026-0003"))
@@ -121,6 +120,6 @@ import Testing
             of: "NOPE", printLog: [scrapped], settings: [:], now: Date(),
             tokens: (tracking: [], quoteApproval: []), inventory: [], consumables: [], clients: [],
             reason: "qc_fail", cost: "shop", partIdBase: "PRT-R")
-        #expect(none == nil)
+        if none != nil { Issue.record("a reprint of a job that is not there") }
     }
 }

@@ -1489,6 +1489,8 @@
 "qcfail.reprint_on_computer" = "This is recorded on the computer that holds the book. A reprint is a new job with its own price, so make it there.";
 "qcfail.too_heavy" = "That's more filament than this print could have used. Enter at most %@ g.";
 "qcfail.inspector_gone" = "That inspector is no longer on the team. Pick someone else.";
+"qcfail.no_part_cost" = "There is no cost for %@, so a reprint the customer pays for has no price yet. Let the shop pay for it, or tap Scrap to save the failure and make the reprint later on the shop's computer, where you can type a price.";
+"qcfail.saved_no_reprint" = "The failure is saved, but no reprint was made: there is no cost for %@. Make the reprint on the shop's computer, where you can type a price.";
 "job.handover_q" = "How did %@ get it?";
 "job.handover_q.nobody" = "How did the customer get it?";
 "job.handover_body" = "Handed over marks it Delivered today. Ship records the carrier and tracking number.";
@@ -2653,3 +2655,4 @@
 "dup.discard.body.quote" = "Look in Quotes first. If the copy is there and you duplicate again, there will be two.";
 "dup.discard.keep" = "Keep";
 "dup.discard.yes" = "Discard";
+"dup.parts_uncosted" = "This job can't be copied from the phone: there is no cost for %@. Copy it on the computer, where you can add the figures or type a price.";

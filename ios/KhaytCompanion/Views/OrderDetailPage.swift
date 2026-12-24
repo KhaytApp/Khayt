@@ -326,6 +326,7 @@ struct OrderDetailPage: View {
             QcFailSheet(order: order, state: state, onDone: { done in
                 // What the move to Pending said (QC reprints off), as any move's.
                 moveNotes = done.notes
+                if let unmade = done.unmade { errorMessage = unmade }
                 Task { await onChanged() }
             }, start: qcFailStart)
                 .presentationDetents([.large])
