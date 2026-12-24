@@ -18,6 +18,15 @@ struct StartCodeVectorTests {
         }
     }
 
+    @Test("a blank start code is none for a Bambu Lab, and the shop's own choice for any other")
+    func blank() {
+        for blank in [JSONValue.string(""), .string("  \\n "), .array([.string("")]), .array([.string(" "), .string("\n")]), .array([])] {
+            #expect(StartCode.problem(.object(["printer_model": .string("Bambu Lab P1S"), "machine_start_gcode": blank])) == .missing)
+            #expect(StartCode.problem(.object(["printer_model": .string("Snapmaker U1"), "machine_start_gcode": blank])) == nil)
+        }
+        #expect(StartCode.problem(.object(["printer_model": .string("Bambu Lab P1S"), "machine_start_gcode": .string("G28")])) == nil)
+    }
+
     @Test("a finished file: the vectors the desktop's foreignCode is held to")
     func finishedVectors() throws {
         let data = try Data(contentsOf: InvoiceNumberOwedVectorTests.repo.appending(path: "test/fixtures/start-code-vectors.json"))

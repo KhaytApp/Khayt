@@ -2972,6 +2972,7 @@
  "mac.sf_no_model": "{name} için Khayt'ta yazıcı modeli yok. Khayt'ın dosyaları denetleyebilmesi için yazıcının ayarlarında belirtin.",
  "mac.sf_set_model": "Bir daha sorulmaması için {name} yazıcısının tam modelini Khayt'taki ayarlarında belirtin.",
  "mac.sf_no_settings": "{slicer} için burada yazıcınızın ayarları yok. Dosyayı {slicer} içinde dilimleyin ve hazır G-code'u gönderin.",
+ "mac.sf_unseen_settings": "Khayt bu dilimleyicinin hangi ayarları kullandığını göremiyor. Önizlemeye bakın.",
  "mac.sf_sure": "Kontrol ettim: bu dosya {name} için",
  "mac.sf_convert": "Dönüştür…",
  "mac.sf_start_off": "Başlatma kapalı. Yalnızca bu dosyanın {name} için olduğundan eminseniz açın.",

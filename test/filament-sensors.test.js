@@ -119,17 +119,3 @@ test('the space in the object name is encoded, because Moonraker needs it', () =
     'filament_motion_sensor%20e1_filament');
   assert.equal(F.queryFor([]), '');
 });
-
-/* ---- which head a sensor watches, as the printer says (shared with the Mac) ---- */
-const V = require('./fixtures/runout-head-vectors.json');
-for (const v of V.sensorHeads) test(`sensorHeads: ${v.name}`, () => assert.deepEqual(F.sensorHeads(v.config, v.sensors), v.want));
-for (const v of V.needsHeads) {
-  test(`needsHeads: ${v.sensors} sensors, ${v.heads} heads`, () => assert.equal(F.needsHeads(Array(v.sensors).fill('x'), v.heads), v.want));
-}
-for (const v of V.runout) {
-  test(`runout: ${v.name}`, () => {
-    const r = F.runout(v.status, v.sensors, v.active, { sensorHeads: v.sensorHeads, heads: v.heads });
-    assert.equal(r.out, v.out);
-    assert.equal(r.sensor, v.sensor);
-  });
-}

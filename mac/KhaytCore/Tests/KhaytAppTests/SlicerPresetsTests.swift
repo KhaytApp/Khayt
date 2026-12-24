@@ -178,12 +178,26 @@ struct SlicerPresetsTests {
         // A 3MF that carries its own settings needs nothing; a bare mesh does.
         #expect(try await engine.needsPresets(model: "a.stl", entries: nil))
         #expect(!(try await engine.needsPresets(model: "a.3mf", entries: ["Metadata/project_settings.config"])))
-        // PrusaSlicer is never handed them: it slices the model as it is.
+        // PrusaSlicer is never handed them. With settings the shop loads itself it gets the model as it
+        // is; on its built-in defaults it isn't run (N-1).
         let glue = await SlicerRun.sliceInput(
             engine: engine,
             slicer: try SlicerRunTests.slicer("/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer"),
-            template: "", model: URL(fileURLWithPath: "/tmp/m.stl"), outDir: t.root)
+            template: "--load /a.ini {model}", model: URL(fileURLWithPath: "/tmp/m.stl"), outDir: t.root)
         #expect(glue == SlicerProject.Prepared(model: URL(fileURLWithPath: "/tmp/m.stl"), problem: nil))
+        for (path, args) in [("/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer", ""),
+                             ("/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer", "--export-gcode --center 100,100 -o {output} {model}"),
+                             ("/Applications/UltiMaker Cura.app/Contents/MacOS/CuraEngine", ""),
+                             (orca, "--slice 0 --outputdir {outdir} {model}  --arrange 1")] {
+            let bare = await SlicerRun.sliceInput(engine: engine, slicer: try SlicerRunTests.slicer(path), template: args,
+                                                  model: URL(fileURLWithPath: "/tmp/m.stl"), outDir: t.root)
+            #expect(bare.stops && bare.key == "mac.sf_no_settings", Comment(rawValue: path + " " + args))
+        }
+        // A slicer Khayt doesn't know, on the shop's own arguments: it runs, and the shop is told.
+        let cura = await SlicerRun.sliceInput(
+            engine: engine, slicer: try SlicerRunTests.slicer("/Applications/UltiMaker Cura.app/Contents/MacOS/CuraEngine"),
+            template: "slice -s layer_height=0.2 -l {model}", model: URL(fileURLWithPath: "/tmp/m.stl"), outDir: t.root)
+        #expect(!cura.stops && cura.unseenSettings)
     }
 
     @Test("a slicer killed by a signal is said to have crashed")

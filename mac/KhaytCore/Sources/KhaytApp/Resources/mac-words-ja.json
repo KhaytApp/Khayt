@@ -2972,6 +2972,7 @@
  "mac.sf_no_model": "{name} のプリンター機種が Khayt に登録されていません。プリンターの設定で機種を指定すると、Khayt がファイルを確認できます。",
  "mac.sf_set_model": "今後確認が出ないようにするには、Khayt の設定で {name} の正確なプリンター機種を指定してください。",
  "mac.sf_no_settings": "ここでは {slicer} にお使いのプリンターの設定がありません。{slicer} でスライスして、できた G-code を送信してください。",
+ "mac.sf_unseen_settings": "このスライサーが使った設定を Khayt は確認できません。プレビューを見てください。",
  "mac.sf_sure": "確認しました：このファイルは {name} 用です",
  "mac.sf_convert": "変換…",
  "mac.sf_start_off": "開始はオフです。このファイルが {name} 用だと確かな場合だけオンにしてください。",

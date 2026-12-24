@@ -128,6 +128,30 @@ import KhaytCore
         #expect(cold.params["filament"] != .string("") && cold.params["filament"] != nil)
     }
 
+    @Test("a profile for another nozzle than the printer's is not sliced with, and both sizes are named")
+    func otherNozzle() async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let machine = s.root.appending(path: "Snapmaker Orca.app/Contents/Resources/profiles/Snapmaker/machine/\(Self.u1).json")
+        var preset = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: machine)) as? [String: Any])
+        preset["nozzle_diameter"] = ["0.4", "0.4", "0.4", "0.4"]
+        try JSONSerialization.data(withJSONObject: preset).write(to: machine)
+        let engine = try KhaytEngine()
+        func run(_ nozzle: NozzleSize) async -> SlicerProject.Prepared {
+            await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: s.model, outDir: s.out,
+                                       jobPrinter: Self.u1, nozzle: nozzle, home: s.home)
+        }
+        let wrong = await run(.known(0.6))
+        #expect(wrong.stops && wrong.key == "slicer.nozzle_differs")
+        #expect(wrong.params == ["printer": .string(Self.u1), "a": .string("0.4"), "b": .string("0.6")])
+        let split = await run(.disagree([0.4, 0.8]))
+        #expect(split.stops && split.key == "slicer.nozzle_differs")
+        for fits in [NozzleSize.known(0.4), .unknown] {
+            let input = await run(fits)
+            #expect(!input.stops, Comment(rawValue: input.problem ?? ""))
+        }
+    }
+
     @Test("for a Bambu Lab printer, by the job's printer or the one picked in the slicer")
     func bambu() async throws {
         let name = "Bambu Lab P1S 0.4 nozzle"
@@ -203,6 +227,16 @@ import KhaytCore
     @MainActor func passed() {
         #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains("material: jobMaterial(jobId)"))
         #expect(MenuCoverageTests.source("LanServer.swift").contains("outDir: dir, material: material)"))
+    }
+
+    @Test("a file nobody can open is not sliced as if it had settings")
+    func unread() async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let model = s.root.appending(path: "broken.3mf")
+        try Data("not a 3MF".utf8).write(to: model)
+        let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: model, outDir: s.out, home: s.home)
+        #expect(input.stops)
     }
 
     @Test("Send and the LAN quote check it BEFORE the slicer's arguments are built")

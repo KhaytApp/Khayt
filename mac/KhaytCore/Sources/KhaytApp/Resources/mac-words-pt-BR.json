@@ -2972,6 +2972,7 @@
  "mac.sf_no_model": "{name} não tem modelo de impressora no Khayt. Defina-o nas configurações da impressora para que o Khayt possa conferir os arquivos.",
  "mac.sf_set_model": "Para não ser perguntado de novo, defina o modelo exato de {name} nas configurações dela no Khayt.",
  "mac.sf_no_settings": "O {slicer} não tem aqui as configurações da sua impressora. Fatie o arquivo no {slicer} e envie o G-code pronto.",
+ "mac.sf_unseen_settings": "O Khayt não consegue ver quais configurações este fatiador usou. Veja a pré-visualização.",
  "mac.sf_sure": "Eu conferi: este arquivo é para {name}",
  "mac.sf_convert": "Converter…",
  "mac.sf_start_off": "O início está desligado. Ligue só se tiver certeza de que este arquivo é para {name}.",

@@ -7247,6 +7247,8 @@ final class Words {
                  "ar": "لكي لا يتكرر السؤال، حدّد الطراز الدقيق للطابعة {name} في إعداداتها في خيط."],
         "mac.sf_no_settings": ["en": "{slicer} has no settings for your printer here. Slice the file in {slicer} and send the finished G-code.",
                  "ar": "لا توجد هنا إعدادات لطابعتك في {slicer}. قطّع الملف في {slicer} ثم أرسل ملف G-code الناتج."],
+        "mac.sf_unseen_settings": ["en": "Khayt can't see which settings this slicer used. Look at the preview.",
+                 "ar": "لا يستطيع خيط معرفة الإعدادات التي استخدمها برنامج التقطيع هذا. انظر إلى المعاينة."],
         "mac.sf_sure": ["en": "I've checked: this file is for {name}",
                  "ar": "تحققت: هذا الملف لـ{name}"],
         "mac.sf_convert": ["en": "Convert It…",

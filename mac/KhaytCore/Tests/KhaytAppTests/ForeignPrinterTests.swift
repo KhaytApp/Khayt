@@ -35,7 +35,7 @@ struct ForeignPrinterTests {
         try Data(output.utf8).write(to: made)
         try Data("#!/bin/sh\ntouch '\(ran.path)'\ncp '\(made.path)' \"$1\"\n".utf8).write(to: tool)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
-        shop.defaultSlicer = .init(id: "s", name: "OrcaSlicer", path: tool.path, args: "{output} {model}")
+        shop.defaultSlicer = .init(id: "s", name: "OrcaSlicer", path: tool.path, args: "{output} {model} --load-settings mine.json")
         return Bench(shop: shop, dir: dir, ran: ran)
     }
 

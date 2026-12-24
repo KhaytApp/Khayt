@@ -199,7 +199,6 @@ const moonrakerHistory = require('./lib/moonraker-history');
 // same machines. Two readings of the same JSON would be two opinions about
 // whether a shop's print is nearly done.
 const moonraker = require('./lib/moonraker');
-const filamentSensors = require('./lib/filament-sensors');
 /**
  * Which filament sensors each Klipper machine publishes, by machine id.
  *
@@ -7922,12 +7921,6 @@ async function fetchPrinterStatus(machine, want) {
     if (!found || (!found.watched && Date.now() >= found.retryAt)) {
       try {
         found = { watched: moonraker.discover(await get('/printer/objects/list')) };
-        // Which head each sensor watches, in the printer's own words, once.
-        // Without it the sensors' names decide, as before.
-        if (filamentSensors.needsHeads(found.watched.sensors, found.watched.heads)) {
-          try { found.watched.sensorHeads = filamentSensors.sensorHeads(await get(filamentSensors.HEADS_PATH), found.watched.sensors); }
-          catch (e) { /* the names decide */ }
-        }
       } catch (e) { found = { watched: null, retryAt: Date.now() + MOONRAKER_DISCOVER_RETRY_MS }; }
       moonrakerSensors.set(machine.id, found);
     }
