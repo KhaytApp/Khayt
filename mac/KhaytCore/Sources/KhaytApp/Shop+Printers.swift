@@ -1420,7 +1420,10 @@ extension Shop {
     }
 
     nonisolated static func decodeFiles(_ root: [String: JSONValue]) -> (items: [LibraryFile], skipped: [String]) {
-        guard case .array(let rows)? = root["printFiles"] else { return ([], []) }
+        guard case .array(let all)? = root["printFiles"] else { return ([], []) }
+        // Deleted on this Mac, kept for the shop's other computers.
+        let forgotten = forgottenHere(settings(root))
+        let rows = forgotten.isEmpty ? all : all.filter { !(recordId($0).map(forgotten.contains) ?? false) }
         let encoder = JSONEncoder(), decoder = JSONDecoder()
         var items: [LibraryFile] = [], skipped: [String] = []
         for row in rows {

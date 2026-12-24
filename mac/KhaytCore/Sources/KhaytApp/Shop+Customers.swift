@@ -914,6 +914,8 @@ extension Shop {
             importProblem = words.callIt("mac.move_sample"); return
         }
         let ids = Set(files.map(\.id))
+        // Asked again of the book in the write; here for what the disk loses.
+        let linked = Set(files.filter(\.isLinked).map(\.id))
         let roots = libraryRoots?.roots ?? []
         // A linked folder's model is remembered too: its file stays where the
         // shop keeps it, and the next linked scan would index it again.
@@ -923,14 +925,18 @@ extension Shop {
         // below is off the main thread until the book is written.
         let pending = beginLibraryChange(ids, change: nil)
         let chosen = files
-        let written: LibraryWritten
-        let removed: Set<String>
+        var written: LibraryWritten
+        let removed: Set<String>, forgotten: Set<String>
         do {
-            (written, removed) = try await StoreWriter.updateOffMain(build) { root -> (LibraryWritten, Set<String>) in
+            (written, removed, forgotten) = try await StoreWriter.updateOffMain(build) { root -> (LibraryWritten, Set<String>, Set<String>) in
                 let before = Self.rows(root, "printFiles")
                 var rows = before
                 let present = Set(before.compactMap(Self.recordId)).intersection(ids)
-                rows.removeAll { Self.recordId($0).map(ids.contains) ?? false }
+                // A shop that syncs keeps a linked model's record: another
+                // computer may link the same file (`sharesLibrary`).
+                let stay = Self.sharesLibrary(Self.settings(root)) ? present.intersection(linked) : []
+                let going = present.subtracting(stay)
+                rows.removeAll { Self.recordId($0).map(going.contains) ?? false }
                 root["printFiles"] = .array(rows)
                 // A model ADOPTED from the library's own folder, or indexed
                 // from a linked one, keeps its file where the shop put it — so
@@ -942,12 +948,15 @@ extension Shop {
                 var already: [JSONValue] = []
                 if case .array(let a)? = library["notAdopted"] { already = a }
                 let next = Self.notAdoptedAfterDeleting(chosen, roots: remembering, already: already)
-                if next.count != already.count || next != already {
+                if !stay.isEmpty {
+                    library["forgottenHere"] = .array(Self.forgottenHere(settings).union(stay).sorted().map(JSONValue.string))
+                }
+                if next.count != already.count || next != already || !stay.isEmpty {
                     library["notAdopted"] = .array(next)
                     settings["printLibrary"] = .object(library)
                     root["settings"] = .object(settings)
                 }
-                return (Self.libraryWritten(root, touched: ids, before: before, base: base), present)
+                return (Self.libraryWritten(root, touched: ids, before: before, base: base), going, stay)
             }
         } catch {
             endLibraryChange(pending)
@@ -958,6 +967,8 @@ extension Shop {
             return
         }
         endLibraryChange(pending)
+        // Still in the book, and off this Mac's screens.
+        for id in forgotten { written.changed[id] = nil }
         // One delete, however many models it took.
         Telemetry.feature(.libraryDelete, in: self)
         await showLibraryWritten(written, touched: ids)
@@ -985,8 +996,10 @@ extension Shop {
             }
             return allGone
         }
-        if !allGone {
-            importProblem = words.callIt("plib.delete_partial")
+        if !allGone { importProblem = words.callIt("plib.delete_partial") }
+        if !forgotten.isEmpty {
+            importNote = words.callIt("mac.lib_forgotten_here", ["n": .number(Double(forgotten.count))])
+        } else if !allGone {
         } else if chosen.count == 1 {
             importNote = words.callIt("plib.deleted")
         } else {

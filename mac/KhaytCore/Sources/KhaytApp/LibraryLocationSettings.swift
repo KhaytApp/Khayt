@@ -237,8 +237,8 @@ struct LibraryLocationSettings: View {
         .askFirst($unlinking,
                   title: { shop.words.callIt("mac.unlink_folder_q",
                                              ["name": .string(($0 as NSString).abbreviatingWithTildeInPath)]) },
-                  message: { _ in shop.words.callIt("mac.unlink_folder_note") + " "
-                                  + shop.words.callIt("mac.no_undo") },
+                  message: { _ in shop.sharesLibrary ? shop.words.callIt("mac.unlink_folder_note_kept")
+                                  : shop.words.callIt("mac.unlink_folder_note") + " " + shop.words.callIt("mac.no_undo") },
                   confirm: shop.words.callIt("mac.linked_unlink"),
                   cancel: shop.words.callIt("common.cancel")) { path in
             Task { await shop.unlinkFolder(path) }
