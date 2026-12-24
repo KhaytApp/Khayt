@@ -1,0 +1,236 @@
+{
+ "about": "lib/product-price.js stillProducts(taken, parts): `taken` is what the products put into the cart, `parts` what is in it now (a part being edited counts as it was). want false: the calculated price takes over and the line says why (calc.price_product_ended). Written by scripts/write-product-price-kept-vectors.js; do not edit by hand.",
+ "cases": [
+  {
+   "why": "nothing changed",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "id": "b",
+     "qty": 2
+    }
+   ],
+   "parts": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "id": "b",
+     "qty": 2
+    }
+   ],
+   "want": true
+  },
+  {
+   "why": "another order",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "id": "b",
+     "qty": 2
+    }
+   ],
+   "parts": [
+    {
+     "id": "b",
+     "qty": 2
+    },
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "want": true
+  },
+  {
+   "why": "a part added by hand",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "parts": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "id": "x",
+     "qty": 1
+    }
+   ],
+   "want": false
+  },
+  {
+   "why": "a part added that has no id",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "parts": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "qty": 1
+    }
+   ],
+   "want": false
+  },
+  {
+   "why": "one made ten times",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "parts": [
+    {
+     "id": "a",
+     "qty": 10
+    }
+   ],
+   "want": false
+  },
+  {
+   "why": "fewer of one",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "id": "b",
+     "qty": 2
+    }
+   ],
+   "parts": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "id": "b",
+     "qty": 1
+    }
+   ],
+   "want": false
+  },
+  {
+   "why": "one taken out",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "id": "b",
+     "qty": 2
+    }
+   ],
+   "parts": [
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "want": false
+  },
+  {
+   "why": "all taken out",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "parts": [],
+   "want": false
+  },
+  {
+   "why": "another part in its place",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "parts": [
+    {
+     "id": "x",
+     "qty": 1
+    }
+   ],
+   "want": false
+  },
+  {
+   "why": "no quantity is one",
+   "taken": [
+    {
+     "id": "a"
+    }
+   ],
+   "parts": [
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "want": true
+  },
+  {
+   "why": "a quantity typed as text",
+   "taken": [
+    {
+     "id": "b",
+     "qty": 2
+    }
+   ],
+   "parts": [
+    {
+     "id": "b",
+     "qty": "2"
+    }
+   ],
+   "want": true
+  },
+  {
+   "why": "the product had no parts",
+   "taken": [],
+   "parts": [],
+   "want": false
+  },
+  {
+   "why": "the same id twice",
+   "taken": [
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "parts": [
+    {
+     "id": "a",
+     "qty": 1
+    },
+    {
+     "id": "a",
+     "qty": 1
+    }
+   ],
+   "want": false
+  }
+ ]
+}
