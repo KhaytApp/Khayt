@@ -112,7 +112,8 @@ struct ShopSetup: Equatable {
     /// The Settings form, carrying ONLY what the shop answered. Nil when it
     /// answered nothing on that step, so no settings save runs at all.
     func settingsForm(currentCurrency: String, currentlyChargesVat: Bool,
-                      currentVatRate: Double, currentlyZatca: Bool = false) -> [String: JSONValue]? {
+                      currentVatRate: Double, currentlyZatca: Bool = false,
+                      vatDisagrees: Bool = false) -> [String: JSONValue]? {
         var form: [String: JSONValue] = [:]
         if let currency, currency != currentCurrency { form["currency"] = .string(currency) }
         // The shop's tariff, through the same rule the Business pane saves it by.
@@ -123,10 +124,10 @@ struct ShopSetup: Equatable {
             // them; unticked, no ZATCA — whatever an older book assumed.
             if registered != currentlyZatca { form["enableZatca"] = .bool(registered) }
             // No VAT either: the switch and the rates (`settings-edit` writes both), or the bills keep it.
-            if !registered, currentlyChargesVat { form["enableVat"] = .bool(false) }
+            if !registered, currentlyChargesVat || vatDisagrees { form["enableVat"] = .bool(false) }
             if registered {
                 let rate = vatRate > 0 ? vatRate : 15
-                if !currentlyChargesVat || rate != currentVatRate {
+                if !currentlyChargesVat || vatDisagrees || rate != currentVatRate {
                     form["enableVat"] = .bool(true)
                     form["vatRate"] = .number(rate)
                 }
@@ -181,10 +182,11 @@ struct ShopSetup: Equatable {
 
     /// Would Finish write anything at all?
     func writesAnything(currentCurrency: String, currentlyChargesVat: Bool,
-                        currentVatRate: Double, currentlyZatca: Bool = false) -> Bool {
+                        currentVatRate: Double, currentlyZatca: Bool = false, vatDisagrees: Bool = false) -> Bool {
         writesPrinter || writesFilament || writesElectricity
             || settingsForm(currentCurrency: currentCurrency, currentlyChargesVat: currentlyChargesVat,
-                            currentVatRate: currentVatRate, currentlyZatca: currentlyZatca) != nil
+                            currentVatRate: currentVatRate, currentlyZatca: currentlyZatca,
+                            vatDisagrees: vatDisagrees) != nil
     }
 
     // MARK: - The write
@@ -203,7 +205,8 @@ struct ShopSetup: Equatable {
         if var form = setup.settingsForm(currentCurrency: rates.currency,
                                          currentlyChargesVat: rates.chargesVat,
                                          currentVatRate: rates.vatRate,
-                                         currentlyZatca: Self.zatcaReading(held)) {
+                                         currentlyZatca: Self.zatcaReading(held),
+                                         vatDisagrees: rates.vatDisagrees) {
             // VAT switched on in a book with no ZATCA switch: the switch is what the shop was shown, not
             // what a later load would take the new VAT to mean (`ZatcaPaper.said`).
             if held["enableZatca"] == nil, form["enableZatca"] == nil, form["enableVat"] != nil {
@@ -240,12 +243,12 @@ struct ShopSetup: Equatable {
 
     /// The three settings step 1 compares against, as the book holds them.
     static func settingsReading(_ settings: [String: JSONValue])
-        -> (currency: String, chargesVat: Bool, vatRate: Double) {
+        -> (currency: String, chargesVat: Bool, vatRate: Double, vatDisagrees: Bool) {
         let currency: String
         if case .string(let c)? = settings["currency"], !c.isEmpty { currency = c } else { currency = "SAR" }
         // As Settings and the papers read it, by the rates the bills are charged with.
         let read = SettingsReader(settings: settings)
-        return (currency, read.chargesVat, read.profileRate ?? read.number("vatRate", 15))
+        return (currency, read.vat.on, read.vat.rate, read.vat.line != nil)
     }
 
     // MARK: - When to offer it

@@ -218,15 +218,8 @@ struct SettingsReader {
     /// A flag whose absence means ON — Khayt reads `settings.x !== false`.
     func onUnlessOff(_ key: String) -> Bool { Shop.plainBool(settings[key]) ?? true }
     func flag(_ key: String) -> Bool { Shop.plainBool(settings[key]) ?? false }
-    /// Whether the shop charges VAT. A book with a tax profile and no `enableVat` is charged by the
-    /// profile (`profileFromSettings`), and so is one that lists a rate beside a switch that says Off: read
-    /// as the papers read it (`ZatcaPaper`), or the switch says Off over invoices with VAT.
-    var chargesVat: Bool { !ZatcaPaper.chargesNoTax(settings) }
-    /// The first rate of the tax profile, when there is one.
-    var profileRate: Double? {
-        guard case .array(let rates)? = object("tax")["rates"], case .object(let first)? = rates.first else { return nil }
-        return Shop.plainNumber(first["percent"])
-    }
+    /// Whether the shop charges VAT, and at what rate: what the bills do, not the switch alone.
+    var vat: VatShown { VatShown(settings) }
     func object(_ key: String) -> [String: JSONValue] {
         if case .object(let o)? = settings[key] { return o }
         return [:]
@@ -608,8 +601,8 @@ struct PricingPane: View {
             var d = Draft(
                 currency: r.text("currency", "SAR"),
                 taxCountry: Shop.taxCountry(settings),
-                enableVat: r.chargesVat,
-                vatRate: r.profileRate ?? r.number("vatRate", 15),
+                enableVat: r.vat.on,
+                vatRate: r.vat.rate,
                 taxMode: Shop.taxMode(settings),
                 vatFilingFrequency: r.text("vatFilingFrequency", "quarterly") == "monthly" ? "monthly" : "quarterly",
                 enableZatca: ShopSetup.zatcaReading(settings),
@@ -696,6 +689,11 @@ struct PricingPane: View {
                         TextField("", value: $draft.vatRate, format: .number.locale(Money.digits).precision(.fractionLength(0...3)))
                             .multilineTextAlignment(.trailing).frame(width: 90)
                             .disabled(!draft.enableVat)
+                    }
+                    // The switch and the bills disagree: said, never repaired by itself.
+                    if let line = vatLine {
+                        Text(line).font(TypeScale.body()).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     row(shop.words.callIt("set.tax_mode")) {
                         Picker("", selection: $draft.taxMode) {
@@ -864,6 +862,13 @@ struct PricingPane: View {
         draft.taxMode = preset.mode.rawValue
         draft.enableVat = !preset.rates.isEmpty
         if let first = preset.rates.first { draft.vatRate = first.percent }
+    }
+
+    private var vatLine: String? {
+        let vat = SettingsReader(settings: shop.settingsDict).vat
+        guard let line = vat.line, let percent = vat.percent else { return nil }
+        return shop.words.callIt(line == .carry ? "set.vat_bills_carry" : "set.vat_bills_none",
+                                 ["n": .string(Words.plain(.number(percent)))])
     }
 
     /// "A price of 100 is invoiced as 100.00 — 86.96 plus 13.04 tax."

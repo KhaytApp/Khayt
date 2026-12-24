@@ -214,7 +214,7 @@ struct ShopSetupTests {
             setup.vatRegisteredSA = false
             try await ShopSetup.apply(setup, to: &root, engine: engine, presetName: "Shop rates")
             let s = Shop.settings(root)
-            #expect(ZatcaPaper.chargesNoTax(s) && !SettingsReader(settings: s).chargesVat)
+            #expect(ZatcaPaper.chargesNoTax(s) && !SettingsReader(settings: s).vat.on)
             #expect(s["enableZatca"] == .bool(false))
         }
     }

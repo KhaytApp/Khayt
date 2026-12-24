@@ -7756,6 +7756,8 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // What the bills charge when the VAT switch says otherwise (Dec 25), in the desktop's words.
+        "set.vat_bills_carry", "set.vat_bills_none",
         // Linked models hidden on one computer (Dec 25), in the desktop's words.
         "plib.hidden_here", "plib.hidden_show", "plib.linked_unlinked_stay",
         // A connector's maker's own privacy policy and terms (v1.1, Figma

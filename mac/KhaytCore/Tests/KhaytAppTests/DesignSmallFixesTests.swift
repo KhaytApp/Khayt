@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import KhaytCore
+@testable import KhaytCore
 @testable import KhaytApp
 
 /// The six small fixes from the design review (Dec 24), and the days in Arabic sentences.
@@ -82,14 +82,14 @@ struct DesignSmallFixesTests {
     func vatFromTheProfile() {
         func reader(_ s: [String: JSONValue]) -> SettingsReader { SettingsReader(settings: s) }
         let profile: JSONValue = .object(["rates": .array([.object(["percent": .number(5)])])])
-        #expect(reader(["tax": profile]).chargesVat)
-        #expect(reader(["tax": profile]).profileRate == 5)
-        #expect(reader(["tax": profile, "enableVat": .bool(false)]).chargesVat, "every bill carries it")
-        #expect(!reader(["tax": .object(["rates": .array([])])]).chargesVat)
-        #expect(!reader([:]).chargesVat)
+        #expect(reader(["tax": profile]).vat.on)
+        #expect(reader(["tax": profile]).vat.rate == 5)
+        #expect(reader(["tax": profile, "enableVat": .bool(false)]).vat.on, "every bill carries it")
+        #expect(!reader(["tax": .object(["rates": .array([])])]).vat.on)
+        #expect(!reader([:]).vat.on)
         func rate(_ percent: JSONValue) -> JSONValue { .object(["rates": .array([.object(["percent": percent])])]) }
-        #expect(reader(["tax": rate(.string("15"))]).chargesVat, "a rate kept as text is charged")
-        for none: JSONValue in [.string(""), .null, .string("abc"), .number(-1)] { #expect(!reader(["tax": rate(none)]).chargesVat) }
+        #expect(reader(["tax": rate(.string("15"))]).vat.on, "a rate kept as text is charged")
+        for none: JSONValue in [.string(""), .null, .string("abc"), .number(-1)] { #expect(!reader(["tax": rate(none)]).vat.on) }
     }
 
     @Test("VAT switched off in Settings is off on the papers as well, and on again")
@@ -99,8 +99,30 @@ struct DesignSmallFixesTests {
                                              "tax": .object(["mode": .string("inclusive"), "rates": .array([.object(["percent": .number(15)])])])]
         for on in [false, true] {
             settings = try await engine.applySettings(settings, form: ["enableVat": .bool(on), "vatRate": .number(15)], year: 2026)
-            #expect(SettingsReader(settings: settings).chargesVat == on)
+            #expect(SettingsReader(settings: settings).vat.on == on)
             #expect(ZatcaPaper.prints(order: .object([:]), settings: settings) == on)
+        }
+    }
+
+    @Test("a Saudi shop's setup writes VAT as the desktop's does: the switch and the bills together")
+    func setupWritesBoth() async throws {
+        let engine = try KhaytEngine()
+        let data = try Data(contentsOf: PrinterFinderTests.repoRoot.appending(path: "test/fixtures/vat-shown-vectors.json"))
+        guard case .object(let v) = try JSONDecoder().decode(JSONValue.self, from: data),
+              case .array(let cases)? = v["set"] else { Issue.record("no cases"); return }
+        #expect(cases.count >= 9)
+        for case .object(let c) in cases {
+            guard case .object(let settings)? = c["settings"], case .bool(let on)? = c["on"],
+                  case .array(let rates)? = c["rates"] else { Issue.record("a case is unreadable"); continue }
+            var root: [String: JSONValue] = ["settings": .object(settings)]
+            var setup = ShopSetup()
+            setup.vatRate = ShopSetup.settingsReading(settings).vatRate   // as the sheet opens
+            setup.vatRegisteredSA = on
+            try await ShopSetup.apply(setup, to: &root, engine: engine, presetName: "Mine")
+            let after = Shop.settings(root), profile = OrderFiguresRule.profileFromSettings(after)
+            #expect(JSSemantics.truthy(after["enableVat"]) == on, "\(c["name"] ?? .null)")
+            #expect(profile.rates.map { JSONValue.number($0.percent) } == rates, "\(c["name"] ?? .null)")
+            #expect(VatShown(after).line == nil)
         }
     }
 

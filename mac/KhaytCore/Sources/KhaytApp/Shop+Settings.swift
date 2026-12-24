@@ -765,7 +765,8 @@ extension Shop {
         let held = ShopSetup.settingsReading(settingsDict)
         guard setup.writesAnything(currentCurrency: held.currency, currentlyChargesVat: held.chargesVat,
                                    currentVatRate: held.vatRate,
-                                   currentlyZatca: ShopSetup.zatcaReading(settingsDict)) else {
+                                   currentlyZatca: ShopSetup.zatcaReading(settingsDict),
+                                   vatDisagrees: held.vatDisagrees) else {
             setupSkipped()
             return true
         }
