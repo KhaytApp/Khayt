@@ -66,7 +66,9 @@ extension KhaytAPIClient {
         guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         guard storeOrder(orderId).map(StorePaymentAnswer.paidWaits) == true else { return }
         try book.updateRecord(BookEdit(.editJob, orderId), collection: "printLog", id: orderId) {
+            guard StorePaymentAnswer.paidWaits($0) else { return }
             $0 = StorePaymentAnswer.notPaid($0)
+            PortalMark.owe(&$0)
         }
         await refreshPendingCount()
         await deliverPending()
