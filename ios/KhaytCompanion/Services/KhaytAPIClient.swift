@@ -4603,7 +4603,13 @@ final class KhaytAPIClient: ObservableObject {
         return try JSONDecoder().decode(LibraryPage.self, from: data)
     }
 
-    private let thumbs = NSCache<NSString, NSData>()
+    /// Held to about three thousand small pictures: the walk that keeps the
+    /// whole library comes through here too, and 18,100 of them are 132 MB.
+    private let thumbs: NSCache<NSString, NSData> = {
+        let c = NSCache<NSString, NSData>()
+        c.totalCostLimit = 24_000_000
+        return c
+    }()
     var thumbShelf = LibraryThumbs.shared
 
     /// A model's thumbnail, or nil when it has none. Kept in memory for the
@@ -4614,7 +4620,7 @@ final class KhaytAPIClient: ObservableObject {
         lastThumbFailed = false
         if let hit = thumbs.object(forKey: id as NSString) { return hit as Data }
         let kept = await thumbShelf.get(id)
-        func use(_ data: Data) -> Data { thumbs.setObject(data as NSData, forKey: id as NSString); return data }
+        func use(_ data: Data) -> Data { thumbs.setObject(data as NSData, forKey: id as NSString, cost: data.count); return data }
         if let kept, kept.age < 86_400 { return use(kept.data) }
         // The Mac did not answer a moment ago: do not wait on it once per row.
         if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60 { return kept.map { use($0.data) } }
