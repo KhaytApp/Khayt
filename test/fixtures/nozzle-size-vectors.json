@@ -1,5 +1,5 @@
 {
- "about": "Which nozzle size Khayt may choose a slicer profile by (Dev Hub, Dec 24 2026). reported: the sizes the printer itself reports, one per head, millimetres; name: the printer's model as stored; stored: the size in its record. Order: the report, the size in the name, a stored size other than 0.4. A stored 0.4 alone is the form's default, a guess: stop \"unknown\". A report and a name that disagree, or heads that report different sizes: stop \"disagree\", with the sizes to say, smallest first. Asked only where Khayt chooses the profile; a project with settings of its own isn't asked. Synthetic.",
+ "about": "Which nozzle size Khayt may choose a slicer profile by (Dev Hub, Dec 24 2026). reported: the sizes the printer itself reports, one per head, millimetres; name: the printer's model as stored; stored: the size in its record. Order: the report, the size in the name, a stored size other than 0.4. A stored 0.4 alone is the form's default, a guess: stop \"unknown\". A report and a name that disagree, a stored size other than 0.4 against the name (without a report), or heads that report different sizes: stop \"disagree\", with the sizes to say, smallest first. Asked only where Khayt chooses the profile; a project with settings of its own isn't asked. Synthetic.",
  "cases": [
   { "why": "the printer reports it", "in": { "reported": [0.6], "name": "Bambu Lab P1S", "stored": 0.4 }, "size": 0.6 },
   { "why": "a report also wins over a size somebody typed", "in": { "reported": [0.4], "name": "Bambu Lab P1S", "stored": 0.8 }, "size": 0.4 },
@@ -10,7 +10,8 @@
   { "why": "heads that disagree, whatever the name says", "in": { "reported": [0.4, 0.6, 0.4], "name": "Bambu Lab H2D 0.8 nozzle" }, "stop": "disagree", "sizes": [0.4, 0.6, 0.8] },
   { "why": "a head that reports nothing is no size", "in": { "reported": [null, 0.6, 0], "name": "", "stored": 0.4 }, "size": 0.6 },
   { "why": "no report: the size in the full name", "in": { "reported": [], "name": "Bambu Lab P1S 0.4 nozzle", "stored": 0.4 }, "size": 0.4 },
-  { "why": "the name wins over the stored size", "in": { "name": "Bambu Lab A1 0.6 nozzle", "stored": 0.8 }, "size": 0.6 },
+  { "why": "a typed size against the name: somebody changed the nozzle", "in": { "name": "Bambu Lab A1 0.6 nozzle", "stored": 0.8 }, "stop": "disagree", "sizes": [0.6, 0.8] },
+  { "why": "a stored 0.4 beside another size in the name is only the default", "in": { "name": "Bambu Lab A1 0.6 nozzle", "stored": 0.4 }, "size": 0.6 },
   { "why": "in brackets", "in": { "name": "Snapmaker U1 (0.4 nozzle)", "stored": 0.4 }, "size": 0.4 },
   { "why": "with its unit, in capitals", "in": { "name": "PRUSA CORE ONE 0.25 MM NOZZLE" }, "size": 0.25 },
   { "why": "a whole number", "in": { "name": "Big printer 1 nozzle" }, "size": 1 },

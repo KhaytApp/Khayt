@@ -7,7 +7,7 @@ public enum NozzleSize: Sendable, Equatable {
     case known(Double)
     /// Nobody said: the printer's form starts at 0.4, so a stored 0.4 alone is a guess.
     case unknown
-    /// The printer reports one size and its name says another, or its heads differ.
+    /// The printer's report, its name or a typed size contradict each other, or its heads differ.
     case disagree([Double])
 
     /// `reported`: the sizes the printer itself reports, one per head. `name`: its model as
@@ -19,9 +19,11 @@ public enum NozzleSize: Sendable, Equatable {
             let all = named.map { said.union([$0]) } ?? said
             return all.count == 1 ? .known(first) : .disagree(all.sorted())
         }
-        if let named { return .known(named) }
-        guard let stored = stored.flatMap(size), stored != 0.4 else { return .unknown }
-        return .known(stored)
+        // A 0.4 in the record says nothing; any other size somebody typed, perhaps after
+        // changing the nozzle, so it isn't passed over for the name.
+        let typed = stored.flatMap(size).flatMap { $0 == 0.4 ? nil : $0 }
+        if let named, let typed, named != typed { return .disagree([named, typed].sorted()) }
+        return (named ?? typed).map { .known($0) } ?? .unknown
     }
 
     /// To a hundredth of a millimetre; nothing that is no size.
