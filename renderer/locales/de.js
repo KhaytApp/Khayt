@@ -804,6 +804,7 @@
   "inv.qr_not_compliant": "Diese Rechnung hat keinen ZATCA-QR-Code",
   "inv.qr_missing_vat": "Umsatzsteuer-Nummer in den Einstellungen eintragen",
   "inv.qr_foreign_currency": "dieser Auftrag ist in einer anderen Währung und hat keinen gespeicherten Kurs, um ihn in SAR anzugeben",
+  "inv.qr_currency_unknown": "die Währung, in der diese Gutschrift ausgestellt wurde, ist nicht bekannt",
   "inv.qr_phase2_foreign_currency": "eine Phase-2-Rechnung in einer anderen Währung als SAR wird noch nicht unterstützt",
   "inv.qr_missing_seller": "Firmennamen in den Einstellungen eintragen",
   "inv.qr_failed": "Der Code konnte nicht erzeugt werden",
