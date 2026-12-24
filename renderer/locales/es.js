@@ -5182,6 +5182,7 @@
   "slicer.no_start_code": "Este proyecto no tiene el código de inicio de su impresora, así que Khayt no puede laminarlo de forma segura. Ábrelo en tu laminador, elige tu impresora y lamínalo allí.",
   "slicer.bambu_model": "Khayt no puede laminar este modelo con Bambu Studio ni para una impresora Bambu Lab. Lamínalo en Bambu Studio. Puedes enviarlo desde allí, o guardar el archivo laminado y enviarlo desde Khayt.",
   "slicer.bambu_project": "Bambu Studio ignoraría los ajustes de este proyecto, porque lo guardó otro programa. Ábrelo en Bambu Studio, elige tu impresora y lamínalo allí. Puedes enviarlo desde allí, o guardar el archivo laminado y enviarlo desde Khayt.",
+  "slicer.bambu_convert": "Otro programa guardó este proyecto, así que Bambu Studio ignoraría sus ajustes. ¿Quieres convertirlo antes para tu impresora?",
   "slicer.no_weight": "El laminador no dio ningún peso, así que Khayt no cambió nada aquí. Lamina el archivo en tu laminador y escribe el peso y el tiempo.",
   "slicer.no_settings": "{slicer} no tiene aquí ajustes para tu impresora. Lamina el archivo en {slicer} y envía el G-code terminado. O añade tus ajustes exportados al «Comando de laminado» en Ajustes → Laminador: --load /path/to/profile.ini",
   "slicer.foreign_start_code": "Este proyecto todavía tiene G-code escrito para otra impresora, así que Khayt no lo lamina. Ábrelo en tu laminador, elige tu impresora y lamínalo allí.",

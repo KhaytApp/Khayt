@@ -434,6 +434,17 @@ function askWhose(machine, held) {
   });
 }
 
+/**
+ * A project Bambu Studio would strip of its settings (main's `convert`, runSlice): Khayt can make it one
+ * it reads, so that is offered instead of a refusal. True when the answer was one of those, and it is dealt with.
+ */
+async function offeredConvert(r) {
+  const c = r && !r.ok && r.convert;
+  if (!c || !c.path || typeof openConverter !== 'function' || typeof confirmModal !== 'function') return false;
+  if (await confirmModal(tr('slicer.bambu_convert'), { okText: tr('sc.convert'), cancelText: tr('common.cancel') })) openConverter({ path: c.path, name: c.name });
+  return true;
+}
+
 /** What the shop is told after a send: it is printing, it waits on the printer, or it went and was not started, and why. */
 function sentText(machine, sent) {
   const name = { name: (machine && machine.name) || '' };
@@ -512,7 +523,7 @@ async function sendToPrinterChecked(opts) {
     }
     const r = await whenOurs(() => api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material,
       chosen: choice && choice.chosen, substitutes: subs, sure }));
-    if (r === null) return { ok: false, cancelled: true };
+    if (r === null || await offeredConvert(r)) return { ok: false, cancelled: true };
     if (!r || !r.ok) throw fail(r);
     const ok = await openSendChecks({ machine, facts: r.facts, route: 'own-slice', sure, substituted: r.substituted, objectsUnsure: r.objectsUnsure });
     if (!ok) { try { await api.sliceDiscard({ token: r.token }); } catch (_) { /* gone anyway when it expires */ } return { ok: false, cancelled: true }; }
@@ -532,7 +543,7 @@ async function sendToPrinterChecked(opts) {
   return { ok: true, sent };
 }
 
-const api = { rows, metaLine, sendRuleFor, dialogState, dialogHtml, beforeHtml, sentText, withSubstitutes, openSendChecks, sendToPrinterChecked };
+const api = { rows, metaLine, sendRuleFor, dialogState, dialogHtml, beforeHtml, sentText, withSubstitutes, openSendChecks, offeredConvert, sendToPrinterChecked };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytSendChecksView = api;
 global.openSendChecks = openSendChecks;

@@ -804,6 +804,7 @@ function wireEvents() {
         ? KhaytStl.fromSettings(typeof settings !== 'undefined' ? settings : {}).densityGPerCm3
         : null;
       const r = await window.hubAPI.slice({ modelPath, slicerPath: sl.path, args: sl.args, densityGPerCm3: density });
+      if (typeof offeredConvert === 'function' && await offeredConvert(r)) return;
       if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
       // No weight is no estimate: the old one stayed in its field beside the new time, and the
       // message said "applied" (Dec 24 2026).

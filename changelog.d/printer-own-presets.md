@@ -7,3 +7,4 @@
 - **A file converted to a Bambu Lab printer keeps its infill patterns, organic supports, painted brims and shell thickness.** OrcaSlicer uses other words for some of these, and Bambu Studio replaced the ones it didn't know with its own defaults. Where Bambu Studio has nothing alike, Khayt sets the closest and tells you to check it.
 - **A G-code file without a start code isn't sent to a printer any more, whoever made it.** Without one, the printer would start printing without heating up or homing first. For a Bambu Lab printer, a file with only a slicer's basic start code counts as having none. No tick lets it through: slice it again for the printer.
 - When Khayt slices a file itself, it checks that the start code of your printer's profile is in the finished file, and doesn't keep the file if it isn't.
+- When another program saved a project for a Bambu Lab printer, Khayt now offers to convert it, instead of only refusing to slice it.

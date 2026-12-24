@@ -7530,6 +7530,7 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 - If you choose a printer preset for new jobs, update Khayt on all your computers first. An older version for Windows or Linux drops that choice when you save the same preset there. If that happens, choose it again.
 - Khayt no longer sends invoices to ZATCA (Phase 2). Khayt's invoices don't meet ZATCA's Phase 2 rules yet, so if you had switched sending on, don't count on them having been reported, and check with ZATCA or your tax adviser. Settings lists the invoices Khayt tried to send. New invoices have the Phase 1 QR code. An invoice first issued with a Phase 2 QR code is printed again with the Phase 1 one.
 - If an earlier Khayt converted a file with several filaments for a Bambu Lab printer, don't print that copy. It can come out in one filament, or Bambu Studio can open it without its settings. After the update, convert the original file again, and slice it again.
+- If an earlier Khayt converted or sliced a file for one of these printers, don't print that copy: Voron, RatRig, Vzbot, Blocks, DeltaMaker, Peopoly, CoLiDo, SecKit, Vivedino, FlyingBear, InfiMech TX, Lulzbot, Orca Arena, MyKlipper, WonderMaker or Kingroon KP3S PRO S1. It can hold another maker's start code or speed limits. After the update, convert or slice the original file again.
 
 ## [4.17.0] - 2026-12-23
 

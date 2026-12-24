@@ -1945,7 +1945,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   if (bambuWhy) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return bambuWhy === 'project'
-      ? { ok: false, error: 'Bambu Studio would ignore this project\'s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there.', said: [{ key: 'slicer.bambu_project' }] }
+      ? { ok: false, error: 'Bambu Studio would ignore this project\'s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there.', said: [{ key: 'slicer.bambu_project' }], convert: { path: modelPath, name: path.basename(modelPath) } }
       : { ok: false, error: 'Khayt can\'t slice this model with Bambu Studio or for a Bambu Lab printer. Slice it in Bambu Studio.', said: [{ key: 'slicer.bambu_model' }] };
   }
   // The heads cannot take this job (lib/head-map.js verdict): nothing is

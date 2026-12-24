@@ -119,6 +119,11 @@ test('a project whose settings Bambu Studio would drop is not sliced there; its 
   assert.equal(keys(await s.slice({ modelPath: s.put('q.stl', STL), slicerPath: s.orca })), 'sliced');
   assert.equal(s.ran.length, 4);
   // And one that comes out with another start code than its project has is not kept.
+  // Refused, it says which file can be converted instead.
+  const refused = await s.slice({ send: true, modelPath: s.put('other.3mf', s.zip('OrcaSlicer 2.5.4', OWN)), slicerPath: s.studio, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' });
+  assert.equal(keys(refused), 'slicer.bambu_project');
+  assert.equal(refused.convert.name, 'other.3mf');
+  assert.equal(refused.convert.path.endsWith('other.3mf'), true);
   s.lose.start = true;
   assert.equal(keys(await s.slice({ send: true, modelPath: own, slicerPath: s.studio, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' })), 'slicer.start_code_lost');
   assert.equal(keys(await s.slice({ modelPath: s.put('q2.stl', STL), slicerPath: s.orca })), 'slicer.start_code_lost', 'for a quote too');

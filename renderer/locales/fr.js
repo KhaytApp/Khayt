@@ -5182,6 +5182,7 @@
   "slicer.no_start_code": "Ce projet n’a pas le code de démarrage de son imprimante ; Khayt ne peut donc pas le trancher en toute sécurité. Ouvrez-le dans votre slicer, choisissez votre imprimante et tranchez-le là.",
   "slicer.bambu_model": "Khayt ne peut pas trancher ce modèle avec Bambu Studio ni pour une imprimante Bambu Lab. Tranchez-le dans Bambu Studio. Vous pouvez l’envoyer de là, ou enregistrer le fichier tranché et l’envoyer depuis Khayt.",
   "slicer.bambu_project": "Bambu Studio ignorerait les réglages de ce projet, car un autre programme l’a enregistré. Ouvrez-le dans Bambu Studio, choisissez votre imprimante et tranchez-le là. Vous pouvez l’envoyer de là, ou enregistrer le fichier tranché et l’envoyer depuis Khayt.",
+  "slicer.bambu_convert": "Un autre programme a enregistré ce projet, donc Bambu Studio ignorerait ses réglages. Voulez-vous d’abord le convertir pour votre imprimante ?",
   "slicer.no_weight": "Le slicer n’a donné aucun poids ; Khayt n’a donc rien changé ici. Tranchez le fichier dans votre slicer, puis saisissez le poids et le temps.",
   "slicer.no_settings": "{slicer} n'a pas ici de réglages pour votre imprimante. Tranchez le fichier dans {slicer} et envoyez le G-code obtenu. Ou ajoutez vos réglages exportés à la « Commande de découpe » dans Réglages → Trancheur : --load /path/to/profile.ini",
   "slicer.foreign_start_code": "Ce projet contient encore du G-code écrit pour une autre imprimante ; Khayt ne le tranche donc pas. Ouvrez-le dans votre slicer, choisissez votre imprimante et tranchez-le là.",

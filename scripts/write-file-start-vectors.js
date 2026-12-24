@@ -24,6 +24,8 @@ const starts = [
   { why: 'Klipper: its own macro does it all', gcode: `; printer_model = Voron 2.4 350\nSET_VELOCITY_LIMIT ACCEL=3000\nSTART_PRINT BED=60 EXTRUDER=210\nG90\nM83\n${PRINT}`, start: null },
   { why: 'Klipper lines a slicer writes by itself are no start', gcode: `SET_VELOCITY_LIMIT ACCEL=3000\nEXCLUDE_OBJECT_DEFINE NAME=a CENTER=10,10\nSET_PRESSURE_ADVANCE ADVANCE=0.02\nM83\n${PRINT}`, start: 'none' },
   { why: 'a command nobody here knows counts as a macro', gcode: `M9500 P1\n${PRINT}`, start: null },
+  { why: 'a macro whose name begins like a command', gcode: 'T10_START\nG1 X10 Y10 E1\n', start: null },
+  { why: 'the same with a decimal', gcode: 'G28.1AB\nG1 X10 Y10 E1\n', start: null },
   { why: 'a Snapmaker U1', gcode: `; printer_model = Snapmaker U1\nM140 S60\nT0\nPRINT_START TOOL_TEMP=220\nM83\n${PRINT}`, start: null },
   { why: 'a Bambu Lab file with its own', gcode: `; printer_model = Bambu Lab P1S\n;===== machine: P1S-0.4 =====\nM104 S75\nG28\nM970 Q1 A7 B30 C80 H15 K0\nM83\n${PRINT}`, start: null },
   { why: 'the faulty one: what Bambu Studio writes with no printer chosen', gcode: FAULTY, start: 'bare' },
