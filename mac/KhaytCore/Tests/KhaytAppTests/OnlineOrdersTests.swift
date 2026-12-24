@@ -205,7 +205,7 @@ struct OnlineOrderReadingTests {
         #expect(absent.lines.first?.unit == nil)
         let job = await shop.onlineJob(order)
         #expect(job.unpriced == [order.lines[0].name])
-        #expect(Shop.plainString(job.input["notes"])?.contains(order.lines[0].name) == true)
+        #expect(Shop.plainString(job.input["internalNotes"])?.contains(order.lines[0].name) == true)
         // Recorded, never refused: the job waits for its price, and says for which line.
         var root: [String: JSONValue] = ["settings": .object(shop.settingsDict), "products": .array(shop.productRows),
                                          "printLog": .array([]), "clients": .array([])]
@@ -235,7 +235,8 @@ struct OnlineOrderReadingTests {
         let job = await shop.onlineJob(order)
         #expect(job.unpriced == ["A lamp no longer sold"])
         let said = shop.words.callIt("mac.online_paid_unknown")
-        #expect(Shop.plainString(job.input["notes"])?.contains(said) == true)
+        #expect(Shop.plainString(job.input["internalNotes"])?.contains(said) == true)
+        #expect(Shop.plainString(job.input["notes"])?.contains(said) != true, "notes print on the customer's packing slip")
         var root: [String: JSONValue] = ["settings": .object(shop.settingsDict), "products": .array(shop.productRows),
                                          "printLog": .array([]), "clients": .array([])]
         let put = try await Shop.putOnlineOrder(order, input: job.input, paid: true, into: &root,
@@ -244,6 +245,7 @@ struct OnlineOrderReadingTests {
         #expect(!paid && put.webhooks.isEmpty)
         let row = try #require(Shop.rows(root, "printLog").first)
         let made = try #require(Shop.asObject(row))
+        #expect(Shop.plainString(made["internalNotes"])?.contains(said) == true, "it reaches the job")
         #expect(made["paymentStatus"] != .string("paid") && made["priceToSet"] == .bool(true))
         let decoded = try JSONDecoder().decode(Order.self, from: JSONEncoder().encode(row))
         #expect(decoded.needsPrice)

@@ -170,8 +170,12 @@ struct OrdersTable: View {
                 // Owed beside it are measured against — except on a job paid
                 // in full before tax on top was owed, settled at its price.
                 if job.needsPrice {
+                    // Two lines: "Preis wird noch festgelegt" does not fit one at this width.
                     Text(shop.words.callIt("job.price_tbd")).font(TypeScale.caption())
                         .foregroundStyle(Khayt.attention)
+                        .lineLimit(2).multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(shop.words.callIt("job.price_tbd"))
                 } else if job.price > 0 {
                     Text(Money.text(job.figures?.due ?? job.price,
                                     job.currency.isEmpty ? shop.currency : job.currency))

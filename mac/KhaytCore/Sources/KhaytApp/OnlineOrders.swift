@@ -967,7 +967,9 @@ extension Shop {
                 reach.append(words.callIt("mac.qfe_note_contact", ["contact": .string(contact)]))
             }
         }
-        input["notes"] = .string(([noPrice, order.item.text("description") ?? ""] + chosen + reach + [shownNote])
+        // The shop's own to-do. `notes` prints on the packing slip the customer opens.
+        if !noPrice.isEmpty { input["internalNotes"] = .string(noPrice) }
+        input["notes"] = .string(([order.item.text("description") ?? ""] + chosen + reach + [shownNote])
             .filter { !$0.isEmpty }.joined(separator: "\n"))
         // The platform's own reference, structured rather than only quoted in
         // the notes — it is the identity a retried delivery shares with its
