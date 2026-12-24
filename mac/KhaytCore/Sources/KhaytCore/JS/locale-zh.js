@@ -6689,6 +6689,7 @@
   "js.refused_other": "无法保存此更改。",
   "jp.quote_money_note": "报价阶段无需付款。客户批准并转为订单后才需付款。",
   "jp.portal_not_updated": "客户页面未更新：云端拒绝了它。请打开此任务的客户门户并重新发布。",
+  "jp.portal_other_computer": "客户页面未更新：上次是由另一台电脑发布的。要从这里更新，请打开此订单的客户门户并重新发布。",
   "jp.no_parts": "还没有零件",
   "jp.no_activity": "暂无",
   "jp.moved": "移至{stage}",

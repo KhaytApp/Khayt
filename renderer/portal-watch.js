@@ -89,6 +89,18 @@ function portalPageTurn(order, now, why) {
     seenAt: waits.get(key), now });
 }
 
+/** The job page's line: this page wasn't updated, and only publishing it here will (lib/portal-refresh.js republishLeft). */
+function portalPageLeft(order, now) {
+  const o = order || {};
+  if (o.cloudPublished !== true || o.portalRepublishGaveUp === true) return false;
+  const waits = portalWaits();
+  const seen = [o.portalRepublishOwed === true ? waits.get('owed:' + o.id) : undefined,
+    o.status === 'quote' && o.portalExpiryPublished !== o.quoteExpiresAt ? waits.get('expired:' + o.quoteExpiresAt + ':' + o.id) : undefined];
+  const by = (KhaytPortalRefresh.pageBy(o) || {}).id, self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  const named = !!(typeof shopField === 'function' && String(shopField('biz') || '').trim());
+  return seen.some((seenAt) => KhaytPortalRefresh.republishLeft({ by, self, named, seenAt, now: now || Date.now() }));
+}
+
 /** Pages no longer owed (their own computer sent them): the next time one is, its wait starts anew. */
 function endPortalWaits() {
   const waits = portalWaits();
@@ -210,5 +222,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => startPortalWatch());
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, endPortalWaits, portalPageTurn, PORTAL_WATCH_EVERY_MS };
+  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, endPortalWaits, portalPageTurn, portalPageLeft, PORTAL_WATCH_EVERY_MS };
 }

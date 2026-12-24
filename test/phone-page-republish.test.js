@@ -120,8 +120,12 @@ test('two computers: the page\'s own computer sends it at once; the other waits,
   assert.equal(alone.sent.length, 0);
   await alone.retryOwedRepublishes(T + 15 * MIN);
   assert.deepEqual([alone.sent.length, alone.printLog[0].portalPageBy.id], [1, B], 'and it is this computer\'s page now');
+  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 14 * MIN), false, 'its own computer may still send it');
   await bare.retryOwedRepublishes(T + 600 * MIN);
   assert.equal(bare.sent.length, 0);
+  assert.equal(bare.portalPageLeft(bare.printLog[0], T + 600 * MIN), true, 'the job page says so');
+  assert.equal(own.portalPageLeft(own.printLog[0], T + 600 * MIN), false);
+  assert.match(read('renderer/job-page.js'), /portalPageLeft\(o\) \? html`[^`]*jp\.portal_other_computer/);
   assert.equal(bare.printLog[0].portalRepublishOwed, true, 'still owed, for the computer whose page it is');
 });
 test('the wait survives a restart, and starts anew once the page was sent', async () => {

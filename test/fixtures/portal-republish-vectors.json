@@ -1,5 +1,5 @@
 {
-  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. `turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed. `publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone's copy over Wi-Fi keeps the book's own, and is not stamped for it.",
+  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. `turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed. `left`: republishLeft, the same input: the job page says the page wasn't updated and that publishing it here fixes it. `publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone's copy over Wi-Fi keeps the book's own, and is not stamped for it.",
   "giveUpAfter": 5,
   "othersWaitMs": 900000,
   "sequences": [
@@ -904,6 +904,62 @@
       "expect": false
     }
   ],
+  "left": [
+    {
+      "name": "another computer's page and no shop name, after 15 min: the shop is told",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "seenAt": 1796464800000,
+      "now": 1796465700000,
+      "expect": true
+    },
+    {
+      "name": "the same, its wait not over: nothing said yet",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "seenAt": 1796464800000,
+      "now": 1796465699999,
+      "expect": false
+    },
+    {
+      "name": "not seen owed",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "seenAt": null,
+      "now": 1796464800000,
+      "expect": false
+    },
+    {
+      "name": "with a shop name it is sent, so nothing is said",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "seenAt": 1796464800000,
+      "now": 1796468400000,
+      "expect": false
+    },
+    {
+      "name": "its own page",
+      "by": "pc-aaaaaaaaaaaaaaaa",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "seenAt": 1796464800000,
+      "now": 1796468400000,
+      "expect": false
+    },
+    {
+      "name": "nobody known",
+      "by": null,
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "seenAt": 1796464800000,
+      "now": 1796468400000,
+      "expect": false
+    }
+  ],
   "publishes": [
     {
       "name": "the first publish",
@@ -949,6 +1005,21 @@
       "name": "a value nobody wrote is nobody",
       "order": {
         "portalPageBy": "me"
+      },
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "now": 1796464800000,
+      "expect": {
+        "id": "pc-aaaaaaaaaaaaaaaa",
+        "at": "2026-12-05T10:00:00.000Z"
+      }
+    },
+    {
+      "name": "a date past the year 9999 is nobody",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "+275760-09-13T00:00:00.000Z"
+        }
       },
       "self": "pc-aaaaaaaaaaaaaaaa",
       "now": 1796464800000,
@@ -1148,6 +1219,45 @@
           "portalPageBy": {
             "id": "pc-bbbbbbbbbbbbbbbb",
             "at": "2026-12-05T10:09:00.000Z"
+          }
+        },
+        "conflicts": 0
+      }
+    },
+    {
+      "name": "a date past the year 9999 never wins",
+      "local": {
+        "id": "J1",
+        "rev": 3,
+        "updatedAt": "2026-12-05T10:03:00.000Z",
+        "status": "pending",
+        "price": 100,
+        "portalPageBy": {
+          "id": "pc-aaaaaaaaaaaaaaaa",
+          "at": "2026-12-05T10:01:00.000Z"
+        }
+      },
+      "incoming": {
+        "id": "J1",
+        "rev": 4,
+        "updatedAt": "2026-12-05T10:04:00.000Z",
+        "status": "pending",
+        "price": 100,
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "+275760-09-13T00:00:00.000Z"
+        }
+      },
+      "expect": {
+        "record": {
+          "id": "J1",
+          "rev": 4,
+          "updatedAt": "2026-12-05T10:04:00.000Z",
+          "status": "pending",
+          "price": 100,
+          "portalPageBy": {
+            "id": "pc-aaaaaaaaaaaaaaaa",
+            "at": "2026-12-05T10:01:00.000Z"
           }
         },
         "conflicts": 0

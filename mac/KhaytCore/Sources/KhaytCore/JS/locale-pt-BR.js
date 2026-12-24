@@ -6690,6 +6690,7 @@
   "js.refused_other": "Não é possível salvar esta alteração.",
   "jp.quote_money_note": "Nada é devido em um orçamento. Passa a ser devido quando o cliente aprova e ele vira um trabalho.",
   "jp.portal_not_updated": "A página do cliente não foi atualizada: a nuvem recusou. Abra o portal do cliente deste trabalho e publique de novo.",
+  "jp.portal_other_computer": "A página do cliente não foi atualizada: outro computador a publicou por último. Para atualizá-la daqui, abra o portal do cliente deste trabalho e publique de novo.",
   "jp.no_parts": "Ainda sem peças",
   "jp.no_activity": "Nada ainda",
   "jp.moved": "Movido para {stage}",

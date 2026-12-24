@@ -65,6 +65,15 @@ const TURNS = [
   { name: 'another computer\'s page and no shop name here: never', by: B, self: A, named: false, seenAt: T0, now: T0 + 600 * MIN, for: false },
   { name: 'another computer\'s page, and this one doesn\'t know its own id: it waits', by: B, self: null, named: true, seenAt: T0, now: T0, for: false },
 ];
+// The job page's line: owed, and nobody here will send it (republishLeft).
+const LEFT = [
+  { name: 'another computer\'s page and no shop name, after 15 min: the shop is told', by: B, self: A, named: false, seenAt: T0, now: T0 + 15 * MIN, for: true },
+  { name: 'the same, its wait not over: nothing said yet', by: B, self: A, named: false, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
+  { name: 'not seen owed', by: B, self: A, named: false, seenAt: null, now: T0, for: false },
+  { name: 'with a shop name it is sent, so nothing is said', by: B, self: A, named: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
+  { name: 'its own page', by: A, self: A, named: false, seenAt: T0, now: T0 + 60 * MIN, for: false },
+  { name: 'nobody known', by: null, self: A, named: false, seenAt: T0, now: T0 + 60 * MIN, for: false },
+];
 const at = (min) => new Date(T0 + min * MIN).toISOString();
 const by = (id, min) => ({ portalPageBy: { id, at: at(min) } });
 // What a publish writes on the job.
@@ -73,6 +82,7 @@ const PUBLISHES = [
   { name: 'taken over from another computer', order: by(B, 0), self: A, now: T0 + MIN, for: { id: A, at: at(1) } },
   { name: 'a clock behind the last publish: still the newer one', order: by(B, 5), self: A, now: T0, for: { id: A, at: new Date(T0 + 5 * MIN + 1).toISOString() } },
   { name: 'a value nobody wrote is nobody', order: { portalPageBy: 'me' }, self: A, now: T0, for: { id: A, at: at(0) } },
+  { name: 'a date past the year 9999 is nobody', order: { portalPageBy: { id: B, at: '+275760-09-13T00:00:00.000Z' } }, self: A, now: T0, for: { id: A, at: at(0) } },
   { name: 'this computer doesn\'t know its own id: no name', order: {}, self: null, now: T0, for: null },
 ];
 // Two copies of the job meet through Khayt Cloud (lib/sync.js applyDeltas): the newer publish stays, whichever
@@ -84,6 +94,7 @@ const MERGES = [
   { name: 'their copy wins with an older publish: ours stays', local: job(3, by(A, 9)), incoming: job(4, { ...by(B, 1), status: 'printing' }), for: A, rev: 4 },
   { name: 'our copy wins with an older publish: theirs is taken', local: job(4, { ...by(A, 1), status: 'printing' }), incoming: job(3, by(B, 9)), for: B, rev: 4 },
   { name: 'the same job at the same version, only the publish differs: the newer, and no conflict', local: job(3, by(A, 1)), incoming: job(3, by(B, 9)), for: B, rev: 3 },
+  { name: 'a date past the year 9999 never wins', local: job(3, by(A, 1)), incoming: job(4, { portalPageBy: { id: B, at: '+275760-09-13T00:00:00.000Z' } }), for: A, rev: 4 },
   { name: 'neither has one', local: job(3), incoming: job(4, { status: 'printing' }), for: null, rev: 4 },
 ];
 // A phone's copy over Wi-Fi (lib/lan-store-deltas.js phoneNeverNumbers): the book's own stays.
@@ -119,6 +130,7 @@ function build() {
   });
   const same = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${name}: ${JSON.stringify(got)}, the case is for ${JSON.stringify(want)}`); };
   const turns = TURNS.map(({ for: want, ...t }) => { same(t.name, R.republishTurn(t), want); return { ...t, expect: want }; });
+  const left = LEFT.map(({ for: want, ...t }) => { same(t.name, R.republishLeft(t), want); return { ...t, expect: want }; });
   const publishes = PUBLISHES.map(({ for: want, ...p }) => { same(p.name, R.publishedBy(p.order, p.self, p.now).portalPageBy || null, want); return { ...p, expect: want }; });
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const merges = MERGES.map(({ for: want, rev, ...m }, i) => {
@@ -143,12 +155,14 @@ function build() {
       + ' refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. '
       + '`after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. '
       + '`turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed. '
+      + '`left`: republishLeft, the same input: the job page says the page wasn\'t updated and that publishing it here fixes it. '
       + '`publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone\'s copy over Wi-Fi keeps the book\'s own, and is not stamped for it.',
     giveUpAfter: R.REPUBLISH_GIVE_UP_AFTER,
     othersWaitMs: R.REPUBLISH_OTHERS_WAIT_MS,
     sequences,
     due,
     turns,
+    left,
     publishes,
     merges,
     phones,

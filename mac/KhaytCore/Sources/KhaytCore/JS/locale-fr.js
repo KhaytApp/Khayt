@@ -6689,6 +6689,7 @@
   "js.refused_other": "Impossible d’enregistrer cette modification.",
   "jp.quote_money_note": "Rien n’est dû sur un devis. Il devient dû quand le client l’accepte et qu’il devient une commande.",
   "jp.portal_not_updated": "La page du client n'a pas été mise à jour : le cloud l'a refusée. Ouvrez le portail client de ce travail et publiez-la à nouveau.",
+  "jp.portal_other_computer": "La page du client n'a pas été mise à jour : un autre ordinateur l'a publiée en dernier. Pour la mettre à jour d'ici, ouvrez le portail client de cette commande et publiez-la à nouveau.",
   "jp.no_parts": "Pas encore de pièces",
   "jp.no_activity": "Rien pour l’instant",
   "jp.moved": "Passée à {stage}",
