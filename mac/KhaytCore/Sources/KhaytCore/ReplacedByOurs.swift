@@ -78,6 +78,30 @@ public enum ReplacedByOurs {
         }
     }
 
+    /// The other way round (`moneyTaken`): THIS book's copy is replaced by `theirs`, and held payments or
+    /// refunds it lacks. Whatever the versions say, that money is on no other copy. A total with no rows of
+    /// its own grows without a trace, so against such a total in `theirs` only the shortfall counts.
+    /// Asked again of the job as it is now, it is `stillTaken`: nil once the money is in it again.
+    public static func taken(ours: Record, theirs: Record) -> Lost? {
+        var have = rows(theirs)
+        var money = missing(&have, in: ours)
+        let loose = rows(ours).filter { $0.loose && $0.type == "payment" }
+        if !money.isEmpty, !loose.isEmpty {
+            var more = have.filter { $0.loose && $0.type == "payment" }.reduce(0) { $0 + $1.milli }
+            money = money.compactMap { m in
+                let milli = JSSemantics.round(m.amount * 1000)
+                guard m.type == "payment", more > 0, loose.contains(where: { $0.milli == milli && $0.at == m.at }) else { return m }
+                let cover = min(more, milli)
+                more -= cover
+                guard milli > cover else { return nil }
+                return Money(type: m.type, amount: (milli - cover) / 1000, at: m.at, method: m.method)
+            }
+        }
+        guard !money.isEmpty else { return nil }
+        return Lost(key: "own:\(JSSemantics.text(ours["id"])):\(JSSemantics.string(rev(ours))):"
+                    + shortHash(fingerprint(ours, "printLog")), money: money)
+    }
+
     // MARK: - Money
 
     /// One row of money a job says came in or went back, in thousandths. `loose`: it stands for money
@@ -131,6 +155,11 @@ public enum ReplacedByOurs {
     /// so two equal payments against one is one missing.
     static func missing(from have: [Row], in theirs: Record) -> [Money] {
         var have = have
+        return missing(&have, in: theirs)
+    }
+
+    /// The same, using up `have`: what is left of it had no match in `theirs`.
+    private static func missing(_ have: inout [Row], in theirs: Record) -> [Money] {
         func take(_ w: Row, loosely: Bool) -> Bool {
             guard let i = have.firstIndex(where: { h in
                 h.type == w.type && h.milli == w.milli

@@ -80,6 +80,7 @@ extension Shop {
 
     /// Put the window's notice up, or add to the one already there.
     func announceSyncLosses(_ losses: [SyncLoss], file: URL) {
+        let losses = losses.filter { $0.quiet != true }
         guard !losses.isEmpty else { return }
         syncLossNotice = (syncLossNotice ?? SyncLossNotice(files: [], losses: []))
             .adding(losses, file: file)

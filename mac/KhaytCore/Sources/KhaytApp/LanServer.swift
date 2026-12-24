@@ -4983,6 +4983,7 @@ extension Shop {
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
             // And the other way: the phone's payment on a job this book holds a newer copy of.
             losses += SyncLosses.overWifi(book: folded.store, payload: guarded, kept: SyncLosses.keptKeys(for: build.storeURL))
+            losses = SyncLosses.ownMoney(losses, before: before, after: folded.store)
             var after = folded.store
             // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): a number the book held is never
             // dropped by the phone's stale copy, and a job a phone made offline naming THIS Mac is

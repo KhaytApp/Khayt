@@ -108,7 +108,7 @@ extension Shop {
         let changed = await Task.detached { [tried] in tried != mine }.value
         if changed {
             // A backup first, exactly as a pull takes one: this writes to the book.
-            try await safetyBackup(build)
+            try await mergeBackup(build)
             // lock: system — cloud sync: another device's changes, merged before this Mac's are sent.
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -138,6 +138,24 @@ extension Shop {
         }
     }
 
+    /// The backup before a merge that nobody pressed for: one an hour at most. The timed backups keep their
+    /// newest thirty, and one per merge pushed out those the shop makes by hand. What each merge takes is
+    /// kept in `sync-conflicts/` whichever way.
+    func mergeBackup(_ build: StoreReader.Build, now: Date = Date()) async throws {
+        if let last = lastMergeBackup, last.book == build.storeURL, now.timeIntervalSince(last.at) < 3600 { return }
+        try await safetyBackup(build)
+        lastMergeBackup = (build.storeURL, now)
+    }
+
+    /// Signed in to one shop, last synced with another: nothing goes either way by itself. A sync somebody
+    /// asks for goes through, and from then on this is the book's shop.
+    func lastSyncedWithAnotherShop(_ build: StoreReader.Build) async -> Bool {
+        guard let shopId = cloudShopId else { return false }
+        let url = build.storeURL
+        guard let last = await Task.detached(operation: { SyncBaseline.lastShop(for: url) }).value else { return false }
+        return !last.isEmpty && last != shopId
+    }
+
     /// What is about to go up, noted BEFORE it goes: if the answer is lost on the way back, the copy found
     /// in the cloud next time is known to be this Mac's own.
     func noteSending(_ outbox: KhaytEngine.Outbox, build: StoreReader.Build, shopId: String) async {
@@ -159,8 +177,7 @@ extension SyncLosses {
     /// Everything a merge cost EITHER side: `compute` (what it took from this book), and
     /// - this book's newer copy replacing, or its delete refusing, another device's edit
     ///   (`ReplacedByOurs`, the desktop's rule of lib/sync.js);
-    /// - another device's copy replacing one of this book's that held a payment or refund it lacks,
-    ///   whatever the versions say (R1, Dev Hub, Dec 24).
+    /// - another device's copy replacing one of this book's with a payment or refund on it (`ownMoney`).
     static func both(before: [String: JSONValue], after: [String: JSONValue], server: [String: JSONValue],
                      conflicts: [JSONValue], ask: Shop.ReplacedAsk) -> [SyncLoss] {
         var out = compute(before: before, after: after, conflicts: conflicts)
@@ -169,16 +186,17 @@ extension SyncLosses {
         let last = ask.before.map(BookRecords.index)
         let tombs = tombstoneRevs(before)
 
-        // A PLAIN DELETE MADE ELSEWHERE COMES IN QUIETLY (Dev Hub, Dec 24): said, and kept, only when the
-        // record held a payment or refund, or a change made here that never went up. A record nobody can
-        // place counts as changed.
-        out = out.filter { l in
-            guard l.kind == .removed, let mine = was[l.collection + ":" + l.recordId] else { return true }
+        // A PLAIN DELETE MADE ELSEWHERE COMES IN QUIETLY (Dev Hub, Dec 24): the copy is kept like any other,
+        // and told only when the record held a payment or refund, or a change made here that never went up.
+        // A record nobody can place counts as changed.
+        for (i, l) in out.enumerated() where l.kind == .removed {
             let key = l.collection + ":" + l.recordId
-            if l.collection == "printLog", !ReplacedByOurs.rows(mine).isEmpty { return true }
-            if let sent = last?[key], ReplacedByOurs.same(mine, sent, collection: l.collection) { return false }
-            guard let base = ask.baseline.revs[key] else { return true }
-            return BookRecords.rev(mine) > base
+            guard let mine = was[key], l.collection != "printLog" || ReplacedByOurs.rows(mine).isEmpty else { continue }
+            if let sent = last?[key] {
+                out[i].quiet = ReplacedByOurs.same(mine, sent, collection: l.collection)
+            } else if let base = ask.baseline.revs[key] {
+                out[i].quiet = BookRecords.rev(mine) <= base
+            }
         }
         for (i, l) in out.enumerated() { at[l.collection + ":" + l.recordId] = i }
 
@@ -191,24 +209,14 @@ extension SyncLosses {
                 // Another job under the same id (`id_collision`) is filed beside this one, not lost.
                 if c == "printLog", differentJob(mine, sent) { return }
                 let theirs = ReplacedByOurs.unmasked(sent, with: mine)
-                guard theirs != mine, let result = now[key] else { return }
+                guard theirs != mine, now[key] != nil else { return }
                 let took = BookRecords.rev(theirs) > BookRecords.rev(mine)
                     || (BookRecords.rev(theirs) == BookRecords.rev(mine)
                         && !ReplacedByOurs.winsTie(ours: mine, theirs: theirs, collection: c))
-                if took {
-                    // Theirs won. `compute` has it when the last agreed version is known.
-                    if let i = at[key] {
-                        guard out[i].kind == .replaced else { return }
-                        out[i].money = ReplacedByOurs.lost(ours: result, theirs: mine, collection: c,
-                                                           base: nil, held: nil)?.money
-                    } else if let lost = ReplacedByOurs.lost(ours: result, theirs: mine, collection: c,
-                                                                          base: nil, held: nil) {
-                        out.append(SyncLoss(kind: .replaced, collection: c, recordId: id, record: .object(mine),
-                                            replacedBy: .object(result), money: lost.money))
-                    }
-                } else if let lost = ReplacedByOurs.lost(ours: mine, theirs: theirs, collection: c,
-                                                         base: base, held: held),
-                          !ask.kept.contains(lost.key) {
+                // Theirs won: `compute` and `ownMoney` have it.
+                if !took, let lost = ReplacedByOurs.lost(ours: mine, theirs: theirs, collection: c,
+                                                         base: ask.baseline.base(key, mine: mine, theirs: theirs), held: held),
+                   !ask.kept.contains(lost.key) {
                     out.append(SyncLoss(kind: .overTheirs, collection: c, recordId: id, record: .object(sent),
                                         replacedBy: .object(mine), money: lost.money, key: lost.key))
                 }
@@ -226,6 +234,29 @@ extension SyncLosses {
                     out.append(SyncLoss(kind: .keptDeleted, collection: c, recordId: id, record: .object(sent),
                                         replacedBy: nil, money: lost.money, key: lost.key))
                 }
+            }
+        }
+        return ownMoney(out, before: before, after: after)
+    }
+
+    /// R1 (Dev Hub, Dec 24): a job of this book replaced by another device's copy that lacks a payment or
+    /// refund it held is a loss whatever the versions say, with the money named.
+    static func ownMoney(_ losses: [SyncLoss], before: [String: JSONValue], after: [String: JSONValue]) -> [SyncLoss] {
+        func jobs(_ book: [String: JSONValue]) -> [String: [String: JSONValue]] {
+            BookRecords.index(book["printLog"].map { ["printLog": $0] } ?? [:])
+        }
+        var out = losses
+        let now = jobs(after)
+        for (key, mine) in jobs(before) {
+            guard let theirs = now[key], theirs != mine, !differentJob(mine, theirs),
+                  let lost = ReplacedByOurs.taken(ours: mine, theirs: theirs) else { continue }
+            if let i = out.firstIndex(where: { $0.collection + ":" + $0.recordId == key }) {
+                guard out[i].kind == .replaced else { continue }
+                out[i].money = lost.money
+                out[i].key = lost.key
+            } else {
+                out.append(SyncLoss(kind: .replaced, collection: "printLog", recordId: String(key.dropFirst("printLog:".count)),
+                                    record: .object(mine), replacedBy: .object(theirs), money: lost.money, key: lost.key))
             }
         }
         return out

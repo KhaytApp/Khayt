@@ -3368,6 +3368,8 @@ final class Shop {
     var cloudSeen: CloudSeen?
     /// The cloud's store as this book last MERGED it (Shop+CloudTakeIn.swift).
     @ObservationIgnored var cloudMerged: CloudMerged?
+    /// When a merge nobody pressed for last took a backup of this book (`mergeBackup`).
+    @ObservationIgnored var lastMergeBackup: (book: URL, at: Date)?
 
     @ObservationIgnored let ephemeralCloudRevisions = CloudReader.RevisionMemory(defaults: nil)
 

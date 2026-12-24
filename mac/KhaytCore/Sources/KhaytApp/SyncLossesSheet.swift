@@ -95,9 +95,14 @@ struct SyncLossesSheet: View {
     }
 
     private func moneyLines(_ loss: SyncLoss) -> [String] {
-        let how = loss.kind == .overTheirs ? "replaced" : loss.kind == .keptDeleted ? "deleted" : ""
+        let how: String = switch loss.kind {
+        case .overTheirs: "replaced"
+        case .keptDeleted: "deleted"
+        case .replaced: "own"
+        default: ""
+        }
         guard !how.isEmpty else { return [] }
-        return (loss.money ?? []).map { SyncLossWords.one(loss, $0, how, shop.words, shop.currency) }
+        return (loss.asOf { shop.orderRow($0) }.money ?? []).map { SyncLossWords.one(loss, $0, how, shop.words, shop.currency) }
     }
 
     private func describe(_ loss: SyncLoss) -> String {
@@ -106,7 +111,7 @@ struct SyncLossesSheet: View {
         case .replaced: return shop.words.callIt("mac.losses_replaced")
         case .keptDeleted: return shop.words.callIt("mac.losses_kept_deleted")
         case .notImported: return shop.words.callIt("mac.losses_not_imported")
-        case .overTheirs: return shop.words.callIt("mac.sync_replaced_change", ["job": .string(loss.title)])
+        case .overTheirs: return shop.words.callIt(loss.apart ? "mac.sync_tie_apart" : "mac.sync_replaced_change", ["job": .string(loss.title)])
         }
     }
 }

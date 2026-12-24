@@ -214,7 +214,7 @@ import KhaytCore
     @Test("this Mac's own copy, whose answer was lost, is not another device's edit")
     func lostAnswer() async throws {
         try await Self.bench { b in
-            try await b.edit(Self.pay)
+            try await b.edit { Self.pay(&$0) }
             b.cloud.loseAnswer = true
             #expect(await b.sync() != nil)
             try await b.edit("on top")
@@ -233,7 +233,7 @@ import KhaytCore
             let a = try await b.other()
             a.edit("INV-2026-0042", Self.early, Self.note("one")); a.edit("INV-2026-0042", Self.early, Self.note("two"))
             try await a.send()
-            try await b.edit(Self.pay)
+            try await b.edit { Self.pay(&$0) }
             if !baseKnown {
                 try FileManager.default.removeItem(at: SyncBaseline.url(for: StoreReader.Build.shipped.storeURL))
                 b.shop.cloudMerged = nil
@@ -254,7 +254,7 @@ import KhaytCore
             let a = try await b.other()
             a.edit("INV-2026-0042", Self.late, Self.note("theirs"))
             try await a.send()
-            try await b.edit(Self.pay)
+            try await b.edit { Self.pay(&$0) }
             #expect(await b.sync() == nil)
             #expect(Self.job(await b.book)["notes"] == .string("theirs"))
             #expect(b.kept.map(\.kind) == [.replaced])
@@ -393,7 +393,7 @@ import KhaytCore
             let a = try await b.other()
             a.delete("INV-2026-0042")
             try await a.send()
-            try await b.edit(Self.pay)
+            try await b.edit { Self.pay(&$0) }
             #expect(await b.sync() == nil)
             #expect(Self.job(await b.book).isEmpty)
             let lost = try #require(b.kept.first)
@@ -414,11 +414,160 @@ import KhaytCore
             try await a.send()
             #expect(await b.sync() == nil)
             #expect(Self.job(await b.book, "INV-2026-0043").isEmpty)
-            #expect(b.kept.isEmpty && b.shop.syncLossNotice == nil)
+            #expect(b.kept.map(\.quiet) == [true], "kept on disk")
+            #expect(b.shop.syncLossNotice == nil && b.shop.unreviewedSyncLosses == 0, "and not told")
             a.delete("INV-2026-0042")
             try await a.send()
             #expect(await b.sync() == nil)
-            #expect(b.kept.map(\.kind) == [.removed])
+            #expect(b.kept.map(\.quiet) == [true, nil])
+            #expect(b.shop.syncLossNotice?.removed == 1)
+        }
+    }
+
+    // MARK: - What beta.48 left behind, and a cloud that went back (review Dec 24: M1, M2, L1, L3, L6)
+
+    @Test("a tie beta.48 noted as agreed: the payment under it is still found")
+    func oldTie() async throws {
+        try await Self.bench { b in
+            let a = try await b.other()
+            a.edit("INV-2026-0042", Self.early, Self.pay)
+            try await a.send()
+            try await b.edit("won the tie"); try await b.edit("and edited")
+            // As beta.48 left it: 6 on both sides, "agreed", and no word of what was sent.
+            let url = StoreReader.Build.shipped.storeURL
+            var base = SyncBaseline.load(for: url, shopId: try #require(b.shop.cloudShopId))
+            base.revs["printLog:INV-2026-0042"] = 6
+            base.sent = nil
+            base.save(for: url)
+            b.shop.forgetCloud()
+            #expect(await b.sync() == nil)
+            #expect(b.kept.map(\.kind) == [.overTheirs])
+            #expect(b.kept.first?.money?.map(\.amount) == [100])
+        }
+    }
+
+    @Test("a phone's change that won a tie here, then a delete elsewhere: kept and told")
+    func tieThenDelete() async throws {
+        try await Self.bench { b in
+            let a = try await b.other()
+            a.edit("INV-2026-0042", Self.early, Self.note("theirs"))
+            try await a.send()
+            #expect(await b.sync() == nil)
+            // The phone, still on rev 5, sends its own 6 over Wi-Fi; the later one wins here.
+            var phone = Self.job(await b.book)
+            phone["notes"] = .string("from the phone")
+            phone["updatedAt"] = .string(Self.late)
+            _ = try await b.shop.foldFromPhone(["deltas": .array([.object(["collection": .string("printLog"), "record": .object(phone)])]),
+                                                "tombstones": .array([])])
+            #expect(Self.job(await b.book)["notes"] == .string("from the phone"))
+            a.delete("INV-2026-0042")
+            try await a.send()
+            #expect(await b.sync() == nil)
+            let gone = try #require(b.kept.last)
+            #expect(gone.kind == .removed && gone.quiet != true)
+            guard case .object(let copy) = gone.record else { Issue.record("no copy"); return }
+            #expect(copy["notes"] == .string("from the phone"))
+        }
+    }
+
+    @Test("a figure noted on another copy at the same rev is dropped, not kept")
+    func tieIsUnknown() {
+        let mine: Book = ["id": .string("J"), "rev": .number(8), "notes": .string("mine")]
+        let theirs: Book = ["id": .string("J"), "rev": .number(8), "notes": .string("theirs")]
+        func after(_ noted: Double) -> [String: Double] {
+            SyncBaseline(shopId: "s", revs: ["printLog:J": noted]).agreeing(
+                book: ["printLog": .array([.object(mine)])], cloud: ["printLog": .array([.object(theirs)])]).revs
+        }
+        #expect(after(8).isEmpty)
+        #expect(after(7) == ["printLog:J": 7])
+    }
+
+    @Test("a cloud that went back and climbed to the same revision is merged again")
+    func rollbackToTheSameRev() async throws {
+        try await Self.bench { b in
+            try await b.edit("sent")
+            #expect(await b.sync() == nil)
+            let rev = b.cloud.head
+            let merged = try #require(b.shop.cloudMerged)
+            #expect(merged.rev == rev)
+            // Reset, accepted by the shop, then filled again by another computer up to the same revision.
+            b.shop.forgetCloud()
+            let a = try await b.other()
+            a.edit("INV-2026-0043", Self.early, Self.pay)
+            b.cloud.base = (rev, try SyncCrypto.seal(a.book, dek: Self.dek))
+            b.cloud.chain = []
+            try await b.edit("INV-2026-0043") { $0["notes"] = .string("one") }
+            try await b.edit("INV-2026-0043") { $0["notes"] = .string("two") }
+            #expect(await b.sync() == nil)
+            #expect(b.kept.contains { $0.kind == .overTheirs && $0.money?.first?.amount == 100 })
+        }
+    }
+
+    @Test("a look with no news reads nothing and writes nothing; with news it brings it in")
+    func look() async throws {
+        try await Self.bench { b in
+            let file = StoreReader.Build.shipped.storeURL
+            let before = try Data(contentsOf: file)
+            // An unreadable book would fail any round that reads it.
+            try Data("not a book".utf8).write(to: file)
+            await b.shop.sendToCloud(byPerson: false, look: true)
+            #expect(b.shop.cloudProblem == nil)
+            #expect(try Data(contentsOf: file) == Data("not a book".utf8))
+            try before.write(to: file)
+            let a = try await b.other()
+            a.edit("INV-2026-0042", Self.early, Self.pay)
+            try await a.send()
+            await b.shop.sendToCloud(byPerson: false, look: true)
+            #expect(Self.job(await b.book)["paidAmount"] == Self.paid)
+        }
+    }
+
+    @Test("merges nobody pressed for take one backup an hour")
+    func backups() async throws {
+        try await Self.bench { b in
+            let folder = Backups.directory(for: .shipped)
+            func count() -> Int { Backups.all(in: folder).count }
+            let a = try await b.other()
+            let start = count()
+            for _ in 0..<3 {
+                a.edit("INV-2026-0042", Self.early, Self.note("again"))
+                try await a.send()
+                #expect(await b.sync() == nil)
+            }
+            #expect(count() == start + 1)
+            try await b.shop.mergeBackup(.shipped, now: Date().addingTimeInterval(3700))
+            #expect(count() == start + 2)
+        }
+    }
+
+    @Test("signed in to another shop than the book last synced with: nothing goes by itself, a person's sync does")
+    func anotherShop() async throws {
+        try await Self.bench { b in
+            let url = StoreReader.Build.shipped.storeURL
+            SyncBaseline(shopId: "shop_other", revs: [:], sent: [:]).save(for: url)
+            try await b.edit("mine")
+            #expect(await b.sync() == b.shop.words.callIt("mac.sync_other_shop"))
+            #expect(b.cloud.log.isEmpty, "\(b.cloud.log)")
+            await b.shop.sendToCloud()
+            #expect(b.shop.cloudProblem == nil)
+            #expect(await b.sync() == nil)
+        }
+    }
+
+    @Test("a payment of ours that is on the job again is not asked for twice")
+    func enteredAgain() async throws {
+        try await Self.bench { b in
+            let a = try await b.other()
+            a.edit("INV-2026-0042", Self.early, Self.note("one")); a.edit("INV-2026-0042", Self.early, Self.note("two"))
+            try await a.send()
+            try await b.edit { Self.pay(&$0) }
+            #expect(await b.sync() == nil)
+            let notice = try #require(b.shop.syncLossNotice)
+            func said() -> String { SyncLossBanner.said(notice.asOf { b.shop.orderRow($0) }, b.shop.words) }
+            #expect(said().contains("100"), "\(said())")
+            try await b.edit { Self.pay(&$0) }
+            await b.shop.load(.store(.shipped))
+            #expect(!said().contains("100"), "\(said())")
         }
     }
 

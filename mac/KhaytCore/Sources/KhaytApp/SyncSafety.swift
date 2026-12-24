@@ -334,6 +334,22 @@ struct SyncBaseline: Codable, Equatable {
         storeURL.deletingLastPathComponent().appending(path: "sync-baseline.json")
     }
 
+    /// Written by beta.48 or older, which called equal revs agreed whatever the copies held.
+    var countedTies: Bool { sent == nil }
+
+    /// The version both sides last agreed on, for a copy here that would replace `theirs`; nil when the
+    /// figure cannot be trusted for it.
+    func base(_ key: String, mine: [String: JSONValue], theirs: [String: JSONValue]) -> Double? {
+        guard let b = revs[key] else { return nil }
+        let their = BookRecords.rev(theirs)
+        return their <= b && (countedTies || their == BookRecords.rev(mine)) ? nil : b
+    }
+
+    /// The shop this book last exchanged anything with, whichever it is signed in to now.
+    static func lastShop(for storeURL: URL) -> String? {
+        (try? Data(contentsOf: url(for: storeURL))).flatMap { try? JSONDecoder().decode(SyncBaseline.self, from: $0) }?.shopId
+    }
+
     static func load(for storeURL: URL, shopId: String) -> SyncBaseline {
         guard let data = try? Data(contentsOf: url(for: storeURL)),
               let b = try? JSONDecoder().decode(SyncBaseline.self, from: data),
@@ -358,7 +374,9 @@ struct SyncBaseline: Codable, Equatable {
             // A copy that won a tie here was never sent: at the same rev, not agreed (R2, Dec 24).
             if let them = theirs[key], BookRecords.rev(them) == rev, ReplacedByOurs.same(o, them, collection: c) {
                 next[key] = rev
-            } else if let was = revs[key] {
+            } else if let was = revs[key], theirs[key].map({ BookRecords.rev($0) == rev && was >= rev }) != true {
+                // Not when the cloud holds ANOTHER copy at this very rev and the figure says "agreed" on it:
+                // beta.48 noted ties by the number alone. Unknown is the truth, and counts as changed.
                 next[key] = was
             }
         }
@@ -367,7 +385,7 @@ struct SyncBaseline: Codable, Equatable {
         for key in BookRecords.tombstoneKeys(book) where next[key] == nil && theirs[key] != nil {
             if let was = revs[key] { next[key] = was }
         }
-        return SyncBaseline(shopId: shopId, revs: next, sent: sent?.filter { next[$0.key] != nil })
+        return SyncBaseline(shopId: shopId, revs: next, sent: (sent ?? [:]).filter { next[$0.key] != nil })
     }
 }
 
@@ -400,6 +418,15 @@ struct SyncLoss: Codable, Identifiable, Hashable {
     var money: [ReplacedByOurs.Money]? = nil
     /// Names the lost edit, so it is kept and said once however often the cloud sends it.
     var key: String? = nil
+    /// Kept on disk, but nothing to tell: a plain delete made on another device.
+    var quiet: Bool? = nil
+
+    /// Another device's copy and this book's, at the same version: ours stays here, theirs in the cloud,
+    /// until the record is edited again.
+    var apart: Bool {
+        guard kind == .overTheirs, case .object(let a) = record, case .object(let b)? = replacedBy else { return false }
+        return BookRecords.rev(a) == BookRecords.rev(b)
+    }
 
     var id: String { kind.rawValue + ":" + collection + ":" + recordId + (key.map { "#" + $0 } ?? "") }
 

@@ -82,7 +82,7 @@ extension Shop {
         guard permitted("cloud", "edit") else { return }
         guard let connection = try? CloudReader.connection(settingsDict) else { return }
         if cloudRevisions.accept(connection) {
-            cloudSeen = nil
+            forgetCloud()
             cloudProblem = nil
         }
     }
@@ -118,7 +118,7 @@ extension Shop {
                 return (reply, folded)
             }
             // The cloud is behind what this app remembers. Distrust the memory.
-            cloudSeen = nil
+            forgetCloud()
         }
         let reply = try await CloudReader.pull(connection, token: token,
                                                memory: cloudRevisions, fetch: fetch)
@@ -138,7 +138,12 @@ extension Shop {
 
     /// Forget it. Used after a whole-book push, where what the service ended up
     /// holding is worth one cold pull rather than an argument.
-    func forgetCloud() { cloudSeen = nil }
+    /// What was merged goes with it: a cloud that went back and climbed to the same revision holds
+    /// something else, and must be merged before anything is sent over it.
+    func forgetCloud() {
+        cloudSeen = nil
+        cloudMerged = nil
+    }
 
     /// What this sign-in may do to the shop, as the cloud recorded it.
     ///
@@ -253,7 +258,7 @@ extension Shop {
         }
     }
 
-    private var cloudShopId: String? {
+    var cloudShopId: String? {
         guard case .object(let cloud)? = settingsDict["cloud"],
               case .string(let shopId)? = cloud["shopId"], !shopId.isEmpty else { return nil }
         return shopId
@@ -932,7 +937,9 @@ extension Shop {
         return { try await CloudReader.session.data(for: $0) }
     }
 
-    func sendToCloud(byPerson: Bool = true) async {
+    /// `look`: nothing changed here since the last sync, and this only asks whether another computer sent
+    /// something. No news ends it before the book is read.
+    func sendToCloud(byPerson: Bool = true, look: Bool = false) async {
         if byPerson { guard permitted("cloud", "edit") else { cloudProblem = moveProblem; return } }
         cloudProblem = nil
         // Asked afresh: a 401 below sets it again, anything that goes through
@@ -955,6 +962,9 @@ extension Shop {
         // book, and the deletion is re-asked every 30 minutes so a cancel
         // elsewhere resumes the sync.
         if await cloudPushesPaused() { return }
+        if !byPerson, await lastSyncedWithAnotherShop(build) {
+            cloudProblem = words.callIt("mac.sync_other_shop"); return
+        }
         do {
             let connection = try CloudReader.connection(settingsDict)
             let token = try await Secrets.open(connection.storedToken, for: build)
@@ -980,6 +990,10 @@ extension Shop {
             }
             // A restore wins before anything is measured. See `RestoreGuard`.
             let restorePending = try await holdRestore(build: build, cloud: folded.store)
+            if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev {
+                noteCloudReadAccepted()
+                return
+            }
             // THE CLOUD COMES IN FIRST (Shop+CloudTakeIn.swift). What is sent below is every record newer
             // here, so it must be a book that already holds what the other devices wrote.
             try await takeInCloud(build: build, connection: connection, engine: engine,
@@ -1290,8 +1304,8 @@ extension Shop {
         build: StoreReader.Build, server: [String: JSONValue], baseRev: Int,
         fetch: (URLRequest) async throws -> (Data, URLResponse)
     ) async throws -> CloudWriter.Sent {
-        // A backup first, exactly as a pull takes one: this writes to the book.
-        try await safetyBackup(build)
+        // A backup first: this writes to the book.
+        try await mergeBackup(build)
 
         // ── NOTHING THIS MERGE TAKES GOES IN SILENCE ──────────────────────
         //
@@ -1448,7 +1462,7 @@ extension Shop {
             // The clock that stops while the Mac sleeps.
             try? await Task.sleep(for: AutoSync.idle, clock: .suspending)
             guard !Task.isCancelled else { return }
-            await self?.autoSyncNow()
+            await self?.autoSyncNow(look: true)
         }
     }
 
@@ -1480,13 +1494,18 @@ extension Shop {
     /// and only sets `syncAgainAfter`, and the one follow-up finds an empty
     /// outbox and returns before sending anything. A gated shop pays one extra
     /// GET a quarter of an hour later, which is the floor doing its job.
-    func autoSyncNow() async {
+    func autoSyncNow(look: Bool = false) async {
         guard cloudDek != nil, Self.cloudConnected(settingsDict), canMoveJobs else {
             syncStatus = Self.cloudConnected(settingsDict) ? .locked : .off
             return
         }
-        guard !syncInFlight, !cloudBusy else { syncAgainAfter = true; return }
-        guard !restoreInProgress else { return }
+        guard !syncInFlight else { syncAgainAfter = true; return }
+        // A pull somebody pressed, or a restore: neither starts this again when it ends.
+        guard !cloudBusy, !restoreInProgress else {
+            syncAgainAfter = !look || syncAgainAfter
+            if look { lookAgainLater() } else { scheduleSync(after: AutoSync.debounce) }
+            return
+        }
 
         // The expensive path has a floor. Checked BEFORE the pull, so a gated
         // shop inside its floor costs nothing at all rather than a request.
@@ -1500,9 +1519,9 @@ extension Shop {
         syncInFlight = true
         syncStatus = .syncing
         #if DEBUG
-        if let send = sendToCloudForTests { await send(self) } else { await sendToCloud(byPerson: false) }
+        if let send = sendToCloudForTests { await send(self) } else { await sendToCloud(byPerson: false, look: look) }
         #else
-        await sendToCloud(byPerson: false)
+        await sendToCloud(byPerson: false, look: look)
         #endif
         syncInFlight = false
 

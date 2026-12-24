@@ -19,7 +19,7 @@ struct SyncLossBanner: View {
     @State private var asking: Int?
 
     var body: some View {
-        Banner(text: Self.said(lost, shop.words, currency: shop.currency),
+        Banner(text: Self.said(lost.asOf { shop.orderRow($0) }, shop.words, currency: shop.currency),
                symbol: "arrow.triangle.2.circlepath", tint: Khayt.attention) {
             Button(shop.words.callIt("mac.review") + "\u{2026}") {
                 shop.reviewingSyncLosses = true
@@ -42,13 +42,21 @@ struct SyncLossBanner: View {
     /// Money first, each with its job: another device's payment or refund that this Mac's copy replaced or
     /// deleted is a sentence of its own.
     static func said(_ lost: SyncLossNotice, _ words: Words, currency: String = "SAR") -> String {
-        var sentences = SyncLossWords.money(lost.overTheirs, "replaced", words, currency)
+        var sentences = SyncLossWords.money(lost.losses.filter { $0.kind == .replaced }, "own", words, currency)
+            + SyncLossWords.money(lost.overTheirs, "replaced", words, currency)
             + SyncLossWords.money(lost.losses.filter { $0.kind == .keptDeleted }, "deleted", words, currency)
-        let quiet = lost.overTheirs.filter { ($0.money ?? []).isEmpty }
+        let quiet = lost.overTheirs.filter { ($0.money ?? []).isEmpty && !$0.apart }
         if quiet.count == 1 {
             sentences.append(words.callIt("mac.sync_replaced_change", ["job": .string(quiet[0].title)]))
         } else if quiet.count > 1 {
             sentences.append(words.callIt("mac.sync_replaced_changes", ["n": .number(Double(quiet.count))]))
+        }
+        // Changed on two devices at once, and each still shows its own copy.
+        let apart = lost.overTheirs.filter { ($0.money ?? []).isEmpty && $0.apart }
+        if apart.count == 1 {
+            sentences.append(words.callIt("mac.sync_tie_apart", ["job": .string(apart[0].title)]))
+        } else if apart.count > 1 {
+            sentences.append(words.callIt("mac.sync_ties_apart", ["n": .number(Double(apart.count))]))
         }
         let ours = clauses(lost, words)
         if !ours.isEmpty { sentences.append(ours) }
@@ -57,12 +65,30 @@ struct SyncLossBanner: View {
 
     private static func clauses(_ lost: SyncLossNotice, _ words: Words) -> String {
         var clauses: [String] = []
-        let replaced = lost.replaced + lost.losses.filter { $0.kind == .keptDeleted && ($0.money ?? []).isEmpty }.count
+        let replaced = lost.losses.filter { [.replaced, .keptDeleted].contains($0.kind) && ($0.money ?? []).isEmpty }.count
         if replaced > 0 { clauses.append(words.counting(replaced, "mac.losses_replaced_n")) }
         if lost.removed > 0 { clauses.append(words.counting(lost.removed, "mac.losses_removed_n")) }
         guard !clauses.isEmpty else { return "" }
         return words.callIt("mac.losses_banner",
                             ["what": .string(clauses.formatted(.list(type: .and).locale(words.locale)))])
+    }
+}
+
+extension SyncLossNotice {
+    /// The money of a copy replaced here, asked again of the job as it is NOW (`stillTaken`): a payment
+    /// entered again since is not asked for a second time. Everything else stays as it was kept.
+    func asOf(_ job: (String) -> JSONValue?) -> SyncLossNotice {
+        SyncLossNotice(files: files, losses: losses.map { $0.asOf(job) })
+    }
+}
+
+extension SyncLoss {
+    func asOf(_ job: (String) -> JSONValue?) -> SyncLoss {
+        guard kind == .replaced, !(money ?? []).isEmpty, case .object(let mine) = record,
+              case .object(let now)? = job(recordId) else { return self }
+        var out = self
+        out.money = ReplacedByOurs.taken(ours: mine, theirs: now)?.money
+        return out
     }
 }
 

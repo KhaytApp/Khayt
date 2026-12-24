@@ -16,7 +16,9 @@ struct ReplacedByOursVectorTests {
         let theirs: Record; let expect: Expect?
     }
     struct Wifi: Decodable { let name: String; let book: Record; let payload: Record; let expect: [Expect] }
-    struct File: Decodable { let cases: [Case]; let deleted: [Deleted]; let wifi: [Wifi] }
+    struct Taken: Decodable { let name: String; let ours: Record; let theirs: Record; let expect: Expect? }
+    struct Still: Decodable { let name: String; let ours: Record; let now: Record?; let expect: [ReplacedByOurs.Money]? }
+    struct File: Decodable { let cases: [Case]; let deleted: [Deleted]; let wifi: [Wifi]; let taken: [Taken]; let still: [Still] }
 
     static func file() throws -> File {
         var root = URL(fileURLWithPath: #filePath)
@@ -52,6 +54,22 @@ struct ReplacedByOursVectorTests {
         #expect(cases.count == 5)
         for c in cases {
             let got = ReplacedByOurs.overWifi(book: c.book, payload: c.payload).map { Expect(key: $0.lost.key, id: $0.id, money: $0.lost.money) }
+            #expect(got == c.expect, "\(c.name)")
+        }
+    }
+
+    @Test("this book's copy replaced by another device's (R1), and asked again later")
+    func taken() throws {
+        let file = try Self.file()
+        #expect(file.taken.count == 10 && file.still.count == 4)
+        for c in file.taken {
+            let got = ReplacedByOurs.taken(ours: c.ours, theirs: c.theirs)
+            #expect(got?.key == c.expect?.key, "\(c.name)")
+            #expect(got?.money == c.expect?.money, "\(c.name)")
+        }
+        for c in file.still {
+            let first = ReplacedByOurs.taken(ours: c.ours, theirs: ["id": .string("J1")])?.money
+            let got = c.now.map { ReplacedByOurs.taken(ours: c.ours, theirs: $0)?.money } ?? first
             #expect(got == c.expect, "\(c.name)")
         }
     }
