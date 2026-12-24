@@ -412,7 +412,7 @@
    }
   },
   {
-   "why": "the same on a shop that adds tax on top: the tax was paid too",
+   "why": "the same on a shop that adds tax on top: nothing says whether the store's prices have it, so it is asked",
    "settings": {
     "currency": "SAR",
     "defaultMargin": 30,
@@ -449,14 +449,819 @@
     "reason": "ok",
     "price": 100,
     "payment": {
+     "action": "flag",
+     "reason": "no_amount"
+    },
+    "paid": 0,
+    "owed": 115,
+    "marks": {
+     "storePaidUnknown": true
+    }
+   }
+  },
+  {
+   "why": "the same with the tax in the price",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "medusa",
+    "ref": "medusa:1",
+    "storePayment": {
+     "state": "paid",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 2,
+      "productId": "P1",
+      "unitPrice": 50
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
      "action": "record",
-     "amount": 115,
+     "amount": 100,
      "from": "lines"
     },
-    "paid": 115,
+    "paid": 100,
     "owed": 0,
     "marks": {
      "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "tax on top, only the older word: asked too",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30,
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "paymentStatus": "paid",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "flag",
+     "reason": "no_amount"
+    },
+    "paid": 0,
+    "owed": 115,
+    "marks": {
+     "storePaidUnknown": true
+    }
+   }
+  },
+  {
+   "why": "dinars: 12.345 paid is a job of 12.345, nothing owed",
+   "settings": {
+    "currency": "KWD",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": 12.345,
+     "currency": "KWD"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 12.345
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 12.345,
+    "payment": {
+     "action": "record",
+     "amount": 12.345,
+     "from": "store"
+    },
+    "paid": 12.345,
+    "owed": 0,
+    "marks": {}
+   }
+  },
+  {
+   "why": "dinars: 7.999",
+   "settings": {
+    "currency": "KWD",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": 7.999,
+     "currency": "KWD"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 8
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 7.999,
+    "payment": {
+     "action": "record",
+     "amount": 7.999,
+     "from": "store"
+    },
+    "paid": 7.999,
+    "owed": 0,
+    "marks": {}
+   }
+  },
+  {
+   "why": "dinars: a fourth decimal is rounded",
+   "settings": {
+    "currency": "KWD",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": 12.3446,
+     "currency": "KWD"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 8
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 12.345,
+    "payment": {
+     "action": "record",
+     "amount": 12.345,
+     "from": "store"
+    },
+    "paid": 12.345,
+    "owed": 0,
+    "marks": {}
+   }
+  },
+  {
+   "why": "riyals with a third decimal: price and payment agree",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": 12.345,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 12
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 12.35,
+    "payment": {
+     "action": "record",
+     "amount": 12.35,
+     "from": "store"
+    },
+    "paid": 12.35,
+    "owed": 0,
+    "marks": {}
+   }
+  },
+  {
+   "why": "riyals from a sum of doubles",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": 66.72999999999999,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 60
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 66.73,
+    "payment": {
+     "action": "record",
+     "amount": 66.73,
+     "from": "store"
+    },
+    "paid": 66.73,
+    "owed": 0,
+    "marks": {}
+   }
+  },
+  {
+   "why": "an amount as plain text",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": "80.50",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 80.5,
+    "payment": {
+     "action": "record",
+     "amount": 80.5,
+     "from": "store"
+    },
+    "paid": 80.5,
+    "owed": 0,
+    "marks": {}
+   }
+  },
+  {
+   "why": "a list is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": [
+      5
+     ],
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "an empty list is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": [],
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "true is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": true,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "false is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": false,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "hexadecimal text is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": "0x10",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "text with an exponent is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": "1e3",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "text with a comma is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": "80,50",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "empty text is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": "",
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "below 0 is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": -5,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "a billion is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": 1000000000,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "null is no amount: the lines, as when none is sent",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": null,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "record",
+     "amount": 100,
+     "from": "lines"
+    },
+    "paid": 100,
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
+   }
+  },
+  {
+   "why": "no amount, tax on top, and one that can't be read: asked",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30,
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "storePayment": {
+     "state": "paid",
+     "received": [
+      5
+     ],
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "paid",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "flag",
+     "reason": "no_amount"
+    },
+    "paid": 0,
+    "owed": 115,
+    "marks": {
+     "storePaidUnknown": true
     }
    }
   },
@@ -799,7 +1604,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_paid"
+    }
    }
   },
   {
@@ -834,7 +1641,9 @@
     },
     "paid": 0,
     "owed": null,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_paid"
+    }
    }
   },
   {
@@ -871,7 +1680,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_refunded"
+    }
    }
   },
   {
@@ -907,7 +1718,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "refunded"
+    }
    }
   },
   {
@@ -942,7 +1755,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "cancelled"
+    }
    }
   },
   {
@@ -1013,7 +1828,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_paid"
+    }
    }
   },
   {
@@ -1048,7 +1865,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_refunded"
+    }
    }
   },
   {
@@ -1083,7 +1902,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "refunded"
+    }
    }
   },
   {
@@ -1153,7 +1974,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "cancelled"
+    }
    }
   },
   {
@@ -1197,7 +2020,86 @@
    }
   },
   {
-   "why": "a state this Khayt does not know: the older words are read",
+   "why": "a state this Khayt does not know: nothing recorded, whatever the older words say",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "paid": true,
+    "paymentStatus": "paid",
+    "storePayment": {
+     "state": "charged_back",
+     "received": 100,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "unknown",
+    "reason": "payment_unknown",
+    "price": 100,
+    "payment": {
+     "action": "none"
+    },
+    "paid": 0,
+    "owed": 100,
+    "marks": {
+     "storePaymentState": "unknown"
+    }
+   }
+  },
+  {
+   "why": "nor is its total the price",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "paid": true,
+    "paidTotal": 30,
+    "storePayment": {
+     "state": "charged_back",
+     "received": 30,
+     "currency": "SAR"
+    },
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1"
+     }
+    ]
+   },
+   "want": {
+    "state": "unknown",
+    "reason": "payment_unknown",
+    "price": null,
+    "payment": {
+     "action": "none"
+    },
+    "paid": 0,
+    "owed": null,
+    "marks": {
+     "storePaymentState": "unknown"
+    }
+   }
+  },
+  {
+   "why": "an empty state is no state: the older words are read",
    "settings": {
     "currency": "SAR",
     "enableVat": false,
@@ -1208,7 +2110,7 @@
     "ref": "shopify:1",
     "paymentStatus": "paid",
     "storePayment": {
-     "state": "charged_back",
+     "state": "",
      "received": 100,
      "currency": "SAR"
     },
@@ -1333,18 +2235,55 @@
     ]
    },
    "want": {
-    "state": "paid",
+    "state": "authorized",
     "reason": "ok",
     "price": 100,
     "payment": {
-     "action": "record",
-     "amount": 100,
-     "from": "lines"
+     "action": "flag",
+     "reason": "reserved"
     },
-    "paid": 100,
-    "owed": 0,
+    "paid": 0,
+    "owed": 100,
     "marks": {
-     "storePaidFrom": "lines"
+     "storePaidUnknown": true,
+     "storePaidReserved": true
+    }
+   }
+  },
+  {
+   "why": "shopify says \"Authorised\" beside paid: true",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "payload": {
+    "source": "shopify",
+    "ref": "shopify:1",
+    "paid": true,
+    "paymentStatus": "Authorised",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "productId": "P1",
+      "unitPrice": 100
+     }
+    ]
+   },
+   "want": {
+    "state": "authorized",
+    "reason": "ok",
+    "price": 100,
+    "payment": {
+     "action": "flag",
+     "reason": "reserved"
+    },
+    "paid": 0,
+    "owed": 100,
+    "marks": {
+     "storePaidUnknown": true,
+     "storePaidReserved": true
     }
    }
   },
@@ -1378,7 +2317,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_paid"
+    }
    }
   },
   {
@@ -1411,7 +2352,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_paid"
+    }
    }
   },
   {
@@ -1444,7 +2387,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_refunded"
+    }
    }
   },
   {
@@ -1477,7 +2422,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "refunded"
+    }
    }
   },
   {
@@ -1510,7 +2457,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "cancelled"
+    }
    }
   },
   {
@@ -1617,7 +2566,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "refunded"
+    }
    }
   },
   {
@@ -1650,7 +2601,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "cancelled"
+    }
    }
   },
   {
@@ -1683,7 +2636,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_paid"
+    }
    }
   },
   {
@@ -1716,7 +2671,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_refunded"
+    }
    }
   },
   {
@@ -1749,7 +2706,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "cancelled"
+    }
    }
   },
   {
@@ -1782,7 +2741,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "cancelled"
+    }
    }
   },
   {
@@ -1815,7 +2776,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "refunded"
+    }
    }
   },
   {
@@ -1848,7 +2811,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "partly_paid"
+    }
    }
   },
   {
@@ -1881,7 +2846,9 @@
     },
     "paid": 0,
     "owed": 100,
-    "marks": {}
+    "marks": {
+     "storePaymentState": "refunded"
+    }
    }
   },
   {
@@ -2362,6 +3329,945 @@
    "want": {
     "waits": false,
     "offer": null
+   }
+  }
+ ],
+ "asks": [
+  {
+   "why": "\"partly_paid\" at the store: nothing by itself, asked first by hand",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "partly_paid"
+   },
+   "want": {
+    "state": "partly_paid",
+    "pay_link": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "reminder": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "webhook": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "invoice": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_state_partly_paid"
+    ],
+    "follow_up": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_state_partly_paid"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_state_partly_paid"
+    ]
+   }
+  },
+  {
+   "why": "\"partly_refunded\" at the store: nothing by itself, asked first by hand",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "partly_refunded"
+   },
+   "want": {
+    "state": "partly_refunded",
+    "pay_link": [
+     "ask",
+     "store.ask_partly_refunded"
+    ],
+    "reminder": [
+     "ask",
+     "store.ask_partly_refunded"
+    ],
+    "webhook": [
+     "ask",
+     "store.ask_partly_refunded"
+    ],
+    "invoice": [
+     "ask",
+     "store.ask_partly_refunded"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_state_partly_refunded"
+    ],
+    "follow_up": [
+     "ask",
+     "store.ask_partly_refunded"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_state_partly_refunded"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_state_partly_refunded"
+    ]
+   }
+  },
+  {
+   "why": "\"refunded\" at the store: nothing by itself, asked first by hand",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "refunded"
+   },
+   "want": {
+    "state": "refunded",
+    "pay_link": [
+     "ask",
+     "store.ask_refunded"
+    ],
+    "reminder": [
+     "ask",
+     "store.ask_refunded"
+    ],
+    "webhook": [
+     "ask",
+     "store.ask_refunded"
+    ],
+    "invoice": [
+     "ask",
+     "store.ask_refunded"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_state_refunded"
+    ],
+    "follow_up": [
+     "ask",
+     "store.ask_refunded"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_state_refunded"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_state_refunded"
+    ]
+   }
+  },
+  {
+   "why": "\"cancelled\" at the store: nothing by itself, asked first by hand",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "cancelled"
+   },
+   "want": {
+    "state": "cancelled",
+    "pay_link": [
+     "ask",
+     "store.ask_cancelled"
+    ],
+    "reminder": [
+     "ask",
+     "store.ask_cancelled"
+    ],
+    "webhook": [
+     "ask",
+     "store.ask_cancelled"
+    ],
+    "invoice": [
+     "ask",
+     "store.ask_cancelled"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_state_cancelled"
+    ],
+    "follow_up": [
+     "ask",
+     "store.ask_cancelled"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_state_cancelled"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_state_cancelled"
+    ]
+   }
+  },
+  {
+   "why": "\"unknown\" at the store: nothing by itself, asked first by hand",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "unknown"
+   },
+   "want": {
+    "state": "unknown",
+    "pay_link": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "reminder": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "webhook": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "invoice": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_state_unknown"
+    ],
+    "follow_up": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_state_unknown"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_state_unknown"
+    ]
+   }
+  },
+  {
+   "why": "a state from a newer Khayt is unknown",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "charged_back"
+   },
+   "want": {
+    "state": "unknown",
+    "pay_link": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "reminder": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "webhook": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "invoice": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_state_unknown"
+    ],
+    "follow_up": [
+     "ask",
+     "store.ask_unknown"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_state_unknown"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_state_unknown"
+    ]
+   }
+  },
+  {
+   "why": "a quote too",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "partly_paid"
+   },
+   "want": {
+    "state": "partly_paid",
+    "pay_link": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "reminder": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "webhook": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "invoice": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_state_partly_paid"
+    ],
+    "follow_up": [
+     "ask",
+     "store.ask_partly_paid"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_state_partly_paid"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_state_partly_paid"
+    ]
+   }
+  },
+  {
+   "why": "a payment is recorded: it no longer matters",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 40,
+    "paymentStatus": "partial",
+    "currency": "SAR",
+    "storePaymentState": "partly_paid"
+   },
+   "want": {
+    "state": "",
+    "pay_link": [
+     "allow",
+     ""
+    ],
+    "reminder": [
+     "allow",
+     ""
+    ],
+    "webhook": [
+     "allow",
+     ""
+    ],
+    "invoice": [
+     "allow",
+     ""
+    ],
+    "auto": [
+     "allow",
+     ""
+    ],
+    "follow_up": [
+     "allow",
+     ""
+    ],
+    "auto_follow_up": [
+     "allow",
+     ""
+    ],
+    "statement": [
+     "allow",
+     ""
+    ]
+   }
+  },
+  {
+   "why": "voided",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "refunded",
+    "voidedAt": "2026-12-20"
+   },
+   "want": {
+    "state": "",
+    "pay_link": [
+     "allow",
+     ""
+    ],
+    "reminder": [
+     "allow",
+     ""
+    ],
+    "webhook": [
+     "allow",
+     ""
+    ],
+    "invoice": [
+     "allow",
+     ""
+    ],
+    "auto": [
+     "allow",
+     ""
+    ],
+    "follow_up": [
+     "allow",
+     ""
+    ],
+    "auto_follow_up": [
+     "allow",
+     ""
+    ],
+    "statement": [
+     "allow",
+     ""
+    ]
+   }
+  },
+  {
+   "why": "credited in full",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "refunded",
+    "creditedAt": "2026-12-20"
+   },
+   "want": {
+    "state": "",
+    "pay_link": [
+     "allow",
+     ""
+    ],
+    "reminder": [
+     "allow",
+     ""
+    ],
+    "webhook": [
+     "allow",
+     ""
+    ],
+    "invoice": [
+     "allow",
+     ""
+    ],
+    "auto": [
+     "allow",
+     ""
+    ],
+    "follow_up": [
+     "allow",
+     ""
+    ],
+    "auto_follow_up": [
+     "allow",
+     ""
+    ],
+    "statement": [
+     "allow",
+     ""
+    ]
+   }
+  },
+  {
+   "why": "the job itself is cancelled",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "cancelled",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "cancelled"
+   },
+   "want": {
+    "state": "",
+    "pay_link": [
+     "allow",
+     ""
+    ],
+    "reminder": [
+     "allow",
+     ""
+    ],
+    "webhook": [
+     "allow",
+     ""
+    ],
+    "invoice": [
+     "allow",
+     ""
+    ],
+    "auto": [
+     "allow",
+     ""
+    ],
+    "follow_up": [
+     "allow",
+     ""
+    ],
+    "auto_follow_up": [
+     "allow",
+     ""
+    ],
+    "statement": [
+     "allow",
+     ""
+    ]
+   }
+  },
+  {
+   "why": "split: its parts carry it",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "split",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "partly_paid"
+   },
+   "want": {
+    "state": "",
+    "pay_link": [
+     "allow",
+     ""
+    ],
+    "reminder": [
+     "allow",
+     ""
+    ],
+    "webhook": [
+     "allow",
+     ""
+    ],
+    "invoice": [
+     "allow",
+     ""
+    ],
+    "auto": [
+     "allow",
+     ""
+    ],
+    "follow_up": [
+     "allow",
+     ""
+    ],
+    "auto_follow_up": [
+     "allow",
+     ""
+    ],
+    "statement": [
+     "allow",
+     ""
+    ]
+   }
+  },
+  {
+   "why": "not marked",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR"
+   },
+   "want": {
+    "state": "",
+    "pay_link": [
+     "allow",
+     ""
+    ],
+    "reminder": [
+     "allow",
+     ""
+    ],
+    "webhook": [
+     "allow",
+     ""
+    ],
+    "invoice": [
+     "allow",
+     ""
+    ],
+    "auto": [
+     "allow",
+     ""
+    ],
+    "follow_up": [
+     "allow",
+     ""
+    ],
+    "auto_follow_up": [
+     "allow",
+     ""
+    ],
+    "statement": [
+     "allow",
+     ""
+    ]
+   }
+  },
+  {
+   "why": "paid at the store, amount unknown",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true
+   },
+   "want": {
+    "state": "paid",
+    "pay_link": [
+     "refuse",
+     "store.paid_hint"
+    ],
+    "reminder": [
+     "refuse",
+     "store.paid_hint"
+    ],
+    "webhook": [
+     "refuse",
+     "store.paid_hint"
+    ],
+    "invoice": [
+     "refuse",
+     "store.invoice_first"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_unknown"
+    ],
+    "follow_up": [
+     "refuse",
+     "store.paid_hint"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_unknown"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_unknown"
+    ]
+   }
+  },
+  {
+   "why": "reserved on the card: an invoice may go out, asked first",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true,
+    "storePaidReserved": true
+   },
+   "want": {
+    "state": "reserved",
+    "pay_link": [
+     "refuse",
+     "store.reserved_hint"
+    ],
+    "reminder": [
+     "refuse",
+     "store.reserved_hint"
+    ],
+    "webhook": [
+     "refuse",
+     "store.reserved_hint"
+    ],
+    "invoice": [
+     "ask",
+     "store.ask_reserved"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_reserved"
+    ],
+    "follow_up": [
+     "refuse",
+     "store.reserved_hint"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_reserved"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_reserved"
+    ]
+   }
+  },
+  {
+   "why": "both marks: the unknown payment comes first",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true,
+    "storePaymentState": "refunded"
+   },
+   "want": {
+    "state": "paid",
+    "pay_link": [
+     "refuse",
+     "store.paid_hint"
+    ],
+    "reminder": [
+     "refuse",
+     "store.paid_hint"
+    ],
+    "webhook": [
+     "refuse",
+     "store.paid_hint"
+    ],
+    "invoice": [
+     "refuse",
+     "store.invoice_first"
+    ],
+    "auto": [
+     "refuse",
+     "pay.store_unknown"
+    ],
+    "follow_up": [
+     "refuse",
+     "store.paid_hint"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "pay.store_unknown"
+    ],
+    "statement": [
+     "refuse",
+     "pay.store_unknown"
+    ]
+   }
+  },
+  {
+   "why": "paid in full and still a quote: no follow-up",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "currency": "SAR"
+   },
+   "want": {
+    "state": "",
+    "pay_link": [
+     "allow",
+     ""
+    ],
+    "reminder": [
+     "allow",
+     ""
+    ],
+    "webhook": [
+     "allow",
+     ""
+    ],
+    "invoice": [
+     "allow",
+     ""
+    ],
+    "auto": [
+     "allow",
+     ""
+    ],
+    "follow_up": [
+     "refuse",
+     "store.follow_up_paid"
+    ],
+    "auto_follow_up": [
+     "refuse",
+     "store.follow_up_paid"
+    ],
+    "statement": [
+     "allow",
+     ""
+    ]
+   }
+  },
+  {
+   "why": "a deposit on a quote: still followed up",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 40,
+    "paymentStatus": "partial",
+    "currency": "SAR"
+   },
+   "want": {
+    "state": "",
+    "pay_link": [
+     "allow",
+     ""
+    ],
+    "reminder": [
+     "allow",
+     ""
+    ],
+    "webhook": [
+     "allow",
+     ""
+    ],
+    "invoice": [
+     "allow",
+     ""
+    ],
+    "auto": [
+     "allow",
+     ""
+    ],
+    "follow_up": [
+     "allow",
+     ""
+    ],
+    "auto_follow_up": [
+     "allow",
+     ""
+    ],
+    "statement": [
+     "allow",
+     ""
+    ]
    }
   }
  ]

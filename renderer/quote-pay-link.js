@@ -208,9 +208,12 @@
       </div>`;
   }
 
-  function openSendSheet(orderId) {
+  async function openSendSheet(orderId) {
     const order = printLog.find((o) => o.id === orderId);
     if (!order || !PL()) return;
+    const may = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment.storePaymentAnswer(order, 'pay_link').answer : 'allow';
+    // Refused is said in the sheet, with its other reasons.
+    if (may === 'ask' && typeof storeLetsAsk === 'function' && !(await storeLetsAsk(order, 'pay_link', () => money(PL().sums(order).total)))) return;
     closeSheet();
     const P = PL();
     const blockers = P.blockers(order, { settings, clients, config: config() });

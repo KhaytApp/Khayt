@@ -475,12 +475,17 @@ function renderBatchBar() {
 async function batchExportPDFs() {
   const ids = [...selectedOrders];
   if (ids.length === 0) return;
+  const held = [];
   for (let i = 0; i < ids.length; i++) {
     toast(t('batch.exporting', { n: i + 1, total: ids.length }), 'info', 1600);
+    const o = printLog.find((x) => x.id === ids[i]);
+    // Nobody can be asked in a batch: these are left out, and named.
+    if (o && typeof storeLetsAsk === 'function' && !(await storeLetsAsk(o, 'invoice', null, { quiet: true }))) { held.push(jobRef(o)); continue; }
     await exportInvoicePDF(ids[i], { askWhere: false, openAfter: false });
     await new Promise(r => setTimeout(r, 120));
   }
-  toast(t('batch.done', { n: ids.length }), 'success');
+  if (held.length) toast(t('store.batch_left_out', { ids: held.join(', ') }), 'warning', 12000);
+  if (ids.length > held.length) toast(t('batch.done', { n: ids.length - held.length }), 'success');
 }
 
 function batchWaSend() {

@@ -287,9 +287,11 @@
     const unpriced = !!(Parts && typeof Parts.priceNeeded === 'function' && Parts.priceNeeded(o));
     // Nor is it paid: owing nothing yet, it read as settled.
     if (unpriced) Object.assign(payload, { priceToSet: true, paid: false });
-    // PAID AT THE STORE, AMOUNT UNKNOWN (lib/order-payment.js storePaidWaits): the page asks for nothing.
+    // PAID AT THE STORE, AMOUNT UNKNOWN or partly paid, refunded or cancelled there
+    // (lib/order-payment.js storePaymentAnswer): the page asks for nothing.
     const Pay = sibling('KhaytOrderPayment');
-    const nothingAsked = unpriced || !!(Pay && typeof Pay.storePaidWaits === 'function' && Pay.storePaidWaits(o));
+    const nothingAsked = unpriced || !!(Pay && typeof Pay.storePaymentAnswer === 'function'
+      && Pay.storePaymentAnswer(o, 'auto').answer !== 'allow');
     // The deposit the page's pay-deposit button charges: quoteDepositAsked, the SAME figure `due`
     // says — what is left of the deposit after what was paid toward it, capped at the cash owed, and
     // none past the quote's last day (the cloud's deposit block does not check expiry itself).

@@ -468,7 +468,7 @@
       if (recorded > 0) return ctx.orderToBase(recorded, o);
       return (ctx.payStatus(o) === 'paid' && !(+o.giftCardDiscount > 0)) ? ctx.orderToBase(+o.price || 0, o) : 0;
     };
-    const rows = list.map((o) => ({
+    const rows = list.map((o) => (storeSaid(o) ? { order: o, charge: 0, paid: 0, balance: 0, said: storeSaid(o) } : {
       order: o, charge: ctx.orderRevenueBase(o), paid: cashPaidBase(o), balance: ctx.orderOwedBase(o),
     }));
     return {
@@ -525,12 +525,22 @@
     return Math.max(0, round2((+pav.amount || 0) - (+pav.refunded || 0)));
   }
 
+  /** The words' key for a job whose money only the store knows (KhaytOrderPayment.storePaymentAnswer), or ''. */
+  function storeSaid(o) {
+    const P = global.KhaytOrderPayment;
+    const a = P && typeof P.storePaymentAnswer === 'function' ? P.storePaymentAnswer(o, 'statement') : null;
+    return a && a.answer !== 'allow' ? a.key : '';
+  }
+
   /** Every dated line of one job. [] for a quote, a cancelled job, or one that never counted. */
   function jobLedgerLines(o, ctx) {
     const M = global.KhaytOrderMoney;
     if (!o || !M) return [];
     // A voided or credited job WAS an invoice: ask whether it would owe, the reversal set aside.
     if (!M.owesAtAll(Object.assign({}, o, { voidedAt: null, creditedAt: null }))) return [];
+    // Paid, partly paid, refunded… at the store and not settled here: said in words, in no sum.
+    const said = storeSaid(o);
+    if (said) return [{ date: dayOf(o.date), kind: 'invoice', order: o, amount: 0, said }];
     const mctx = { settings: (ctx && ctx.settings) || {}, clients: (ctx && ctx.clients) || [] };
     const base = (n) => round2(ctx.orderToBase(+n || 0, o));
     const date = dayOf(o.date);
@@ -740,7 +750,7 @@
       <td style="${td} white-space:nowrap;">${escapeHtml(l.date || '')}</td>
       <td style="${td}">${escapeHtml(jobRef(l.order))}</td>
       <td style="${td}">${escapeHtml(what(l))}</td>
-      <td style="${td} text-align:end;">${l.amount > 0 ? fmtPrice(l.amount) : unpriced(l) ? escapeHtml(t('job.price_tbd')) : ''}</td>
+      <td style="${td} text-align:end;">${l.amount > 0 ? fmtPrice(l.amount) : l.said ? escapeHtml(t(l.said)) : unpriced(l) ? escapeHtml(t('job.price_tbd')) : ''}</td>
       <td style="${td} text-align:end; color:#2a9d8f;">${l.amount < 0 ? fmtPrice(-l.amount) : ''}</td>
       <td style="${td} text-align:end; color:${l.balance > 0 ? '#e63946' : '#2a9d8f'};">${fmtPrice(l.balance)}</td>
     </tr>`).join('');

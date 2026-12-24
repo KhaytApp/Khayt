@@ -14,12 +14,16 @@
  * `answers`: a job already marked. `waits` storePaidWaits, `offer` storePaidOffer (what the app offers to
  * record, null when it can't yet), and the marks left after `record` (recordPayment of that amount) and
  * after `notPaid` (storeNotPaid). While it waits, no payment link and no reminder.
+ *
+ * `asks`: for each act, storePaymentAnswer(order, act) as [answer, key]. `state` is storeAsksFirst or the wait's
+ * own ('paid', 'reserved'), and is in every answer.
  */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 
 const none = { currency: 'SAR', enableVat: false, defaultMargin: 30 };
+const kwd = () => ({ ...none, currency: 'KWD' });
 const onTop = { currency: 'SAR', defaultMargin: 30, tax: { name: 'Tax', mode: 'exclusive', rates: [{ id: 't', label: 'Tax', percent: 15 }] } };
 const included = { currency: 'SAR', enableVat: true, vatRate: 15, defaultMargin: 30 };
 // The Vase has no price; the Dragon's is typed in the catalogue.
@@ -47,7 +51,20 @@ const cases = [
   C('it received nothing for a paid order: free', 'shopify', P('paid', 0, 'SAR'), [L(100)], W('paid', 'ok', 0, nothing, 0, 0)),
   // ── …and without an amount ─────────────────────────────────────────────
   C('Medusa today: a state and a currency, no amount. The lines are added up', 'medusa', P('paid', undefined, 'SAR'), [L(50, 2)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0)),
-  C('the same on a shop that adds tax on top: the tax was paid too', 'medusa', P('paid', undefined, 'SAR'), [L(50, 2)], W('paid', 'ok', 100, rec(115, 'lines'), 115, 0), onTop),
+  C('the same on a shop that adds tax on top: nothing says whether the store\'s prices have it, so it is asked', 'medusa', P('paid', undefined, 'SAR'), [L(50, 2)], W('paid', 'ok', 100, flag('no_amount'), 0, 115), onTop),
+  C('the same with the tax in the price', 'medusa', P('paid', undefined, 'SAR'), [L(50, 2)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0), included),
+  C('tax on top, only the older word: asked too', 'shopify', { paymentStatus: 'paid' }, [L(100)], W('paid', 'ok', 100, flag('no_amount'), 0, 115), onTop),
+  // ── the currency's own decimals ────────────────────────────────────────
+  C('dinars: 12.345 paid is a job of 12.345, nothing owed', 'shopify', P('paid', 12.345, 'KWD'), [L(12.345)], W('paid', 'ok', 12.345, rec(12.345, 'store'), 12.345, 0), kwd()),
+  C('dinars: 7.999', 'shopify', P('paid', 7.999, 'KWD'), [L(8)], W('paid', 'ok', 7.999, rec(7.999, 'store'), 7.999, 0), kwd()),
+  C('dinars: a fourth decimal is rounded', 'shopify', P('paid', 12.3446, 'KWD'), [L(8)], W('paid', 'ok', 12.345, rec(12.345, 'store'), 12.345, 0), kwd()),
+  C('riyals with a third decimal: price and payment agree', 'shopify', P('paid', 12.345, 'SAR'), [L(12)], W('paid', 'ok', 12.35, rec(12.35, 'store'), 12.35, 0)),
+  C('riyals from a sum of doubles', 'shopify', P('paid', 66.72999999999999, 'SAR'), [L(60)], W('paid', 'ok', 66.73, rec(66.73, 'store'), 66.73, 0)),
+  // ── amounts that are no amount: never 0 ────────────────────────────────
+  C('an amount as plain text', 'shopify', P('paid', '80.50', 'SAR'), [L(100)], W('paid', 'ok', 80.5, rec(80.5, 'store'), 80.5, 0)),
+  ...[[[5], 'a list'], [[], 'an empty list'], [true, 'true'], [false, 'false'], ['0x10', 'hexadecimal text'], ['1e3', 'text with an exponent'], ['80,50', 'text with a comma'], ['', 'empty text'], [-5, 'below 0'], [1e9, 'a billion'], [null, 'null']]
+    .map(([v, name]) => C(`${name} is no amount: the lines, as when none is sent`, 'shopify', P('paid', v, 'SAR'), [L(100)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0))),
+  C('no amount, tax on top, and one that can\'t be read: asked', 'shopify', P('paid', [5], 'SAR'), [L(100)], W('paid', 'ok', 100, flag('no_amount'), 0, 115), onTop),
   C('an amount without a currency is not read', 'shopify', P('paid', 80), [L(100)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0)),
   C('paid, no amount, a price in the catalogue: asked, never the job\'s own bill', 'medusa', P('paid', undefined, 'SAR'), [L(undefined, 1, 'P2')], W('paid', 'ok', 40, flag('no_amount'), 0, 40)),
   C('paid, no amount and no price', 'medusa', P('paid', undefined, 'SAR'), [L()], W('paid', 'ok', null, flag('no_amount'), 0, null)),
@@ -71,18 +88,21 @@ const cases = [
   C('unpaid, no amount', 'shopify', P('unpaid', undefined, 'SAR'), [L(100)], W('unpaid', 'unpaid', 100, nothing, 0, 100)),
   C('cancelled, with a currency', 'zid', P('cancelled', undefined, 'SAR'), [L(100)], W('cancelled', 'cancelled', 100, nothing, 0, 100)),
   C('storePayment wins over the older words', 'shopify', { paid: false, paymentStatus: 'pending', ...P('paid', 100, 'SAR') }, [L(100)], W('paid', 'ok', 100, rec(100, 'store'), 100, 0)),
-  C('a state this Khayt does not know: the older words are read', 'shopify', { paymentStatus: 'paid', ...P('charged_back', 100, 'SAR') }, [L(100)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0)),
+  C('a state this Khayt does not know: nothing recorded, whatever the older words say', 'shopify', { paid: true, paymentStatus: 'paid', ...P('charged_back', 100, 'SAR') }, [L(100)], W('unknown', 'payment_unknown', 100, nothing, 0, 100)),
+  C('nor is its total the price', 'shopify', { paid: true, paidTotal: 30, ...P('charged_back', 30, 'SAR') }, [L()], W('unknown', 'payment_unknown', null, nothing, 0, null)),
+  C('an empty state is no state: the older words are read', 'shopify', { paymentStatus: 'paid', ...P('', 100, 'SAR') }, [L(100)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0)),
   C('storePayment that is no object', 'shopify', { paymentStatus: 'paid', storePayment: 'paid' }, [L(100)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0)),
   // ── the older words alone: each store's own, over paid: true ───────────
   ...[
-    ['medusa', 'captured', 'paid'], ['medusa', 'authorized', 'paid'], ['medusa', 'partially_captured', 'partly_paid'],
+    ['medusa', 'captured', 'paid'], ['medusa', 'authorized', 'authorized'], ['shopify', 'Authorised', 'authorized'], ['medusa', 'partially_captured', 'partly_paid'],
     ['medusa', 'partially_authorized', 'partly_paid'], ['medusa', 'partially_refunded', 'refunded'], ['medusa', 'refunded', 'refunded'],
     ['medusa', 'canceled', 'cancelled'], ['woocommerce', 'processing', 'paid'], ['woocommerce', 'completed', 'paid'],
     ['woocommerce', 'refunded', 'refunded'], ['woocommerce', 'cancelled', 'cancelled'], ['shopify', 'partially_paid', 'partly_paid'],
     ['shopify', 'partially_refunded', 'refunded'], ['shopify', 'voided', 'cancelled'], ['salla', 'canceled', 'cancelled'],
     ['salla', 'restored', 'refunded'], ['zid', 'Partially Paid', 'partly_paid'], ['zid', 'refunded', 'refunded'],
   ].map(([source, word, state]) => C(`${source} says "${word}" beside paid: true`, source, { paid: true, paymentStatus: word }, [L(100)],
-    state === 'paid' ? W('paid', 'ok', 100, rec(100, 'lines'), 100, 0) : W(state, state, 100, nothing, 0, 100))),
+    state === 'authorized' ? W('authorized', 'ok', 100, flag('reserved'), 0, 100)
+      : state === 'paid' ? W('paid', 'ok', 100, rec(100, 'lines'), 100, 0) : W(state, state, 100, nothing, 0, 100))),
   C('Etsy, paid', 'etsy', { paid: true }, [L(100)], W('paid', 'ok', 100, rec(100, 'lines'), 100, 0)),
   C('Salla without a word', 'salla', {}, [L(100)], W('unknown', 'payment_unknown', 100, nothing, 0, 100)),
   C('Shopware without a word', 'shopware', {}, [L(100)], W('unknown', 'payment_unknown', 100, nothing, 0, 100)),
@@ -96,6 +116,12 @@ for (const c of cases) {
   const p = c.want.payment;
   c.want.marks = p.action === 'flag' ? { storePaidUnknown: true, ...(p.reason === 'reserved' ? { storePaidReserved: true } : {}) }
     : p.from === 'lines' ? { storePaidFrom: 'lines' } : {};
+  // A state on a store's order; a form or a hand request never gets one.
+  if (!c.payload.source || c.payload.source === 'generic') continue;
+  const sent = (c.payload.storePayment || {}).state, word = String(c.payload.paymentStatus || '');
+  if (sent === 'charged_back') c.want.marks.storePaymentState = 'unknown';
+  else if (c.want.state === 'refunded') c.want.marks.storePaymentState = sent === 'partly_refunded' || (!sent && word.startsWith('partially')) ? 'partly_refunded' : 'refunded';
+  else if (['partly_paid', 'cancelled'].includes(c.want.state)) c.want.marks.storePaymentState = c.want.state;
 }
 
 const job = (x) => ({ id: 'J', status: 'pending', price: 100, paidAmount: 0, paymentStatus: 'unpaid', currency: 'SAR', storePaidUnknown: true, ...x });
@@ -115,6 +141,32 @@ const answers = [
   A('a mark that is not true', { storePaidUnknown: 'yes' }, false, null),
 ];
 
+// What each act may do: `want[act]` is storePaymentAnswer(order, act), [answer, key]; `state` in all of them.
+const ACTS = ['pay_link', 'reminder', 'webhook', 'invoice', 'auto', 'follow_up', 'auto_follow_up', 'statement'];
+const all = (f) => Object.fromEntries(ACTS.map((a) => [a, f(a)]));
+const free = all(() => ['allow', '']);
+const byState = (state) => all((a) => (['auto', 'auto_follow_up', 'statement'].includes(a) ? ['refuse', 'pay.store_state_' + state] : ['ask', 'store.ask_' + state]));
+const waiting = (state) => all((a) => (['auto', 'auto_follow_up', 'statement'].includes(a) ? ['refuse', state === 'paid' ? 'pay.store_unknown' : 'pay.store_reserved']
+  : a === 'invoice' ? (state === 'paid' ? ['refuse', 'store.invoice_first'] : ['ask', 'store.ask_reserved'])
+    : ['refuse', state === 'paid' ? 'store.paid_hint' : 'store.reserved_hint']));
+const S = (why, order, state, acts) => ({ why, settings: none, order: job({ storePaidUnknown: undefined, ...order }), want: { state, ...acts } });
+const asks = [
+  ...['partly_paid', 'partly_refunded', 'refunded', 'cancelled', 'unknown'].map((s) => S(`"${s}" at the store: nothing by itself, asked first by hand`, { storePaymentState: s }, s, byState(s))),
+  S('a state from a newer Khayt is unknown', { storePaymentState: 'charged_back' }, 'unknown', byState('unknown')),
+  S('a quote too', { storePaymentState: 'partly_paid', status: 'quote' }, 'partly_paid', byState('partly_paid')),
+  S('a payment is recorded: it no longer matters', { storePaymentState: 'partly_paid', paidAmount: 40, paymentStatus: 'partial' }, '', free),
+  S('voided', { storePaymentState: 'refunded', voidedAt: '2026-12-20' }, '', free),
+  S('credited in full', { storePaymentState: 'refunded', creditedAt: '2026-12-20' }, '', free),
+  S('the job itself is cancelled', { storePaymentState: 'cancelled', status: 'cancelled' }, '', free),
+  S('split: its parts carry it', { storePaymentState: 'partly_paid', status: 'split' }, '', free),
+  S('not marked', {}, '', free),
+  S('paid at the store, amount unknown', { storePaidUnknown: true }, 'paid', waiting('paid')),
+  S('reserved on the card: an invoice may go out, asked first', { storePaidUnknown: true, storePaidReserved: true }, 'reserved', waiting('reserved')),
+  S('both marks: the unknown payment comes first', { storePaidUnknown: true, storePaymentState: 'refunded' }, 'paid', waiting('paid')),
+  S('paid in full and still a quote: no follow-up', { status: 'quote', paidAmount: 100, paymentStatus: 'paid' }, '', { ...free, follow_up: ['refuse', 'store.follow_up_paid'], auto_follow_up: ['refuse', 'store.follow_up_paid'] }),
+  S('a deposit on a quote: still followed up', { status: 'quote', paidAmount: 40, paymentStatus: 'partial' }, '', free),
+];
+
 const file = path.join(__dirname, '..', 'test', 'fixtures', 'store-payment-vectors.json');
-fs.writeFileSync(file, JSON.stringify({ products, cases, answers }, null, 1) + '\n');
-console.log(`${cases.length} cases, ${answers.length} answers`);
+fs.writeFileSync(file, JSON.stringify({ products, cases, answers, asks }, null, 1) + '\n');
+console.log(`${cases.length} cases, ${answers.length} answers, ${asks.length} asks`);

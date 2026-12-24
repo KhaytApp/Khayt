@@ -595,7 +595,6 @@ async function openBnplModal(orderId) {
   // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
   if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
   if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
-  if (typeof refuseStorePaid === 'function' && refuseStorePaid(order)) return;
   // Nor for a phone job still waiting for its number: the link's reference would be its long id.
   if (typeof refuseInvoiceWithoutNumber === 'function' && await refuseInvoiceWithoutNumber(order)) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
@@ -609,6 +608,7 @@ async function openBnplModal(orderId) {
   const owedCode = orderCurrency(order);
   const owedAsk = KhaytBnplRequests.asked(order, owedCode, bnplCtx);
   const amount = owedAsk.refused ? 0 : owedAsk.jobAmount;
+  if (typeof storeLetsAsk === 'function' && !(await storeLetsAsk(order, 'pay_link', () => fmtMoneyMinor(amount, owedCode)))) return;
   const b      = settings.bnpl || {};
 
   const apiSvcs = BNPL_CATALOG.filter(s => s.hasApi && b[s.id]?.enabled && b[s.id]?.apiKey);
@@ -2744,7 +2744,8 @@ function trackShipment(trackingNumber, carrier) {
   function intakeStoreSaid(p) {
     const W = global.KhaytWebstoreOrder;
     if (!W || (p && p.quote) || !W.platformOf(p)) return '';
-    const key = { partly_paid: 'store.partly_paid', refunded: 'store.refunded', cancelled: 'store.cancelled', unpaid: 'store.unpaid' }[W.paidState(p)];
+    const key = W.storeState(p) === 'unknown' ? 'store.unknown'
+      : { partly_paid: 'store.partly_paid', refunded: 'store.refunded', cancelled: 'store.cancelled', unpaid: 'store.unpaid' }[W.paidState(p)];
     return key ? t(key) : '';
   }
 

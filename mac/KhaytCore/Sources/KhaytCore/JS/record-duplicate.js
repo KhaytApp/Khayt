@@ -55,8 +55,8 @@
   const JOB_NOTES = ['notes', 'internalNotes', 'invoiceNotes'];
 
   // What Khayt wrote in `internalNotes` about THIS order's payment at the store, one sentence a line, in any
-  // of the nine languages (the Mac's two, the desktop's four; {products} is names). A copy was not paid
-  // there. test/store-note.test.js holds the desktop's to the language files.
+  // of the nine languages (the Mac's two, the desktop's five; {products} is names). A copy was not paid
+  // there. test/store-payment.test.js holds the desktop's to the language files.
   const STORE_NOTES = [
     // mac.online_no_price
     "No price is known for {products}. Type the job’s price.",
@@ -118,6 +118,16 @@
     "Não estava pago quando o pedido chegou. Confira na loja antes de pedir o dinheiro ao cliente.",
     "Sipariş geldiğinde ödenmemişti. Müşteriden parayı istemeden önce mağazada kontrol edin.",
     "订单送达时尚未付款。向客户收款前，请先在商店核对。",
+    // store.unknown
+    "The store gave a payment status Khayt doesn’t know. Check the order there before you start it.",
+    "أعطى المتجر حالة دفع لا يعرفها خيط. تحقّق من الطلب هناك قبل أن تبدأ.",
+    "Der Shop meldet einen Zahlungsstatus, den Khayt nicht kennt. Prüfen Sie die Bestellung dort, bevor Sie anfangen.",
+    "La tienda dio un estado de pago que Khayt no conoce. Comprueba el pedido allí antes de empezar.",
+    "La boutique a donné un état de paiement que Khayt ne connaît pas. Vérifiez-y la commande avant de commencer.",
+    "Khayt の知らない支払い状況がストアから届きました。作業を始める前に、ストアで注文を確認してください。",
+    "A loja deu um status de pagamento que o Khayt não conhece. Confira o pedido lá antes de começar.",
+    "Mağaza, Khayt’ın bilmediği bir ödeme durumu bildirdi. Başlamadan önce siparişi orada kontrol edin.",
+    "商店提供了 Khayt 无法识别的付款状态。开始制作前，请先在商店核对订单。",
   ];
   const STORE_NOTE = new RegExp('^\\s*(?:' + STORE_NOTES.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     .replace('\\{products\\}', '.+')).join('|') + ')\\s*$');

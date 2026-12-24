@@ -1477,7 +1477,8 @@ function paymentBadge(o) {
   if (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.storePaidWaits(o)) {
     return `<span class="badge pay-unpaid">${escapeHtml(t(o.storePaidReserved === true ? 'pay.store_reserved' : 'pay.store_unknown'))}</span>`;
   }
-  return `<span class="badge pay-${s}">${escapeHtml(t('pay.' + s))}</span>`;
+  const said = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment.storeAsksFirst(o) : '';
+  return `<span class="badge pay-${s}">${escapeHtml(t(said ? 'pay.store_state_' + said : 'pay.' + s))}</span>`;
 }
 
 function openPaymentModal(orderId) {
@@ -3868,6 +3869,8 @@ async function splitOrderAcrossMachines(orderId) {
       paidAmount: subPaid,
       // Paid at the store, amount unknown: each part still waits for that answer.
       ...(order.storePaidUnknown === true && !(+order.paidAmount > 0) ? { storePaidUnknown: true, ...(order.storePaidReserved === true ? { storePaidReserved: true } : {}) } : {}),
+      // And what the store said of the order is said of each part.
+      ...(KhaytOrderPayment.storeAsksFirst(order) ? { storePaymentState: order.storePaymentState } : {}),
       paymentStatus: KhaytSplitOrder.paymentStatusFor(subPrice, subPaid),
       // CARRIED, not issued: numbered from the tax sequence only when it is first printed or sent
       // (lib/invoice-reversal.js ensureCreditNoteNumber), so no gap is left for a paper never issued.

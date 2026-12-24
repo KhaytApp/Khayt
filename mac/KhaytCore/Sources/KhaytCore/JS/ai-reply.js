@@ -76,7 +76,9 @@ function buildReplyRequest(opts = {}) {
   const Pay = (typeof globalThis !== 'undefined' && globalThis.KhaytOrderPayment) || (typeof require === 'function' ? require('./order-payment.js') : null);
   const storePaid = !!(Pay && Pay.storePaidWaits(order));
   if (storePaid) facts.push('Payment: the online store says this order was paid. Do not ask for payment or state a balance.');
-  if (!unpriced && !storePaid && order.paidAmount != null && order.price != null) {
+  const storeState = Pay ? Pay.storeAsksFirst(order) : '';
+  if (storeState) facts.push(`Payment: at the online store this order was ${{ partly_paid: 'partly paid', partly_refunded: 'partly refunded', refunded: 'refunded', cancelled: 'cancelled', unknown: 'in a payment state nobody has checked yet' }[storeState]}. Do not ask for payment or state a balance.`);
+  if (!unpriced && !storePaid && !storeState && order.paidAmount != null && order.price != null) {
     const outstanding = (+order.price || 0) - (+order.paidAmount || 0);
     if (outstanding > 0) facts.push(`Outstanding balance: ${outstanding}${opts.currency ? ' ' + opts.currency : ''}`);
   }

@@ -206,13 +206,20 @@ function refuseWithoutPrice(order, { quiet = false } = {}) {
   return true;
 }
 
-/** Paid at the store, amount unknown (lib/order-payment.js storePaidWaits): nothing asks for the money. */
-function refuseStorePaid(order) {
-  if (typeof KhaytOrderPayment === 'undefined' || !KhaytOrderPayment.storePaidWaits(order)) return false;
-  toast(storePaidHint(order), 'warning', 9000);
-  return true;
+/**
+ * May this ask the customer for money (lib/order-payment.js storePaymentAnswer)? Refused is said; `ask` puts the
+ * question with `amount()`, the text of what would be asked for. True to go on. `quiet`: nobody is there to
+ * answer, so only a plain yes goes on.
+ */
+async function storeLetsAsk(order, act, amount, { quiet = false } = {}) {
+  const a = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment.storePaymentAnswer(order, act) : null;
+  if (!a || a.answer === 'allow') return true;
+  if (quiet) return false;
+  if (a.answer === 'refuse') { toast(t(a.key), 'warning', 9000); return false; }
+  return confirmModal(t(a.key, { amount: amount() }), { okText: t('store.ask_go'), focusCancel: true });
 }
-const storePaidHint = (order) => t(order.storePaidReserved === true ? 'store.reserved_hint' : 'store.paid_hint');
+/** All that is owed on the job, as text in its currency. */
+const owedText = (order) => fmtMoneyIn(typeof orderOwedRaw === 'function' ? orderOwedRaw(order) : +order.price || 0, orderCurrency(order));
 
 function priceNeededText(order, needed) {
   const project = order.project || jobRef(order);
@@ -758,14 +765,14 @@ function markQuoteShared(order) {
   return true;
 }
 
-async function exportInvoicePDF(orderId, { askWhere = true, openAfter = true } = {}) {
+async function exportInvoicePDF(orderId, { askWhere = true, openAfter = true, quiet = false } = {}) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return null;
   const btn = document.querySelector(`[data-act="inv-pdf"][data-id="${orderId}"]`);
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
   try {
     // Render invoice into print area, then call printToPDF via IPC (refused: a phone job not yet numbered)
-    if (await renderInvoiceForOrder(order) === false) return null;
+    if (await renderInvoiceForOrder(order, { quiet }) === false) return null;
     await new Promise(r => setTimeout(r, 60)); // let layout settle
     if (!window.hubAPI?.exportPDF) return null;
     const finalPath = await window.hubAPI.exportPDF({
@@ -843,11 +850,12 @@ async function sendPaymentReminder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return false;
   sendPaymentReminder.lastBlocked = false;
-  if (refuseWithoutPrice(order) || refuseStorePaid(order)) return false;
+  if (refuseWithoutPrice(order)) return false;
   const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const channel = R ? R.reminderChannel(settings, client) : (client?.phone ? 'whatsapp' : 'none');
   if (channel === 'none') { toast(t('pay.remind_no_phone'), 'info', 3200); return false; }
+  if (!(await storeLetsAsk(order, 'reminder', () => reminderAsks(order, client)))) return false;
 
   const text = reminderMessage(order, client);
   let sent = false;
@@ -886,6 +894,16 @@ async function sendPaymentReminder(orderId) {
   return true;
 }
 
+/** What a reminder asks for: `asked.amount` in `code`, the job's own currency. */
+function reminderFigure(order, client) {
+  const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
+  const code = typeof orderCurrency === 'function' ? orderCurrency(order) : settings.currency;
+  const owed = typeof orderOwedRaw === 'function'
+    ? orderOwedRaw(order) : Math.max(0, (+order.price || 0) - (+order.paidAmount || 0));
+  return { code, asked: R ? R.reminderAmount(order, owed, settings, Date.now(), client, printLog) : { amount: owed } };
+}
+const reminderAsks = (order, client) => { const { asked, code } = reminderFigure(order, client); return fmtMoneyIn(asked.amount, code); };
+
 /**
  * The reminder's words: the shop's `tpl-payment`, else Khayt's default, asking
  * for what the reminder is FOR (`reminderAmount`) in the job's own currency,
@@ -894,10 +912,7 @@ async function sendPaymentReminder(orderId) {
  */
 function reminderMessage(order, client) {
   const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
-  const code = typeof orderCurrency === 'function' ? orderCurrency(order) : settings.currency;
-  const owed = typeof orderOwedRaw === 'function'
-    ? orderOwedRaw(order) : Math.max(0, (+order.price || 0) - (+order.paidAmount || 0));
-  const asked = R ? R.reminderAmount(order, owed, settings, Date.now(), client, printLog) : { amount: owed };
+  const { asked, code } = reminderFigure(order, client);
   const symbol = ((typeof CURRENCIES !== 'undefined' && CURRENCIES[code]) || {}).symbol || code;
   const name = client ? localName(client) : (order.project || '');
   const tpl = waTemplates.find(w => w.id === 'tpl-payment');
@@ -924,6 +939,7 @@ async function sendQuoteFollowUp(orderId, opts = {}) {
   const order = printLog.find(o => o.id === orderId);
   if (!order || order.status !== 'quote') return false;
   if (refuseWithoutPrice(order, { quiet: opts.silent === true })) return false;
+  if (!(await storeLetsAsk(order, opts.silent ? 'auto_follow_up' : 'follow_up', () => owedText(order), { quiet: opts.silent === true }))) return false;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const phone = (client?.phone || '').replace(/\D/g, '');
   if (!phone) {
@@ -1166,6 +1182,12 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // number or a ZATCA QR. lib/invoice-document.js prints it as one line.
   const milestone = proforma && opts.milestone ? opts.milestone : null;
   if (refuseWithoutPrice(order, { quiet: opts.quiet === true })) {
+    const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
+    if (area) area.innerHTML = '';
+    return false;
+  }
+  // Paid at the store and not recorded here, or a state to check there: refused, or asked first. A batch asks nobody.
+  if (!(await storeLetsAsk(order, 'invoice', () => (milestone ? fmtMoneyIn(+milestone.amount || 0, orderCurrency(order)) : owedText(order)), { quiet: opts.quiet === true }))) {
     const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
     if (area) area.innerHTML = '';
     return false;
@@ -2170,8 +2192,8 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     exportInvoicePDF,
     refuseInvoiceWithoutNumber,
     refuseWithoutPrice,
-    refuseStorePaid,
-    storePaidHint,
+    storeLetsAsk,
+    owedText,
     priceNeededText,
     shareInvoiceWhatsApp,
     sendStatusWhatsApp,

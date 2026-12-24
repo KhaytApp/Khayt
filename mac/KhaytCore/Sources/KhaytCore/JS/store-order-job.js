@@ -313,10 +313,13 @@
    * keeps its price without tax: 115 taken as it stood was billed at 132.25. In every other shop the price
    * is what was paid. The PAYMENT stays whole (lib/webstore-order.js paidTotal). Not every total can be
    * reached by a price of two decimals: then the bill is the cent below, never one the customer still owes.
+   *
+   * `whole`: `total` is what the store received, already at its currency's decimals (receivedInFull), and is
+   * the price as it stands: a dinar order of 12.345 is a job of 12.345, not 12.35 with 0.005 owed.
    */
-  function priceOfPaid(total, settings) {
+  function priceOfPaid(total, settings, whole) {
     const T = sibling('KhaytTax', './tax.js');
-    const paid = +num(total, 0).toFixed(2);
+    const paid = whole ? num(total, 0) : +num(total, 0).toFixed(2);
     const profile = T && settings ? T.profileFromSettings(settings) : null;
     if (!profile || profile.mode !== 'exclusive' || !profile.rates.length || !(paid > 0)) return paid;
     const net = T.computeTax(paid, { ...profile, mode: 'inclusive' }).subtotal;
@@ -332,7 +335,7 @@
   }
 
   /** `paidTotal`, unless only part of the order was paid or money went back: what is left is not its price. */
-  const wholeTotal = (W, payload) => (W && ['partly_paid', 'refunded', 'cancelled'].includes(W.paidState(payload))
+  const wholeTotal = (W, payload) => (W && W.storeState(payload)
     ? NaN : num((payload || {}).paidTotal, NaN));
 
   /**
@@ -352,7 +355,7 @@
     const W = sibling('KhaytWebstoreOrder', './webstore-order.js');
     const b = book || {};
     const got = W ? W.receivedInFull(payload, shopCode(b.settings)) : null;
-    if (got !== null) return priceOfPaid(got, b.settings);
+    if (got !== null) return priceOfPaid(got, b.settings, true);
     const lines = shopLines(W, reading, payload, b.settings);
     const anyPaid = lines.some((l) => l && typeof l.unitPrice === 'number');
     if (W && typeof W.linePrices === 'function' && anyPaid) {
@@ -388,7 +391,7 @@
     const M = sibling('KhaytOrderMoney', './order-money.js');
     const b = book || {};
     const got = W.receivedInFull(payload, shopCode(b.settings));
-    if (got !== null) return { price: priceOfPaid(got, b.settings), unpriced: [] };
+    if (got !== null) return { price: priceOfPaid(got, b.settings, true), unpriced: [] };
     const lines = shopLines(W, reading, payload, b.settings);
     const said = wholeTotal(W, payload);
     // A total of 0 is "paid 0" only on an order that says it is paid; else nobody has said what it costs.
