@@ -4609,6 +4609,7 @@
  "mac.rc_new_price": "Yeni fiyat",
  "mac.rc_terms": "İndirim, acil ücreti, kargo ve ek ücretler olduğu gibi kalır.",
  "mac.rc_typed_dropped": "Elle girilen fiyat kaldırılır ve değişiklik işin geçmişine yazılır.",
+ "mac.rc_rates_filled": "{parts} için bazı ücretler kaydedilmemişti; bugünkü ücretler kullanıldı.",
  "mac.rc_use": "{price} kullan",
  "mac.rc_keep": "{price} kalsın",
  "mac.rc_seen_title": "Müşteri {price} fiyatını gördü.",

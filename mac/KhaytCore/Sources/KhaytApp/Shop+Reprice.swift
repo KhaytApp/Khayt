@@ -19,7 +19,8 @@ extension Shop {
     enum RepriceAnswer: Equatable {
         /// The job as it would be saved, its price before and after, and the
         /// markup the rule used.
-        case ready(order: JSONValue, was: Double, now: Double, markup: Double?)
+        /// `ratesFilled` names the parts whose missing rates were filled with today's.
+        case ready(order: JSONValue, was: Double, now: Double, markup: Double?, ratesFilled: [String])
         /// Needs the shop's yes first: `ask_price` (the customer has seen the
         /// price) or `milestones_issued` (a sent proforma asks for more).
         case ask(String)
@@ -50,7 +51,8 @@ extension Shop {
         }
         let was = plainNumber(asObject(order)?["price"]) ?? 0
         let now = plainNumber(asObject(r.order)?["price"]) ?? was
-        return .ready(order: r.changed ? r.order : order, was: was, now: now, markup: r.marginPct)
+        return .ready(order: r.changed ? r.order : order, was: was, now: now, markup: r.marginPct,
+                      ratesFilled: r.ratesFilled ?? [])
     }
 
     /// What the sheet sends for the questions answered so far. Both yeses go
@@ -110,7 +112,7 @@ extension Shop {
                                         engine: engine, refusals: refusals)
             answer = a
             switch a {
-            case .ready(let out, _, _, _): return OneOrderEdit(order: out)
+            case .ready(let out, _, _, _, _): return OneOrderEdit(order: out)
             case .ask, .refused: return OneOrderEdit(order: order)
             }
         }

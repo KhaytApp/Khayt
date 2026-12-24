@@ -4047,6 +4047,7 @@ final class Words {
         "mac.rc_not_saved": ["en": "The new price was not saved. Try again.", "ar": "لم يُحفظ السعر الجديد. حاول مرة أخرى."],
         "mac.rc_price_now": ["en": "Price now", "ar": "السعر الحالي"],
         "mac.rc_new_price": ["en": "New price", "ar": "السعر الجديد"],
+        "mac.rc_rates_filled": ["en": "Some rates weren’t saved for {parts}, so today’s rates were used.", "ar": "بعض أسعار التكلفة لم تُحفظ مع {parts}، فاستُخدمت أسعار التكلفة الحالية."],
         "mac.rc_terms": ["en": "Discount, rush, shipping and extra charges stay as they are.", "ar": "الخصم والاستعجال والشحن والرسوم الإضافية تبقى كما هي."],
         "mac.rc_typed_dropped": ["en": "The typed price is dropped and the change is written in the job’s history.", "ar": "يُلغى السعر المُدخل يدويًا وتُسجَّل التغييرات في سجل الطلب."],
         "mac.rc_use": ["en": "Use {price}", "ar": "اعتماد {price}"],

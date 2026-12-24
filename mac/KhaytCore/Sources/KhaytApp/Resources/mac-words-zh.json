@@ -4609,6 +4609,7 @@
  "mac.rc_new_price": "新价格",
  "mac.rc_terms": "折扣、加急、运费和额外费用保持不变。",
  "mac.rc_typed_dropped": "手动输入的价格将被移除，此次更改会记入该任务的历史。",
+ "mac.rc_rates_filled": "{parts} 有部分费率未保存，因此使用了当前费率。",
  "mac.rc_use": "使用 {price}",
  "mac.rc_keep": "保留 {price}",
  "mac.rc_seen_title": "客户已看到 {price}。",
