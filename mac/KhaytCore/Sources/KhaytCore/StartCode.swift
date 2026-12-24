@@ -10,6 +10,7 @@ public enum StartCode {
         /// A Bambu with two nozzles, with settings written for one (`listsWrong`).
         case lists
         /// It names its printer but has no start code: the command line would write a bare G28.
+        /// For a Bambu Lab, a blank one too.
         case missing
         /// Some of its G-code, the filaments' too, is another printer's.
         case foreign
@@ -21,6 +22,10 @@ public enum StartCode {
         if listsWrong(c) { return .lists }
         var none = false
         if case .null = c["machine_start_gcode"] ?? .null { none = !model.isEmpty || !text(c["printer_settings_id"]).isEmpty }
+        // There but empty is the shop's own choice, except for a Bambu Lab: it would print without its
+        // own start (Dec 24 2026).
+        else if model.prefixMatch(of: /(?i)Bambu ?Lab\b/) != nil,
+                code(c["machine_start_gcode"] ?? .null).replacing("\\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { none = true }
         let missing: Problem? = none ? .missing : nil
         if model.isEmpty { return missing }   // a preset's name alone may be the shop's own word
         let named = ["print_settings_id", "default_print_profile", "print_compatible_printers"]
