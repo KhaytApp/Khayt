@@ -58,7 +58,8 @@
       const what = [`×${qty}`, [p.material, p.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       const g = +p.printWeight || +p.weight || 0;
       const h = +p.printTime || 0;
-      const size = [g ? `${Math.round(g)} g` : '', h ? `${Math.floor(h)}h ${Math.round((h % 1) * 60)}m` : ''].filter(Boolean).join(' · ');
+      const mins = Math.round(h * 60);
+      const size = [g ? t('ca.grams', { n: Math.round(g) }) : '', h ? t('board.hours_minutes', { h: Math.floor(mins / 60), m: mins % 60 }) : ''].filter(Boolean).join(' · ');
       return html`<div class="jp-part"><div><div class="jp-part-name">${p.name || '—'}</div>
         <div class="jp-sub">${what}</div></div><div class="jp-num">${size}</div></div>`;
     });

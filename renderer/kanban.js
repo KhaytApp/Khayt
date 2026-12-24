@@ -68,7 +68,7 @@ function updateKanbanLiveStatus() {
     const stateClass = _kStateClass(s);
     const etaStr = s.timeRemaining ? (() => {
       const mins = Math.round(s.timeRemaining / 60);
-      return mins > 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
+      return mins > 60 ? t('board.hours_minutes', { h: Math.floor(mins/60), m: mins%60 }) : t('board.minutes', { m: mins });
     })() : null;
     // "· Ends 2:04 PM" after the time left, from the same figure (lib/ends-at.js).
     const ends = etaStr && typeof KhaytEndsAtView !== 'undefined' ? KhaytEndsAtView.endsAtFor(s) : '';
@@ -1052,7 +1052,7 @@ function renderKanban() {
       if (status === 'pending') {
         // Feature 1: Per-machine ETA (pendingHoursBefore: one pass over the column, not one per card).
         const hrsBefore = (etaBefore && etaBefore.get(log)) || 0;
-        const estStart = hrsBefore > 0 ? `<span class="est-start-badge">${escapeHtml(t('queue.est_start'))}: +${hrsBefore.toFixed(1)}h</span>` : '';
+        const estStart = hrsBefore > 0 ? `<span class="est-start-badge">${escapeHtml(t('queue.est_start'))}: +${escapeHtml(t('board.hours', { h: hrsBefore.toFixed(1) }))}</span>` : '';
         const holdBtn = `<button class="btn small ghost" data-act="hold-order" data-id="${log.id}" title="${escapeHtml(t('ord.hold_btn'))}" style="color:var(--warning);">${_kIco('pause', '⏸')}</button>`;
         actions = `${queueControls}<button class="btn small primary" data-act="status" data-id="${log.id}" data-to="printing">${escapeHtml(t('queue.start'))}</button>${holdBtn}${estStart}${sliceBtn}${woBtn}${notifyBtn}${trackBtn}${labelBtn}`;
       }
@@ -1137,7 +1137,7 @@ function renderKanban() {
         const elapsed = Math.floor((Date.now() - new Date(startIso).getTime() - pausedMs) / 60000);
         const hrs = Math.floor(elapsed / 60);
         const mins = elapsed % 60;
-        const elapsedStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+        const elapsedStr = hrs > 0 ? t('board.hours_minutes', { h: hrs, m: mins }) : t('board.minutes', { m: mins });
         const expected = +log.printTime * 60;
         const isOver = !isPaused && elapsed > expected;
         const pauseBtnAct = isPaused ? 'resume-timer' : 'pause-timer';
@@ -1307,7 +1307,7 @@ function renderKanban() {
           const totalMs = Date.now() - started - pausedMs;
           const mins = Math.floor(totalMs / 60000);
           const h = Math.floor(mins / 60), m = mins % 60;
-          const timeStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
+          const timeStr = h > 0 ? t('board.hours_minutes', { h, m }) : t('board.minutes', { m });
           el.textContent = `${_kBdr ? '' : '⏱ '}${timeStr}`;
         });
       }, 60000);
@@ -1467,7 +1467,7 @@ function renderMachineQueues() {
           ${progressRingHtml}
           <div style="flex:1;min-width:0;">
             <div style="font-size:var(--fs-meta, 12px);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(activeOrder.project || activeOrder.id)}</div>
-            <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(activeOrder.material || '')} · ${(+activeOrder.printTime || 0).toFixed(1)}h</div>
+            <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(activeOrder.material || '')} · ${escapeHtml(t('board.hours', { h: (+activeOrder.printTime || 0).toFixed(1) }))}</div>
           </div>
         </div>`
       : `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);padding:6px 0;margin-bottom:8px;">— ${t('queue.idle') || 'Idle'} —</div>`;

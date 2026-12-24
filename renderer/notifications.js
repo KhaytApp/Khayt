@@ -139,7 +139,7 @@ function buildNotifications() {
     for (const task of KhaytMaintenance.dueTasks(machMaintTasks, hoursByMachine, Date.now(), machines)) {
       const key = 'mtask:' + task.id;
       if (isDismissed(key)) continue;
-      const overdue = task.status === 'overdue';
+      const overdue = KhaytMaintenance.statusWord(task) === 'overdue';
       alerts.push({
         key,
         type: 'service', icon: '🔧',

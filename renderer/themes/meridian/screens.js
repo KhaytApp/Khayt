@@ -137,7 +137,7 @@
       ${movable ? 'draggable="true"' : ''}
       data-order-id="${escHtml(b.order.id || '')}" title="${title}">
       <span class="mrd-block-label">${label}</span>
-      <span class="mrd-block-meta">${b.span.toFixed(1)}h</span>
+      <span class="mrd-block-meta">${escapeHtml(t('board.hours', { h: b.span.toFixed(1) }))}</span>
     </button>`;
   }
 
@@ -293,7 +293,7 @@
         <button type="button" class="mrd-chip mrd-${s.state} mrd-movable" draggable="true" data-order-id="${escHtml(s.order.id || '')}"
           title="${escHtml(tr('dash.mrd_drag_hint', 'drag to another printer to reassign'))}">
           <span>${escHtml(s.order.project || s.order.id || '')}</span>
-          <span class="mrd-chip-h">${Math.max(0.25, num(s.order.printTime)).toFixed(1)}h</span>
+          <span class="mrd-chip-h">${escapeHtml(t('board.hours', { h: Math.max(0.25, num(s.order.printTime)).toFixed(1) }))}</span>
         </button>`).join('')
       : `<span class="mrd-empty-inline">${escHtml(tr('dash.mrd_nothing_staged', 'Nothing waiting on a printer'))}</span>`;
 

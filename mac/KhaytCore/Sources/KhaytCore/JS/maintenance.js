@@ -132,6 +132,24 @@ function taskStatus(task, machineHours, now) {
 }
 
 /**
+ * The WORD for a task's state, apart from its level. Levels, sorting, colours and counts stay on
+ * `status`, which only turns 'overdue' at 1.5 intervals; a shop reads "Due" as "now", so a task
+ * past its interval says Overdue. Due is for a task just on it: under a tenth of an hour of
+ * printing over (the figure a shop sees), or less than a whole day over for a date.
+ *
+ * @param {{ status: string, hoursRemaining?: number|null, daysRemaining?: number|null }} st -
+ *   what taskStatus or dueTasks answered.
+ * @returns {'ok'|'warning'|'due'|'overdue'}
+ */
+function statusWord(st) {
+  const status = (st && st.status) || 'ok';
+  if (status !== 'due') return status;
+  const hours = st.hoursRemaining, days = st.daysRemaining;
+  const over = (typeof hours === 'number' && hours <= -0.1) || (typeof days === 'number' && days <= -1);
+  return over ? 'overdue' : 'due';
+}
+
+/**
  * The deferral a task carries, if it still applies.
  *
  * "Inspected, not needed" is recorded on the task as `inspectedAt` (when the
@@ -442,6 +460,7 @@ const api = {
   DUE_FRACTION,
   OVERDUE_FRACTION,
   taskStatus,
+  statusWord,
   dueTasks,
   markDone,
   deferTask,
