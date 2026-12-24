@@ -2,3 +2,4 @@
 - Recalculate also names the parts whose filament has no known price; they keep their saved cost.
 - Recalculate on an online order no longer prices only the pieces that were printed. When some pieces came off the shelf, all of them are priced. When a line has no price to go by, Recalculate says which one and changes nothing, and the job still waits for a price.
 - Copying a job after Recalculate no longer charges the labour twice for the parts it had left alone.
+- Recalculate on an online order gives the same price whether or not pieces came off the shelf, and the order's discount counts.

@@ -864,9 +864,12 @@
    * An online order's own question before its price is worked out again. Its parts are the pieces to PRINT:
    * a line nothing matched isn't in them, nor a piece that came off the shelf, so a price from the parts
    * alone sold those for nothing (9.10, and the "price to be set" mark gone; Dev Hub, Dec 24).
-   * null: not such an order, or every piece is in its parts. { refused: [names] }: lines nothing prices.
-   * { price, own }: some came off the shelf: every line at its price (lib/store-order-job.js askingPrice,
-   * for a host that hands `ctx.products`, else refused), beside the parts the shop added by hand.
+   * null: not such an order. { refused: [names] }: lines nothing prices.
+   * { price, own, atCost }: every line at its price (lib/store-order-job.js askingPrice, for a host that
+   * hands `ctx.products`), beside the parts the shop added by hand. The same with pieces off the shelf or
+   * without: a product's typed 40 made 80 of two when one came off it, and 33.80 when none did.
+   * Also null when EVERY piece is in its parts and the lines can't say it: no `products`, a product gone
+   * from the book, or a part the shop has changed since (its weight, time, number or spool): from the parts.
    */
   function storeGoods(order, margin, ctx) {
     const lines = Array.isArray(order.storeLines) ? order.storeLines.filter(isObj) : [];
@@ -878,14 +881,18 @@
     if (loose.length) return { refused: names(loose) };
     const bare = F.bareMarked(partsOf(order)).map((p, i) => (p.uncosted ? F.nameOf(p, i) : null)).filter(Boolean);
     if (bare.length) return { refused: bare };
-    if (!(+order.shelfTaken > 0) || order.fromStock === true) return null;
+    const whole = !(+order.shelfTaken > 0) || order.fromStock === true;
     const J = g.KhaytStoreOrderJob || (typeof require === 'function' ? require('./store-order-job.js') : null);
-    if (!J || !Array.isArray(ctx.products)) return { refused: names(lines) };
+    if (!J || !Array.isArray(ctx.products)) return whole ? null : { refused: names(lines) };
     const shelf = isObj(ctx.shelf) ? ctx.shelf : {};
-    const ask = J.askingPrice({ lines }, {}, { products: ctx.products, settings: ctx.settings || {}, inventory: shelf.inventory || [], consumables: shelf.consumables || [] },
-      (cost) => +(cost * (1 + margin / 100)).toFixed(2));
-    if (ask.price === null) return { refused: names(ask.unpriced.map((i) => lines[i])) };
-    return { price: ask.price, own: (p) => !/-L\d+-P\d+$/.test(String(p.id || '')) };
+    const book = { products: ctx.products, settings: ctx.settings || {}, inventory: shelf.inventory || [], consumables: shelf.consumables || [] };
+    const own = (p) => !/-L\d+-P\d+$/.test(String(p.id || ''));
+    const says = (parts) => JSON.stringify(parts.map((p) => [String(p.filamentId || '')].concat(['qty', 'printWeight', 'printTime'].map((k) => +p[k] || 0))));
+    if (whole && says(partsOf(order).filter((p) => !own(p))) !== says(J.build({ lines, allFromShelf: true }, book, 'ASK').parts)) return null;
+    let atCost = false;
+    const ask = J.askingPrice({ lines }, {}, book, (cost) => { atCost = true; return +(cost * (1 + margin / 100)).toFixed(2); });
+    if (ask.price === null) return whole ? null : { refused: names(ask.unpriced.map((i) => lines[i])) };
+    return { price: ask.price, own, atCost };
   }
 
   function repriceFromParts(order, req, ctx) {
@@ -926,9 +933,11 @@
     const shelf = Array.isArray(c.consumables) && c.consumables.length > 0;
     const frozenComp = !goods && !shelf && +order.componentsCost > 0
       ? [{ kind: 'components', name: 'components', qty: 1, printTime: 0, printWeight: 0, baseCost: +order.componentsCost }] : [];
+    // An agreed price stands outside the discount; the lines' price doesn't, so it is taken here.
+    const off = goods ? goods.price * Math.min(100, Math.max(0, +order.discountPct || 0)) / 100 : 0;
     const input = {
       // The lines at their whole price: no margin, labour or components on top, they are in it.
-      parts: goods ? [{ kind: 'lines', name: 'lines', qty: 1, agreedPrice: goods.price }].concat(parts) : parts.concat(frozenComp),
+      parts: goods ? [{ kind: 'lines', name: 'lines', qty: 1, agreedPrice: goods.price - off }].concat(parts) : parts.concat(frozenComp),
       currency: fx !== 1 ? order.currency : undefined,
       margin,
       discountPct: +order.discountPct || 0,
@@ -955,7 +964,7 @@
     order.computedPrice = +q.computedTotal.toFixed(2);
     if (q.priceSource && q.priceSource !== 'base') order.priceSource = q.priceSource; else delete order.priceSource;
     delete order.priceOverride;
-    order.priceBeforeDiscount = (+order.discountPct || 0) > 0 ? +q.priceBeforeDiscount.toFixed(2) : null;
+    order.priceBeforeDiscount = (+order.discountPct || 0) > 0 ? +(q.priceBeforeDiscount + off / fx).toFixed(2) : null;
     const rush = q.rushFee > 0 ? +q.rushFee.toFixed(2) : 0;
     order.rushFeeAmount = rush;
     if (rush > 0) order.rushFee = rush; else delete order.rushFee;
@@ -966,7 +975,7 @@
         .map((r, n) => Object.assign({}, lines[n], { label: r.label, amount: r.amount }));
     }
     delete order.priceToSet;   // every part has a cost now, and this is the price from them
-    const costed = parts.some((p) => !(N.isAgreed && N.isAgreed(p)) && +p.baseCost > 0) || +order.componentsCost > 0;
+    const costed = parts.some((p) => !(N.isAgreed && N.isAgreed(p)) && +p.baseCost > 0) || (goods ? goods.atCost : +order.componentsCost > 0);
     if (costed) order.marginPct = +margin.toFixed(2); else delete order.marginPct;
     if (q.overhead > 0) order.overheadCost = +(q.overhead * fx).toFixed(2); else delete order.overheadCost;
     const changes = {};
