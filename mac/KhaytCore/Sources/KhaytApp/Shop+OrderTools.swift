@@ -454,7 +454,7 @@ extension Shop {
             keptSymbol = Self.plainString(k["currencySymbol"]) ?? ""
             digits = Self.keptDigits(k)
             keptDecimals = k["digits"] != nil
-            if k.keys.allSatisfy({ $0 == "currencySymbol" || $0 == "digits" }) {
+            if k.keys.allSatisfy({ ["currencySymbol", "digits", "currency"].contains($0) }) {
                 // Only the currency was kept (a carried note's first print): the rest is as
                 // for a note without a snapshot, and its reprint says so.
                 n["issued"] = nil
