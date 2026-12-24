@@ -1215,6 +1215,8 @@
   "calc.new_jobs_option": "{name} · für neue Aufträge",
   "calc.new_jobs_delete": "Neue Aufträge beginnen mit den Sätzen dieses Presets. Ohne es gelten wieder Khayts Standardsätze.",
   "calc.new_jobs_gone": "„{name}“ wird nicht mehr für neue Aufträge verwendet. Für sie gelten wieder Khayts Standardsätze.",
+  "calc.new_jobs_changed": "Neue Aufträge beginnen jetzt mit den Sätzen von „{name}“, nicht mehr mit „{old}“.",
+  "calc.new_jobs_stale": "Die Sätze für neue Aufträge haben sich geändert, seit Sie begonnen haben. Wählen Sie das Preset erneut, um sie zu verwenden.",
   "calc.machine.time": "Druckzeit",
   "calc.machine.wear": "Verschleiß & Wartung",
   "calc.machine.power": "Leistungsaufnahme",

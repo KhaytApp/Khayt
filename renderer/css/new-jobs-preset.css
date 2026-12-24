@@ -5,3 +5,4 @@
 .new-jobs-row strong { display: block; font-size: var(--fs-body, 13px); }
 .new-jobs-row small { display: block; margin-top: 3px; color: var(--text-dim); font-size: var(--fs-meta, 12px); }
 .new-jobs-row input { width: auto; margin: 0; flex: none; }
+.new-jobs-stale { margin: 8px 0 0; color: var(--text-dim); font-size: var(--fs-meta, 12px); }

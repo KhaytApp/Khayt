@@ -3140,7 +3140,7 @@ function appendProductParts(p) {
   const PPr = (typeof window !== 'undefined' && window.KhaytProductPricing) || null;
   if (PPr && PPr.usesProductRates && PPr.usesProductRates(p) && p.labourPerPart !== true && PPr.productJobParts) {
     const book = { inventory, settings: typeof settings !== 'undefined' ? settings : {},
-      consumables: typeof consumables !== 'undefined' ? consumables : [] };
+      consumables: typeof consumables !== 'undefined' ? consumables : [], preset: typeof newJobPresetRow === 'function' ? newJobPresetRow() : null };
     // The same product added AGAIN is one line of N (Turki, Nov 19): prep
     // once and post per finished piece only work out if the cart holds one
     // group for it. Merged only when that group's parts are still exactly as
@@ -3176,7 +3176,7 @@ function appendProductParts(p) {
     // never carried. Written onto the job's part, as the calculator writes all
     // seven on every part it saves, so the job records what it was charged.
     const PRt = (typeof window !== 'undefined' && window.KhaytPrintRates) || null;
-    const rated = PRt ? PRt.withRates(part, { settings: typeof settings !== 'undefined' ? settings : {} }) : part;
+    const rated = PRt ? PRt.withRates(part, { settings: typeof settings !== 'undefined' ? settings : {}, preset: typeof newJobPresetRow === 'function' ? newJobPresetRow() : null }) : part;
     // Unmarked (no labourPerLine): a product without rates keeps the old
     // labour sum, as the catalogue costs it, until "Use the new cost".
     const partCopy = { ...rated, id: uid('PRT') };

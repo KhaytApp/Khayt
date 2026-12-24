@@ -135,13 +135,34 @@ function newJobRates() {
   const preset = newJobPresetRow();
   return preset ? KhaytPrintRates.ratesFor({ settings: (typeof settings !== 'undefined' && settings) || {}, preset }) : shopRateDefaults();
 }
-/** The calculator opens on it, as if it had been chosen there. */
-function startWithNewJobPreset() {
-  const preset = newJobPresetRow();
-  const select = $('#printerPreset');
-  if (!preset || !select || select.value) return;
-  select.value = preset.id;
-  applyPreset(preset.id);
+const RATE_FIELDS = ['wearRate', 'powerDraw', 'elecRate', 'prepTime', 'postTime', 'laborRate', 'failureRate'];
+/**
+ * THE CALCULATOR FOLLOWS THE PRESET FOR NEW JOBS: it opens on it, and takes one marked or changed since (here
+ * or on another computer) while nothing is being worked on. With parts in the cart, figures typed or a rate
+ * changed by hand it stays as it is, and a line says the rates have changed. Someone who picked another preset
+ * is left alone. `calcFollows`: what it took last, { id, rates }.
+ */
+let calcFollows = null;
+function followNewJobPreset() {
+  const select = $('#printerPreset'), line = $('#newJobsStale');
+  if (!select || typeof KhaytPrintRates === 'undefined') return;
+  const row = newJobPresetRow(), next = { id: row ? row.id : '', rates: newJobRates() };
+  const was = calcFollows;
+  if (!was || (!was.id && !next.id)) {
+    calcFollows = next;
+    if (!row || select.value) return;
+  } else {
+    if (JSON.stringify(was) === JSON.stringify(next)) { if (line) line.hidden = true; return; }
+    if (select.value !== was.id) { calcFollows = { id: null }; if (line) line.hidden = true; return; }   // their own choice
+    const clean = !currentBuild.length && !formHasPendingPart() && !String($('#partName')?.value || '').trim()
+      && !$('#btnAddPart')?.dataset?.editing && RATE_FIELDS.every((k) => String($('#' + k)?.value ?? '') === String(was.rates[k]));
+    if (!clean) { if (line) line.hidden = false; return; }
+    calcFollows = next;
+  }
+  if (line) line.hidden = true;
+  select.value = next.id;
+  if (row) applyPreset(row.id);
+  else { for (const k of RATE_FIELDS) $('#' + k).value = next.rates[k]; updateGrandTotal(); }
   updateDeletePresetBtn();
 }
 
@@ -1576,25 +1597,33 @@ function renderPrinterPresets() {
   if (select.dataset.drawn !== html) { select.innerHTML = html; select.dataset.drawn = html; }   // run after every sync: an open list stays open
   if (printers.find(p => p.id === prev)) select.value = prev;
   updateDeletePresetBtn();
-  newJobPresetGone(forNew);
+  newJobPresetNews(forNew);
+  followNewJobPreset();
 }
 
 /**
- * SAID ONCE, on each computer: the preset it knew as "for new jobs" is gone or no longer marked (another
- * computer deleted it, or switched it off), so new jobs cost Khayt's defaults again. Settings don't sync, so
+ * SAID ONCE, on each computer: another preset is for new jobs now, or none is any more (deleted or switched off
+ * on another computer, or its mark lost to an edit made there before it arrived). Settings don't sync, so
  * each computer remembers the last one itself.
  */
 const NEW_JOBS_KEY = 'khayt.newJobPreset';
 function rememberNewJobPreset(row) {
-  try { if (row) localStorage.setItem(NEW_JOBS_KEY, String(row.name || '')); else localStorage.removeItem(NEW_JOBS_KEY); } catch (_) { /* no storage: nothing to say later */ }
+  try { if (row) localStorage.setItem(NEW_JOBS_KEY, JSON.stringify({ id: row.id, name: String(row.name || '') })); else localStorage.removeItem(NEW_JOBS_KEY); } catch (_) { /* no storage: nothing to say later */ }
 }
-function newJobPresetGone(now) {
+function newJobPresetNews(now) {
   let was = null;
-  try { was = localStorage.getItem(NEW_JOBS_KEY); } catch (_) { return; }
-  if (now) { if (was !== String(now.name || '')) rememberNewJobPreset(now); return; }
-  if (was === null) return;
-  rememberNewJobPreset(null);
-  toast(t('calc.new_jobs_gone', { name: was }), 'info', 9000);
+  try { was = JSON.parse(localStorage.getItem(NEW_JOBS_KEY)); } catch (_) { return; }
+  if (!was && !now) return;
+  rememberNewJobPreset(now);
+  if (was && now && was.id === now.id) return;
+  if (!now) toast(t('calc.new_jobs_gone', { name: was.name }), 'info', 9000);
+  else toast(t('calc.new_jobs_changed', { name: now.name || '', old: was ? was.name : t('js.khayt_rates') }), 'info', 9000);
+}
+/** After a sync: one mark only (lib/print-rates.js tidyNewJobs), then the list, the news and the calculator. */
+function newJobPresetsMerged() {
+  const rows = KhaytPrintRates.tidyNewJobs(printers, Date.now());
+  if (rows.length) printers = printers.map(p => rows.find(r => r.id === p.id) || p);
+  renderPrinterPresets();
 }
 
 /** The "Use for new jobs" switch, for the preset chosen. */
@@ -1604,6 +1633,7 @@ function toggleNewJobPreset(on) {
   if (!rows.length) return;
   printers = printers.map(p => rows.find(r => r.id === p.id) || p);
   rememberNewJobPreset(newJobPresetRow());   // done here, so nothing to announce
+  calcFollows = { id: on ? id : '', rates: newJobRates() };   // the form holds what the shop chose
   saveAll();
   renderPrinterPresets();
 }
@@ -1620,18 +1650,11 @@ function updateDeletePresetBtn() {
 function applyPreset(presetId) {
   const p = printers.find(x => x.id === presetId);
   if (!p) return;
-  if (p.name)        $('#printerModel').value  = p.name;
-  if (p.wearRate    !== undefined) $('#wearRate').value    = p.wearRate;
-  if (p.powerDraw   !== undefined) $('#powerDraw').value   = p.powerDraw;
-  // A preset with no electricity figure of its own (blank, as an old preset
-  // can be) means the shop's price, as lib/print-rates.js ratesFor reads it —
-  // not 0, which is what copying the blank across made it.
-  if (p.elecRate    !== undefined) $('#elecRate').value    =
-    (p.elecRate === null || String(p.elecRate).trim() === '') ? shopRateDefaults().elecRate : p.elecRate;
-  if (p.laborRate   !== undefined) $('#laborRate').value   = p.laborRate;
-  if (p.failureRate !== undefined) $('#failureRate').value = p.failureRate;
-  if (p.prepTime    !== undefined) $('#prepTime').value    = p.prepTime;
-  if (p.postTime    !== undefined) $('#postTime').value    = p.postTime;
+  if (p.name) $('#printerModel').value = p.name;
+  // As every other road reads it (lib/print-rates.js ratesFor): a rate the preset doesn't say is the shop's
+  // own price or Khayt's default, not what the field held before.
+  const rates = KhaytPrintRates.ratesFor({ settings: (typeof settings !== 'undefined' && settings) || {}, preset: p });
+  for (const k of RATE_FIELDS) $('#' + k).value = rates[k];
   updateGrandTotal();
 }
 
@@ -1701,7 +1724,11 @@ async function deleteCurrentPreset() {
   const ok = await confirmModal(t('common.delete') + '?' + (forNew ? '\n\n' + t('calc.new_jobs_delete') : ''), { danger: true });
   if (!ok) return;
   printers = printers.filter(p => p.id !== val);
-  if (forNew) rememberNewJobPreset(newJobPresetRow());   // said in the question
+  if (forNew) {   // said in the question: no older mark takes over
+    for (const row of KhaytPrintRates.markNewJobs(printers, null, Date.now())) printers = printers.map(p => (p.id === row.id ? row : p));
+    rememberNewJobPreset(null);
+    calcFollows = null;
+  }
   saveAll();
   renderPrinterPresets();
   toast(t('calc.machine.preset_deleted'), 'success');
@@ -2265,7 +2292,8 @@ function updateResinFieldsVisibility() {
     renderCartBanner,
     renderPrinterPresets,
     newJobPresetRow,
-    startWithNewJobPreset,
+    followNewJobPreset,
+    newJobPresetsMerged,
     toggleNewJobPreset,
     updateDeletePresetBtn,
     applyPreset,

@@ -1215,6 +1215,8 @@
   "calc.new_jobs_option": "{name} · 新しいジョブ用",
   "calc.new_jobs_delete": "新しいジョブはこのプリセットの単価で始まります。削除すると、Khaytの標準単価に戻ります。",
   "calc.new_jobs_gone": "「{name}」は新しいジョブに使われなくなりました。Khaytの標準単価に戻ります。",
+  "calc.new_jobs_changed": "新しいジョブは「{old}」ではなく、「{name}」の単価で始まるようになりました。",
+  "calc.new_jobs_stale": "作業を始めてから、新しいジョブの単価が変わりました。使うには、プリセットをもう一度選んでください。",
   "calc.machine.time": "印刷時間",
   "calc.machine.wear": "消耗・劣化",
   "calc.machine.power": "消費電力",

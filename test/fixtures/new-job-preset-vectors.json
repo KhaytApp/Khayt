@@ -20,12 +20,14 @@
      "laborRate": 60
     }
    ],
-   "want": null
+   "want": null,
+   "now": 1798102805000
   },
   {
    "why": "no presets at all",
    "presets": [],
-   "want": null
+   "want": null,
+   "now": 1798102805000
   },
   {
    "why": "the marked one",
@@ -48,7 +50,8 @@
      "laborRate": 60
     }
    ],
-   "want": "PRNTR-B"
+   "want": "PRNTR-B",
+   "now": 1798102805000
   },
   {
    "why": "two computers marked different ones: the newest",
@@ -72,7 +75,8 @@
      "newJobsAt": "2026-12-24T09:00:02.000Z"
     }
    ],
-   "want": "PRNTR-A"
+   "want": "PRNTR-A",
+   "now": 1798102805000
   },
   {
    "why": "at the same moment: the smaller id, on every computer",
@@ -96,7 +100,8 @@
      "newJobsAt": "2026-12-24T09:00:01.000Z"
     }
    ],
-   "want": "PRNTR-A"
+   "want": "PRNTR-A",
+   "now": 1798102805000
   },
   {
    "why": "the same, in the other order",
@@ -120,25 +125,8 @@
      "newJobsAt": "2026-12-24T09:00:01.000Z"
     }
    ],
-   "want": "PRNTR-A"
-  },
-  {
-   "why": "the newest was deleted: the older mark still counts",
-   "presets": [
-    {
-     "id": "PRNTR-B",
-     "name": "Workshop",
-     "wearRate": 1,
-     "powerDraw": 120,
-     "elecRate": 0.32,
-     "laborRate": 40,
-     "failureRate": 5,
-     "prepTime": 0.25,
-     "postTime": 0.25,
-     "newJobsAt": "2026-12-24T09:00:01.000Z"
-    }
-   ],
-   "want": "PRNTR-B"
+   "want": "PRNTR-A",
+   "now": 1798102805000
   },
   {
    "why": "an older app saved the preset whole and lost the mark",
@@ -160,7 +148,8 @@
      "laborRate": 60
     }
    ],
-   "want": null
+   "want": null,
+   "now": 1798102805000
   },
   {
    "why": "a mark that is no time is none",
@@ -190,7 +179,210 @@
      "newJobsAt": ""
     }
    ],
-   "want": null
+   "want": null,
+   "now": 1798102805000
+  },
+  {
+   "why": "only the exact form counts, not \"0\"",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "0"
+    }
+   ],
+   "want": null,
+   "now": 1798102805000
+  },
+  {
+   "why": "only the exact form counts, not \"2030\"",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2030"
+    }
+   ],
+   "want": null,
+   "now": 1798102805000
+  },
+  {
+   "why": "only the exact form counts, not \"Dec 25, 2030\"",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "Dec 25, 2030"
+    }
+   ],
+   "want": null,
+   "now": 1798102805000
+  },
+  {
+   "why": "only the exact form counts, not \"2026-12-24 09:00\"",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-24 09:00"
+    }
+   ],
+   "want": null,
+   "now": 1798102805000
+  },
+  {
+   "why": "only the exact form counts, not \"2026-12-24T09:00:01Z\"",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-24T09:00:01Z"
+    }
+   ],
+   "want": null,
+   "now": 1798102805000
+  },
+  {
+   "why": "only the exact form counts, not \"2026-12-24T12:00:01.000+03:00\"",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-24T12:00:01.000+03:00"
+    }
+   ],
+   "want": null,
+   "now": 1798102805000
+  },
+  {
+   "why": "only the exact form counts, not \"2026-02-31T09:00:01.000Z\"",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-02-31T09:00:01.000Z"
+    }
+   ],
+   "want": null,
+   "now": 1798102805000
+  },
+  {
+   "why": "a clock less than a day ahead",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-25T09:00:05.000Z"
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60,
+     "newJobsAt": "2026-12-24T09:00:01.000Z"
+    }
+   ],
+   "want": "PRNTR-B",
+   "now": 1798102805000
+  },
+  {
+   "why": "more than a day ahead: not counted",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-25T09:00:05.001Z"
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60,
+     "newJobsAt": "2026-12-24T09:00:01.000Z"
+    }
+   ],
+   "want": "PRNTR-A",
+   "now": 1798102805000
+  },
+  {
+   "why": "the far future",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "+275760-09-13T00:00:00.000Z"
+    }
+   ],
+   "want": null,
+   "now": 1798102805000
   },
   {
    "why": "a row that is no preset",
@@ -213,7 +405,8 @@
      "newJobsAt": "2026-12-24T09:00:01.000Z"
     }
    ],
-   "want": "PRNTR-B"
+   "want": "PRNTR-B",
+   "now": 1798102805000
   }
  ],
  "mark": [
@@ -477,6 +670,112 @@
    "want": []
   },
   {
+   "why": "the marked one was deleted, an older mark was left: it goes too",
+   "presets": [
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60,
+     "newJobsAt": "2026-12-24T09:00:01.000Z"
+    }
+   ],
+   "id": null,
+   "now": 1798102805000,
+   "want": [
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60
+    }
+   ]
+  },
+  {
+   "why": "over a mark in the far future: dated now",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "+275760-09-13T00:00:00.000Z"
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60
+    }
+   ],
+   "id": "PRNTR-A",
+   "now": 1798102805000,
+   "want": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60,
+     "newJobsAt": "2026-12-24T09:00:05.000Z"
+    }
+   ]
+  },
+  {
+   "why": "over one a whole day ahead: no further",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-25T09:00:05.000Z"
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60
+    }
+   ],
+   "id": "PRNTR-A",
+   "now": 1798102805000,
+   "want": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60,
+     "newJobsAt": "2026-12-25T09:00:05.000Z"
+    }
+   ]
+  },
+  {
    "why": "a preset that is gone",
    "presets": [
     {
@@ -493,6 +792,153 @@
     }
    ],
    "id": "PRNTR-X",
+   "now": 1798102805000,
+   "want": []
+  }
+ ],
+ "tidy": [
+  {
+   "why": "two marks met: the older one goes",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-24T09:00:01.000Z"
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60,
+     "newJobsAt": "2026-12-24T09:00:02.000Z"
+    }
+   ],
+   "now": 1798102805000,
+   "want": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25
+    }
+   ]
+  },
+  {
+   "why": "one mark: nothing to do",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-24T09:00:01.000Z"
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60
+    }
+   ],
+   "now": 1798102805000,
+   "want": []
+  },
+  {
+   "why": "none",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60
+    }
+   ],
+   "now": 1798102805000,
+   "want": []
+  },
+  {
+   "why": "one that does not count goes, beside one that does",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "yes"
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60,
+     "newJobsAt": "2026-12-24T09:00:02.000Z"
+    }
+   ],
+   "now": 1798102805000,
+   "want": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25
+    }
+   ]
+  },
+  {
+   "why": "one a day too early, alone: left, it counts later",
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1,
+     "powerDraw": 120,
+     "elecRate": 0.32,
+     "laborRate": 40,
+     "failureRate": 5,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-26T09:00:00.000Z"
+    },
+    {
+     "id": "PRNTR-A",
+     "name": "Resin room",
+     "laborRate": 60
+    }
+   ],
    "now": 1798102805000,
    "want": []
   }
@@ -639,6 +1085,44 @@
     "elecRate": 0.32,
     "laborRate": 90,
     "failureRate": 5,
+    "prepTime": 0.25,
+    "postTime": 0.25
+   }
+  },
+  {
+   "why": "the most a preset can say",
+   "part": {
+    "name": "Lantern",
+    "printWeight": 50,
+    "printTime": 3,
+    "qty": 1,
+    "spoolCost": 80,
+    "spoolWeight": 1000
+   },
+   "presets": [
+    {
+     "id": "PRNTR-B",
+     "name": "Workshop",
+     "wearRate": 1000000,
+     "powerDraw": 120,
+     "elecRate": 20000,
+     "laborRate": 1e+300,
+     "failureRate": 250,
+     "prepTime": 0.25,
+     "postTime": 0.25,
+     "newJobsAt": "2026-12-24T09:00:01.000Z"
+    }
+   ],
+   "settings": {
+    "currency": "SAR",
+    "elecRate": 0.2
+   },
+   "want": {
+    "wearRate": 1000000,
+    "powerDraw": 120,
+    "elecRate": 10000,
+    "laborRate": 1000000,
+    "failureRate": 100,
     "prepTime": 0.25,
     "postTime": 0.25
    }

@@ -1215,6 +1215,8 @@
   "calc.new_jobs_option": "{name} · pour les nouvelles commandes",
   "calc.new_jobs_delete": "Les nouvelles commandes partent des tarifs de ce préréglage. Sans lui, elles reprennent les tarifs par défaut de Khayt.",
   "calc.new_jobs_gone": "« {name} » n’est plus utilisé pour les nouvelles commandes. Elles reprennent les tarifs par défaut de Khayt.",
+  "calc.new_jobs_changed": "Les nouvelles commandes partent maintenant des tarifs de « {name} », et non plus de « {old} ».",
+  "calc.new_jobs_stale": "Les tarifs des nouvelles commandes ont changé depuis que vous avez commencé. Choisissez à nouveau le préréglage pour les utiliser.",
   "calc.machine.time": "Temps d'impression",
   "calc.machine.wear": "Usure & maintenance",
   "calc.machine.power": "Consommation électrique",

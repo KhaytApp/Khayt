@@ -2598,7 +2598,7 @@ function cloudSyncDeps() {
     // (a cut that arrived before this settle existed).
     afterMerge: (merged) => {
       // A preset marked, switched off or deleted elsewhere ("Use for new jobs"): the list shows it, and says so once.
-      if (typeof renderPrinterPresets === 'function') renderPrinterPresets();
+      if (typeof newJobPresetsMerged === 'function') newJobPresetsMerged();
       const P = window.KhaytOrderPayment;
       if (!P || typeof P.settleAboveBill !== 'function' || typeof printLog === 'undefined') return;
       const ctx = { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: printLog, now: Date.now() };
@@ -5070,7 +5070,7 @@ function renderLanApiSettings() {
           <div>
             <label data-i18n="lan.iq_printer">Price using this printer preset</label>
             <select id="lan_iq_preset">
-              <option value="" data-i18n="lan.iq_pick">— Select —</option>
+              ${typeof newJobPresetRow === 'function' && newJobPresetRow() ? html`<option value="">${t('calc.new_jobs_option', { name: newJobPresetRow().name })}</option>` : html`<option value="" data-i18n="lan.iq_pick">— Select —</option>`}
               ${(printers || []).map((p) => html`<option value="${p.id}" ${lan.intakeQuote?.presetId === p.id ? 'selected' : ''}>${p.name}</option>`)}
             </select>
           </div>

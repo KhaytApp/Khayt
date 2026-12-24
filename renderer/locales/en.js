@@ -1215,6 +1215,8 @@
   "calc.new_jobs_option": "{name} · for new jobs",
   "calc.new_jobs_delete": "New jobs start with this preset’s rates. Without it, they start with Khayt’s defaults again.",
   "calc.new_jobs_gone": "“{name}” is no longer used for new jobs. They start with Khayt’s defaults again.",
+  "calc.new_jobs_changed": "New jobs now start with the rates of “{name}”, no longer “{old}”.",
+  "calc.new_jobs_stale": "The rates for new jobs have changed since you started. Choose the preset again to use them.",
   "calc.machine.time": "Print time",
   "calc.machine.wear": "Wear & tear",
   "calc.machine.power": "Power draw",

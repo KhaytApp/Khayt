@@ -1,3 +1,3 @@
-- **Your own rates for new jobs.** Choose a printer preset in the calculator and switch on "Use for new jobs". New jobs then start with its labor, wear, electricity and other rates instead of Khayt's defaults, and so do copies and "Recalculate" where a part says none. Saved jobs and products don't change.
+- **Your own rates for new jobs.** Choose a printer preset in the calculator and switch on "Use for new jobs". New jobs then start with its labor, wear, electricity and other rates instead of Khayt's defaults, and so do copies, jobs made from a product, online orders and "Recalculate" where a part says none. A quote form without a preset of its own uses it too. Saved jobs and products don't change.
 - The New job sheet shows which rates price the job, and you can pick another preset for that job only.
-- If the preset is deleted, or no longer marked on another computer, Khayt says once that new jobs use its defaults again.
+- If another computer chooses another preset, or the chosen one is deleted, Khayt says so once.

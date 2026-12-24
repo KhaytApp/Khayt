@@ -2664,7 +2664,8 @@ function trackShipment(trackingNumber, carrier) {
     const cfg = (settings.lanApi && settings.lanApi.intakeQuote) || {};
     const inv = (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [];
     const presets = (typeof printers !== 'undefined' && Array.isArray(printers)) ? printers : [];
-    const preset = cfg.presetId ? presets.find((x) => x && x.id === cfg.presetId) : null;
+    // The form's own preset; none chosen there (or it is gone): the one for new jobs.
+    const preset = (cfg.presetId && presets.find((x) => x && x.id === cfg.presetId)) || PR.newJobPreset(presets);
     const spool = intakeSpool(Q && Q.choiceOf ? Q.choiceOf(p) : null);
     const qty = Math.max(1, Math.round(+p.qty || +q.qty || 1));
     const ok = (n) => Number.isFinite(+n) && +n > 0;
@@ -2782,7 +2783,7 @@ function trackShipment(trackingNumber, carrier) {
       products: list,
       inventory: (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [],
       consumables: (typeof consumables !== 'undefined' && Array.isArray(consumables)) ? consumables : [],
-      settings,
+      settings, printers: typeof printers !== 'undefined' ? printers : [],
     }, orderId);
     return Object.assign(job, { reading });
   }
@@ -3133,7 +3134,7 @@ function trackShipment(trackingNumber, carrier) {
         products: (typeof products !== 'undefined' && Array.isArray(products)) ? products : [],
         inventory: (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [],
         consumables: (typeof consumables !== 'undefined' && Array.isArray(consumables)) ? consumables : [],
-        settings,
+        settings, printers: typeof printers !== 'undefined' ? printers : [],
       }, (cost) => intakeQuotePrice({ baseCost: cost }));
       order.price = ask.price === null ? 0 : ask.price;
       priced = ask.price !== null;
@@ -3274,7 +3275,7 @@ function trackShipment(trackingNumber, carrier) {
           const product = list.find((pr) => pr.id === sel.value);
           if (!product) continue;
           const placed = J.assignLine(next, +sel.dataset.line, product,
-            { settings, inventory, consumables: (typeof consumables !== 'undefined' ? consumables : []) });
+            { settings, inventory, consumables: (typeof consumables !== 'undefined' ? consumables : []), printers: typeof printers !== 'undefined' ? printers : [] });
           if (placed) next = placed;
         }
         if (next === order) return true;

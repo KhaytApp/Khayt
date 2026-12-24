@@ -165,6 +165,17 @@
    "pt-BR": "Os pedidos da sua loja online que já estavam pagos agora chegam como pagos, com o valor que a loja recebeu. Os pedidos importados antes não mudam. Se algum foi pago na loja e o Khayt ainda o mostra como não pago, registre o pagamento para que o Khayt não peça o dinheiro ao cliente de novo.",
    "tr": "Çevrimiçi mağazanızdan gelen ve ödemesi yapılmış siparişler artık mağazanın aldığı tutarla ödenmiş olarak geliyor. Daha önce içe aktardığınız siparişler değişmez. Bunlardan birinin ödemesi mağazada yapıldıysa ve Khayt onu hâlâ ödenmemiş gösteriyorsa ödemesini kaydedin; böylece Khayt müşteriden parayı yeniden istemez.",
    "zh": "来自您网店且已付款的订单，现在导入时会显示为已付款，并带上网店收到的金额。之前导入的订单不会改变。如果其中某个订单已在网店付款，但 Khayt 仍显示未付款，请记录该笔付款，以免 Khayt 再次向客户收款。"
+  },
+  "11cf90c130253793": {
+   "en": "If you choose a printer preset for new jobs, update Khayt on all your computers first. An older version for Windows or Linux drops that choice when you save the same preset there. If that happens, choose it again.",
+   "ar": "إذا اخترت إعدادًا مسبقًا للطابعة للطلبات الجديدة، فحدّث خيط أولًا على كل أجهزة الكمبيوتر لديك. الإصدار الأقدم على Windows أو Linux يُلغي هذا الاختيار عندما تحفظ الإعداد نفسه هناك. إذا حدث ذلك، فاختره مرة أخرى.",
+   "de": "Wenn Sie ein Druckerpreset für neue Aufträge wählen, aktualisieren Sie Khayt zuerst auf allen Ihren Computern. Eine ältere Version für Windows oder Linux verwirft diese Wahl, wenn Sie dasselbe Preset dort speichern. Wählen Sie es dann erneut.",
+   "es": "Si eliges un perfil de impresora para los trabajos nuevos, actualiza antes Khayt en todos tus ordenadores. Una versión anterior para Windows o Linux pierde esa elección al guardar allí el mismo perfil. Si ocurre, vuelve a elegirlo.",
+   "fr": "Si vous choisissez un préréglage d’imprimante pour les nouvelles commandes, mettez d’abord Khayt à jour sur tous vos ordinateurs. Une version plus ancienne pour Windows ou Linux perd ce choix quand vous y enregistrez le même préréglage. Dans ce cas, choisissez-le à nouveau.",
+   "ja": "新しいジョブに使うプリンタープリセットを選ぶ場合は、先にすべてのコンピューターでKhaytを更新してください。古いWindows版やLinux版で同じプリセットを保存すると、この選択が消えます。その場合は、もう一度選んでください。",
+   "pt-BR": "Se você escolher uma predefinição de impressora para novos trabalhos, atualize antes o Khayt em todos os seus computadores. Uma versão mais antiga para Windows ou Linux perde essa escolha quando você salva a mesma predefinição nela. Se isso acontecer, escolha-a de novo.",
+   "tr": "Yeni işler için bir yazıcı ön ayarı seçerseniz önce tüm bilgisayarlarınızda Khayt’ı güncelleyin. Windows veya Linux için eski bir sürüm, aynı ön ayarı orada kaydettiğinizde bu seçimi kaldırır. Böyle olursa yeniden seçin.",
+   "zh": "如果您为新订单选择了打印机预设，请先在所有电脑上更新 Khayt。在旧版 Windows 或 Linux 版本中保存同一预设时，此选择会丢失。如果发生这种情况，请重新选择。"
   }
  }
 }

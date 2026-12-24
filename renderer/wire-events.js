@@ -762,6 +762,7 @@ function wireEvents() {
   // Printer presets
   $('#printerPreset')?.addEventListener('change', (e) => {
     if (e.target.value) applyPreset(e.target.value);
+    if ($('#newJobsStale')) $('#newJobsStale').hidden = true;
     updateDeletePresetBtn();
   });
 

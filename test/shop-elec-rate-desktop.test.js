@@ -75,5 +75,6 @@ test('print-rates loads before settings-edit, which reads its bound', () => {
 });
 
 test('a preset with a blank electricity rate gives the shop price, not 0', () => {
-  assert.match(buildSrc, /String\(p\.elecRate\)\.trim\(\) === ''\) \? shopRateDefaults\(\)\.elecRate : p\.elecRate/);
+  assert.match(buildSrc, /function applyPreset\([\s\S]{0,600}KhaytPrintRates\.ratesFor\(\{ settings: .*preset: p \}\)/);
+  assert.equal(require('../lib/print-rates.js').ratesFor({ settings: { elecRate: 0.32 }, preset: { elecRate: ' ' } }).elecRate, 0.32);
 });

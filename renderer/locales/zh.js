@@ -1215,6 +1215,8 @@
   "calc.new_jobs_option": "{name} · 用于新订单",
   "calc.new_jobs_delete": "新订单使用此预设的费率。删除后将恢复使用 Khayt 的默认费率。",
   "calc.new_jobs_gone": "“{name}”不再用于新订单。新订单将恢复使用 Khayt 的默认费率。",
+  "calc.new_jobs_changed": "新订单现在使用“{name}”的费率，不再使用“{old}”。",
+  "calc.new_jobs_stale": "在您开始之后，新订单的费率已更改。请重新选择预设以使用新费率。",
   "calc.machine.time": "打印时间",
   "calc.machine.wear": "磨损与维护",
   "calc.machine.power": "功耗",

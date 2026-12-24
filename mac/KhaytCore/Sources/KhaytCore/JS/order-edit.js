@@ -885,7 +885,7 @@
     const J = g.KhaytStoreOrderJob || (typeof require === 'function' ? require('./store-order-job.js') : null);
     if (!J || !Array.isArray(ctx.products)) return whole ? null : { refused: names(lines) };
     const shelf = isObj(ctx.shelf) ? ctx.shelf : {};
-    const book = { products: ctx.products, settings: ctx.settings || {}, inventory: shelf.inventory || [], consumables: shelf.consumables || [] };
+    const book = { products: ctx.products, settings: ctx.settings || {}, inventory: shelf.inventory || [], consumables: shelf.consumables || [], printers: ctx.rates ? [ctx.rates] : [] };
     const own = (p) => !/-L\d+-P\d+$/.test(String(p.id || ''));
     const says = (parts) => JSON.stringify(parts.map((p) => [String(p.filamentId || '')].concat(['qty', 'printWeight', 'printTime'].map((k) => +p[k] || 0))));
     if (whole && says(partsOf(order).filter((p) => !own(p))) !== says(J.build({ lines, allFromShelf: true }, book, 'ASK').parts)) return null;

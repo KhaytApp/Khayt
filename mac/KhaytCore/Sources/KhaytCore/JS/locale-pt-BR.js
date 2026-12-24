@@ -1216,6 +1216,8 @@
   "calc.new_jobs_option": "{name} · para novos trabalhos",
   "calc.new_jobs_delete": "Os novos trabalhos começam com as tarifas desta predefinição. Sem ela, voltam às tarifas padrão do Khayt.",
   "calc.new_jobs_gone": "“{name}” não é mais usado em novos trabalhos. Eles voltam às tarifas padrão do Khayt.",
+  "calc.new_jobs_changed": "Os novos trabalhos agora começam com as tarifas de “{name}”, não mais com “{old}”.",
+  "calc.new_jobs_stale": "As tarifas para novos trabalhos mudaram desde que você começou. Escolha a predefinição de novo para usá-las.",
   "calc.machine.time": "Tempo de impressão",
   "calc.machine.wear": "Desgaste",
   "calc.machine.power": "Consumo de energia",

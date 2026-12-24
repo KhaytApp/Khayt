@@ -7527,6 +7527,7 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 ### Before you update
 
 - Orders from your online store that were already paid now arrive as paid, with the amount the store received. Orders you imported earlier aren't changed. If one was paid at the store and Khayt still shows it as unpaid, record its payment, so Khayt doesn't ask the customer for the money again.
+- If you choose a printer preset for new jobs, update Khayt on all your computers first. An older version for Windows or Linux drops that choice when you save the same preset there. If that happens, choose it again.
 
 ## [4.17.0] - 2026-12-23
 

@@ -88,7 +88,7 @@
       && product.labourPerPart !== true && typeof PP.productJobParts === 'function';
     if (!once) return { parts: productParts(product, n, book, idBase), labourCost: 0, packagingCost: 0 };
     const b = book || {};
-    const jp = PP.productJobParts(product, { inventory: b.inventory || [], settings: b.settings || {}, consumables: b.consumables || [], units: n });
+    const jp = PP.productJobParts(product, { inventory: b.inventory || [], settings: b.settings || {}, consumables: b.consumables || [], units: n, preset: newRates(b) });
     const parts = jp.parts.map((p, i) => Object.assign({}, p, {
       id: `${idBase}-P${i + 1}`, qty: Math.min(MAX_QTY, p.qty), partStatus: 'pending',
       baseCost: +(+p.baseCost || 0).toFixed(4),
@@ -96,6 +96,8 @@
     return { parts, labourCost: +jp.labourCost || 0, packagingCost: +jp.packagingCost || 0 };
   }
 
+  /** The rates a new job starts with (`book.printers`), for what a product's part doesn't say. */
+  const newRates = (b) => { const PR = sibling('KhaytPrintRates', './print-rates.js'); return PR && b ? PR.newJobPreset(b.printers) : null; };
   function productParts(product, units, book, idBase) {
     const PR = sibling('KhaytPrintRates', './print-rates.js');
     const CC = sibling('KhaytCalculatorCost', './calculator-cost.js');
@@ -108,7 +110,7 @@
     const rows = product && Array.isArray(product.parts) ? product.parts : [];
     rows.forEach((part, i) => {
       if (!part || typeof part !== 'object') return;
-      const rated = PR && typeof PR.withRates === 'function' ? PR.withRates(part, { settings }) : Object.assign({}, part);
+      const rated = PR && typeof PR.withRates === 'function' ? PR.withRates(part, { settings, preset: newRates(b) }) : Object.assign({}, part);
       // Unmarked (no labourPerLine): the old labour sum, as the catalogue
       // costs a product without rates (Turki, Nov 19, option ii).
       const copy = Object.assign({}, rated, { id: `${idBase}-P${i + 1}` });

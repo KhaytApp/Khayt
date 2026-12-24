@@ -585,7 +585,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   refreshCurrencyLabels();
   initialRender();
   if (typeof wireFormLabels === 'function') wireFormLabels(); // a11y: associate static form labels
-  if (typeof startWithNewJobPreset === 'function') startWithNewJobPreset();   // the preset marked "Use for new jobs"
+  if (typeof followNewJobPreset === 'function') followNewJobPreset();   // the preset marked "Use for new jobs"
   updateNotifBadge();
   applyProductionPause();
   // Feature 7 (new 8-pack): Apply operator permissions at startup

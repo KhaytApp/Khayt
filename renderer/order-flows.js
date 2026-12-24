@@ -227,6 +227,7 @@ async function logPrintOnce(asQuote = false) {
   $('#discountPct').value = '0';
   if ($('#priceRoundStep')) $('#priceRoundStep').value = '0';
   if ($('#priceOverride')) $('#priceOverride').value = '';
+  if (typeof followNewJobPreset === 'function') setTimeout(followNewJobPreset, 0);   // a change held back while this job was open
   if ($('#shippingCost')) $('#shippingCost').value = '0';
   if ($('#depositAmount')) $('#depositAmount').value = '0';
   /* THE RUSH FEE IS PART OF ONE JOB, NOT A SETTING.

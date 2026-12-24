@@ -1215,6 +1215,8 @@
   "calc.new_jobs_option": "{name} · yeni işler için",
   "calc.new_jobs_delete": "Yeni işler bu ön ayarın ücretleriyle başlar. Silinirse yeniden Khayt’ın varsayılan ücretleriyle başlar.",
   "calc.new_jobs_gone": "“{name}” artık yeni işlerde kullanılmıyor. Yeni işler yeniden Khayt’ın varsayılan ücretleriyle başlar.",
+  "calc.new_jobs_changed": "Yeni işler artık “{old}” yerine “{name}” ücretleriyle başlıyor.",
+  "calc.new_jobs_stale": "Siz başladıktan sonra yeni işlerin ücretleri değişti. Kullanmak için ön ayarı yeniden seçin.",
   "calc.machine.time": "Baskı süresi",
   "calc.machine.wear": "Aşınma ve yıpranma",
   "calc.machine.power": "Güç çekişi",
