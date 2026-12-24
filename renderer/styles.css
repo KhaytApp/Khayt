@@ -5312,13 +5312,12 @@ button.part-status-dot:focus-visible {
   line-height: 1;
   padding: 2px 5px;
   border-radius: 3px;
-  color: var(--text-muted);
+  /* The label's own colour, at full strength: it is chosen for this theme's sidebar, where
+     --text-muted (made for the page) at .55 read as little as 1.6:1. Small keeps it quiet. */
+  color: inherit;
   background: color-mix(in srgb, currentColor 8%, transparent);
-  opacity: .55;
   flex: 0 0 auto;
 }
-.tab-btn:hover .kbd-hint,
-.tab-btn.active .kbd-hint { opacity: .85; }
 
 /* ── AI consent & disclosure ───────────────────────────────────────────────
    One global "AI quote" toggle used to gate four features that transmit very

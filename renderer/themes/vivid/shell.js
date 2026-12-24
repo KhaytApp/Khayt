@@ -285,9 +285,9 @@
 
     bar.innerHTML = `
       <span class="vv-live" aria-hidden="true"></span>
-      <span class="vv-sb-item"><b>${escapeHtml(String(printing))}</b> ${escapeHtml(tr('vivid.status.printing'))}</span>
+      <span class="vv-sb-item">${countPhraseHtml('workbench.status.printing_n', printing)}</span>
       <span class="sepr"></span>
-      <span class="vv-sb-item"><b>${escapeHtml(String(openOrders))}</b> ${escapeHtml((typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode)) ? tr('vivid.status.orders') : tr('dash.pstat_jobs'))}</span>
+      <span class="vv-sb-item">${countPhraseHtml((typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode)) ? 'workbench.status.orders_n' : 'dash.pstat_jobs_n', openOrders)}</span>
       <span class="sepr"></span>
       <span class="vv-sb-item"><b>${escapeHtml(tr('workbench.status.kg', { n: kgToday }))}</b> ${escapeHtml(tr('vivid.status.today'))}</span>
       <span class="vv-sb-grow"></span>

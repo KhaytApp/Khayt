@@ -202,7 +202,7 @@
       ? kpi(tr('command.kpi.unpaid', 'Unpaid'), `${fmtMoneyVal(unpaidTotal)} ${ccy()}`,
           unpaidOrders.length > 0 ? tr('dash.wb_invoices', `${unpaidOrders.length} invoices`).replace('{n}', unpaidOrders.length) : '',
           '', 'var(--cmd-danger)')
-      : kpi(tr('dash.pstat_print_hours', 'Print hours today'), `${printHoursToday.toFixed(1)}h`, '', '', 'var(--cmd-danger)');
+      : kpi(tr('dash.pstat_print_hours', 'Print hours today'), t('board.hours', { h: printHoursToday.toFixed(1) }), '', '', 'var(--cmd-danger)');
     const marginTile = pro
       ? kpi(tr('command.kpi.avg_margin', 'Avg margin'),
           marginPct != null ? `${marginPct}%` : tr('command.kpi.na', 'n/a'),
@@ -331,7 +331,7 @@
       .slice(-4).reverse();
     const activityBody = recent.map((o) => {
       const client = biz ? findClient(o.clientId) : null;
-      const subText = biz ? (client ? clientName(client) : o.id) : (o.printTime ? `${(+o.printTime).toFixed(1)}h` : o.id);
+      const subText = biz ? (client ? clientName(client) : o.id) : (o.printTime ? t('board.hours', { h: (+o.printTime).toFixed(1) }) : o.id);
       return `<div class="cmd-lrow">
         <span class="cmd-grow"><span class="cmd-lrow-t">${esc(o.project || jobRef(o))}</span><span class="cmd-sub">${esc(subText)}</span></span>
         ${biz ? `<span class="cmd-money">${esc(fmtMoneyVal(revBase(o)))} ${esc(ccy())}</span>` : ''}

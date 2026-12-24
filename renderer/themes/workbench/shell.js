@@ -294,9 +294,9 @@
 
     bar.innerHTML = `
       <span class="wb-dot" style="background:${sync.dot}"></span>
-      <span><b>${escapeHtml(String(openOrders))}</b> ${escapeHtml(tr('workbench.status.orders'))}</span>
+      <span>${countPhraseHtml('workbench.status.orders_n', openOrders)}</span>
       <span class="sepr">·</span>
-      <span><b style="color:var(--wb-blue)">${escapeHtml(String(printing))}</b> ${escapeHtml(tr('workbench.status.printing'))}</span>
+      <span>${countPhraseHtml('workbench.status.printing_n', printing, 'color:var(--wb-blue)')}</span>
       <span class="sepr">·</span>
       <span><b>${escapeHtml(tr('workbench.status.kg', { n: kgToday }))}</b> ${escapeHtml(tr('workbench.status.today'))}</span>
       ${sync.html ? `<span class="sepr">·</span>${sync.html}` : ''}
