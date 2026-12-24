@@ -2463,8 +2463,8 @@
 "pay.checking_slow" = "O computador da oficina ainda está enviando a cópia deste trabalho. Nada foi registrado. Tente de novo em instantes.";
 "pay.payment_not_kept" = "Não salvo: pagamento de %1$@ em %2$@. O trabalho tinha mudado em outro dispositivo. Confira o trabalho e registre o pagamento de novo se estiver faltando.";
 "pay.refund_not_kept" = "Não salvo: reembolso de %1$@ em %2$@. O trabalho tinha mudado em outro dispositivo. Confira o trabalho e registre o reembolso de novo se estiver faltando.";
-"pay.payment_maybe_twice" = "Conferir: pagamento de %1$@ em %2$@: o trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois pagamentos, registre o seu de novo.";
-"pay.refund_maybe_twice" = "Conferir: reembolso de %1$@ em %2$@: o trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois reembolsos, registre o seu de novo.";
+"pay.payment_maybe_twice" = "Conferir: pagamento de %1$@ em %2$@. O trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois pagamentos, registre o seu de novo.";
+"pay.refund_maybe_twice" = "Conferir: reembolso de %1$@ em %2$@. O trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois reembolsos, registre o seu de novo.";
 "pay.not_kept_listed" = "Pagamentos e reembolsos ainda listados como não salvos: %d. Continuar os remove desta lista. Confira antes os trabalhos deles.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */

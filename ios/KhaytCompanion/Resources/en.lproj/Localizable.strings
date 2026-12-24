@@ -2463,8 +2463,8 @@
 "pay.checking_slow" = "The shop's computer is still sending its copy of this job. Nothing was recorded. Try again in a moment.";
 "pay.payment_not_kept" = "Not saved: payment of %1$@ on %2$@. The job had changed on another device. Check the job and enter the payment again if it's missing.";
 "pay.refund_not_kept" = "Not saved: refund of %1$@ on %2$@. The job had changed on another device. Check the job and enter the refund again if it's missing.";
-"pay.payment_maybe_twice" = "Check: payment of %1$@ on %2$@: the job already shows the same amount, day and method from another device. If these were two payments, enter yours again.";
-"pay.refund_maybe_twice" = "Check: refund of %1$@ on %2$@: the job already shows the same amount, day and method from another device. If these were two refunds, enter yours again.";
+"pay.payment_maybe_twice" = "Check: payment of %1$@ on %2$@. The job already shows the same amount, day and method from another device. If these were two payments, enter yours again.";
+"pay.refund_maybe_twice" = "Check: refund of %1$@ on %2$@. The job already shows the same amount, day and method from another device. If these were two refunds, enter yours again.";
 "pay.not_kept_listed" = "Payments and refunds still listed as not saved: %d. Going on removes them from this list. Check their jobs first.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
