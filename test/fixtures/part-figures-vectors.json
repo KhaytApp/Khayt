@@ -498,7 +498,110 @@
    ]
   },
   {
-   "why": "the same with other materials priced",
+   "why": "the same with rates of its own",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "laborRate": 90,
+      "wearRate": 1
+     }
+    ]
+   },
+   "fresh": [
+    76.8141
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "marked": [
+    true
+   ]
+  },
+  {
+   "why": "its filament priced at 0: a price",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 0
+     }
+    ]
+   },
+   "fresh": [
+    76.8141
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "a blank filament price is none",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": ""
+     }
+    ]
+   },
+   "fresh": [
+    76.8141
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "marked": [
+    true
+   ]
+  },
+  {
+   "why": "no filament price, but agreed with the customer",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "agreedPrice": 90
+     }
+    ]
+   },
+   "fresh": [
+    76.8141
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "the same with other materials priced: its own is still not",
    "job": {
     "parts": [
      {
@@ -520,9 +623,14 @@
    "fresh": [
     77
    ],
-   "refusal": null,
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
    "marked": [
-    false
+    true
    ]
   },
   {
@@ -733,7 +841,8 @@
       "qty": 1,
       "printWeight": 50,
       "printTime": 3,
-      "baseCost": 0
+      "baseCost": 0,
+      "spoolCost": 0
      }
     ]
    },

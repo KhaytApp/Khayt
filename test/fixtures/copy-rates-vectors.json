@@ -737,6 +737,79 @@
    }
   },
   {
+   "why": "the same with rates of its own: still named",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     },
+     {
+      "id": "PB",
+      "name": "Lid",
+      "printFileId": "PF2",
+      "qty": 1,
+      "printWeight": 10,
+      "printTime": 1,
+      "baseCost": 4,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     },
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      },
+      "baseCost": null
+     }
+    ],
+    "uncosted": [
+     "Lid"
+    ]
+   }
+  },
+  {
    "why": "neither weight nor time: no rates and no cost made up, named",
    "settings": {
     "currency": "SAR",

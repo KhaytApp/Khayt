@@ -43,8 +43,12 @@ const JOBS = [
 // `fresh`: what each part costs when the copy costs it again.
 const COPIES = [
   ['weight and time without a cost: worked out for the copy', { parts: [{ ...link, printWeight: 50, printTime: 3, spoolCost: 80, spoolWeight: 1000 }] }, [81.2141]],
-  ['a weight, no price for its filament and no rate: today\'s rates alone are no cost', { parts: [{ ...costed }] }, [76.8141]],
-  ['the same with other materials priced', { parts: [{ ...costed, extraMaterials: [{ material: 'PETG', weight: 5 }] }] }, [77]],
+  ["a weight, no price for its filament and no rate: today's rates alone are no cost", { parts: [{ ...costed }] }, [76.8141]],
+  ['the same with rates of its own', { parts: [{ ...costed, laborRate: 90, wearRate: 1 }] }, [76.8141]],
+  ['its filament priced at 0: a price', { parts: [{ ...costed, spoolCost: 0 }] }, [76.8141]],
+  ['a blank filament price is none', { parts: [{ ...costed, spoolCost: '' }] }, [76.8141]],
+  ['no filament price, but agreed with the customer', { parts: [{ ...costed, agreedPrice: 90 }] }, [76.8141]],
+  ['the same with other materials priced: its own is still not', { parts: [{ ...costed, extraMaterials: [{ material: 'PETG', weight: 5 }] }] }, [77]],
   ['a time alone, no rate: worked out at today\'s rates', { parts: [{ ...link, printTime: 3 }] }, [76.8141]],
   ['neither figure: labour alone is no cost', { parts: [link] }, [74.25]],
   ['neither figure, sold at a cost before', { parts: [{ ...link, baseCost: 74.25 }] }, [74.25]],
@@ -54,7 +58,7 @@ const COPIES = [
   ['weight and time, sold at a cost, but no rate: the copy would be 0', { parts: [{ ...costed }] }, [0]],
   ['a service sold at a cost, nothing to work it out from', { parts: [{ name: 'Design', baseCost: 40 }] }, [0]],
   ['a service that was 0 stays 0', { parts: [{ name: 'Gift', baseCost: 0 }] }, [0]],
-  ['weight and time, 0 before and 0 now', { parts: [{ ...costed, baseCost: 0 }] }, [0]],
+  ['weight and time, 0 before and 0 now', { parts: [{ ...costed, spoolCost: 0, baseCost: 0 }] }, [0]],
   ['an agreed price needs no fresh cost', { parts: [{ ...costed, agreedPrice: 90 }] }, [0]],
   ['one of two', { parts: [{ ...costed, spoolCost: 80 }, { ...link, name: 'Lid' }] }, [20, 74.25]],
   ['a damaged entry is no part: the costs are of the others', { parts: [null, { ...costed, spoolCost: 80 }, { ...link, name: 'Lid', printWeight: 5 }] }, [20, 0]],

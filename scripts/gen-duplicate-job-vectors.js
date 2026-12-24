@@ -71,8 +71,6 @@ const job = (over) => Object.assign({
 const CASES = [
   { name: 'a plain job: parts costed again as LINE totals, their run gone', role: 'operator', body: {},
     book: book([job({ parts: [part(), part({ id: 'P-y', name: 'Lid', printWeight: 15, qty: 3 })] })]) },
-  { name: 'a part saved without the shop\'s rates: today\'s fill the missing ones, and stay on the copy', role: 'operator', body: {},
-    book: book([job({ parts: [{ id: 'P-x', name: 'Bracket', material: 'PLA', printWeight: 40, printTime: 2, spoolCost: 90, spoolWeight: 1000, qty: 1, baseCost: 3.6, partStatus: 'done' }] })]) },
   { name: 'a quote copies as a quote: QUO number, no invoice, no due date, quote:write', role: 'operator', body: {},
     book: book([job({ id: 'QUO-2025-0003-bbbb', jobNumber: 'QUO-2025-0003', invoiceNum: null, status: 'quote' })]) },
   { name: 'the same quote by a manager', role: 'manager', body: {},

@@ -46,6 +46,7 @@ const copies = [
   C('a product\'s part and one added by hand: the hand part has its own labour', [{ ...bare, orderLevelCosts: true }, { ...bare, id: 'PB', name: 'Lid' }], { job: { labourCost: 67.5, packagingCost: 3 } }),
   C('a job in dollars: rates and costs are the shop\'s money', [bare], { job: { currency: 'USD', fxRate: 3.75 }, settings: { exchangeRates: { USD: 3.75 } } }),
   C('a weight, but no price for its filament and no rate: named, not priced without its material', [bare, { id: 'PB', name: 'Lid', printFileId: 'PF2', qty: 1, printWeight: 10, printTime: 1, baseCost: 4 }], { uncosted: ['Lid'], ratesOnly: ['Lid'] }),
+  C('the same with rates of its own: still named', [bare, { id: 'PB', name: 'Lid', printFileId: 'PF2', qty: 1, printWeight: 10, printTime: 1, baseCost: 4, ...own }], { uncosted: ['Lid'], ratesOnly: ['Lid'] }),
   C('neither weight nor time: no rates and no cost made up, named', [bare, { id: 'PB', name: 'Lid', printFileId: 'PF2', qty: 1 }], { uncosted: ['Lid'] }),
 ];
 // " " is a blank, not 0.
