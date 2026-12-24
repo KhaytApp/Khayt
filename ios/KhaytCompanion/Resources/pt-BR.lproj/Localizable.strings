@@ -2459,6 +2459,10 @@
 "pay.total_paid_so_far" = "Total pago até agora";
 "pay.back_to_this_payment" = "Registrar um novo pagamento";
 "pay.over_owed_now" = "É mais do que o devido (%@).";
+"pay.checking" = "Verificando o trabalho no computador da oficina…";
+"pay.checking_slow" = "O computador da oficina ainda está enviando a cópia deste trabalho. Nada foi registrado. Tente de novo em instantes.";
+"pay.payment_not_kept" = "O pagamento de %1$@ em %2$@ não foi salvo porque o trabalho tinha mudado em outro dispositivo. Confira o trabalho e registre de novo se estiver faltando.";
+"pay.refund_not_kept" = "O reembolso de %1$@ em %2$@ não foi salvo porque o trabalho tinha mudado em outro dispositivo. Confira o trabalho e registre de novo se estiver faltando.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Escolher outro Mac";

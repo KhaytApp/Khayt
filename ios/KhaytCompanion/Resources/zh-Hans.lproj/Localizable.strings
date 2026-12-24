@@ -2459,6 +2459,10 @@
 "pay.total_paid_so_far" = "累计已付";
 "pay.back_to_this_payment" = "改为记录一笔新付款";
 "pay.over_owed_now" = "超过了应付金额（%@）。";
+"pay.checking" = "正在工坊电脑上核对此工作…";
+"pay.checking_slow" = "工坊电脑仍在发送此工作的副本。未记录任何内容，请稍后再试。";
+"pay.payment_not_kept" = "%2$@ 的付款 %1$@ 未保存，因为此工作已在另一台设备上更改。请核对此工作，如缺少请重新录入。";
+"pay.refund_not_kept" = "%2$@ 的退款 %1$@ 未保存，因为此工作已在另一台设备上更改。请核对此工作，如缺少请重新录入。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "选择其他 Mac";

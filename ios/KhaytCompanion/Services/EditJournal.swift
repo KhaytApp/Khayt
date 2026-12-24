@@ -82,6 +82,9 @@ enum EditJournal {
         /// Each record as this edit left it, without its stamps
         /// (`EditJournal.content`). Nil: written by an earlier build.
         var content: [Key: String]? = nil
+        /// The payments and refunds this edit recorded, so one that is lost is
+        /// said with its figure (`MoneyMade`). Nil: none, or an earlier build.
+        var made: [MoneyMade]? = nil
 
         /// No Undo: a money kind, a kind this build does not know, or a money
         /// field changed.
@@ -238,6 +241,11 @@ enum EditJournal {
         var entry = Entry(id: UUID().uuidString.lowercased(), seq: seq, at: now, kind: edit.kind.rawValue,
                           subject: edit.subject, name: nil, detail: nil, before: slots, after: prints, created: created,
                           absent: absent.isEmpty ? nil : absent, money: money, attempted: nil, content: contents)
+        let made = slots.keys.sorted().filter { $0.hasPrefix("printLog/") }.flatMap { key -> [MoneyMade] in
+            guard case .object(let a)? = was[key]?.value, case .object(let b)? = now0[key]?.value else { return [] }
+            return MoneyMade.added(key, from: a, to: b, in: after)
+        }
+        if !made.isEmpty { entry.made = made }
         let subjectRecord: [String: JSONValue]? = {
             let keys = slots.keys.sorted()
             let pick = keys.first { k in edit.subject.map { k.hasSuffix("/" + $0) } ?? false } ?? keys.first { !$0.hasPrefix("@") && !$0.hasPrefix("tombstones/") }

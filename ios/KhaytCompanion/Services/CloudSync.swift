@@ -44,6 +44,9 @@ struct CloudSync {
     /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
     /// the same record twice (#2933 follow-up).
     var notKept: (Set<String>) -> Void = { _ in }
+    /// The same records, before any are settled another way: a payment or a
+    /// refund among them is said with its figure (`MoneyNotKept.swift`).
+    var moneyNotKept: (Set<String>) -> Void = { _ in }
     /// A Mac is paired: an edit made from an older copy waits for its route
     /// (`withheldForMac`). With none, nothing would ever judge it, so the
     /// cloud's copy is taken and the loss said by name (`notKept`).
@@ -670,6 +673,7 @@ struct CloudSync {
     /// What a fold took from this phone's edits, said; but a spool a finished
     /// job drew from is drawn from again on the copy that came (`DeductAgain`).
     private func say(_ lost: Set<String>) async throws {
+        moneyNotKept(lost)
         let engine = engine
         let again: DeductAgain.Done
         do { again = try await DeductAgain.run(in: book, engine: { engine }) } catch {
@@ -750,6 +754,7 @@ struct CloudSync {
                     var notes = try book.baseRevs()
                     for key in stale { notes[key] = nil }
                     try book.writeBaseRevs(notes)
+                    moneyNotKept(stale)
                     // The stock a finished job drew is drawn again on the cloud's copy, and they go together.
                     let engine = engine
                     let again = try await DeductAgain.run(in: book, engine: { engine })

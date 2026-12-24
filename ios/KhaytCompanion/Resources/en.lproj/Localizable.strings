@@ -2459,6 +2459,10 @@
 "pay.total_paid_so_far" = "Total paid so far";
 "pay.back_to_this_payment" = "Record a new payment instead";
 "pay.over_owed_now" = "That's more than is owed (%@).";
+"pay.checking" = "Checking the job on the shop's computer…";
+"pay.checking_slow" = "The shop's computer is still sending its copy of this job. Nothing was recorded. Try again in a moment.";
+"pay.payment_not_kept" = "Payment of %1$@ on %2$@ was not saved, because the job had changed on another device. Check the job and enter it again if it's missing.";
+"pay.refund_not_kept" = "Refund of %1$@ on %2$@ was not saved, because the job had changed on another device. Check the job and enter it again if it's missing.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choose another Mac";

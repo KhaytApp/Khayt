@@ -2459,6 +2459,10 @@
 "pay.total_paid_so_far" = "これまでの支払総額";
 "pay.back_to_this_payment" = "代わりに新しい支払いを記録";
 "pay.over_owed_now" = "未払い額（%@）を超えています。";
+"pay.checking" = "工房のコンピュータで仕事を確認しています…";
+"pay.checking_slow" = "工房のコンピュータがこの仕事のデータをまだ送信中です。何も記録していません。少し待ってからもう一度お試しください。";
+"pay.payment_not_kept" = "%2$@ への支払い %1$@ は、別の端末で仕事が変更されていたため保存されませんでした。仕事を確認し、入っていなければもう一度入力してください。";
+"pay.refund_not_kept" = "%2$@ の返金 %1$@ は、別の端末で仕事が変更されていたため保存されませんでした。仕事を確認し、入っていなければもう一度入力してください。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "別のMacを選ぶ";

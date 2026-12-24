@@ -159,6 +159,7 @@ struct RecordPaymentSheet: View {
             }
             V2Note(text: q.head + "\n" + q.sub, tone: KhaytDesign.attention)
             if let error { V2Note(text: error, tone: KhaytDesign.late) }
+            CheckingTheJobNote()
             V2PrimaryButton(title: q.refund, busy: isSaving, disabled: false) { Task { await answer(.refund) } }
                 .padding(.top, 4)
             sheetLink(q.keep) { Task { await answer(.keep) } }
@@ -188,6 +189,7 @@ struct RecordPaymentSheet: View {
             }
             V2Note(text: L10n.tr("pay.refund_exactly"))
             if let error { V2Note(text: error, tone: KhaytDesign.late) }
+            CheckingTheJobNote()
             V2PrimaryButton(title: L10n.tr("pav.refund_save"), busy: isSaving, disabled: questionGone) {
                 Task { await recordRefund(due) }
             }
@@ -282,6 +284,7 @@ struct RecordPaymentSheet: View {
                     V2SecondaryButton(title: L10n.tr("pay.paid_in_full")) { amount = st.typed(st.owed) }
                         .accessibilityIdentifier("pay.paid_in_full")
                 }
+                CheckingTheJobNote()
                 V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
                     Task { await save() }
                 }
