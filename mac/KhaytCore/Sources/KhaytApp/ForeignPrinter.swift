@@ -277,7 +277,7 @@ extension Shop {
         guard let job, let target = printerProfiles.first(where: {
             ForeignPrinter.verdict([$0.name], for: machine, in: self) == .same
         }) else { return nil }
-        let models = job.parts.compactMap { $0.printFileId.flatMap { libraryFile(id: $0) } }
+        let models = job.parts.compactMap { $0.printFileId.flatMap { namedModel(id: $0) } }
         let roots = libraryRoots?.roots, trusted = linkedFolders
         let own = await PinWork.run { models.first { Shop.modelFile(for: $0, roots: roots, linked: trusted) == file } }
         return own.map { ($0, target.id) }

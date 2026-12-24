@@ -28,7 +28,7 @@ extension Shop {
     func modelFiles(for job: Order) -> [URL] {
         var out: [URL] = []
         for part in job.parts {
-            guard let id = part.printFileId, let file = libraryFile(id: id),
+            guard let id = part.printFileId, let file = namedModel(id: id),
                   let url = modelFile(for: file), !out.contains(url) else { continue }
             out.append(url)
         }

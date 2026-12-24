@@ -295,11 +295,17 @@ extension LibraryEditPerfTests {
             #expect(Set(try diskIds(url)) == ["PF-a", "PF-b"], "the record stays for the other computers")
             #expect(try Self.tombstones(url).isEmpty)
             #expect(shop.importNote == shop.words.callIt("mac.lib_forgotten_here", ["n": .number(1)]))
+            // A part that names it still finds it; the library's own lookup does not.
+            #expect(shop.libraryFile(id: "PF-a") == nil)
+            #expect(shop.namedModel(id: "PF-a")?.id == "PF-a")
+            #expect(shop.namedModel(id: "PF-b")?.id == "PF-b")
+            #expect(shop.namedModel(id: "PF-none") == nil)
 
             // Neither a reload nor a scan brings it back, nor adds it a second time.
             await shop.load(.store(.shipped))
             await shop.rescanLinkedFolders()
             #expect(shop.files.map(\.id) == ["PF-b"])
+            #expect(shop.namedModel(id: "PF-a")?.id == "PF-a")
             #expect(try diskIds(url).count == 2)
 
             // An unlink doesn't show it again either; linking the folder does.

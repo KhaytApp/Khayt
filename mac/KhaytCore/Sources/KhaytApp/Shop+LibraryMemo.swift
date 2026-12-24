@@ -220,6 +220,9 @@ final class LibraryMemo {
     /// `files` by id, for the book revision it was made at.
     var byIdRevision = -1
     var byId: [LibraryFile.ID: LibraryFile] = [:]
+    /// The models deleted on this Mac only, for the parts that name them.
+    var hiddenRevision = -1
+    var hidden: [LibraryFile.ID: LibraryFile] = [:]
 
     /// `fileRows` position by record id, for the `fileRowsRevision` it was
     /// made at (`Shop.row(for:)`).
@@ -557,6 +560,19 @@ extension Shop {
             memo.byId = Dictionary(files.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         }
         return memo.byId[id]
+    }
+
+    /// The model a job's or a product's part NAMES, also when it was deleted on this Mac only
+    /// (`forgottenHere`): it is in no list here, but the part keeps its title, picture and file.
+    func namedModel(id: LibraryFile.ID) -> LibraryFile? {
+        if let file = libraryFile(id: id) { return file }
+        let memo = libraryMemo
+        if memo.hiddenRevision != libraryRowsRevision {
+            memo.hiddenRevision = libraryRowsRevision
+            let hidden = Self.forgottenHere(settingsDict)
+            memo.hidden = hidden.isEmpty ? [:] : Self.decoded(hidden, in: libraryRows)
+        }
+        return memo.hidden[id]
     }
 
     // ── THUMBNAILS ON DISK ──────────────────────────────────────────────
