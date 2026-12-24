@@ -190,6 +190,32 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("no VAT and the ZATCA switch on: a plain invoice stays plain after its first credit note", arguments: ["en", "ar"])
+    func plainInvoiceStaysPlainAfterACreditNote(language: String) async throws {
+        let engine = try KhaytEngine()
+        let shop: [String: JSONValue] = ["currency": .string("SAR"), "enableZatca": .bool(true), "enableVat": .bool(false),
+                                         "bizEn": .string("Athar"), "vat": .string("300000000000003")]
+        let job: [String: JSONValue] = ["id": .string("a1b2c3"), "project": .string("Bracket"), "price": .number(115),
+                                        "currency": .string("SAR"), "status": .string("completed"), "date": .string("2026-11-28")]
+        func credited(_ settings: [String: JSONValue], _ job: [String: JSONValue]) async throws -> JSONValue {
+            var root = PerfBook.synthesize(models: 1)
+            root["settings"] = .object(settings)
+            root["printLog"] = .array([.object(job)])
+            _ = try await Shop.applyCredit(&root, id: "a1b2c3", amount: 20, reason: "x", engine: engine,
+                                           now: Date(), noteId: "n0", nothing: "none", gone: "gone",
+                                           issued: ["shopName": "Athar"], language: language, year: 2026)
+            return try #require(Self.list(root["printLog"]).first)
+        }
+        #expect(!ZatcaPaper.prints(order: .object(job), settings: shop))
+        let after = try await credited(shop, job)
+        guard case .object(let o) = after, case .object(let stamp)? = o["invoiceTax"] else { Issue.record("not stamped"); return }
+        #expect(stamp["untaxed"] == .bool(true))
+        #expect(!ZatcaPaper.prints(order: after, settings: shop), "the first credit note put the code on it")
+        // An invoice given out with the code before VAT went off keeps it.
+        let numbered = try await credited(shop, job.merging(["invoiceNumber": .string("INV-1"), "invoiceType": .string("simplified")]) { $1 })
+        #expect(ZatcaPaper.prints(order: numbered, settings: shop))
+    }
+
     @Test("a stamped invoice's note is worked out in its stamp's tax, not today's")
     func creditNoteInTheStampsTax() async throws {
         let engine = try KhaytEngine()

@@ -280,7 +280,7 @@ extension Shop {
         // tax this note is worked out in (held, not stamped, on lost settings),
         // so every later note and what is owed read one tax.
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
-                                              issued: kept, settings: live, language: language,
+                                              issued: kept, settings: ZatcaPaper.settings(live, for: target), language: language,
                                               counter: creditCounter(root), year: shopYear, book: orders,
                                               tax: tax, stampInvoice: true, liveTax: liveTax, full: full,
                                               seenRoom: seenRoom)
@@ -308,7 +308,17 @@ extension Shop {
         // Credited in full (the note set `creditedAt`): the gift-card money goes back to its cards in
         // this write (#3211). A part credit leaves the job unreversed, and the rule gives nothing back.
         // `today`: the shop's day, from which a card that had expired is reopened (#3243).
-        let written = restoreGiftCards(&root, job: issuedOrder, now: now, today: today ?? localDay(now),
+        // A stamp without `untaxed` is a ZATCA paper from then on, so an invoice that was a plain one, no VAT
+        // charged, says so in the desktop's word: its first credit note must not put the code on it.
+        var credited = issuedOrder
+        if JSSemantics.truthy(live["enableZatca"]), ZatcaPaper.chargesNoTax(live), !ZatcaPaper.prints(order: target, settings: live),
+           case .object(let was) = target, was["invoiceTax"] == nil || was["invoiceTax"] == .null,
+           case .object(var job) = credited, case .object(var stamp)? = job["invoiceTax"] {
+            stamp["untaxed"] = .bool(true)
+            job["invoiceTax"] = .object(stamp)
+            credited = .object(job)
+        }
+        let written = restoreGiftCards(&root, job: credited, now: now, today: today ?? localDay(now),
                                        unreturned: unreturned, settings: live, into: &undo)
         write(&root, "printLog", changed: [written], before: orders, into: &undo)
         // The counter is written OUTSIDE the undo: Edit ▸ Undo takes the note
@@ -400,7 +410,10 @@ extension Shop {
                                              language: words.language, walkIn: words.callIt("inv.walk_in"))
         // The invoice's seller AS ISSUED (#3119): its stamp's name, VAT number
         // and address over today's, as `Invoice.ingredients` draws the invoice.
-        let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: settingsDict) ?? settingsDict
+        // A note that kept no mark of its own prints the code only where its invoice does (`ZatcaPaper`);
+        // one that kept it is drawn as it was given (`creditNoteDocument`).
+        let live = ZatcaPaper.settings(settingsDict, for: row)
+        let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: live) ?? live
         let seller = await Self.shopName(from: issued, engine: engine, language: words.language) ?? shopName
         // The address as the invoice prints it (`Invoice.ingredients`).
         let address = ShopFields.value("addr", issued)
@@ -427,7 +440,23 @@ extension Shop {
         // id>", also when another computer had numbered it meanwhile.
         let noteId = Self.asObject(given).flatMap { Self.plainString($0["id"]) } ?? ""
         var note = given
-        if case .object(let n) = given, n["carried"] == .bool(true), !Self.hasOwnNumber(given) {
+        // THE BOOK'S NOTE, not the window's: another computer may have given it another number
+        // since this window read the book, and the one in the book is the one that prints.
+        if let build = source.build, !noteId.isEmpty {
+            let url = build.storeURL
+            let held = await BookWork.run {
+                Shop.readBook(url).map { Shop.rows($0, "printLog").first { Shop.recordId($0) == id } }
+            }
+            if let held {
+                guard let row = held, let now = Self.creditNote(in: row, id: noteId) else {
+                    await load(source)
+                    moveProblem = words.callIt(held == nil ? "mac.move_gone" : "mac.cn_gone"); return
+                }
+                if row != orderRow(id) { await load(source) }
+                note = now
+            }
+        }
+        if Self.awaitsNumber(note) {
             // Not numbered, not printed: a paper without its number would leave the shop, and the
             // next print would say another.
             guard let numbered = await numberCarriedCreditNote(id, noteId: noteId) else {
@@ -643,6 +672,12 @@ extension Shop {
     nonisolated static func hasOwnNumber(_ note: JSONValue) -> Bool {
         guard case .object(let n) = note else { return false }
         return !(plainString(n["number"]) ?? "").isEmpty
+    }
+
+    /// A carried note (a split's share) that has not been given its number yet.
+    nonisolated static func awaitsNumber(_ note: JSONValue) -> Bool {
+        guard case .object(let n) = note else { return false }
+        return n["carried"] == .bool(true) && !hasOwnNumber(note)
     }
 
     /// One credit note of a job, by its id.
