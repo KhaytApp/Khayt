@@ -170,7 +170,7 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         try reachesTheCloud(Self.afterPublishing(paid, Self.earlier.merging(["portalRepublishOwed": .bool(true)]) { $1 }))
         (s, _) = try await sync().pull(s)
         let changed = try await inTheCloud()
-        try reachesTheCloud(Self.afterPublishing(changed))
+        try reachesTheCloud(Self.afterPublishing(changed, ["updatedAt": .string("2026-12-24T09:45:00.000Z")]))
         for _ in 1...2 {
             let outcome: CloudSync.Pushed
             (s, outcome) = try await sync().push(s, holdsAGrant: true)
