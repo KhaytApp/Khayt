@@ -63,6 +63,22 @@ import Testing
         #expect(JobOrder.day(nil, riyadh) == nil)
     }
 
+    @Test("a board's columns: quotes, finished and voided jobs in the same order; only waiting ones wait")
+    func everyJob() throws {
+        func job(_ id: String, _ status: String?, _ level: JobOrder.Level = .normal, due: String? = nil, voided: Bool = false) -> JobOrder.Job {
+            .init(id: id, status: status, level: level, due: due, made: nil, machineId: nil, machineName: nil, voided: voided)
+        }
+        let jobs = [job("quote", "quote", due: "2026-12-30"), job("done", "completed", due: "2026-12-20"),
+                    job("void", "pending", due: "2026-12-26", voided: true), job("rush", "quote", .urgent, due: "2026-12-31"),
+                    job("new", nil), job("held", "on_hold"), job("queued", "queued")]
+        let now = try Date("2026-12-24T09:00:00Z", strategy: Date.ISO8601FormatStyle())
+        let zone = try #require(TimeZone(identifier: "Asia/Riyadh"))
+        #expect(JobOrder.arranged(jobs, now: now, zone: zone, openOnly: false).map(\.job.id)
+                == ["done", "rush", "void", "quote", "held", "new", "queued"])
+        #expect(JobOrder.arranged(jobs, now: now, zone: zone).map(\.job.id) == ["held", "new", "queued"])
+        #expect(jobs.filter(\.waits).map(\.id) == ["new", "queued"])
+    }
+
     @Test("a record without an id is not a job")
     func noID() {
         #expect(JobOrder.Job(record: .object(["status": .string("pending")])) == nil)
