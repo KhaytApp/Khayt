@@ -3125,6 +3125,9 @@ function renderCatalog() {
  *  Catalog parts store raw inputs only — baseCost is recomputed so it reflects
  *  current numbers and any later calculator changes. */
 function appendProductParts(p) {
+  // A printed part with no weight and no time has no cost: it goes in marked,
+  // and the cart names it (build.js uncostedInCart) unless a price is typed.
+  const marked = (parts) => KhaytPartFromPrintFile.bareMarked(parts);
   // A product with its own rates (labour once): its parts as a job takes them,
   // without labour and packaging, which go to the order level
   // (lib/product-pricing.js productJobParts), so the job costs what the
@@ -3141,7 +3144,7 @@ function appendProductParts(p) {
     if (mergeProductAgain(p, PPr, book)) return;
     const jp = PPr.productJobParts(p, book);
     const group = uid('ONCE');
-    for (const part of jp.parts) {
+    for (const part of marked(jp.parts)) {
       const partCopy = { ...part, id: uid('PRT'), onceGroup: group };
       if (!partCopy.material && partCopy.filamentId) {
         const inv = inventory.find(i => i.id === partCopy.filamentId);
@@ -3181,7 +3184,7 @@ function appendProductParts(p) {
     // catalog product was the third site and was missed, so a 50-unit catalog line quoted
     // at 1/50 of its cost while every unit still printed.
     partCopy.baseCost = partTotalCost(partCopy);
-    currentBuild.push(partCopy);
+    currentBuild.push(marked([partCopy])[0]);
   }
 }
 
@@ -3200,7 +3203,8 @@ function mergeProductAgain(p, PPr, book) {
   const units = Math.max(1, Math.floor(+groups[key].units || 1));
   const at = [];
   currentBuild.forEach((q, i) => { if (q && q.onceGroup === key) at.push(i); });
-  const was = PPr.productJobParts(p, Object.assign({}, book, { units })).parts;
+  const marked = (parts) => KhaytPartFromPrintFile.bareMarked(parts);
+  const was = marked(PPr.productJobParts(p, Object.assign({}, book, { units })).parts);
   // UNTOUCHED means every key: an agreed price, a colour, a note, a file, a
   // rate typed on the part, anything the shop changed in the cart makes it
   // the shop's line, and it is not rebuilt (money review of #2586, MED 4).
@@ -3221,6 +3225,7 @@ function mergeProductAgain(p, PPr, book) {
   });
   if (!same) return false;
   const jp = PPr.productJobParts(p, Object.assign({}, book, { units: units + 1 }));
+  jp.parts = marked(jp.parts);
   at.forEach((i, n) => {
     const q = currentBuild[i];
     currentBuild[i] = Object.assign({}, jp.parts[n], { id: q.id, onceGroup: key, material: q.material || jp.parts[n].material });
@@ -3233,10 +3238,44 @@ function mergeProductAgain(p, PPr, book) {
   return true;
 }
 
+/**
+ * A price typed on the product ("Your own price", 0 included) is the job's
+ * price, as on the Mac (Shop+Jobs priceRule): it goes into the cart's own typed
+ * price. Only when it can be the whole cart's: the cart was empty, or held only
+ * products priced this way, whose prices add up. A price the shop typed here
+ * stays; one that came from a product goes when something without a typed
+ * price joins it.
+ */
+/** The cart's parts now, a part still in the form included (it has no id, so it is never one of ours). */
+const cartBefore = () => currentBuild.slice().concat(typeof formHasPendingPart === 'function' && formHasPendingPart() ? [{}] : []);
+let cartCatalogPrice = null; // { text, total, ids }: what this put into the field
+function carryTypedPrices(added, before) {
+  const el = $('#priceOverride');
+  if (!el) return;
+  const text = String(el.value ?? '').trim();
+  const mine = !!cartCatalogPrice && text !== '' && text === cartCatalogPrice.text
+    && before.every((p) => p && cartCatalogPrice.ids.includes(p.id));
+  const stale = before.length === 0 && !!cartCatalogPrice && text === cartCatalogPrice.text; // of a cart since cleared
+  if (text !== '' && !mine && !stale) return;
+  if (before.length && !mine) return;
+  const typed = added.every((p) => KhaytPartFromPrintFile.typedPrice(p));
+  if (!typed) { cartCatalogPrice = null; el.value = ''; return; }
+  // The field is in the job's currency, the product's price in the shop's.
+  const N = typeof KhaytOrderNew !== 'undefined' ? KhaytOrderNew : null;
+  const cur = N ? N.jobCurrency({ currency: $('#calcCurrency')?.value || undefined, clientId: typeof currentClientId !== 'undefined' ? currentClientId : null },
+    settings, typeof clients !== 'undefined' && Array.isArray(clients) ? clients : []) : null;
+  const fx = cur && cur.fx > 0 ? cur.fx : 1;
+  const total = (mine && !stale ? cartCatalogPrice.total : 0) + added.reduce((s, p) => s + +p.priceOverride / fx, 0);
+  el.value = String(+total.toFixed(2));
+  cartCatalogPrice = { text: el.value, total, ids: currentBuild.map((p) => p && p.id) };
+}
+
 function quoteFromProduct(productId) {
   const p = products.find(x => x.id === productId);
   if (!p) return;
+  const before = cartBefore();
   appendProductParts(p);
+  carryTypedPrices([p], before);
   currentBuildFromProductId = p.id;
   // Carry the product's BOM components (magnets/screws/packaging) into the order.
   currentComponents = Array.isArray(p.components) ? p.components.map(c => ({ ...c })) : [];
@@ -3267,7 +3306,9 @@ function quoteFromBundle(bundleId) {
   if (!b) return;
   const members = bundleMembers(b);
   if (!members.length) { toast(t('bundle.empty') || 'This bundle has no products', 'error'); return; }
+  const before = cartBefore();
   members.forEach(appendProductParts);
+  carryTypedPrices(members, before);
   currentBuildFromProductId = null;
   switchTab('calculator-tab');
   renderBuild();

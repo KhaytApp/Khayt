@@ -1,0 +1,3 @@
+- **A reprint the customer pays for no longer gets a price that is too low.** If a part has no cost Khayt can work out again, for example because its weight and print time are missing, Khayt names it and gives no price until you add its figures or type a price. A reprint you pay for is still made; that part's cost stays unknown.
+- The same goes for a product you add to the calculator, and for a customer request with a file that couldn't be measured: no price is made from the other parts alone.
+- A product's own typed price, 0 included, now comes along into the calculator, as on the Mac. Several such products add up.

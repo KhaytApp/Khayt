@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-for (const f of ['tax', 'pricing', 'order-money', 'order-payment', 'part-ids', 'print-rates', 'calculator-cost', 'product-price', 'product-pricing', 'order-new']) require('../lib/' + f + '.js');
+for (const f of ['tax', 'pricing', 'order-money', 'order-payment', 'part-ids', 'print-rates', 'calculator-cost', 'product-price', 'product-pricing', 'content-languages', 'part-from-print-file', 'order-new']) require('../lib/' + f + '.js');
 const PP = globalThis.KhaytProductPricing;
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8');
@@ -29,7 +29,7 @@ function cart() {
   let n = 0;
   const box = {
     console, Math, JSON, Number, String, Object, Array, Set,
-    window: { KhaytProductPricing: PP }, settings, inventory: [], consumables: [],
+    window: { KhaytProductPricing: PP }, KhaytPartFromPrintFile: globalThis.KhaytPartFromPrintFile, settings, inventory: [], consumables: [],
     uid: (p) => p + (++n), partTotalCost: () => 0,
     currentBuild: [], currentFixedCosts: { labourCost: 0, packagingCost: 0 },
   };

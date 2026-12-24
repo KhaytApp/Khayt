@@ -2604,8 +2604,8 @@ function trackShipment(trackingNumber, carrier) {
 
   /**
    * The request's parts: ONE PER FILE the cloud measured (khayt-cloud #237 `quote.files[]`, each its
-   * own grams and hours per piece; a file it could not price is still a part, at 0, for the shop to
-   * fill), else the one part of a request from before (`quote.grams` / `quote.hours`). [] when the
+   * own grams and hours per piece; a file it could not price is still a part, without a cost, for the
+   * shop to fill), else the one part of a request from before (`quote.grams` / `quote.hours`). [] when the
    * quote is not verified or carries nothing to cost.
    */
   function intakeQuoteParts(p) {
@@ -2632,6 +2632,9 @@ function trackShipment(trackingNumber, carrier) {
         labourPerLine: true,   // a new part: prep once, post per piece
       }, { settings, preset });
       // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
+      // A file with neither figure: labour alone would be its cost. It has none,
+      // so the quote has no price (intakeQuotePrice) until the shop fills it in.
+      if (!ok(grams) && !ok(hours)) return part;
       part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
       return part;
     };
@@ -3022,7 +3025,7 @@ function trackShipment(trackingNumber, carrier) {
       material: (quotedPart && quotedPart.material) || p.material || '',
       // Per piece, as lib/order-new.js sums a job's parts.
       printTime: quotedParts.length ? +quotedParts.reduce((s, x) => s + (+x.printTime || 0), 0).toFixed(1) : 0,
-      price: intakeQuotePrice(quotedParts.length ? { baseCost: quotedParts.reduce((s, x) => s + (+x.baseCost || 0), 0) } : null),
+      price: intakeQuotePrice(quotedParts.length && quotedParts.every((x) => x.baseCost !== undefined) ? { baseCost: quotedParts.reduce((s, x) => s + (+x.baseCost || 0), 0) } : null),
       status: 'quote',
       statusHistory: [{ status: 'quote', at: now.toISOString() }],
       paymentStatus: 'unpaid',

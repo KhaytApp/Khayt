@@ -103,6 +103,9 @@ function NewOrderRules() {
   return NewOrderRules.cached;
 }
 
+/** Is the cart a linked reprint at the shop's cost? (build.js shows its price as usual.) */
+function freeReprintInCart() { return !!pendingReprintMeta && pendingReprintMeta.cost === 'shop'; }
+
 let _loggingPrint = false;
 async function logPrint(asQuote = false) {
   // ONE AT A TIME (#3178 review 5): it awaits a number before it builds the job, so a double click
@@ -122,7 +125,10 @@ async function logPrintOnce(asQuote = false) {
   }
   // A copied part with no cost: no job at the price of the rest, or of labour
   // alone. A typed price is the shop's own, 0 included.
-  const noCost = uncostedInCart();
+  // A reprint the shop pays for has no price to get wrong: its part is saved
+  // with no cost. As a quote it would be one with a price, so that one waits.
+  const free = pendingReprintMeta && pendingReprintMeta.cost === 'shop' && !asQuote;
+  const noCost = free ? [] : uncostedInCart();
   if (noCost.length && String($('#priceOverride')?.value ?? '').trim() === '') {
     toast(t('calc.no_part_cost', { parts: noCost.join(', ') }), 'error', 9000);
     return;
@@ -3227,7 +3233,7 @@ function createLinkedReprint(original, reason, costMode) {
   if (typeof currentFixedCosts !== 'undefined') currentFixedCosts = onceJob
     ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
     : { labourCost: 0, packagingCost: 0 };
-  currentBuild = (shop.parts || []).map(p => {
+  const costed = (shop.parts || []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => {
     const copy = { ...p, id: uid('PRT') };
     // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
     // when the part is first added. Using the per-unit cost here re-quoted a duplicated
@@ -3237,6 +3243,16 @@ function createLinkedReprint(original, reason, costMode) {
     if (onceJob) { copy.orderLevelCosts = true; copy.onceGroup = 'JOB'; }
     return copy;
   });
+  // A part with nothing to cost it from is named and marked, as Duplicate does
+  // (lib/reprint.js input has the same rule for a reprint made without this
+  // window). A billable one has no price until it has its figures, or a price
+  // is typed; one the shop pays for is saved as it is (logPrintOnce).
+  const refused = KhaytPartFromPrintFile.copyRefusal(original, costed);
+  const uncosted = (refused && refused.parts) || [];
+  currentBuild = KhaytPartFromPrintFile.copyMarked(original, costed)
+    .map(p => (p.uncosted ? KhaytPrintRates.withRates(p, { settings }) : p));
+  const editBtn = $('#btnAddPart');
+  if (editBtn && editBtn.dataset) delete editBtn.dataset.editingUncosted; // a part of the job copied before
   currentBuildFromProductId = original.productId || null;
   currentClientId = original.clientId || null;
   currentExtraLines = (shop.extraLines || []).map(l => ({ ...l }));
@@ -3256,7 +3272,8 @@ function createLinkedReprint(original, reason, costMode) {
   if ($('#calcCurrency')) $('#calcCurrency').value = original.currency || '';
   const msg = reason === 'rma' ? (t('qc.rma_reprint_toast') || 'RMA reprint loaded — review and save')
     : (t('oe.reprint_toast') || 'Reprint loaded — review and save');
-  toast(msg, 'success');
+  if (uncosted.length && pendingReprintMeta.cost !== 'shop') toast(t('calc.no_part_cost', { parts: uncosted.join(', ') }), 'warning', 9000);
+  else toast(msg, 'success');
 }
 
 function reprintOrder(orderId) {
@@ -3996,6 +4013,7 @@ async function captureFailurePhoto(orderId) {
     measuredWasteFor,
     promptScrapOrReprint,
     createLinkedReprint,
+    freeReprintInCart,
     openRmaModal,
     // QC pure helpers (unit-tested; also used by kanban/analytics at runtime)
     qcStatusOf,

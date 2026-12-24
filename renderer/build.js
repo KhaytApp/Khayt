@@ -761,7 +761,8 @@ function updateGrandTotal() {
   if (pendingNote) pendingNote.style.display = pendingBase > 0 ? 'inline' : 'none';
   // A part with no cost: the rest of the cart, or labour alone, is no price,
   // and nothing worked out from it is shown either.
-  const noCost = priceOverride === null ? uncostedInCart() : [];
+  const free = typeof freeReprintInCart === 'function' && freeReprintInCart();
+  const noCost = priceOverride === null && !free ? uncostedInCart() : [];
   const noCostLine = $('#calcNoCostLine');
   if (noCostLine) {
     noCostLine.style.display = noCost.length ? 'inline' : 'none';
