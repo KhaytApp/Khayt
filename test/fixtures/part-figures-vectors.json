@@ -1,0 +1,929 @@
+{
+ "about": "lib/part-from-print-file.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, its part records costed again at `fresh`, one each, null entries left out); marked: which of them copyMarked marks for a screen. products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.",
+ "parts": [
+  {
+   "why": "weight and time",
+   "part": {
+    "name": "Lantern",
+    "printFileId": "PF1",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3
+   },
+   "figures": "full"
+  },
+  {
+   "why": "weight only",
+   "part": {
+    "name": "Lantern",
+    "printFileId": "PF1",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 0
+   },
+   "figures": "no_time"
+  },
+  {
+   "why": "time only",
+   "part": {
+    "name": "Lantern",
+    "printFileId": "PF1",
+    "qty": 1,
+    "printTime": 2
+   },
+   "figures": "no_weight"
+  },
+  {
+   "why": "a file, neither figure",
+   "part": {
+    "name": "Lantern",
+    "printFileId": "PF1",
+    "qty": 1
+   },
+   "figures": "none"
+  },
+  {
+   "why": "figures as text",
+   "part": {
+    "name": "Lantern",
+    "printFileId": "PF1",
+    "qty": 1,
+    "printWeight": "50",
+    "printTime": "3"
+   },
+   "figures": "full"
+  },
+  {
+   "why": "figures that are not numbers",
+   "part": {
+    "name": "Lantern",
+    "printFileId": "PF1",
+    "qty": 1,
+    "printWeight": "x",
+    "printTime": null
+   },
+   "figures": "none"
+  },
+  {
+   "why": "minus is not a figure",
+   "part": {
+    "name": "Lantern",
+    "printFileId": "PF1",
+    "qty": 1,
+    "printWeight": -5,
+    "printTime": -1
+   },
+   "figures": "none"
+  },
+  {
+   "why": "a filament, neither figure",
+   "part": {
+    "name": "A",
+    "filamentId": "F1"
+   },
+   "figures": "none"
+  },
+  {
+   "why": "a material, neither figure",
+   "part": {
+    "name": "A",
+    "material": "PLA"
+   },
+   "figures": "none"
+  },
+  {
+   "why": "no file, no filament: a service",
+   "part": {
+    "name": "Design",
+    "filamentId": "",
+    "material": ""
+   },
+   "figures": "service"
+  },
+  {
+   "why": "not a record",
+   "part": null,
+   "figures": "service"
+  }
+ ],
+ "jobs": [
+  {
+   "why": "costed",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "refusal": null,
+   "labourOnly": []
+  },
+  {
+   "why": "no parts",
+   "job": {
+    "parts": []
+   },
+   "refusal": {
+    "reason": "nothing_to_price"
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "no parts field",
+   "job": {},
+   "refusal": {
+    "reason": "nothing_to_price"
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "no parts, an extra line proves nothing",
+   "job": {
+    "parts": [],
+    "extraLines": [
+     {
+      "label": "Design",
+      "amount": 40
+     }
+    ]
+   },
+   "refusal": {
+    "reason": "nothing_to_price"
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "no parts, a typed price proves nothing",
+   "job": {
+    "parts": [],
+    "priceSource": "override",
+    "priceOverride": 120
+   },
+   "refusal": {
+    "reason": "nothing_to_price"
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "components only, their cost kept on the job",
+   "job": {
+    "parts": [],
+    "componentsCost": 12
+   },
+   "refusal": null,
+   "labourOnly": []
+  },
+  {
+   "why": "components only, from the shelf",
+   "job": {
+    "parts": [],
+    "components": [
+     {
+      "consumableId": "K1",
+      "qty": 2
+     }
+    ]
+   },
+   "refusal": null,
+   "labourOnly": []
+  },
+  {
+   "why": "a link and nothing else",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "a link, weight and time, no cost",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3
+     }
+    ]
+   },
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "one of two has no cost: both named or none priced",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lid"
+    ]
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "a part without a name: its file, then its place",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "printFileId": "x",
+      "fileRef": "lid.stl"
+     },
+     {
+      "printFileId": "y"
+     }
+    ]
+   },
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "lid.stl",
+     "#3"
+    ]
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "cost 0 with weight and time: really 0",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 0
+     }
+    ]
+   },
+   "refusal": null,
+   "labourOnly": []
+  },
+  {
+   "why": "cost 0 on a service: really 0",
+   "job": {
+    "parts": [
+     {
+      "name": "Design",
+      "baseCost": 0
+     }
+    ]
+   },
+   "refusal": null,
+   "labourOnly": []
+  },
+  {
+   "why": "cost 0 on a printed part without figures: an empty field",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "baseCost": 0
+     }
+    ]
+   },
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "a blank cost is not 0",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": ""
+     }
+    ]
+   },
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "an agreed price needs no cost",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "agreedPrice": 90
+     }
+    ]
+   },
+   "refusal": null,
+   "labourOnly": []
+  },
+  {
+   "why": "agreed at 0",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "agreedPrice": 0
+     }
+    ]
+   },
+   "refusal": null,
+   "labourOnly": []
+  },
+  {
+   "why": "a blank agreed price is none",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "agreedPrice": ""
+     }
+    ]
+   },
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "labourOnly": []
+  },
+  {
+   "why": "labour alone, already costed: priced again, with a warning",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "baseCost": 74.25
+     }
+    ]
+   },
+   "refusal": null,
+   "labourOnly": [
+    "Lantern"
+   ]
+  },
+  {
+   "why": "the same at a typed price: no warning",
+   "job": {
+    "priceSource": "override",
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "baseCost": 74.25
+     }
+    ]
+   },
+   "refusal": null,
+   "labourOnly": []
+  }
+ ],
+ "copies": [
+  {
+   "why": "weight and time without a cost: worked out for the copy",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3
+     }
+    ]
+   },
+   "fresh": [
+    18
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "neither figure: labour alone is no cost",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "fresh": [
+    74.25
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "marked": [
+    true
+   ]
+  },
+  {
+   "why": "neither figure, sold at a cost before",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "baseCost": 74.25
+     }
+    ]
+   },
+   "fresh": [
+    74.25
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "a service",
+   "job": {
+    "parts": [
+     {
+      "name": "Design"
+     }
+    ]
+   },
+   "fresh": [
+    74.25
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "weight and time, no rate and no cost: not worked out",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3
+     }
+    ]
+   },
+   "fresh": [
+    0
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "marked": [
+    true
+   ]
+  },
+  {
+   "why": "weight and time at rates of 0: really 0",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 0,
+      "laborRate": 0
+     }
+    ]
+   },
+   "fresh": [
+    0
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "weight and time, sold at a cost, but no rate: the copy would be 0",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "fresh": [
+    0
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "marked": [
+    true
+   ]
+  },
+  {
+   "why": "a service sold at a cost, nothing to work it out from",
+   "job": {
+    "parts": [
+     {
+      "name": "Design",
+      "baseCost": 40
+     }
+    ]
+   },
+   "fresh": [
+    0
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Design"
+    ]
+   },
+   "marked": [
+    true
+   ]
+  },
+  {
+   "why": "a service that was 0 stays 0",
+   "job": {
+    "parts": [
+     {
+      "name": "Gift",
+      "baseCost": 0
+     }
+    ]
+   },
+   "fresh": [
+    0
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "weight and time, 0 before and 0 now",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 0
+     }
+    ]
+   },
+   "fresh": [
+    0
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "an agreed price needs no fresh cost",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "agreedPrice": 90
+     }
+    ]
+   },
+   "fresh": [
+    0
+   ],
+   "refusal": null,
+   "marked": [
+    false
+   ]
+  },
+  {
+   "why": "one of two",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "fresh": [
+    20,
+    74.25
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lid"
+    ]
+   },
+   "marked": [
+    false,
+    true
+   ]
+  },
+  {
+   "why": "a damaged entry is no part: the costs are of the others",
+   "job": {
+    "parts": [
+     null,
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 5
+     }
+    ]
+   },
+   "fresh": [
+    20,
+    0
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lid"
+    ]
+   },
+   "marked": [
+    false,
+    true
+   ]
+  },
+  {
+   "why": "no parts",
+   "job": {
+    "parts": []
+   },
+   "fresh": [],
+   "refusal": {
+    "reason": "nothing_to_price"
+   },
+   "marked": []
+  }
+ ],
+ "products": [
+  {
+   "why": "figures",
+   "product": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "labourOnly": false,
+   "missing": {
+    "none": [],
+    "one": []
+   }
+  },
+  {
+   "why": "neither figure",
+   "product": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "labourOnly": true,
+   "missing": {
+    "none": [
+     "Lid"
+    ],
+    "one": []
+   }
+  },
+  {
+   "why": "neither figure, a typed price",
+   "product": {
+    "priceOverride": 50,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "labourOnly": false,
+   "missing": {
+    "none": [
+     "Lantern"
+    ],
+    "one": []
+   }
+  },
+  {
+   "why": "neither figure, a typed 0",
+   "product": {
+    "priceOverride": 0,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "labourOnly": false,
+   "missing": {
+    "none": [
+     "Lantern"
+    ],
+    "one": []
+   }
+  },
+  {
+   "why": "a blank price is not typed",
+   "product": {
+    "priceOverride": "",
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "labourOnly": true,
+   "missing": {
+    "none": [
+     "Lantern"
+    ],
+    "one": []
+   }
+  },
+  {
+   "why": "one figure",
+   "product": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50
+     }
+    ]
+   },
+   "labourOnly": false,
+   "missing": {
+    "none": [],
+    "one": [
+     "Lantern"
+    ]
+   }
+  },
+  {
+   "why": "a service",
+   "product": {
+    "parts": [
+     {
+      "name": "Design"
+     }
+    ]
+   },
+   "labourOnly": false,
+   "missing": {
+    "none": [],
+    "one": []
+   }
+  },
+  {
+   "why": "no parts",
+   "product": {},
+   "labourOnly": false,
+   "missing": {
+    "none": [],
+    "one": []
+   }
+  }
+ ]
+}

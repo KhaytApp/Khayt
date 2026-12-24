@@ -394,10 +394,10 @@ function fullSpectrumCapable(sourceFlavour, p, usedColours) {
 
 /**
  * Band-swap: the same situation, on a model `bands` (mf-convert `analyzeColorBands`) found cleanly
- * banded — every colour printed exactly, with M600 swaps instead of mixing.
+ * banded — every colour printed exactly, with M600 swaps instead of mixing. Not when `blocked`, which says why.
  */
 function bandSwapEligible(sourceFlavour, p, usedColours, bands) {
-  return !!(bands && bands.available && bands.banded && fullSpectrumCapable(sourceFlavour, p, usedColours));
+  return !!(bands && bands.available && bands.banded && !bands.blocked && fullSpectrumCapable(sourceFlavour, p, usedColours));
 }
 
 // ── WHOSE SETTINGS A PRUSASLICER PROJECT CARRIES ──────────────────────────────────────────────
@@ -453,6 +453,15 @@ const NOTICE_EN = {
   own_gcode: 'This file had its own G-code, written for another printer. It is left out, because it could make this printer do the wrong thing. If you still need it, add it again in your slicer.',
   height_gcode: 'G-code typed in at a layer of this file was written for another printer, so it is left out. Height: {z} mm. The pauses and colour changes are kept.',
   flow_standard: 'The High Flow nozzle setting doesn\u2019t carry over to another printer, so it is set to Standard. If your nozzle is High Flow, choose it in your slicer.',
+  own_stops_kept: 'This file\u2019s own pauses and colour changes are kept, next to the pauses for changing filament.',
+  stop_joined: 'A pause in this file falls on or right next to the layer of a filament change, so the printer stops once for both: change the filament then too. Height: {z} mm.',
+  stop_lost: 'A colour change or G-code in this file falls on or right next to the layer of a filament change. A layer can hold only one, so it is left out. Height: {z} mm.',
+  stops_left_out: 'This file\u2019s own pauses and colour changes are left out, because its layer heights can\u2019t be read. Add them again in your slicer.',
+  swaps_close: 'Some filament changes are so close together that the printer may stop only once for them. Change all of those filaments at that stop. Heights: {z} mm.',
+  swap_colour_off: 'Small areas of this model print in the wrong colour, because another filament is on their head at that height. Height: {z} mm.',
+  swaps_uneven: 'This file\u2019s layers aren\u2019t all the same height, so a filament change may come one layer early. Check in your slicer\u2019s preview that each one is in the right place.',
+  stops_no_plate: 'Some pauses, colour changes or G-code in this file belong to no plate, so they are left out. If you need them, add them again in your slicer.',
+  heights_left_out: 'The variable layer heights in this file belong to no object on its plates, so they are left out. If you need them, set them again in your slicer.',
   tower_unclear: 'Khayt couldn\u2019t read where the prime tower stands on this plate. It may stand on the model. Check it in your slicer before you print.',
   layout_kept: 'There is no room for the model and its prime tower in the middle of the new bed, so the model stays where it was. Check its place in your slicer before you print. Plate: {z}.',
   layout_beside: 'The model doesn\u2019t fit on the new bed where it stood and would lie on another plate, so it is laid out beside the plates. Arrange it in your slicer before you print. Plate: {z}.',
@@ -474,7 +483,7 @@ function prusaNotices(facts, target) {
 
 /**
  * What had to change in the file itself (lib/mf-convert.js): 'purge_default', 'own_gcode', 'flow_standard', 'filament_again', 'gcode_expected',
- * 'height_gcode:5, 12.4' with the heights in mm, or 'layout_kept:2, 3', 'layout_beside:2', 'layout_unread:1' or 'tower_beside:1' with the plates.
+ * 'own_stops_kept', 'swaps_uneven', 'stops_no_plate', 'heights_left_out', or with the heights in mm: 'height_gcode:5, 12.4', 'stop_joined:…', 'stop_lost:…', 'swaps_close:…', 'swap_colour_off:…', or 'layout_kept:2, 3', 'layout_beside:2', 'layout_unread:1' or 'tower_beside:1' with the plates.
  */
 function fileNotice(said) {
   const [code, z] = String(said).split(/:(.*)/s);
