@@ -437,7 +437,8 @@ struct JobDetail: View {
                             Button(shop.words.callIt("bnpl.apply")) {
                                 Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
                             }
-                            Button(shop.words.callIt("bnpl.same_payment")) {
+                            // Nothing was recorded for a held one, so "the same payment" would be untrue.
+                            Button(shop.words.callIt(l.heldFor == nil ? "bnpl.same_payment" : "bnpl.handled")) {
                                 Task { await shop.dismissHeldBnpl(job.id, linkId: l.id) }
                             }
                         }

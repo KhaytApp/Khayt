@@ -198,6 +198,12 @@ extension LibraryEditPerfTests {
             #expect(shop.moveProblem == said, Comment(rawValue: shop.moveProblem ?? "nothing said"))
             let after = try DepositsAndRemindersTests.onDisk(url, "J1")
             #expect(after == before)
+
+            await shop.dismissHeldBnpl("J1", linkId: "pay-12345678")
+            let done = try DepositsAndRemindersTests.onDisk(url, "J1")
+            #expect(BnplHeld.links(.object(done)).isEmpty)
+            #expect(done["paidAmount"] == .number(0))
+            #expect(!shop.moveNotices.contains(shop.words.callIt("bnpl.dismissed")), "it was not the same payment")
         }
     }
 

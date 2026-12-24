@@ -378,14 +378,17 @@ extension Shop {
     func dismissHeldBnpl(_ id: Order.ID, linkId: String) async {
         guard permitted("invoicing", "edit") else { return }
         let now = ISO8601DateFormatter().string(from: Date())
-        let wrote = await writeToOneOrder(id, named: words.callIt("bnpl.same_payment"),
+        // One held because its worth was not known was never "the same payment": the shop took care
+        // of it. Its line going is the answer; the sentence for the other kind would be untrue.
+        let handled = orders.first { $0.id == id }?.heldBnpl.first { $0.id == linkId }?.heldFor != nil
+        let wrote = await writeToOneOrder(id, named: words.callIt(handled ? "bnpl.handled" : "bnpl.same_payment"),
                                           as: .person("invoicing", "edit")) { order, _, _ in
             guard let out = BnplHeld.dismiss(order, linkId: linkId, now: now) else {
                 throw MoveRefused(sentence: self.words.callIt("mac.bnpl_settled"))
             }
             return OneOrderEdit(order: out, republish: false)
         }
-        if wrote { moveNotices = [words.callIt("bnpl.dismissed")] }
+        if wrote { moveNotices = handled ? [] : [words.callIt("bnpl.dismissed")] }
     }
 
     /// What a pay-later payment that MOVED money owes the world outside the
