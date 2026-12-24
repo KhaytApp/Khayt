@@ -745,7 +745,7 @@ extension Shop {
               !InvoiceNumberOwed.hasNoInvoiceForAccounts(order, settings: settingsDict) else { return nil }
         guard InvoiceNumberOwed.accountsWait(order, settings: settingsDict) else { return order }
         // Asked quietly: the pass runs by itself, and must not tell a locked screen to sign in.
-        if lockAllows("orders", "edit") { await issueInvoiceNumberIfOwed(id) }
+        if lockAllows("orders", "edit") { await issueInvoiceNumberIfOwed(id, for: .accounts) }
         guard let now = orderRow(id),
               !InvoiceNumberOwed.hasNoInvoiceForAccounts(now, settings: settingsDict) else { return nil }
         guard InvoiceNumberOwed.accountsWait(now, settings: settingsDict) else { return now }

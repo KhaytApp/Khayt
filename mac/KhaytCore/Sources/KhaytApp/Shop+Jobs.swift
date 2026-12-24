@@ -2004,7 +2004,7 @@ extension Shop {
     ///
     /// Asked on the book as loaded, then done again inside the write on the
     /// book as it is on disk: the counter is a read-modify-write.
-    func issueInvoiceNumberIfOwed(_ id: Order.ID) async {
+    func issueInvoiceNumberIfOwed(_ id: Order.ID, for road: NumberRoad = .drawn) async {
         guard canMoveJobs, permitted("orders", "edit"),
               let build = source.build, let engine, let row = orderRow(id) else { return }
         guard InvoiceNumberOwed.owed(row, settings: settingsDict) else { return }
@@ -2017,10 +2017,9 @@ extension Shop {
                 var orders = Self.rows(root, "printLog")
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let now = Date()
-                let numbered = try await engine.ensureInvoiceNumber(
-                    order: orders[at], settings: Self.settings(root),
-                    year: Calendar.book.component(.year, from: now), orders: orders,
-                    clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
+                let numbered = try await Self.askForInvoiceNumber(
+                    road, order: orders[at], settings: Self.settings(root), orders: orders,
+                    clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
                 guard numbered.number != nil, case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
@@ -2891,10 +2890,9 @@ extension Shop {
         if case .object(let was) = target, plainString(was["status"]) == "quote",
            stage != .quote, stage != .cancelled {
             let now = Date()
-            let numbered = try await engine.ensureInvoiceNumber(
-                order: .object(changedOrder), settings: settings,
-                year: Calendar.book.component(.year, from: now), orders: Self.rows(root, "printLog"),
-                clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
+            let numbered = try await askForInvoiceNumber(
+                .accepted, order: .object(changedOrder), settings: settings, orders: Self.rows(root, "printLog"),
+                clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
             if numbered.number != nil, case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o

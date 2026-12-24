@@ -8485,9 +8485,6 @@ public actor KhaytEngine {
         public let error: String?
         public let order: JSONValue?
         public let printLog: JSONValue?
-        /// The shop's settings with the invoice counter advanced, when the
-        /// approval gave the job its invoice number; nil when it did not.
-        public let settings: JSONValue?
     }
     /// A sliced file's own figures, in the shape `publicQuote` takes.
     ///
@@ -8741,8 +8738,8 @@ public actor KhaytEngine {
             (function (s, id, now) {
               var data = Object.assign({}, s, { printLog: (s.printLog || []).slice() });
               var r = globalThis.KhaytLanQuotePage.applyQuoteApprovalToStore(data, id, now);
-              if (!r) return { found: false, error: null, order: null, printLog: null, settings: null };
-              if (r.error) return { found: true, error: r.error, order: r.order || null, printLog: null, settings: null };
+              if (!r) return { found: false, error: null, order: null, printLog: null };
+              if (r.error) return { found: true, error: r.error, order: r.order || null, printLog: null };
               // The move into Pending goes on the job's trail, as Electron's
               // renderer writes it when its LAN server reports the approval
               // (`renderer/app-boot.js`), capped at the same 200. Without it
@@ -8750,16 +8747,7 @@ public actor KhaytEngine {
               var trail = Array.isArray(r.order.statusHistory) ? r.order.statusHistory.slice() : [];
               trail.push({ status: r.order.status, at: r.order.clientApprovedAt || now });
               r.order.statusHistory = trail.length > 200 ? trail.slice(-200) : trail;
-              // An accepted quote is an invoice now, and an invoice has a
-              // number: `KhaytOrderNew.ensureInvoiceNumber`, the counter a new
-              // order takes from. Electron gives it one in the renderer when
-              // the LAN server tells it; this app has no renderer, so it is
-              // given here — inside the write, on the newest settings.
-              var settings = Object.assign({}, s.settings || {});
-              var given = globalThis.KhaytOrderNew.ensureInvoiceNumber(
-                r.order, settings, new Date(now).getFullYear(), data.printLog, data.clients || []);
-              return { found: true, error: null, order: r.order, printLog: data.printLog,
-                       settings: given ? settings : null };
+              return { found: true, error: null, order: r.order, printLog: data.printLog };
             })(ARG0, ARG1, ARG2)
             """, [store, .string(orderId), .string(nowIso)], as: LanQuoteApproval.self)
     }
@@ -8770,6 +8758,9 @@ public actor KhaytEngine {
         public let order: JSONValue
         public let settings: JSONValue
         public let number: String?
+        public init(order: JSONValue, settings: JSONValue, number: String?) {
+            self.order = order; self.settings = settings; self.number = number
+        }
     }
 
     /// `lib/order-new.js`'s `ensureInvoiceNumber`: give a job that began as a

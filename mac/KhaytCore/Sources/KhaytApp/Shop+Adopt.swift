@@ -133,7 +133,7 @@ extension Shop {
     /// `issuedAt`, `issueDate`), so a computer that comes back and numbers the same job too
     /// loses to this one wherever the two meet (InvoiceNumberOwed.keepNumbers, Dec 21).
     nonisolated static func adoptNumberer(_ engine: KhaytEngine, me: String, now: Date) -> InvoiceNumberOwed.Numberer {
-        invoiceNumberer(engine, adopt: true, now: now, by: me)
+        invoiceNumberer(engine, road: .adopted, now: now, by: me)
     }
 
     enum AdoptOutcome: Equatable {

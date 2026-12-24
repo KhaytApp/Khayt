@@ -1,0 +1,1 @@
+- **Mac: Khayt leaves a job's invoice number to the computer that is already getting it.** When another of your computers has a job waiting for its number, this Mac no longer numbers it by itself for a day. If you print, share or accept it here, it gets its number at once.
