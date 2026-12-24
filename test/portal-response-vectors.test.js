@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const O = require('../lib/portal-owner.js');
 require('../lib/part-from-print-file.js');
+require('../lib/currencies.js');
+require('../lib/order-money.js');
 const R = require('../lib/payment-reminder.js');
 const A = require('../lib/ai-reply.js');
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -112,4 +114,16 @@ test('a page the cloud refused for good holds the approval, and is said on the d
   // Published by hand, it moves on by itself again.
   for (const [k, v] of Object.entries(PR.republishSettled())) if (v === undefined) delete order[k];
   assert.equal(O.responseFor([{ token: 'T', action: { type: 'approve' } }], 'T', order).advance, true);
+});
+
+test('the currency code is an addition: every other byte of the page is as before', () => {
+  const settings = { currency: 'SAR', cloud: { enabled: true, shopId: 's' } };
+  const ctx = { settings, clients: [], shopName: 'S', now: Date.parse('2026-12-24T12:00:00Z') };
+  for (const [currency, symbol, amount] of [['SAR', null, '1234.50'], ['USD', '$', '1234.50'], ['KWD', null, '1234.500']]) {
+    const p = PR.requestFor({ id: 'J', status: 'quote', price: 1234.5, currency, cloudPublished: true, trackingToken: 'T', parts: [] }, ctx).payload;
+    const table = globalThis.KhaytCurrencies.CURRENCIES;
+    assert.equal(p.currency, symbol || table[currency].symbol, 'the symbol, untouched');
+    assert.equal(p.currencyCode, currency);
+    assert.equal(p.amount, amount);
+  }
 });

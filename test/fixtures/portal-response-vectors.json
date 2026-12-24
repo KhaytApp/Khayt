@@ -18,6 +18,8 @@
     "paid": false,
     "advance": true,
     "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -44,6 +46,8 @@
     "paid": false,
     "advance": false,
     "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -71,12 +75,14 @@
     "paid": false,
     "advance": false,
     "stale": false,
+    "held": "behind",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
-    "key": "cloud.portal_approved",
-    "tone": "live",
-    "mark": "✓",
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
     "paidNote": false
    }
   },
@@ -98,6 +104,37 @@
     "paid": false,
     "advance": false,
     "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved and already moved on, with an update owed: nothing is held",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "pending",
+    "portalRepublishOwed": true
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -125,6 +162,8 @@
     "paid": false,
     "advance": false,
     "stale": true,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -155,6 +194,8 @@
     "paid": true,
     "advance": false,
     "stale": true,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -190,6 +231,8 @@
     "paid": false,
     "advance": true,
     "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -217,12 +260,313 @@
     "paid": false,
     "advance": true,
     "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
     "key": "cloud.portal_approved",
     "tone": "live",
     "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "a lapsed approval in the newer shape: no action, and the answer beside it",
+   "item": {
+    "token": "T",
+    "action": null,
+    "actionStale": true,
+    "lapsedAction": {
+     "type": "approve",
+     "at": 1,
+     "amount": "100.00",
+     "currency": "SAR"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the newer shape without actionStale is a lapsed approval all the same",
+   "item": {
+    "token": "T",
+    "action": null,
+    "lapsedAction": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "a new answer stands before a lapsed one",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": false,
+    "lapsedAction": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved, while the price is still to be set: never moved on",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": false
+   },
+   "order": {
+    "status": "quote",
+    "price": 0,
+    "priceToSet": true,
+    "parts": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "unpriced",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_unpriced",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "a lapsed approval, while the price is still to be set: there is no new price to answer",
+   "item": {
+    "token": "T",
+    "action": null,
+    "actionStale": true,
+    "lapsedAction": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote",
+    "price": 0,
+    "priceToSet": true,
+    "parts": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "unpriced",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_unpriced",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the price to be set is said before the page being behind",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote",
+    "price": 0,
+    "priceToSet": true,
+    "parts": [],
+    "portalRepublishOwed": true
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "unpriced",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_unpriced",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved an earlier price, then declined the new one",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject",
+     "note": "Too much",
+     "previous": [
+      {
+       "type": "approve",
+       "at": 1,
+       "amount": "100.00",
+       "currency": "SAR"
+      }
+     ]
+    },
+    "actionStale": false
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": true,
+    "note": "Too much"
+   },
+   "line": {
+    "key": "cloud.portal_declined_new",
+    "tone": "late",
+    "mark": "✗",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "and that decline is itself of an earlier version now",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject",
+     "previous": [
+      {
+       "type": "approve"
+      }
+     ]
+    },
+    "actionStale": true
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_declined_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "declined twice: an ordinary decline",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject",
+     "previous": [
+      {
+       "type": "reject"
+      },
+      {
+       "type": "approve"
+      }
+     ]
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_declined",
+    "tone": "late",
+    "mark": "✗",
     "paidNote": false
    }
   },
@@ -244,6 +588,8 @@
     "paid": false,
     "advance": false,
     "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": "Too much"
    },
    "line": {
@@ -270,6 +616,8 @@
     "paid": false,
     "advance": false,
     "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -297,6 +645,8 @@
     "paid": false,
     "advance": false,
     "stale": true,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -322,6 +672,8 @@
     "paid": false,
     "advance": false,
     "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {
@@ -349,6 +701,8 @@
     "paid": true,
     "advance": false,
     "stale": false,
+    "held": "",
+    "declinedNew": false,
     "note": ""
    },
    "line": {

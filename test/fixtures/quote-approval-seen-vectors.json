@@ -1,0 +1,338 @@
+{
+ "now": "2026-12-24T12:00:00.000Z",
+ "cases": [
+  {
+   "name": "the price the page showed",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 100
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "SAR"
+   },
+   "shows": "SAR",
+   "want": "approved"
+  },
+  {
+   "name": "raised since",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 200
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "SAR"
+   },
+   "shows": "SAR",
+   "want": "price_changed"
+  },
+  {
+   "name": "raised by one halala",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 100.01
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "SAR"
+   },
+   "shows": "SAR",
+   "want": "price_changed"
+  },
+  {
+   "name": "raised by one fils, in dinars",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 100.001,
+      "currency": "KWD"
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "KWD"
+   },
+   "shows": "KWD",
+   "want": "price_changed"
+  },
+  {
+   "name": "lowered since: still a yes",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 80
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "SAR"
+   },
+   "shows": "SAR",
+   "want": "approved"
+  },
+  {
+   "name": "the same figure in another currency",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 100,
+      "currency": "USD"
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "SAR"
+   },
+   "shows": "USD",
+   "want": "price_changed"
+  },
+  {
+   "name": "lower, but in another currency",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 80,
+      "currency": "USD"
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "SAR"
+   },
+   "shows": "USD",
+   "want": "price_changed"
+  },
+  {
+   "name": "a foreign job at its own currency",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 100,
+      "currency": "USD"
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "USD"
+   },
+   "shows": "USD",
+   "want": "approved"
+  },
+  {
+   "name": "the customer's currency, when the job names none",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "EUR"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 100,
+      "clientId": "C"
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "EUR"
+   },
+   "shows": "EUR",
+   "want": "approved"
+  },
+  {
+   "name": "no currency known anywhere: none is shown, none is compared",
+   "store": {
+    "settings": {},
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 100
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": ""
+   },
+   "shows": "",
+   "want": "approved"
+  },
+  {
+   "name": "a page opened before this version says nothing: as before",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 200
+     }
+    ]
+   },
+   "seen": {},
+   "shows": "SAR",
+   "want": "approved"
+  },
+  {
+   "name": "the owner's own approval passes nothing",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 200
+     }
+    ]
+   },
+   "seen": null,
+   "shows": "SAR",
+   "want": "approved"
+  },
+  {
+   "name": "a price that is not a number is not a price seen",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 200
+     }
+    ]
+   },
+   "seen": {
+    "price": "100",
+    "currency": "SAR"
+   },
+   "shows": "SAR",
+   "want": "approved"
+  },
+  {
+   "name": "already approved: said first, whatever the price",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "pending",
+      "price": 200
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "SAR"
+   },
+   "shows": "SAR",
+   "want": "cannot_approve"
+  },
+  {
+   "name": "expired: said first",
+   "store": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [],
+    "printLog": [
+     {
+      "id": "Q",
+      "status": "quote",
+      "price": 200,
+      "quoteExpiresAt": "2026-12-01"
+     }
+    ]
+   },
+   "seen": {
+    "price": 100,
+    "currency": "SAR"
+   },
+   "shows": "SAR",
+   "want": "expired"
+  }
+ ]
+}

@@ -116,6 +116,41 @@ const PRICE_FOLLOWS = {
   zh: '价格稍后通知。报价单有价格后，您即可批准。',
 };
 
+/** The price went up, or its currency changed, while the customer had the page open. */
+const PRICE_CHANGED = {
+  en: 'This quote has changed since you opened it. Please check the new price before you approve it.',
+  ar: 'تغيّر عرض السعر منذ أن فتحته. يرجى مراجعة السعر الجديد قبل الموافقة.',
+  de: 'Dieses Angebot hat sich geändert, seit Sie es geöffnet haben. Bitte prüfen Sie den neuen Preis, bevor Sie es annehmen.',
+  es: 'Este presupuesto ha cambiado desde que lo abrió. Revise el nuevo precio antes de aprobarlo.',
+  fr: 'Ce devis a changé depuis que vous l’avez ouvert. Veuillez vérifier le nouveau prix avant de l’approuver.',
+  ja: 'この見積もりは、開いた後に変更されました。承認する前に新しい価格をご確認ください。',
+  'pt-BR': 'Este orçamento mudou desde que você o abriu. Confira o novo preço antes de aprovar.',
+  tr: 'Bu teklif, siz açtıktan sonra değişti. Onaylamadan önce lütfen yeni fiyatı kontrol edin.',
+  zh: '您打开此报价单后，内容已更改。请先查看新价格，再批准。',
+};
+
+/** The currency the job is priced in (lib/order-money.js orderCurrency), or ''. What the page shows. */
+function quoteCurrency(order, storeData) {
+  const M = (typeof globalThis !== 'undefined' && globalThis.KhaytOrderMoney) || (typeof require === 'function' ? require('./order-money.js') : null);
+  const s = storeData || {};
+  // With no currency set anywhere, orderCurrency says SAR: here that would be a guess (see currencyLabel).
+  const customer = (s.clients || []).find((c) => c && order && order.clientId && c.id === order.clientId);
+  if (!((order && order.currency) || (customer && customer.currency) || (s.settings && s.settings.currency))) return '';
+  return M ? String(M.orderCurrency(order, { settings: s.settings || {}, clients: s.clients || [] }) || '') : '';
+}
+
+/**
+ * Is the job's price another one than the customer saw? `seen`: { price, currency } as the page showed
+ * them. A higher price or another currency is; the same or a lower price is not (Dev Hub, Dec 24). A
+ * page that didn't say (opened before this version) is taken at its word, as before.
+ */
+function priceMoved(order, seen, storeData) {
+  if (!seen || typeof seen.price !== 'number' || !Number.isFinite(seen.price)) return false;
+  if ((+order.price || 0) > seen.price + 0.0005) return true;
+  const now = quoteCurrency(order, storeData);
+  return typeof seen.currency === 'string' && seen.currency !== '' && now !== '' && seen.currency !== now;
+}
+
 /** Has nobody set this job's price (lib/part-from-print-file.js priceNeeded)? */
 function priceFollows(order) {
   const F = (typeof globalThis !== 'undefined' && globalThis.KhaytPartFromPrintFile) || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
@@ -134,7 +169,7 @@ function renderLanQuoteApprovalPage({
   // understates the total by roughly 3.75x, and the customer has no way to know.
   // Shows the number bare when the shop's currency is not known.
   currencyLabel = '',
-  // Only the sentence for a quote without a price is in other languages; the page itself is English.
+  // Only the sentences about a missing or changed price are in other languages; the page itself is English.
   lang = 'en',
 }) {
   const unpriced = priceFollows(order);
@@ -165,8 +200,9 @@ function renderLanQuoteApprovalPage({
           btn.disabled = true;
           btn.textContent = 'Submitting…';
           try {
-            const r = await fetch(${scriptSafeJson(approvePath)}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'approve', approvalToken: ${scriptSafeJson(approvalToken)} }) });
+            const r = await fetch(${scriptSafeJson(approvePath)}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'approve', approvalToken: ${scriptSafeJson(approvalToken)}, seenPrice: ${scriptSafeJson(+order.price || 0)}, seenCurrency: ${scriptSafeJson(currencyLabel || '')} }) });
             if (r.ok) { location.reload(); return; }
+            if (r.status === 412) { alert(${scriptSafeJson(PRICE_CHANGED[said])}); location.reload(); return; }
             btn.disabled = false;
             btn.textContent = '✅ Approve Quote';
             alert('Could not approve — please try again or contact the shop.');
@@ -196,8 +232,12 @@ function renderLanQuoteApprovalPage({
 </div></body></html>`;
 }
 
-/** Apply quote approval to a store snapshot; returns updated order or null. */
-function applyQuoteApprovalToStore(storeData, orderId, nowIso) {
+/**
+ * Apply quote approval to a store snapshot; returns updated order or null.
+ * `seen` ({ price, currency }, from the page's `seenPrice` / `seenCurrency`): what the customer had in
+ * front of them. The owner's own approval passes nothing.
+ */
+function applyQuoteApprovalToStore(storeData, orderId, nowIso, seen) {
   const idx = (storeData.printLog || []).findIndex(o => o.id === orderId);
   if (idx === -1) return null;
   const order = storeData.printLog[idx];
@@ -205,6 +245,7 @@ function applyQuoteApprovalToStore(storeData, orderId, nowIso) {
   const canApprove = order.status === 'quote' || (order.status === 'on_hold' && order.hasQuote);
   // Nor one whose price nobody has set (lib/part-from-print-file.js priceNeeded): 0 is not an offer.
   if (!canApprove || priceFollows(order)) return { error: 'cannot_approve', order };
+  if (priceMoved(order, seen, storeData)) return { error: 'price_changed', order };
   const now = nowIso || new Date().toISOString();
   storeData.printLog[idx] = {
     ...order,
@@ -255,6 +296,7 @@ function notice(kind, opts) {
     case 'invalid_link_approve': return `<!DOCTYPE html><html lang="en"><body style="font-family:sans-serif;text-align:center;padding:48px;background:#0f172a;color:#e2e8f0"><h2>Invalid link</h2><p>Open the quote page from the link your shop sent you, then approve from there.</p></body></html>`;
     case 'expired': return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quote Expired</title></head><body style="font-family:sans-serif;text-align:center;padding:48px;background:#0f172a;color:#e2e8f0"><h2>Quote expired</h2><p>This quote is no longer valid. Please contact the shop for an updated quote.</p></body></html>`;
     case 'cannot_approve': return `<!DOCTYPE html><html lang="en"><body style="font-family:sans-serif;text-align:center;padding:48px;background:#0f172a;color:#e2e8f0"><h2>Cannot approve</h2><p>This quote is no longer awaiting approval.</p></body></html>`;
+    case 'price_changed': return `<!DOCTYPE html><html lang="en"><body style="font-family:sans-serif;text-align:center;padding:48px;background:#0f172a;color:#e2e8f0"><h2>The quote has changed</h2><p>${PRICE_CHANGED.en}</p></body></html>`;
     case 'approved': return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quote Approved</title><style>*{box-sizing:border-box;margin:0;padding:0}body{background:#0f172a;color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}.card{background:#1e293b;border-radius:16px;padding:40px 32px;text-align:center;max-width:400px;width:100%}h2{font-size:1.4rem;margin-bottom:12px;color:#6366f1}p{color:#94a3b8;line-height:1.6}</style></head><body><div class="card"><h2>Quote Approved!</h2><p>Your approval for <strong>${projectName}</strong> has been received. We'll start working on your order shortly.</p></div></body></html>`;
     default: return '';
   }
@@ -269,6 +311,8 @@ const api = {
   verifyQuoteApprovalToken,
   renderLanQuoteApprovalPage,
   PRICE_FOLLOWS,
+  PRICE_CHANGED,
+  quoteCurrency,
   applyQuoteApprovalToStore,
   isQuoteExpired,
   localDayOf,
