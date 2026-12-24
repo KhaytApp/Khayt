@@ -1123,6 +1123,8 @@ extension Shop {
             cloudProblem = failure.description
         } catch let locked as Secrets.Failure {
             cloudProblem = locked.description
+        } catch let notKept as NotKept {
+            cloudProblem = said(notKept)
         } catch {
             cloudProblem = self.said(error)
         }
@@ -1268,6 +1270,8 @@ extension Shop {
             cloudProblem = failure.description
         } catch let locked as Secrets.Failure {
             cloudProblem = locked.description
+        } catch let notKept as NotKept {
+            cloudProblem = said(notKept)
         } catch {
             cloudProblem = self.said(error)
         }
@@ -1441,7 +1445,8 @@ extension Shop {
     private func lookAgainLater() {
         syncIdleTask?.cancel()
         syncIdleTask = Task { [weak self] in
-            try? await Task.sleep(for: AutoSync.idle)
+            // The clock that stops while the Mac sleeps.
+            try? await Task.sleep(for: AutoSync.idle, clock: .suspending)
             guard !Task.isCancelled else { return }
             await self?.autoSyncNow()
         }

@@ -1555,6 +1555,8 @@
  "mac.sync_deleted_payment": "« {job} » a été supprimé sur cet ordinateur, et avec lui un paiement de {amount} enregistré sur un autre appareil. Si vous avez reçu cet argent, recréez la commande et saisissez le paiement.",
  "mac.sync_deleted_refund": "« {job} » a été supprimé sur cet ordinateur, et avec lui un remboursement de {amount} enregistré sur un autre appareil. Si vous avez rendu cet argent, recréez la commande et saisissez le remboursement.",
  "mac.sync_deleted_many_money": "{n} paiements ou remboursements enregistrés sur un autre appareil concernaient des commandes que vous avez supprimées ici : {jobs}. Vérifiez si vous devez encore quelque chose à ces clients.",
+ "mac.sync_replaced_held": "Khayt n'a pas pu conserver une copie de la modification de « {job} » faite sur l'autre appareil et n'a donc pas encore envoyé la copie de cet ordinateur. Khayt réessaiera.",
+ "mac.sync_replaced_held_many": "Khayt n'a pas pu conserver les copies de {n} modifications d'autres appareils et n'a donc pas encore envoyé les copies de cet ordinateur. Khayt réessaiera.",
  "mac.sync_and_more": "{list} et {n} de plus",
  "mac.sync_quoted": "« {name} »",
  "mac.losses_banner": "Synchronisation : {what}. Une copie de chacun a été conservée.",

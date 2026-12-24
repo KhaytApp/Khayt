@@ -1555,6 +1555,8 @@
  "mac.sync_deleted_payment": "“{job}”已在此电脑上删除，另一台设备上记录的一笔 {amount} 的付款也随之删除。如果您已收到这笔钱，请重新添加订单并录入付款。",
  "mac.sync_deleted_refund": "“{job}”已在此电脑上删除，另一台设备上记录的一笔 {amount} 的退款也随之删除。如果您已退还这笔钱，请重新添加订单并录入退款。",
  "mac.sync_deleted_many_money": "另一台设备上记录的 {n} 笔付款或退款属于您在此电脑上删除的订单：{jobs}。请检查您是否仍欠这些客户款项或货物。",
+ "mac.sync_replaced_held": "Khayt 无法保留另一台设备对“{job}”的修改副本，因此尚未发送此电脑上的副本。稍后会重试。",
+ "mac.sync_replaced_held_many": "Khayt 无法保留其他设备 {n} 处修改的副本，因此尚未发送此电脑上的副本。稍后会重试。",
  "mac.sync_and_more": "{list}以及另外 {n} 个",
  "mac.sync_quoted": "“{name}”",
  "mac.losses_banner": "同步{what}。每项都保留了一份副本。",

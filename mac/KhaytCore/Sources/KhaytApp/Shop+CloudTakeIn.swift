@@ -29,6 +29,21 @@ extension Shop {
         var kept: Set<String> = []
     }
 
+    /// The losing copies could not be written, so nothing was merged and nothing goes up.
+    struct NotKept: Error {
+        let losses: [SyncLoss]
+        let why: any Error
+    }
+
+    /// Why syncing stands still, in the desktop's words when it is another device's change that is at stake.
+    func said(_ e: NotKept) -> String {
+        let theirs = e.losses.filter { $0.kind == .overTheirs || $0.kind == .keptDeleted }
+        guard let first = theirs.first else { return said(e.why) }
+        return theirs.count == 1
+            ? words.callIt("mac.sync_replaced_held", ["job": .string(first.title)])
+            : words.callIt("mac.sync_replaced_held_many", ["n": .number(Double(theirs.count))])
+    }
+
     struct CloudMergeOut: Sendable {
         let merged: KhaytEngine.Merged
         let losses: [SyncLoss]
@@ -54,7 +69,7 @@ extension Shop {
         let merged = try await engine.mergeFromCloud(local: root, server: server)
         let losses = overridden + SyncLosses.both(before: before, after: merged.store, server: server,
                                                   conflicts: merged.conflicts, ask: ask)
-        try SyncLosses.keep(losses, at: keepAt)
+        do { try SyncLosses.keep(losses, at: keepAt) } catch { throw NotKept(losses: losses, why: error) }
         var store = merged.store
         // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): the merge kept every number the
         // book held (write-once); a phone's job naming THIS Mac is numbered here, on arrival,
@@ -150,10 +165,22 @@ extension SyncLosses {
                      conflicts: [JSONValue], ask: Shop.ReplacedAsk) -> [SyncLoss] {
         var out = compute(before: before, after: after, conflicts: conflicts)
         var at: [String: Int] = [:]
-        for (i, l) in out.enumerated() { at[l.collection + ":" + l.recordId] = i }
         let was = BookRecords.index(before), now = BookRecords.index(after)
         let last = ask.before.map(BookRecords.index)
         let tombs = tombstoneRevs(before)
+
+        // A PLAIN DELETE MADE ELSEWHERE COMES IN QUIETLY (Dev Hub, Dec 24): said, and kept, only when the
+        // record held a payment or refund, or a change made here that never went up. A record nobody can
+        // place counts as changed.
+        out = out.filter { l in
+            guard l.kind == .removed, let mine = was[l.collection + ":" + l.recordId] else { return true }
+            let key = l.collection + ":" + l.recordId
+            if l.collection == "printLog", !ReplacedByOurs.rows(mine).isEmpty { return true }
+            if let sent = last?[key], ReplacedByOurs.same(mine, sent, collection: l.collection) { return false }
+            guard let base = ask.baseline.revs[key] else { return true }
+            return BookRecords.rev(mine) > base
+        }
+        for (i, l) in out.enumerated() { at[l.collection + ":" + l.recordId] = i }
 
         BookRecords.each(server) { c, id, sent in
             guard !ledgers.contains(c) else { return }

@@ -1555,6 +1555,8 @@
  "mac.sync_deleted_payment": "„{job}“ wurde auf diesem Computer gelöscht, und damit auch eine Zahlung über {amount}, die auf einem anderen Gerät erfasst wurde. Falls Sie das Geld erhalten haben, legen Sie den Auftrag neu an und erfassen Sie die Zahlung.",
  "mac.sync_deleted_refund": "„{job}“ wurde auf diesem Computer gelöscht, und damit auch eine Erstattung über {amount}, die auf einem anderen Gerät erfasst wurde. Falls Sie das Geld zurückgezahlt haben, legen Sie den Auftrag neu an und erfassen Sie die Erstattung.",
  "mac.sync_deleted_many_money": "{n} Zahlungen oder Erstattungen, die auf einem anderen Gerät erfasst wurden, gehörten zu Aufträgen, die Sie hier gelöscht haben: {jobs}. Prüfen Sie, ob Sie diesen Kunden noch etwas schulden.",
+ "mac.sync_replaced_held": "Khayt konnte keine Kopie der Änderung an „{job}“ vom anderen Gerät speichern und hat die Kopie dieses Computers daher noch nicht gesendet. Khayt versucht es erneut.",
+ "mac.sync_replaced_held_many": "Khayt konnte keine Kopien von {n} Änderungen anderer Geräte speichern und hat die Kopien dieses Computers daher noch nicht gesendet. Khayt versucht es erneut.",
  "mac.sync_and_more": "{list} und {n} weitere",
  "mac.sync_quoted": "„{name}“",
  "mac.losses_banner": "Synchronisierung {what}. Von jedem wurde eine Kopie aufbewahrt.",

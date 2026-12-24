@@ -199,7 +199,8 @@ import KhaytCore
             let folder = SyncLosses.directory(for: StoreReader.Build.shipped.storeURL)
             try? FileManager.default.removeItem(at: folder)
             try Data("in the way".utf8).write(to: folder)
-            #expect(await b.sync() != nil)
+            let why = await b.sync()
+            #expect(why == b.shop.words.callIt("mac.sync_replaced_held", ["job": .string("Desk sign")]))
             #expect(Self.job(try await b.cloud.book(b.engine))["paidAmount"] == Self.paid, "the payment is still in the cloud")
             #expect(!b.cloud.log.contains { $0.hasPrefix("P") }, "\(b.cloud.log)")
 
@@ -399,6 +400,25 @@ import KhaytCore
             #expect(lost.kind == .removed)
             guard case .object(let copy) = lost.record else { Issue.record("no copy"); return }
             #expect(copy["paidAmount"] == Self.paid)
+        }
+    }
+
+    @Test("a plain delete elsewhere comes in quietly; one of a paid job is kept and said")
+    func quietDeletes() async throws {
+        try await Self.bench { b in
+            let a = try await b.other()
+            a.edit("INV-2026-0042", Self.early, Self.pay)
+            try await a.send()
+            #expect(await b.sync() == nil)
+            a.delete("INV-2026-0043")
+            try await a.send()
+            #expect(await b.sync() == nil)
+            #expect(Self.job(await b.book, "INV-2026-0043").isEmpty)
+            #expect(b.kept.isEmpty && b.shop.syncLossNotice == nil)
+            a.delete("INV-2026-0042")
+            try await a.send()
+            #expect(await b.sync() == nil)
+            #expect(b.kept.map(\.kind) == [.removed])
         }
     }
 
