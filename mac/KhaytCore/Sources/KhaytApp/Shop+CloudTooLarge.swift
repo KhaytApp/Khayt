@@ -6,8 +6,9 @@ import KhaytCore
 ///
 /// It was treated as any other failure: tried again on the backoff, every five minutes for good, each time
 /// with a backup, a merge and the whole book on the wire, while the line said "trying again". Now sync
-/// stops and says why, with the size. It is tried again after an edit (`AutoSync.wholeBookFloor` apart at
-/// most), by hand at once, or after the plan changed. The changes stay in the book.
+/// stops and says why, with the size. It is tried again after an edit, when the cloud holds something else
+/// or after a day (never twice within `AutoSync.wholeBookFloor`), by hand at once, or after the plan
+/// changed. The changes stay in the book.
 extension Shop {
 
     /// The sentence for the owner, or nil when the book is not refused.
@@ -35,7 +36,7 @@ extension Shop {
         guard var held = cloudTooLarge, let name else { return }
         let changed = chosen || (held.plan != nil && held.plan != name)
         held.plan = name
-        if changed { held.at = .distantPast; held.refused = "" }
+        if changed { held.at = nil; held.refused = "" }
         cloudTooLarge = held
         if changed { bookChanged() }
     }

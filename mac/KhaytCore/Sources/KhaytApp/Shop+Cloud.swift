@@ -971,7 +971,7 @@ extension Shop {
             cloudProblem = words.callIt("mac.sync_other_shop"); return
         }
         // What this round tried to send, for a refusal to remember.
-        var sending: KhaytEngine.Outbox?
+        var sending: KhaytEngine.Outbox?, sendingOn: Int?
         do {
             let connection = try CloudReader.connection(settingsDict)
             let token = try await Secrets.open(connection.storedToken, for: build)
@@ -997,7 +997,8 @@ extension Shop {
             }
             // A restore wins before anything is measured. See `RestoreGuard`.
             let restorePending = try await holdRestore(build: build, cloud: folded.store)
-            if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev {
+            if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev,
+               cloudTooLarge?.mayTryAgain(rev: reply.rev) != true {
                 noteCloudReadAccepted()
                 return
             }
@@ -1040,10 +1041,11 @@ extension Shop {
             // REFUSED FOR ITS SIZE: what the others sent is in the book by now, and nothing goes up until
             // the wait is over and something here is different.
             if !byPerson, let held = cloudTooLarge {
-                if held.wait() > 0 { return }
-                if await Self.tooLargeMark(outbox) == held.refused { return }
+                if held.wait() > .zero { return }
+                if !held.mayTryAgain(rev: reply.rev), await Self.tooLargeMark(outbox) == held.refused { return }
             }
             sending = outbox
+            sendingOn = reply.rev
             await noteSending(outbox, build: build, shopId: connection.shopId)
             do {
             do {
@@ -1140,8 +1142,8 @@ extension Shop {
                 // deletion check is refused too (CloudShopDeletionRule).
                 await noteCloudRefused()
             } else if case .tooLarge(let size) = failure {
-                cloudTooLarge = AutoSync.TooLargeHold(size: size, at: Date(), refused: await Self.tooLargeMark(sending),
-                                                      plan: cloudTooLarge?.plan)
+                cloudTooLarge = AutoSync.TooLargeHold(size: size, at: .now, refused: await Self.tooLargeMark(sending),
+                                                      cloudRev: sendingOn, plan: cloudTooLarge?.plan)
                 cloudProblem = cloudTooLargeText
                 if !syncInFlight { syncStatus = .tooLarge }
             } else {
@@ -1531,7 +1533,7 @@ extension Shop {
         }
 
         // Refused for its size a moment ago: a try waits its turn. A look still goes, for the others' changes.
-        if !look, let held = cloudTooLarge, held.wait() > 0 { scheduleSync(after: held.delay()); return }
+        if !look, let held = cloudTooLarge, held.wait() > .zero { scheduleSync(after: held.delay()); return }
 
         // The expensive path has a floor. Checked BEFORE the pull, so a gated
         // shop inside its floor costs nothing at all rather than a request.

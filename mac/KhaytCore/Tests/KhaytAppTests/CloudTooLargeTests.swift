@@ -51,7 +51,7 @@ import KhaytCore
             await b.shop.autoSyncNow()
             #expect(Self.puts(b) == 1)
 
-            b.shop.cloudTooLarge?.at = Date(timeIntervalSinceNow: -AutoSync.wholeBookFloor - 1)
+            b.shop.cloudTooLarge?.at = .now - .seconds(AutoSync.wholeBookFloor + 1)
             await b.shop.autoSyncNow()
             #expect(Self.puts(b) == 1, "nothing changed, so the answer would be the same")
             #expect(b.shop.syncStatus == .tooLarge)
@@ -59,10 +59,10 @@ import KhaytCore
             try await b.edit("two")
             await b.shop.autoSyncNow()
             #expect(Self.puts(b) == 2)
-            #expect(b.shop.cloudTooLarge.map { $0.wait() > 0 } == true, "and the wait starts again")
+            #expect(b.shop.cloudTooLarge.map { $0.wait() > .zero } == true, "and the wait starts again")
 
             b.cloud.bookTooLarge = nil
-            b.shop.cloudTooLarge?.at = .distantPast
+            b.shop.cloudTooLarge?.at = nil
             try await b.edit("three")
             await b.shop.autoSyncNow()
             #expect(b.shop.cloudTooLarge == nil)
@@ -123,27 +123,59 @@ import KhaytCore
     @Test("a changed plan is a reason to try again; the same plan read again is not")
     func tooLargePlan() async {
         let shop = await CloudSignInAgainTests.shop()
-        shop.cloudTooLarge = .init(size: .init(reason: .plan, bytes: 7_000_000), at: Date(), refused: "x")
+        shop.cloudTooLarge = .init(size: .init(reason: .plan, bytes: 7_000_000), at: .now, refused: "x")
         shop.noteCloudPlan("free")
         shop.noteCloudPlan("free")
         #expect(shop.cloudTooLarge?.refused == "x")
         shop.noteCloudPlan("shop")
         #expect(shop.cloudTooLarge?.refused == "")
-        #expect(shop.cloudTooLarge?.wait() == 0)
-        shop.cloudTooLarge = .init(size: .init(reason: .plan, bytes: 7_000_000), at: Date(), refused: "x")
+        #expect(shop.cloudTooLarge?.wait() == .zero)
+        shop.cloudTooLarge = .init(size: .init(reason: .plan, bytes: 7_000_000), at: .now, refused: "x")
         shop.noteCloudPlan("shop", chosen: true)
-        #expect(shop.cloudTooLarge?.wait() == 0, "chosen here, before Settings had read the old one")
+        #expect(shop.cloudTooLarge?.wait() == .zero, "chosen here, before Settings had read the old one")
         shop.syncTask?.cancel()
     }
 
-    @Test("the wait: a quarter of an hour, never more when the clock is set back")
-    func tooLargeWait() {
-        let now = Date()
-        func hold(_ ago: TimeInterval) -> AutoSync.TooLargeHold {
-            .init(size: .init(reason: .unsaid, bytes: 1), at: now.addingTimeInterval(-ago), refused: "")
+    @Test("another computer changed the cloud: the same changes get one try, after the wait")
+    func tooLargeCloudMoved() async throws {
+        try await Self.bench { b in
+            b.cloud.state = .full
+            b.cloud.bookTooLarge = "{}"
+            try await b.edit("one")
+            await b.shop.autoSyncNow()
+            #expect(Self.puts(b) == 1)
+            let a = try await b.other()
+            a.edit("INV-2026-0043", Self.late, Self.note("theirs"))
+            try await a.send()
+            await b.shop.autoSyncNow(look: true)
+            #expect(Self.puts(b) == 1, "the wait holds")
+            // The look above already took the other computer's change in: nothing new to read, and still a try.
+            b.shop.cloudTooLarge?.at = .now - .seconds(AutoSync.wholeBookFloor + 1)
+            b.cloud.bookTooLarge = nil
+            await b.shop.autoSyncNow(look: true)
+            #expect(Self.puts(b) == 2)
+            #expect(b.shop.cloudTooLarge == nil)
+            let there = try await b.cloud.book(b.engine)
+            #expect(Self.job(there)["notes"] == .string("one"))
+            #expect(Self.job(there, "INV-2026-0043")["notes"] == .string("theirs"))
+            b.shop.syncTask?.cancel()
         }
-        #expect(hold(0).wait(now: now) == AutoSync.wholeBookFloor)
-        #expect(hold(AutoSync.wholeBookFloor).delay(now: now) == AutoSync.debounce)
-        #expect(hold(-86_400).wait(now: now) == AutoSync.wholeBookFloor)
+    }
+
+    @Test("the wait: a quarter of an hour; then the same changes go again for a new revision, or once a day")
+    func tooLargeWait() {
+        let now = ContinuousClock.now
+        func hold(_ ago: TimeInterval?, rev: Int? = 7) -> AutoSync.TooLargeHold {
+            .init(size: .init(reason: .unsaid, bytes: 1), at: ago.map { now - .seconds($0) }, refused: "x", cloudRev: rev)
+        }
+        let floor = AutoSync.wholeBookFloor
+        #expect(hold(0).wait(now: now) == .seconds(floor))
+        #expect(hold(floor).delay(now: now) == AutoSync.debounce)
+        #expect(!hold(0).mayTryAgain(rev: 8, now: now), "never inside the wait")
+        #expect(hold(floor).mayTryAgain(rev: 8, now: now))
+        #expect(!hold(floor).mayTryAgain(rev: 7, now: now))
+        #expect(!hold(floor, rev: nil).mayTryAgain(rev: 7, now: now))
+        #expect(hold(86_400).mayTryAgain(rev: 7, now: now))
+        #expect(hold(nil).mayTryAgain(rev: 7, now: now), "after a plan change")
     }
 }
