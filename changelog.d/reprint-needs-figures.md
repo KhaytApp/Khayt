@@ -4,3 +4,6 @@
 - A copied or reprinted job whose part has only labour as its cost now says so.
 - **A job from a phone with no price and a part without a cost now waits for a price.** It used to arrive at 0, or at the price of its other parts. Khayt names the part, and until you type a price (0 if it's free) or recalculate, it sends no invoice, payment link or quote for the job. A price the phone did send stays, and jobs already imported don't change.
 - Clearing a reprint from the calculator no longer makes the next job free or links it to the old one.
+- **If you change the cart after adding a product with its own price, the calculated price takes over**, and the calculator says so. Before, ten pieces or an extra part still cost the price of one product.
+- A price below 0 is refused. It used to be saved as 0, which reads as free.
+- A quote whose price isn't set yet can't be approved, and the customer's statement and messages say "price to be set" instead of 0.

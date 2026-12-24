@@ -634,7 +634,7 @@
    ]
   },
   {
-   "why": "a time alone, no rate: worked out at today's rates",
+   "why": "a time alone, no rate: its material is not known, whatever today's rates give",
    "job": {
     "parts": [
      {
@@ -642,6 +642,32 @@
       "printFileId": "PF1",
       "qty": 1,
       "printTime": 3
+     }
+    ]
+   },
+   "fresh": [
+    76.8141
+   ],
+   "refusal": {
+    "reason": "parts_uncosted",
+    "parts": [
+     "Lantern"
+    ]
+   },
+   "marked": [
+    true
+   ]
+  },
+  {
+   "why": "a time alone, with a rate of its own: costed as before",
+   "job": {
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printTime": 3,
+      "laborRate": 90
      }
     ]
    },

@@ -36,6 +36,8 @@ const cases = [
   C('a saved cost above the filled one was not made without rates: it stays', job([{ ...bare, baseCost: 200 }]), 260, [200], null),
   C('an agreed price stays', job([{ ...bare, agreedPrice: 50 }]), 50, [4], null),
   C('a weight, its filament without a saved price: the saved cost stays', job([{ ...bare, spoolCost: undefined, baseCost: 40 }]), 52, [40], null),
+  C('the same, but its spool on the shelf has a price: worked out with that', job([{ ...bare, spoolCost: undefined, spoolWeight: undefined, filamentId: 's9', baseCost: 40 }]), full * 1.3, [full], ['Lantern'], { shelf: { inventory: [{ id: 's9', material: 'PLA', cost: 80, spoolWeight: 1000 }], consumables: [] } }),
+  C('a time, no weight and no rate: its material is not known, the saved cost stays', job([{ ...bare, printWeight: 0, baseCost: 5 }]), 6.5, [5], null),
   C('neither weight nor time, sold at a cost: that cost stays', job([{ id: 'PC', name: 'Base', printFileId: 'PF2', qty: 1, baseCost: 20 }]), 26, [20], null),
   C('a product\'s parts: the job holds the labour once', job([{ ...bare, orderLevelCosts: true }], { labourCost: 67.5, packagingCost: 0 }), (line(bare, false) + 67.5) * 1.3, [line(bare, false)], ['Lantern']),
   C('the same from before the mark', job([bare], { labourCost: 67.5, packagingCost: 0 }), (line(bare, false) + 67.5) * 1.3, [line(bare, false)], ['Lantern']),

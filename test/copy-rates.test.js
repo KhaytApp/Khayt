@@ -17,7 +17,7 @@ function same(part, want, why) {
 
 test('a copy and a reprint, by the shared vectors; the old job is not touched', () => {
   for (const c of V.copies) {
-    const book = { settings: clone(c.settings), inventory: [], consumables: [], clients: [] };
+    const book = { settings: clone(c.settings), inventory: clone(c.inventory || []), rates: c.rates, consumables: [], clients: [] };
     const order = clone(c.order);
     const copy = G.KhaytRecordDuplicate.jobInput(order, book);
     const again = G.KhaytReprint.input(order, book, 'x');
@@ -49,6 +49,7 @@ test('an import from a phone, by the shared vectors', () => {
     const o = r.store.printLog[0];
     near(o.price, c.want.price, c.why);
     assert.deepEqual(r.body.order.uncosted, c.want.priceToSet, c.why);
+    if (c.want.unitCost) near(o.parts[0].unitCost, c.want.unitCost, c.why);
     c.want.parts.forEach((w, i) => {
       same(o.parts[i], w, c.why);
       if (w.baseCost === null) assert.ok(!('baseCost' in o.parts[i]), c.why); else near(o.parts[i].baseCost, w.baseCost, c.why);
@@ -58,6 +59,18 @@ test('an import from a phone, by the shared vectors', () => {
 
 test('the desktop\'s own reprint window fills them too', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
-  assert.match(src, /const copy = \{ \.\.\.KhaytPrintRates\.forCopy\(p, \{ settings \}\), id: uid\('PRT'\) \};/);
+  assert.match(src, /const copy = \{ \.\.\.KhaytPrintRates\.forCopy\(p, \{ settings, inventory \}\), id: uid\('PRT'\) \};/);
   for (const f of ['index.html', 'bedready.html']) assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8'), /lib\/print-rates\.js/);
+});
+
+test('a job made where nobody sees the cart says in its history which parts were costed at today\'s rates', () => {
+  const now = Date.parse('2026-12-24T09:00:30Z'), said = (o) => (o.editHistory || []).filter((h) => h.fields.ratesFilled).map((h) => [h.at, h.fields.ratesFilled.to]);
+  const again = (parts) => G.KhaytReprint.create('O', [{ ...clone(V.copies[0].order), parts }], { settings: clone(V.copies[0].settings), now, tokens: {}, inventory: [], consumables: [], clients: [], cost: 'billable' }).order;
+  const bare = V.copies[0].order.parts[0], own = V.copies[1].order.parts[0];
+  assert.deepEqual(said(again([bare, { ...own, id: 'PB', name: 'Lid' }])), [['2026-12-24T09:00:30.000Z', 'Lantern']]);
+  assert.deepEqual(said(again([own])), []);
+  const im = (c) => G.KhaytLanRest.orderImport({ settings: clone(c.settings), inventory: clone(c.inventory), printLog: [], clients: [] }, clone(c.order), { nowMs: now }).store.printLog[0];
+  assert.deepEqual(said(im(V.imports[0])), [['2026-12-24T09:00:30.000Z', 'Lantern']]);
+  assert.deepEqual(said(im(V.imports.find((c) => c.why.startsWith('the phone\'s own cost stays')))), [], 'the phone\'s own cost');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8'), /k === 'ratesFilled'\s*\? [^\n]*js\.reprice_rates/);
 });

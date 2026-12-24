@@ -427,6 +427,90 @@
    }
   },
   {
+   "why": "the same, but its spool on the shelf has a price: worked out with that",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "shelf": {
+    "inventory": [
+     {
+      "id": "s9",
+      "material": "PLA",
+      "cost": 80,
+      "spoolWeight": 1000
+     }
+    ],
+    "consumables": []
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "pending",
+    "price": 5.2,
+    "marginPct": 30,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 40,
+      "filamentId": "s9"
+     }
+    ]
+   },
+   "want": {
+    "price": 105.58,
+    "costs": [
+     81.2141
+    ],
+    "filled": [
+     "Lantern"
+    ]
+   }
+  },
+  {
+   "why": "a time, no weight and no rate: its material is not known, the saved cost stays",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "shelf": {
+    "inventory": [],
+    "consumables": []
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "pending",
+    "price": 5.2,
+    "marginPct": 30,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 0,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 5
+     }
+    ]
+   },
+   "want": {
+    "price": 6.5,
+    "costs": [
+     5
+    ],
+    "filled": null
+   }
+  },
+  {
    "why": "neither weight nor time, sold at a cost: that cost stays",
    "settings": {
     "currency": "SAR",

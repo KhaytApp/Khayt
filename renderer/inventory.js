@@ -3246,7 +3246,8 @@ function mergeProductAgain(p, PPr, book) {
  * this way (lib/product-price.js jobPrice adds them up). A price the shop typed
  * stays. `products` has one entry for each piece, `ids` their parts.
  */
-let cartCatalogPrice = null; // { text, products, ids }
+let cartCatalogPrice = null; // { text, products, ids, taken }
+let catalogPriceEnded = false; // the cart changed, so the calculated price took over: said until a price is typed or the cart is empty
 /** The cart's parts now, a part still in the form included (it has no id, so it is never one of ours). */
 const cartBefore = () => currentBuild.slice().concat(typeof formHasPendingPart === 'function' && formHasPendingPart() ? [{}] : []);
 
@@ -3261,8 +3262,9 @@ function catalogPriceText(list) {
 
 /**
  * Is the calculator's typed price still a product's? Asked at every redraw
- * (build.js updateGrandTotal): it follows the job's currency, and goes when the
- * product's parts have left the cart (one being edited has not).
+ * (build.js updateGrandTotal): it follows the job's currency, and ends when the
+ * cart is no longer just the product (lib/product-price.js stillProducts; a part
+ * being edited counts as it was). The line under the total then says so.
  */
 function catalogPriceActive() {
   const el = $('#priceOverride'), c = cartCatalogPrice;
@@ -3270,7 +3272,8 @@ function catalogPriceActive() {
   if (String(el.value ?? '').trim() !== c.text) { cartCatalogPrice = null; return false; }
   const btn = $('#btnAddPart');
   const editing = btn && btn.dataset && btn.dataset.editing ? btn.dataset.editingId : '';
-  if (!currentBuild.some((p) => p && c.ids.includes(p.id)) && !(editing && c.ids.includes(editing))) { clearCatalogPrice(); return false; }
+  const now = currentBuild.concat(editing ? c.taken.filter((w) => String(w.id) === editing) : []);
+  if (!KhaytProductPrice.stillProducts(c.taken, now)) { clearCatalogPrice(); catalogPriceEnded = currentBuild.length > 0; return false; }
   c.text = el.value = catalogPriceText(c.products);
   return true;
 }
@@ -3278,6 +3281,13 @@ function catalogPriceActive() {
 function clearCatalogPrice() {
   if (cartCatalogPrice && $('#priceOverride')) $('#priceOverride').value = '';
   cartCatalogPrice = null;
+  catalogPriceEnded = false;
+}
+
+/** The product's price ended because the cart changed, and nobody has typed one since. */
+function catalogPriceHasEnded() {
+  if (!currentBuild.length || String($('#priceOverride')?.value ?? '').trim() !== '') catalogPriceEnded = false;
+  return catalogPriceEnded;
 }
 
 function carryTypedPrices(added, before) {
@@ -3290,7 +3300,8 @@ function carryTypedPrices(added, before) {
   const text = catalogPriceText(list);
   if (text === null) { clearCatalogPrice(); return; }
   el.value = text;
-  cartCatalogPrice = { text, products: list, ids: currentBuild.map((p) => p && p.id) };
+  catalogPriceEnded = false;
+  cartCatalogPrice = { text, products: list, ids: currentBuild.map((p) => p && p.id), taken: currentBuild.map((p) => ({ id: p.id, qty: p.qty })) };
 }
 
 function quoteFromProduct(productId) {
@@ -5269,7 +5280,7 @@ ${blocks}
     getProductStats,
     renderCatalog,
     quoteFromProduct,
-    catalogPriceActive,   // build.js updateGrandTotal
+    catalogPriceActive, catalogPriceHasEnded,   // build.js updateGrandTotal
     clearCatalogPrice,
     quoteFromBundle,
     openBundlesModal,

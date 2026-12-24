@@ -542,8 +542,8 @@
     const repriced = repriceTerms(order, terms, c);
 
     let priceChanges = {};
-    if (has(n, 'price') && optional(n.price) !== null) {
-      priceChanges = applyEdit(order, { price: Math.max(0, +n.price || 0) },
+    if (has(n, 'price') && optional(n.price) !== null) { // below 0 is no price: applyEdit leaves it
+      priceChanges = applyEdit(order, { price: +n.price },
         { now: c.now, id: c.priceId || c.id, settings: c.settings, clients: c.clients }).changes;
     }
     // A reprice wrote the lines resolved at the new price; otherwise as given.
@@ -824,9 +824,9 @@
    * alone, and Recalculate gave 5.20 for a job of 105.58 (Dev Hub, Dec 24). `names`: the parts it did.
    *
    * A part is left as saved when nothing is missing, its price is agreed, it has neither weight nor
-   * print time, its filament has no saved price, or its saved cost is already the higher one: that
+   * print time, the price of its filament isn't known (materialUnknown), or its saved cost is already the higher one: that
    * cost was not made without the rates. Only for a host that hands `ctx.shelf`, `{ inventory,
-   * consumables }`: resin, extra materials and a part's own consumables are costed from it. (Not
+   * consumables }`: the filament's price, resin, extra materials and a part's own consumables are costed from it. (Not
    * `ctx.consumables`, which prices the job's COMPONENTS again instead of keeping their frozen cost.)
    */
   function refilled(order, ctx) {
@@ -842,8 +842,8 @@
     const unmarked = (+order.labourCost > 0 || +order.packagingCost > 0) && !out.parts.some((p) => p.orderLevelCosts === true);
     out.parts = out.parts.map((p, i) => {
       if (agreedPart(p) || !F.measured(p) || !PR.missing(p)) return p;
-      if (amountOf(p.printWeight) > 0 && optional(p.spoolCost) === null) return p;
-      const full = PR.forCopy(p, { settings: ctx.settings || {} });
+      const full = PR.forCopy(p, { settings: ctx.settings || {}, preset: ctx.rates, inventory: costCtx.inventory });
+      if (F.materialUnknown(p, full)) return p;
       if (unmarked) full.orderLevelCosts = true;
       const cost = CC.partTotalCost(full, costCtx);
       if (!(cost > amountOf(p.baseCost) + 0.005)) return p;
@@ -1592,6 +1592,8 @@
       const why = nonBusinessLock(work, c);
       if (why) return stop(why, 'business');
     }
+    // Below 0 is not a price, and 0 would say "free": refused, not rounded up to it.
+    if (has(details, 'price') && optional(details.price) < 0) return stop('bad_price', 'price');
     if (Object.keys(details).length) {
       // WHATEVER LOWERS THE BILL is held to what has been paid — a typed
       // total, and just as much a discount raised, shipping taken off or an
