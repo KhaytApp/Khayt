@@ -620,7 +620,7 @@ extension Shop {
                     shopName: plainString(settingsNow["bizEn"])
                         ?? plainString(settingsNow["bizAr"]) ?? "Khayt",
                     clientName: emailClientName(for: o, in: clients),
-                    currency: shopCurrencyOf(settingsNow),
+                    currency: PortalPaymentQuestion.jobCurrency(job, settings: settingsNow, clients: clients),
                     at: ISO8601DateFormatter().string(from: now),
                     nowMs: now.timeIntervalSince1970 * 1000)) ?? []
             }

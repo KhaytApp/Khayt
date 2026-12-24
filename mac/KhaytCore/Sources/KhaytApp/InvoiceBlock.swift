@@ -115,7 +115,12 @@ struct InvoiceBlock: View {
         let number = Shop.awaitsNumber(note) ? w.callIt("jp.cn_no_number")
             : own == "CN-" + job.id ? own + " #" + w.numeral(n) : own
         // At the note's own places: a KWD note of 1.234 is not 1.23 here.
-        let cur = shop.creditCurrency(of: job.id)
+        // And in the currency it was issued in, which it keeps: the job's may have changed since.
+        var cur = shop.creditCurrency(of: job.id)
+        if case .object(let issued)? = o["issued"], case .string(let own)? = issued["currency"],
+           own.wholeMatch(of: /[A-Z]{3}/) != nil {
+            cur = (own, CurrencyDigits.minor(own))
+        }
         let minus = "\u{2212}" + Money.text(amount, cur.code, digits: cur.places)
         return [number, day, minus].filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -159,12 +164,12 @@ extension Shop {
     }
 
     /// The currency a job is in — its own, else its customer's, else the
-    /// shop's — and that currency's places. Both read the same three, so the
-    /// mark and the digits beside it never disagree.
+    /// shop's — and that currency's places. One answer, so the mark and the
+    /// digits beside it never disagree.
     func creditCurrency(of id: Order.ID) -> (code: String, places: Int) {
-        guard let row = orderRow(id) else { return (currency, 2) }
-        return (PortalPaymentQuestion.jobCurrency(row, settings: settingsDict, clients: clientRows),
-                KhaytEngine.creditPlaces(row, settings: settingsDict, clients: clientRows))
+        guard let row = orderRow(id) else { return (currency, CurrencyDigits.minor(currency)) }
+        let code = PortalPaymentQuestion.jobCurrency(row, settings: settingsDict, clients: clientRows)
+        return (code, CurrencyDigits.minor(code))
     }
 
     /// What is left to credit on a job (`lib/invoice-reversal.js creditRoom`),

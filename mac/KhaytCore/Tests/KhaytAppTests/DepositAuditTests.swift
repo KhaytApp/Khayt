@@ -32,6 +32,7 @@ struct DepositAuditTests {
         #expect(Shop.eachCurrency([("SAR", 50), ("USD", 100), ("SAR", 25.5)])
                 == Money.text(75.5, "SAR") + " + " + Money.text(100, "USD"))
         #expect(Shop.eachCurrency([]) == "")
+        #expect(Shop.eachCurrency([("KWD", 0.125)]) == Money.text(0.125, "KWD"))
     }
 
     // MARK: - Finding them

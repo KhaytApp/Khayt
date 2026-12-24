@@ -451,7 +451,7 @@ extension Shop {
             order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
             shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
             clientName: emailClientName(for: asObject(done.order) ?? [:], in: clients),
-            currency: shopCurrencyOf(settings),
+            currency: PortalPaymentQuestion.jobCurrency(done.order, settings: settings, clients: clients),
             at: ISO8601DateFormatter().string(from: Date()),
             nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
     }

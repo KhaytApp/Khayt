@@ -133,6 +133,21 @@ struct PaymentCurrencyVectorTests {
         }
     }
 
+    @Test("a link its provider took only a part of shows no worth, as on the desktop")
+    func partTakenHasNoWorth() {
+        let money = BnplReview.Money(job: "USD", shop: "SAR", fxRate: 3.75)
+        func worth(_ more: [String: JSONValue]) -> Double? {
+            let link: [String: JSONValue] = ["id": .string("L"), "provider": .string("tamara"), "state": .string("paid"),
+                                             "amount": .number(100), "currency": .string("SAR")]
+            return BnplReview.bookedBare([link.merging(more) { $1 }], money: money).first?.worth
+        }
+        #expect(worth([:]) == 26.67)
+        #expect(worth(["remoteStatus": .string("partially_captured")]) == nil)
+        #expect(worth(["heldFor": .string("amount")]) == nil)
+        #expect(worth(["received": .null]) == nil)
+        #expect(worth(["received": .null, "remoteStatus": .string("fully_captured")]) == 26.67)
+    }
+
     @Test("a refund is said in the money that came in, only when one such payment is on the job")
     func refundHint() throws {
         for v in Self.rows(try Self.fixture()["refund"]) {

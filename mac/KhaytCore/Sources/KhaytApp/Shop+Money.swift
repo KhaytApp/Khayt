@@ -1091,7 +1091,7 @@ extension Shop {
                     ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
                 clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:],
                                                  in: clients),
-                currency: Self.shopCurrencyOf(settings),
+                currency: PortalPaymentQuestion.jobCurrency(done.order, settings: settings, clients: clients),
                 at: ISO8601DateFormatter().string(from: Date()),
                 nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
         }
@@ -1795,7 +1795,7 @@ extension Shop {
             settings: DevConnectors.withDev(settings),
             shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
             clientName: emailClientName(for: asObject(after) ?? [:], in: rows(root, "clients")),
-            currency: shopCurrencyOf(settings),
+            currency: PortalPaymentQuestion.jobCurrency(after, settings: settings, clients: rows(root, "clients")),
             at: ISO8601DateFormatter().string(from: Date()),
             nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
     }
@@ -1989,7 +1989,11 @@ extension Shop {
             if let at = sums.firstIndex(where: { $0.code == one.code }) { sums[at].lost += one.lost }
             else { sums.append(one) }
         }
-        return sums.map { Money.text(($0.lost * 100).rounded() / 100, $0.code) }.joined(separator: " + ")
+        return sums.map { one in
+            // At the currency's own decimals: 0.125 dinars is not 0.13.
+            let unit = pow(10.0, Double(CurrencyDigits.minor(one.code)))
+            return Money.text((one.lost * unit).rounded() / unit, one.code)
+        }.joined(separator: " + ")
     }
 
     /// The currency an affected order's figures are in: its own, else its customer's, else the shop's.

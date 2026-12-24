@@ -2966,7 +2966,8 @@ extension Shop {
             owed = (try? await engine.webhookDeliveries(
                 order: .object(changedOrder), effects: asked, settings: DevConnectors.withDev(settings),
                 shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
-                clientName: clientName, currency: shopCurrencyOf(settings),
+                clientName: clientName, 
+                currency: PortalPaymentQuestion.jobCurrency(.object(changedOrder), settings: settings, clients: clients),
                 at: ISO8601DateFormatter().string(from: Date()),
                 nowMs: Date().timeIntervalSince1970 * 1000, owed: true)) ?? []
         }

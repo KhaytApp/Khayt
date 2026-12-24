@@ -50,6 +50,14 @@ public enum BnplReview {
     static func code(_ v: String) -> String { v.trimmingCharacters(in: .whitespaces).uppercased() }
     static func isCode(_ v: String) -> Bool { v.wholeMatch(of: /[A-Z]{3}/) != nil }
 
+    /// The provider did not say how much it took, or says only a part (`cameIn`'s held 'amount'): what the
+    /// customer was asked for is then no worth to show. Tamara's `fully_captured` is all of it.
+    static func tookLess(_ l: Link) -> Bool {
+        let status = JSSemantics.text(l["remoteStatus"]).lowercased()
+        if l["provider"] == .string("tamara"), status == "fully_captured" { return false }
+        return l["received"] == .null || l["heldFor"] == .string("amount") || status.hasPrefix("partially_")
+    }
+
     /// `bookedBare(order)`: paid, booked by a version that kept neither what came in nor what was
     /// asked, in a currency that is not the job's, and not yet checked by the shop.
     public static func bookedBare(_ links: [Link], money: Money) -> [Bare] {
@@ -62,7 +70,7 @@ public enum BnplReview {
             guard isCode(paidIn), paidIn != money.job else { return nil }
             let got = num(l["amount"]), recorded = num(l["recordedAmount"])
             return Bare(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), got: got, gotCurrency: paidIn,
-                        booked: recorded != 0 ? recorded : got, worth: money.worth(got, paidIn))
+                        booked: recorded != 0 ? recorded : got, worth: tookLess(l) ? nil : money.worth(got, paidIn))
         }
     }
 

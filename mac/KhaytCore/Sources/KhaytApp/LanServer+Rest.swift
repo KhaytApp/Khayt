@@ -691,7 +691,7 @@ extension Shop {
                                                   orders: rows(root, "printLog"), clients: rows(root, "clients"))
         guard let asked = done.webhookEffects, !asked.isEmpty else { return (done, []) }
         let clientName = await emailClientName(for: asObject(after) ?? [:], in: rows(root, "clients"))
-        let currency = await shopCurrencyOf(settings)
+        let currency = PortalPaymentQuestion.jobCurrency(after, settings: settings, clients: rows(root, "clients"))
         let hooks = (try? await engine.webhookDeliveries(
             order: after, effects: asked, settings: DevConnectors.withDev(settings),
             shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",

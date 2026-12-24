@@ -270,4 +270,22 @@ struct JobCurrencyAppTests {
         }
         #expect(order["currency"] == .string(own.isEmpty ? "SAR" : "USD"))
     }
+
+    /// An old job with no currency of its own is in its customer's, not the shop's (Dev Hub, Dec 25).
+    @Test("no webhook is told the shop's currency for a job")
+    func webhooksAskTheJob() throws {
+        let app = PrinterFinderTests.repoRoot.appending(path: "mac/KhaytCore/Sources/KhaytApp")
+        var calls = 0
+        for file in try FileManager.default.contentsOfDirectory(at: app, includingPropertiesForKeys: nil)
+        where file.pathExtension == "swift" {
+            var rest = try String(contentsOf: file, encoding: .utf8)[...]
+            while let r = rest.range(of: "engine.webhookDeliveries(") {
+                rest = rest[r.upperBound...]
+                calls += 1
+                #expect(!rest.prefix(700).contains("currency: Self.shopCurrencyOf") && !rest.prefix(700).contains("currency: shopCurrencyOf"),
+                        "\(file.lastPathComponent)")
+            }
+        }
+        #expect(calls >= 10)
+    }
 }

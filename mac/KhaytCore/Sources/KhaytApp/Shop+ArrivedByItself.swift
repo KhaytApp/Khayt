@@ -30,7 +30,7 @@ extension Shop {
             settings: DevConnectors.withDev(settings),
             shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
             clientName: emailClientName(for: job, in: clients),
-            currency: shopCurrencyOf(settings),
+            currency: PortalPaymentQuestion.jobCurrency(.object(job), settings: settings, clients: clients),
             at: ISO8601DateFormatter().string(from: Date()),
             nowMs: Date().timeIntervalSince1970 * 1000, owed: true, owedType: "quote_approved")) ?? []
     }

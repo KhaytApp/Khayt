@@ -72,7 +72,8 @@ extension Shop {
             effects: [WebhookEffect(kind: "webhook", event: "qc_failed", newStatus: "qc")],
             settings: DevConnectors.withDev(settings),
             shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-            clientName: "", currency: Self.shopCurrencyOf(settings),
+            clientName: "", 
+            currency: PortalPaymentQuestion.jobCurrency(order, settings: settings, clients: clientRows),
             at: ISO8601DateFormatter().string(from: Date()),
             nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
     }
