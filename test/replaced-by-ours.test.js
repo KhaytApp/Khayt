@@ -416,3 +416,49 @@ test('the sync status names what could not be sent, in both places it shows (S2)
   assert.match(src, /if \(s === 'held'\) return syncHeldText\('cloud\.status_held'\)/);
   assert.match(read('renderer/themes/workbench/shell.js'), /case 'held':.*syncHeldText\('workbench\.status\.held'\)/);
 });
+
+test('this computer\'s own payment, replaced: vectors, said once with the amount, not when it is entered again', () => {
+  const v = JSON.parse(read('test/fixtures/replaced-by-ours-vectors.json'));
+  assert.ok(v.taken.length >= 9 && v.still.length >= 4);
+  for (const x of v.taken) assert.deepEqual(S.moneyTaken(x.ours, x.theirs), x.expect, x.name);
+  for (const x of v.still) {
+    const lost = S.moneyTaken(x.ours, { ...x.ours, rev: 7, paidAmount: 0, paymentLog: [] });
+    const [left] = S.stillTaken([{ own: true, id: x.ours.id, collection: 'printLog', key: lost.key, money: lost.money, discarded: x.ours }], x.now ? [x.now] : []);
+    assert.deepEqual(left ? left.money : null, x.expect, x.name);
+  }
+  const mine = { kind: 'remote_over_local_edit', own: true };
+  const [one] = notices([c('A', { currency: 'USD' }, [pay(40)], mine)]);
+  assert.equal(one.m, 'A payment of USD 40 on “Desk sign” was saved on this computer, but it was replaced by a newer copy of the job from another device, without that payment. Check the job before you enter it again.');
+  assert.equal(one.o.sticky, true);
+  assert.match(notices([c('A', {}, [{ type: 'refund', amount: 5 }], mine)])[0].m, /^A refund of SAR 5 .* enter it again\.$/);
+  const many = notices(['A', 'B', 'C', 'D'].map((n) => c(n, { project: n }, [pay(1)], mine)));
+  assert.deepEqual(many.map((x) => x.m), ['4 payments or refunds saved on this computer were replaced by newer copies from other devices: “A”, “B”, “C” and 1 more. Check these jobs before you enter anything again.']);
+  assert.equal(S.summarizeOverwrittenEdits([c('A', {}, [pay(40)], mine)]).count, 0, 'not said a second time without the amount');
+});
+
+test('an older phone over the Wi-Fi, whose higher copy lacks a payment in the book: kept and named', () => {
+  for (const rev of [7, 6]) {
+    const b = book(job(6, T2, PAID));
+    // No handlesStale and no baseRev: the phone is not refused, as before (docs/LAN_API.md).
+    const f = StoreDeltas.fold(b, { deltas: [{ collection: 'printLog', record: job(rev, T3, { notes: 'from the phone' }) }], tombstones: [] }, { now: T3 });
+    assert.equal(f.store.printLog[0].notes, 'from the phone', `rev ${rev}: the phone's copy stands, as before`);
+    const kept = f.losses.filter((l) => l.recordId === 'J1');
+    assert.deepEqual(kept.map((l) => [l.kind, l.side, l.record.paidAmount]), [['replaced', undefined, 40]]);
+    assert.deepEqual(f.replaced.map((x) => [x.own, x.id, x.money.map((m) => m.amount)]), [[true, 'J1', [40]]]);
+  }
+  assert.match(read('lib/lan-server.js'), /x\.own \? 'remote_over_local_edit' : 'ours_over_incoming'/);
+  assert.match(read('renderer/settings.js'), /KhaytSync\.stillTaken\(fresh, /);
+});
+
+test('a machine whose key is masked in the cloud is not a tie: nothing said, nothing left unsent', () => {
+  S._resetIndex();
+  const here = { id: 'M1', name: 'U1', accessCode: '__enc__real', rev: 4, updatedAt: T2 };
+  const there = { ...here, accessCode: '__KHAYT_MASKED__', updatedAt: T1 };
+  const b = { machines: [clone(here)], printLog: [], settings: {}, tombstones: [] };
+  S.seedIndex(b); S.markSynced(b);
+  const r = Inbox.merge(b, { machines: [there], printLog: [], settings: {}, tombstones: [] }, {});
+  assert.deepEqual(r.conflicts, []);
+  assert.equal(b.machines[0].accessCode, '__enc__real');
+  assert.equal(S.syncedRevOf('machines', 'M1'), 4);
+  assert.equal(S.unsentTies(b, { machines: [there] }).size, 0);
+});
