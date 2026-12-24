@@ -938,7 +938,7 @@ function invoiceHtml(order, ctx) {
    * markup it had (`open` and `close` are what stood around it); invoice.css spaces it. `sym` is markup already (currencyMarkHtml).
    */
   const amountIn = (code, sym, figure, open = ' ', close = '') => (String(code).toUpperCase() === 'SAR'
-    ? `${figure.startsWith('−') ? `<bdi dir="ltr">${figure}</bdi>` : figure}${open}${sym}${close}`
+    ? `${isAr && String(figure).startsWith('−') ? `<bdi dir="ltr">${figure}</bdi>` : figure}${open}${sym}${close}`
     : `<bdi dir="ltr">${figure}</bdi>\u00a0<bdi class="cur">${sym}</bdi>`);
   const amount = (figure, open, close) => amountIn(invCurrencyCode || settings.currency || 'SAR', invCurrSym, figure, open, close);
 

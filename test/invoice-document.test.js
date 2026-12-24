@@ -651,7 +651,8 @@ test('one way of writing an amount, and no drawing code as text', () => {
   assert.ok(!foreign.includes('&lt;svg'), 'the riyal sign is drawn');
   assert.match(foreign, /131\.25<span class="unit"><svg class="riyal"/);
   for (const n of ['plain-en', 'plain-ar']) assert.ok(!html(n).includes('class="cur"'), 'the riyal is written as before');
-  assert.match(html('discount-rush-shipping'), /<bdi dir="ltr">−162\.50<\/bdi> <svg class="riyal"/);
+  const riyalAr = render(CASES.find((x) => x.name === 'discount-rush-shipping').order, { settings: Object.assign({}, SHOP, { contentLangs: ['ar', 'en'] }), language: 'ar' });
+  assert.match(riyalAr, /<bdi dir="ltr">−162\.50<\/bdi> <svg class="riyal"/, 'in Arabic the minus stands before its figure');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'invoice.css'), 'utf8'), /\.row \.v \.unit \{ margin-inline-start: 4px; \}/, 'a space before the riyal on Total and Paid');
 });
 
