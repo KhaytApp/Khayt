@@ -75,5 +75,47 @@
   "text": "{\"wipe_tower_x\": [\"1\",\"2\"], \"wipe_tower_no_sparse_layers\": \"0\", \"wiping_volumes_extruders\": [\"70\",\"71\"], \"wipe_tower_rotation_angle\": \"90\"}",
   "expect": "{\"wipe_tower_x\": [\"2\"], \"wipe_tower_no_sparse_layers\": \"0\", \"wiping_volumes_extruders\": [\"70\",\"71\"], \"wipe_tower_rotation_angle\": \"90\"}",
   "unclear": false
+ },
+ {
+  "name": "one text with a comma is not a list, plate 1",
+  "index": 1,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": \"165,170\"}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": \"165,170\"}",
+  "unclear": true
+ },
+ {
+  "name": "one text with a comma is not a list, plate 2",
+  "index": 2,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": \"165,170\"}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": \"165,170\"}",
+  "unclear": true
+ },
+ {
+  "name": "a bare number is one place for all, plate 2",
+  "index": 2,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": 15, \"wipe_tower_y\": 220}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": 15, \"wipe_tower_y\": 220}",
+  "unclear": true
+ },
+ {
+  "name": "a bare number, plate 1: nothing to say",
+  "index": 1,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": 15, \"wipe_tower_y\": 220}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": 15, \"wipe_tower_y\": 220}",
+  "unclear": false
+ },
+ {
+  "name": "the first plate's own value is no number: said",
+  "index": 1,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"nil\",\"170\"]}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"170\"]}",
+  "unclear": true
+ },
+ {
+  "name": "a power of ten with a plus",
+  "index": 2,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"15\",\"1.5e+2\"]}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"1.5e+2\"]}",
+  "unclear": false
  }
 ]

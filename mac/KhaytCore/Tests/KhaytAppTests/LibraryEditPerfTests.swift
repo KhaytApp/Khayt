@@ -255,6 +255,13 @@ func diskIds(_ url: URL) throws -> Set<String> {
 @Suite(.serialized)
 struct LibraryEditPerfTests {
 
+    /// The linked pass's two waits, set here because this suite is the
+    /// serialised one: its extensions in other files change them mid-test.
+    static func linkedWaits(settle: Duration? = nil, onceMore: Duration? = nil) {
+        if let settle { Shop.linkedSettlePause = settle }
+        if let onceMore { Shop.linkedOnceMorePause = onceMore }
+    }
+
     /// How long one delete may hold the main thread at 10,000 models.
     ///
     /// Measured on a debug build (the one `swift test` runs): ~3,800 ms
