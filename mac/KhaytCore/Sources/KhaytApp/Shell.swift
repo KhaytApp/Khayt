@@ -501,8 +501,8 @@ struct ShellSidebar: View {
                 // unlocked), and a right-click has every cloud action.
                 noticeLine(line.text, line.symbol,
                            line.tone == .attention ? Role.lateOnNavy : Role.onNavy2,
-                           help: (shop.numbersStuckText("cloud.numbers_wait", shop.numbersStuck).map { $0 + "\n" } ?? "")
-                               + shop.words.callIt("mac.sync_auto_why") + "\n"
+                           help: [shop.cloudTooLargeText, shop.numbersStuckText("cloud.numbers_wait", shop.numbersStuck)]
+                               .compactMap { $0.map { $0 + "\n" } }.joined() + shop.words.callIt("mac.sync_auto_why") + "\n"
                                + shop.words.callIt("mac.cloud_line_hint"))
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -511,7 +511,7 @@ struct ShellSidebar: View {
                         guard shop.lockAllows("cloud", "edit") else { return }
                         // Refused sign-in (a 401): straight to Settings ›
                         // Khayt Cloud, where Sign in is (cloud #256).
-                        if shop.cloudNeedsSignIn { shop.openCloudSettings(); return }
+                        if shop.cloudNeedsSignIn || shop.cloudTooLarge != nil { shop.openCloudSettings(); return }
                         if shop.cloudUnlocked { shop.checkingCloud = true } else { shop.signingIntoCloud = true }
                     }
                     .contextMenu {

@@ -397,6 +397,7 @@ private struct Provenance: View {
         var lines: [String] = []
         // The line itself has room for "Sign in again" only; the why is here.
         if shop.cloudNeedsSignIn { lines.append(shop.words.callIt("mac.cloud_sign_in_again")) }
+        else if let large = shop.cloudTooLargeText { lines.append(large) }
         if let waits = shop.numbersStuckText("cloud.numbers_wait", shop.numbersStuck) { lines.append(waits) }
         lines.append(shop.lastSavedLabel)
         lines.append(shop.words.callIt("mac.book") + " " + shop.bookFileName)
@@ -521,7 +522,7 @@ private struct Provenance: View {
                     guard shop.cloudConnected, shop.lockAllows("cloud", "edit") else { return }
                     // Refused sign-in (a 401): straight to Settings › Khayt
                     // Cloud, where Sign in is (cloud #256).
-                    if shop.cloudNeedsSignIn { shop.openCloudSettings(); return }
+                    if shop.cloudNeedsSignIn || shop.cloudTooLarge != nil { shop.openCloudSettings(); return }
                     if shop.cloudUnlocked { shop.checkingCloud = true } else { shop.signingIntoCloud = true }
                 }
                 .contextMenu {

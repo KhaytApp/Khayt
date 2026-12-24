@@ -667,6 +667,8 @@ extension Shop {
         case .needsSignIn:
             // Not "trying again": nothing is, until the shop signs in.
             (words.callIt("mac.sync_sign_in"), "person.crop.circle.badge.exclamationmark", .attention)
+        case .tooLarge:
+            (words.callIt("mac.sync_too_large"), "exclamationmark.icloud", .attention)
         }
     }
 

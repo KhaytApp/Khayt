@@ -112,5 +112,46 @@ enum AutoSync {
         /// every try would be refused the same way. The shop's changes stay
         /// in the book and go up after it signs in again.
         case needsSignIn
+        /// Khayt Cloud won't take the book at this size (a 413 on the whole book). Not on a backoff:
+        /// tried again after an edit, by hand or after a plan change (`TooLargeHold`). The changes
+        /// stay in the book, and what other computers send still comes in.
+        case tooLarge
+    }
+
+    /// A book Khayt Cloud refused for its size, and what has to change before it is sent again.
+    ///
+    /// Every try is a backup, a merge and the whole book on the wire, for the same answer. So: never more
+    /// often than `wholeBookFloor`, and then only when something is different: the changes here, the cloud
+    /// itself, or a day has gone by (a limit raised on the website is seen nowhere else).
+    struct TooLargeHold: Equatable, Sendable {
+        var size: CloudWriter.TooLarge
+        /// When it was refused, on the clock nobody can set back. Nil: it may go now.
+        var at: ContinuousClock.Instant?
+        /// What was waiting to go up (`Shop.tooLargeMark`). Empty after a plan change: anything may go.
+        var refused: String
+        /// The cloud's revision then. Another computer's smaller book can make room for these changes.
+        var cloudRev: Int?
+        /// The plan the shop was on, once Settings has read it.
+        var plan: String?
+
+        /// How long until the next try may be made.
+        func wait(now: ContinuousClock.Instant = .now) -> Duration {
+            guard let at else { return .zero }
+            return max(.zero, .seconds(wholeBookFloor) - at.duration(to: now))
+        }
+
+        /// The delay for a try asked for by an edit.
+        func delay(now: ContinuousClock.Instant = .now) -> Duration {
+            let left = wait(now: now)
+            return left > .zero ? left + .seconds(1) : debounce
+        }
+
+        /// One try even with the same changes: the cloud holds something else by now, or a day has passed.
+        /// What another computer sent makes no room under the limit of one request (`body`): that one waits a day.
+        func mayTryAgain(rev: Int, now: ContinuousClock.Instant = .now) -> Bool {
+            guard wait(now: now) == .zero else { return false }
+            guard let at else { return true }
+            return (size.reason != .body && cloudRev.map { $0 != rev } ?? false) || at.duration(to: now) >= .seconds(86_400)
+        }
     }
 }

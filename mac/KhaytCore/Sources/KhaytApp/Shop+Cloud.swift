@@ -301,6 +301,7 @@ extension Shop {
         // be the opposite of what the menu item says.
         forgetCloud()
         cancelPendingSync()
+        cloudTooLarge = nil
         syncStatus = Self.cloudConnected(settingsDict) ? .locked : .off
     }
 
@@ -731,6 +732,8 @@ extension Shop {
         // A new token: a refused sign-in is over, and sync starts again.
         let wasRefused = cloudNeedsSignIn
         cloudNeedsSignIn = false
+        // Another shop's book, or another plan: asked afresh.
+        cloudTooLarge = nil
         // Kept on this Mac, so the next launch does not ask again.
         await keepCloudKey(dek, keyset: keyset, shopId: session.shopId)
         if case .locked = syncStatus { syncStatus = .idle }
@@ -969,6 +972,8 @@ extension Shop {
         if !byPerson, await lastSyncedWithAnotherShop(build) {
             cloudProblem = words.callIt("mac.sync_other_shop"); return
         }
+        // What this round tried to send, for a refusal to remember.
+        var sending: KhaytEngine.Outbox?, sendingOn: Int?
         do {
             let connection = try CloudReader.connection(settingsDict)
             let token = try await Secrets.open(connection.storedToken, for: build)
@@ -994,7 +999,8 @@ extension Shop {
             }
             // A restore wins before anything is measured. See `RestoreGuard`.
             let restorePending = try await holdRestore(build: build, cloud: folded.store)
-            if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev {
+            if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev,
+               cloudTooLarge?.mayTryAgain(rev: reply.rev) != true {
                 noteCloudReadAccepted()
                 await numbersSynced(startedAt: startedAt, cloud: last.store)
                 return
@@ -1022,6 +1028,7 @@ extension Shop {
             let collections = (try? await engine.storeCollections()) ?? []
             guard !outbox.isEmpty else {
                 noteCloudReadAccepted()
+                noteBookFits()
                 let cloudBook = await LedgerDoor.quarantined(folded.store).book
                 // The merge above noted what both hold; a restore the cloud already carries is done.
                 await cloudAgrees(build: build, shopId: connection.shopId, engine: engine,
@@ -1035,6 +1042,14 @@ extension Shop {
                 return
             }
 
+            // REFUSED FOR ITS SIZE: what the others sent is in the book by now, and nothing goes up until
+            // the wait is over and something here is different.
+            if !byPerson, let held = cloudTooLarge {
+                if held.wait() > .zero { return }
+                if !held.mayTryAgain(rev: reply.rev), await Self.tooLargeMark(outbox) == held.refused { return }
+            }
+            sending = outbox
+            sendingOn = reply.rev
             await noteSending(outbox, build: build, shopId: connection.shopId)
             do {
             do {
@@ -1115,7 +1130,7 @@ extension Shop {
             // Carried up: the restored book is the cloud's now, and from here
             // the ordinary rule applies to it again.
             if restorePending, cloudSent != nil { RestoreGuard.clear(for: build.storeURL) }
-            if cloudSent != nil { noteCloudAccepted() }
+            if cloudSent != nil { noteCloudAccepted(); noteBookFits() }
             cloudCheck = CloudCompare.compare(here: mine, there: afterBook,
                                               collections: collections,
                                               cloudRev: cloudSent?.rev ?? reply.rev,
@@ -1131,6 +1146,11 @@ extension Shop {
                 // Sign in again, unless the shop's remembered deletion date has passed and the
                 // deletion check is refused too (CloudShopDeletionRule).
                 await noteCloudRefused()
+            } else if case .tooLarge(let size) = failure {
+                cloudTooLarge = AutoSync.TooLargeHold(size: size, at: .now, refused: await Self.tooLargeMark(sending),
+                                                      cloudRev: sendingOn, plan: cloudTooLarge?.plan)
+                cloudProblem = cloudTooLargeText
+                if !syncInFlight { syncStatus = .tooLarge }
             } else {
                 cloudProblem = failure.description
             }
@@ -1436,6 +1456,8 @@ extension Shop {
         // Refused sign-in: an edit does not knock on the door again. It is
         // kept in the book and goes up after the shop signs in.
         if cloudNeedsSignIn { syncStatus = .needsSignIn; return }
+        // Too large: this edit is a reason to try again, and the wait still holds.
+        if let held = cloudTooLarge { scheduleSync(after: held.delay()); return }
         // A fresh edit supersedes a pending backoff and resets it — the same
         // rule `scheduleSync` applies, and for the same reason: the shop has
         // just told us the situation changed.
@@ -1453,7 +1475,8 @@ extension Shop {
     private func scheduleSync(after delay: Duration) {
         syncTask?.cancel()
         syncIdleTask?.cancel()
-        syncStatus = .waiting
+        // A book that is too large is said until it goes up, not hidden behind a wait.
+        syncStatus = cloudTooLarge == nil ? .waiting : .tooLarge
         syncTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
@@ -1514,6 +1537,9 @@ extension Shop {
             return
         }
 
+        // Refused for its size a moment ago: a try waits its turn. A look still goes, for the others' changes.
+        if !look, let held = cloudTooLarge, held.wait() > .zero { scheduleSync(after: held.delay()); return }
+
         // The expensive path has a floor. Checked BEFORE the pull, so a gated
         // shop inside its floor costs nothing at all rather than a request.
         if chainIsClosed, !AutoSync.mayPushWholeBook(lastAt: lastWholeBookPush) {
@@ -1564,6 +1590,18 @@ extension Shop {
             scheduleSync(after: .seconds(Int(min(resume, CloudShopDeletionRule.recheck).rounded(.up)) + 1))
             return
         }
+        // TOO LARGE (a 413 on the whole book): said, and no backoff. An edit made meanwhile gets its try
+        // when the wait is over; without one, only the looks go on.
+        if let held = cloudTooLarge, cloudProblem == nil || cloudProblem == cloudTooLargeText {
+            syncStatus = .tooLarge
+            noteSync("stopped: the book is too large for the cloud")
+            syncFailures = 0
+            if syncAgainAfter {
+                syncAgainAfter = false
+                scheduleSync(after: held.delay())
+            } else { lookAgainLater() }
+            return
+        }
         if let problem = cloudProblem {
             syncStatus = .failing(problem)
             noteSync("failed — \(problem)")
@@ -1604,6 +1642,7 @@ extension Shop {
         guard !syncInFlight else { return }
         guard Self.cloudConnected(settingsDict) else { syncStatus = .off; return }
         if cloudDek == nil { syncStatus = .locked; return }
+        if cloudTooLarge != nil, !cloudNeedsSignIn { syncStatus = .tooLarge; return }
         if case .synced = syncStatus { return }
         if case .failing = syncStatus { return }
         if cloudNeedsSignIn { syncStatus = .needsSignIn; return }

@@ -3593,6 +3593,8 @@ final class Shop {
     /// The last cloud call was refused with 401: the shop must sign in again.
     /// Set by `sendToCloud`, cleared by a sync that goes through or a sign-in.
     var cloudNeedsSignIn = false
+    /// The book was refused for its size: sync has stopped (`AutoSync.TooLargeHold`).
+    var cloudTooLarge: AutoSync.TooLargeHold?
     /// The shop waits to be deleted from Khayt Cloud (a 423 shop-deleting): pushes are paused and
     /// edits stay here (`CloudShopDeletionRule`). The window says "read-only" instead of an error.
     var cloudShopReadOnly = false
