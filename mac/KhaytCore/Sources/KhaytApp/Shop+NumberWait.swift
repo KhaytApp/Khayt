@@ -148,7 +148,7 @@ extension Shop {
               let build = source.build, case .object(let o)? = orderRow(id), InvoiceNumberOwed.owedTo(o) == nil else { return }
         if o["pendingNumber"] != .bool(true) {
             let at = StoreWriter.iso(Date()), me = Self.linkedComputerId()
-            // lock: callers — issueInvoiceNumberIfOwed asked for orders/edit.
+            // lock: callers — issueInvoiceNumberIfOwed
             try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
                 NumberWait.mark(&r, at: at, computer: me)
             }
