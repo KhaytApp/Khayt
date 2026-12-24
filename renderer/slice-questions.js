@@ -21,6 +21,8 @@ const esc = (s) => view().esc(s);
 const bdi = (s) => view().bdi(s);
 const say = (k, v) => view().say(k, v);
 const lang = () => (typeof i18n !== 'undefined' && i18n.current) || 'en';
+/** "2 and 4", in the language's own way. */
+const listed = (list) => { try { return new Intl.ListFormat(lang(), { style: 'long', type: 'conjunction' }).format(list.map(String)); } catch (_) { return joined(list); } };
 const joined = (list) => list.join(lang() === 'ar' ? '، ' : lang() === 'ja' || lang() === 'zh' ? '、' : ', ');
 
 /** May this person's answer be kept on the printer? As its other settings (renderer/machines.js). */
@@ -60,16 +62,22 @@ function presetLine(c) {
   return c.cold ? say('slice.preset_cold', { material: bdi(c.material) }) : say('slice.preset_temps', { material, nozzle: deg(c.nozzle), bed: deg(c.bed) });
 }
 
-function frame(title, body, button) {
+/** Only `list` scrolls: the title, the warning above it, the yes below it (`foot`) and the buttons stay in view. */
+function frame(title, top, list, foot, button) {
   return `<div class="modal sc-dialog sq-dialog" role="dialog" aria-modal="true" aria-labelledby="sqTitle">
       <h3 id="sqTitle" class="sc-head">${title}</h3>
-      ${body}
+      ${top}
+      ${list ? `<div class="sq-scroll">${list}</div>` : ''}
+      ${foot}
       <div class="btn-row sc-actions">
         <button type="button" class="btn ghost" data-act="cancel">${esc(tr(button ? 'common.cancel' : 'common.close'))}</button>
         ${button ? `<button type="button" class="btn primary" data-act="go" disabled aria-disabled="true">${esc(button)}</button>` : ''}
       </div>
     </div>`;
 }
+
+/** Arabic says two heads in a form of its own. */
+const headsKey = (n) => (n === 2 && lang() === 'ar' ? 'slice.no_profile_heads_two' : 'slice.no_profile_heads');
 
 /** ctx: { machine, order, file, heads (what each holds), quote } */
 function questionHtml(q, ctx) {
@@ -78,35 +86,38 @@ function questionHtml(q, ctx) {
   if (q.ask === 'nozzle') {
     return frame(say('slice.ask_nozzle', { printer: bdi(printer) }), note(say('slice.ask_nozzle_why'))
       + (q.hint ? note(say('slice.nozzle_hint', { size: bdi(q.hint) })) : '')
-      + `<div class="sq-label">${say('slice.nozzle_sizes')}</div><div class="sq-opts" role="radiogroup" aria-labelledby="sqTitle">`
-      + q.sizes.map((n) => option('sq', n, bdi(tr('sc.mm', { n })))).join('') + `</div>` + note(say('slice.nozzle_other')), tr('fwn.continue'));
+      + `<div class="sq-label">${say('slice.nozzle_sizes')}</div>`, `<div class="sq-opts" role="radiogroup" aria-labelledby="sqTitle">`
+      + q.sizes.map((n) => option('sq', n, bdi(tr('sc.mm', { n })))).join('') + `</div>`, note(say('slice.nozzle_other')), tr('fwn.continue'));
   }
   if (q.ask === 'material') {
     // One answer for the print: a head is named only when it is the only one nobody knows.
     const one = (q.askHeads || []).length === 1;
-    return frame(one ? say('slice.ask_material', { n: bdi(q.askHeads[0] + 1) }) : say('slice.ask_material_any'), note(say('slice.ask_material_why', { printer: bdi(printer) }))
-      + `<div class="sq-opts" role="radiogroup" aria-labelledby="sqTitle">` + q.materials.map((m) => option('sq', m, bdi(m))).join('') + `</div>`
-      + (c.order ? note(say('slice.ask_material_foot')) : ''), tr('fwn.continue'));
+    return frame(one ? say('slice.ask_material', { n: bdi(q.askHeads[0] + 1) }) : say('slice.ask_material_any'), note(say('slice.ask_material_why', { printer: bdi(printer) })),
+      `<div class="sq-opts" role="radiogroup" aria-labelledby="sqTitle">` + q.materials.map((m) => option('sq', m, bdi(m))).join('') + `</div>`,
+      c.order ? note(say('slice.ask_material_foot')) : '', tr('fwn.continue'));
   }
   const many = q.lists.length > 1, none = hopeless(q), profile = bdi((q.params && q.params.printer) || printer);
-  const stop = many ? say('slice.no_profile_heads', { heads: bdi(joined(q.lists.map((l) => l.slot + 1))), printer: profile }) : say('slice.no_profile', { material: bdi(q.lists[0].material), printer: profile });
+  const stop = many ? say(headsKey(q.lists.length), { heads: bdi(listed(q.lists.map((l) => l.slot + 1))), printer: profile }) : say('slice.no_profile', { material: bdi(q.lists[0].material), printer: profile });
   const held = (l) => { const h = (c.heads || []).find((x) => x && x.slot === l.slot), S = global.KhaytSliceChoiceSheet; return h && S ? S.spoolName(h.hex, l.material) : l.material; };
   const file = [c.file, c.order && (c.order.jobNumber || c.order.id), c.order && c.order.project].filter(Boolean).map(bdi).join(' · ');
   return frame(c.quote ? esc(tr('slicer.slice_btn')) : say('scs.title', { printer: bdi(printer) }), (file ? `<div class="sc-file">${file}</div>` : '')
-    + `<div class="scs-banner scs-warn">${stop}${none ? ' ' + say('slice.by_hand_none') : ''}</div>`
-    + (none ? '' : q.lists.map((l) => `<div class="sq-label" id="sqHead${l.slot}">${many ? say('slice.by_hand_head', { n: bdi(l.slot + 1), material: bdi(held(l)) }) : say('slice.by_hand')}</div>
-      <div class="sq-opts" role="radiogroup" aria-labelledby="sqHead${l.slot}" data-slot="${l.slot}">${l.choices.map((x) => option('sq' + l.slot, x.name, bdi(x.name), presetLine(x), x.cold)).join('')}</div>
-      <div class="sq-differs" data-differs="${l.slot}" hidden><div class="scs-banner scs-warn" data-says></div>${view().tickHtml('yes' + l.slot, say('slice.by_hand_anyway'))}</div>`).join('')
-      + (c.order ? note(say('slice.by_hand_foot')) : '')), none ? '' : c.quote ? tr('fwn.continue') : tr('scs.slice_check'));
+    + `<div class="scs-banner scs-warn">${stop}${none ? ' ' + say('slice.by_hand_none') : ''}</div>`,
+    (none ? '' : q.lists.map((l) => `<div class="sq-label" id="sqHead${l.slot}">${many ? say('slice.by_hand_head', { n: bdi(l.slot + 1), material: bdi(held(l)) }) : say('slice.by_hand')}</div>
+      <div class="sq-opts" role="radiogroup" aria-labelledby="sqHead${l.slot}" data-slot="${l.slot}">${l.choices.map((x) => option('sq' + l.slot, x.name, bdi(x.name), presetLine(x), x.cold)).join('')}</div>`).join('') + (c.order ? note(say('slice.by_hand_foot')) : '')),
+    none ? '' : q.lists.map((l) => `<div class="sq-differs" data-differs="${l.slot}" hidden><div class="scs-banner scs-warn" data-says></div>${view().tickHtml('yes' + l.slot, say('slice.by_hand_anyway'))}</div>`).join(''), none ? '' : c.quote ? tr('fwn.continue') : tr('scs.slice_check'));
 }
 
 function set(go, on) { go.disabled = !on; go.setAttribute('aria-disabled', String(!on)); }
+
+/** A line above and below the list while part of it is out of sight. */
+const edges = (overlay) => { const s = overlay.querySelector('.sq-scroll'); if (s) s.classList.toggle('is-cut', s.scrollHeight > s.clientHeight + 1); };
 
 /** The dialog, live. Resolves what was chosen (a size, a material, or byHand), or null. */
 function show(q, ctx) {
   return view().ask(questionHtml(q, ctx), (overlay, done) => {
     const go = overlay.querySelector('[data-act="go"]');
     if (!go) return null;
+    edges(overlay);
     if (q.ask !== 'filament') {
       const on = () => (overlay.querySelector('input[type="radio"]:checked') || {}).value;
       overlay.addEventListener('change', () => set(go, !!on()));
@@ -120,10 +131,15 @@ function show(q, ctx) {
         const box = overlay.querySelector(`[data-differs="${l.slot}"]`), d = st.differs[l.slot];
         box.hidden = !d;
         // As text: each name keeps its own direction by the isolate marks around it.
-        if (d) box.querySelector('[data-says]').textContent = tr('slice.by_hand_differs', { job: `\u2068${d.job}\u2069`, chosen: `\u2068${d.chosen}\u2069` });
+        if (d) {
+          const says = tr('slice.by_hand_differs', { job: `\u2068${d.job}\u2069`, chosen: `\u2068${d.chosen}\u2069` });
+          // The yes stands below the lists, so with more than one it says whose it is.
+          box.querySelector('[data-says]').textContent = q.lists.length > 1 ? tr('scs.head_opt', { n: l.slot + 1, spool: says }) : says;
+        }
         box.querySelector('input').checked = !!yes[l.slot];
       }
       set(go, st.ready);
+      edges(overlay);
       return st;
     };
     overlay.addEventListener('change', (e) => {
@@ -132,6 +148,9 @@ function show(q, ctx) {
       // Another preset: the yes was to the one before it.
       else if (list) { picked[list.dataset.slot] = e.target.value; yes[list.dataset.slot] = false; }
       draw();
+      // The yes takes room from the list: what was just chosen stays in sight.
+      const row = list && e.target.closest('.sq-opt');
+      if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
     });
     // Another material's settings are never confirmed by Enter: a click, or Space on the button.
     go.addEventListener('keydown', (e) => { if (e.key === 'Enter' && Object.keys(draw().differs).length) e.preventDefault(); });

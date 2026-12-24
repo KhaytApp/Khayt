@@ -99,9 +99,29 @@ test('one list per head, all answered; Escape is no answer', async () => {
   assert.deepEqual(st({ 1: 'Shop PETG', 3: 'Shop PETG' }), { ready: true, differs: {}, byHand: { 1: { name: 'Shop PETG' }, 3: { name: 'Shop PETG' } } });
   assert.equal(st({ 1: 'Shop PETG', 3: 'My ABS' }).ready, false, 'a cold one is no choice');
   const said = Q.answer(LIST([1, 3]), { machine, order: { id: 'a' }, heads: [{ slot: 1, hex: '#000000' }] });
-  assert.match(p.text(), /material on heads 2, 4 that fits.*Head 2 · .*Head 4 · /);
+  assert.match(p.text(), /material on heads 2 and 4 that fits.*Head 2 · .*Head 4 · /);
+  // The lists scroll; the warning, each head's yes and the buttons are outside them.
+  const lists = p.$('.sq-scroll');
+  for (const el of ['.scs-warn', '[data-differs]', '.sc-actions']) assert.equal(lists.contains(p.$(el)), false, el);
+  assert.equal(lists.querySelectorAll('[data-slot]').length, 2);
+  const at = (slot, value) => { const el = p.$(`[data-slot="${slot}"] input[value="${value}"]`); el.checked = true; el.dispatchEvent(new p.w.Event('change', { bubbles: true })); };
+  at(1, 'Shop PETG'); at(3, 'Generic PLA');
+  assert.deepEqual([p.$('[data-differs="1"]').hidden, p.$('[data-differs="3"]').hidden, p.go().disabled], [true, false, true]);
+  assert.match(p.$('[data-differs="3"]').textContent.replace(/[\u2068\u2069]/g, ''), /Head 4 · Job: PETG\. Settings: PLA\./, 'whose yes it is');
   p.w.document.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape' }));
   assert.equal(await said, null);
+});
+
+test('several heads are listed the way each language does it; Arabic has a form for two', () => {
+  for (const [lang, two, three] of [['en', '2 and 4', '2, 4, and 5'], ['de', '2 und 4', '2, 4 und 5'], ['ar', '2 و4', '2 و4 و5']]) {
+    const p = page({ i18n: { current: lang } }), t0 = p.w.t;
+    let key;
+    p.w.t = (k, v) => { if (k.startsWith('slice.no_profile_heads')) { key = k; return v ? '[' + v.heads + ']' : '[{heads}]'; } return t0(k, v); };
+    for (const [slots, want] of [[[1, 3], two], [[1, 3, 4], three]]) {
+      assert.ok(p.w.KhaytSliceQuestions.questionHtml(LIST(slots), { machine }).replace(/<\/?bdi[^>]*>/g, '').includes(want), `${lang}: ${want}`);
+      assert.equal(key, lang === 'ar' && slots.length === 2 ? 'slice.no_profile_heads_two' : 'slice.no_profile_heads');
+    }
+  }
 });
 
 test('nothing fits: no list, only the way on', async () => {

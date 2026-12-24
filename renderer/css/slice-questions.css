@@ -1,5 +1,10 @@
 /* What Slice & print asks (renderer/slice-questions.js; Figma 438:169). The dialog itself is .sc-dialog. */
-.sq-dialog { max-height: calc(100vh - 48px); overflow-y: auto; }
+.sq-dialog > * { flex: none; }
+/* Only the list scrolls: title, warning, yes and buttons stay. In a window too low even for that, the dialog does. */
+.sq-dialog > .sq-scroll { flex: 0 1 auto; min-height: 88px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  margin-inline: -8px; padding: 4px 8px; border-block: 1px solid transparent; }
+.sq-scroll.is-cut { border-block-color: var(--border); }
+.sq-scroll > * { flex: none; }
 .sq-note { font-size: var(--fs-body, 13px); color: var(--text-muted); line-height: 1.45; }
 .sq-label { font-size: var(--fs-meta, 12px); font-weight: 600; color: var(--text-muted); }
 .sq-opts { display: flex; flex-direction: column; gap: 10px; }
@@ -13,3 +18,5 @@
 .sq-opt.is-off { background: var(--surface-2); cursor: not-allowed; }
 .sq-opt.is-off b { color: var(--text-muted); }
 .sq-differs:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+/* Whose list this is stays above it while it scrolls. */
+.sq-scroll .sq-label { position: sticky; top: -4px; z-index: 1; padding-block: 4px; background: var(--surface); }
