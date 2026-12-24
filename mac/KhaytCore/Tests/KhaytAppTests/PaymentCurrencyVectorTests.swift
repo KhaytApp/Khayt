@@ -105,6 +105,59 @@ struct PaymentCurrencyVectorTests {
         }
     }
 
+    @Test("payments an older version booked at the bare number are listed until the shop has checked them")
+    func bookedBare() throws {
+        let all = Self.rows(try Self.fixture()["bare"])
+        #expect(all.count >= 5)
+        for v in all {
+            let raw = try #require(v["job"])
+            let job = try JSONDecoder().decode(Order.self, from: JSONEncoder().encode(raw))
+            let shop = Shop.plainString(Self.object(v["settings"])?["currency"]) ?? "SAR"
+            let money = BnplReview.Money(job: job.currency.isEmpty ? shop : job.currency, shop: shop, fxRate: job.payLaterRate ?? 0)
+            let got = BnplReview.bookedBare(job.payLater, money: money)
+            let want = Self.rows(v["expect"])
+            #expect(got.count == want.count, Self.note(v, "\(got.count) listed"))
+            for (g, w) in zip(got, want) {
+                #expect(JSONValue.number(g.got) == Self.object(w["got"])?["amount"], Self.note(v, "came in"))
+                #expect(JSONValue.string(g.gotCurrency) == Self.object(w["got"])?["currency"], Self.note(v, "came in, in"))
+                #expect(JSONValue.number(g.booked) == Self.object(w["booked"])?["amount"], Self.note(v, "booked"))
+                #expect(g.worth.map(JSONValue.number) ?? .null == w["worth"], Self.note(v, "worth"))
+                let after = try #require(BnplReview.reviewed(raw, linkId: g.id, now: "2026-12-24"))
+                #expect(BnplReview.bookedBare(Self.rows(Self.object(after)?["bnplLinks"]), money: money).isEmpty, Self.note(v, "still listed"))
+                #expect(Self.object(after)?["paidAmount"] == Self.object(raw)?["paidAmount"], Self.note(v, "money moved"))
+                #expect(BnplReview.reviewed(after, linkId: g.id, now: "2026-12-25") == nil, "once")
+            }
+        }
+    }
+
+    @Test("a refund is said in the money that came in, only when one such payment is on the job")
+    func refundHint() throws {
+        for v in Self.rows(try Self.fixture()["refund"]) {
+            var link = try #require(Self.object(v["link"]))
+            link["recordedAt"] = .string("2026-12-24")
+            let back = BnplReview.refundHint([link], amount: try #require(BnplVectorTests.num(v["amount"])))
+            #expect(back.map { JSONValue.number($0.amount) } == Self.object(v["expect"])?["amount"], Self.note(v, "amount"))
+            #expect(back.map { JSONValue.string($0.currency) } == Self.object(v["expect"])?["currency"], Self.note(v, "currency"))
+        }
+        let l: Row = ["recordedAt": .string("2026-12-24"), "recordedAmount": .number(100), "recordedRate": .number(3.75),
+                      "received": .object(["amount": .number(375), "currency": .string("SAR")])]
+        #expect(BnplReview.refundHint([l], amount: 20)?.amount == 75)
+        #expect(BnplReview.refundHint([l, l], amount: 20) == nil)
+        #expect(BnplReview.refundHint([l], amount: 120) == nil, "more than it paid")
+    }
+
+    @Test("Apply is offered on a held payment only where it can work")
+    func canApply() {
+        let rated = BnplReview.Money(job: "USD", shop: "SAR", fxRate: 3.75)
+        let unrated = BnplReview.Money(job: "USD", shop: "SAR", fxRate: 0)
+        #expect(BnplReview.canApply(heldFor: nil, amount: 100, currency: "SAR", money: unrated), "a job already paid")
+        #expect(!BnplReview.canApply(heldFor: "no_rate", amount: 100, currency: "SAR", money: unrated))
+        #expect(BnplReview.canApply(heldFor: "no_rate", amount: 100, currency: "SAR", money: rated), "the job has a rate now")
+        #expect(!BnplReview.canApply(heldFor: "no_rate", amount: 100, currency: "AED", money: rated))
+        #expect(!BnplReview.canApply(heldFor: "amount", amount: 375, currency: "SAR", money: rated))
+        #expect(!BnplReview.canApply(heldFor: "currency", amount: 375, currency: "", money: rated))
+    }
+
     @Test("a payment is shown in the currency it came in, never the job's symbol beside an unknown one")
     func shown() throws {
         let raw = #"{"id":"J","status":"pending","price":100,"currency":"USD","bnplLinks":[{"provider":"tabby","id":"a","amount":100,"askedAmount":375,"currency":"SAR","unapplied":true},{"provider":"tamara","id":"b","amount":100,"askedAmount":375,"currency":"SAR","unapplied":true,"heldFor":"currency","received":{"amount":370,"currency":""}}]}"#
@@ -156,6 +209,7 @@ extension LibraryEditPerfTests {
             shop.stopWatchingBnpl()
             let out = await shop.makeBnplLink("J1", provider: "tamara")
             #expect(out.watched, Comment(rawValue: out.problem ?? ""))
+            #expect(out.asks == Money.text(375, "SAR"), "the sheet says what the customer is asked for")
             let disk = try DepositsAndRemindersTests.onDisk(url, "J1")
             let link = try #require(BnplTests.links(disk).first)
             #expect(link["amount"] == .number(100))

@@ -84,6 +84,8 @@ extension Shop {
         /// False when the provider gave a link but no id to follow, so this
         /// app cannot finish the payment by itself.
         var watched = false
+        /// What the customer is asked for, when that is not in the job's currency.
+        var asks: String?
     }
 
     /// Make a checkout link for job `id`, and remember it on the job so the
@@ -136,7 +138,12 @@ extension Shop {
             watched = true
             return OneOrderEdit(order: next)
         }
-        return BnplLinkOutcome(url: url, problem: nil, watched: watched)
+        var asks: String?
+        if case .object(let a) = args, let code = Self.plainString(a["currency"]),
+           code != Self.plainString(a["jobCurrency"]), let amount = Self.plainNumber(a["amount"]) {
+            asks = Self.bnplPaidText(amount, code)
+        }
+        return BnplLinkOutcome(url: url, problem: nil, watched: watched, asks: asks)
     }
 
     // MARK: - The watch
@@ -389,6 +396,32 @@ extension Shop {
             return OneOrderEdit(order: out, republish: false)
         }
         if wrote { moveNotices = handled ? [] : [words.callIt("bnpl.dismissed")] }
+    }
+
+    /// The job's currency, the shop's and the job's saved rate, as `BnplReview` reads them.
+    func bnplMoney(_ job: Order) -> BnplReview.Money {
+        BnplReview.Money(job: jobMoneyCode(job), shop: currency, fxRate: job.payLaterRate ?? 0)
+    }
+
+    /// Payments an older version booked at the bare number, still to be checked.
+    func bnplBookedBare(_ job: Order) -> [BnplReview.Bare] {
+        job.payLater.isEmpty ? [] : BnplReview.bookedBare(job.payLater, money: bnplMoney(job))
+    }
+
+    func canApplyHeld(_ l: Order.HeldBnpl, on job: Order) -> Bool {
+        BnplReview.canApply(heldFor: l.heldFor, amount: l.amount, currency: l.currency, money: bnplMoney(job))
+    }
+
+    /// "I've checked it": the payment is not listed again. No money moves.
+    func reviewBookedBnpl(_ id: Order.ID, linkId: String) async {
+        guard permitted("invoicing", "edit") else { return }
+        let now = ISO8601DateFormatter().string(from: Date())
+        await writeToOneOrder(id, named: words.callIt("bnpl.checked"), as: .person("invoicing", "edit")) { order, _, _ in
+            guard let out = BnplReview.reviewed(order, linkId: linkId, now: now) else {
+                throw MoveRefused(sentence: self.words.callIt("mac.bnpl_settled"))
+            }
+            return OneOrderEdit(order: out, republish: false)
+        }
     }
 
     /// What a pay-later payment that MOVED money owes the world outside the

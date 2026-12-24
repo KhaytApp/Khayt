@@ -419,6 +419,7 @@ struct JobDetail: View {
                     }
                 }
             }
+            PayLaterLines(job: job, shop: shop)
             // Tabby/Tamara payments confirmed on a job that was already paid in
             // full (#3141): NO money moved, so each stays here until the shop
             // applies it or says it was the same payment. The desktop's line
@@ -434,8 +435,11 @@ struct JobDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
                     if shop.canReverseInvoices {
                         HStack(spacing: 8) {
-                            Button(shop.words.callIt("bnpl.apply")) {
-                                Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
+                            // Not offered where it can only be refused.
+                            if shop.canApplyHeld(l, on: job) {
+                                Button(shop.words.callIt("bnpl.apply")) {
+                                    Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
+                                }
                             }
                             // Nothing was recorded for a held one, so "the same payment" would be untrue.
                             Button(shop.words.callIt(l.heldFor == nil ? "bnpl.same_payment" : "bnpl.handled")) {
