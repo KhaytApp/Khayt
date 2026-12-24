@@ -368,8 +368,8 @@ struct SpoolReviewForm: View {
 
             // The design's four, in its order: brand, material, colour, weight.
             Section(header: Text(L10n.tr("spool.form.required"))) {
-                TextField(L10n.tr("field.brand"), text: $draft.brand)
-                TextField(L10n.tr("spool.form.material"), text: $draft.material)
+                TextField(L10n.tr("field.brand"), text: $draft.brand, prompt: .hint(L10n.tr("field.brand")))
+                TextField(L10n.tr("spool.form.material"), text: $draft.material, prompt: .hint(L10n.tr("spool.form.material")))
                 // The common ones, one tap each; anything else is typed.
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -391,7 +391,7 @@ struct SpoolReviewForm: View {
                 TextField(L10n.tr("spool.form.weight"), text: Binding(
                     get: { String(draft.weightGrams) },
                     set: { draft.weightGrams = PhoneCalculator.wholeNumber($0) ?? draft.weightGrams }
-                ))
+                ), prompt: .hint(L10n.tr("spool.form.weight")))
                 .keyboardType(.numberPad)
             }
 
@@ -437,15 +437,15 @@ struct SpoolReviewForm: View {
 
             Section(header: Text(L10n.tr("spool.form.optional")),
                     footer: Text(L10n.tr("spool.form.cost.footer"))) {
-                TextField(L10n.tr("spool.form.cost"), text: $draft.cost)
+                TextField(L10n.tr("spool.form.cost"), text: $draft.cost, prompt: .hint(L10n.tr("spool.form.cost")))
                     .keyboardType(.decimalPad)
-                TextField(L10n.tr("spool.form.sku"), text: $draft.sku)
-                TextField(L10n.tr("spool.form.barcode"), text: $draft.barcode)
+                TextField(L10n.tr("spool.form.sku"), text: $draft.sku, prompt: .hint(L10n.tr("spool.form.sku")))
+                TextField(L10n.tr("spool.form.barcode"), text: $draft.barcode, prompt: .hint(L10n.tr("spool.form.barcode")))
                     .keyboardType(.numberPad)
-                TextField(L10n.tr("spool.form.lot"), text: $draft.lot)
-                TextField(L10n.tr("spool.form.print_temp"), text: $draft.printTemp)
+                TextField(L10n.tr("spool.form.lot"), text: $draft.lot, prompt: .hint(L10n.tr("spool.form.lot")))
+                TextField(L10n.tr("spool.form.print_temp"), text: $draft.printTemp, prompt: .hint(L10n.tr("spool.form.print_temp")))
                     .keyboardType(.numberPad)
-                TextField(L10n.tr("spool.form.bed_temp"), text: $draft.bedTemp)
+                TextField(L10n.tr("spool.form.bed_temp"), text: $draft.bedTemp, prompt: .hint(L10n.tr("spool.form.bed_temp")))
                     .keyboardType(.numberPad)
             }
 
@@ -478,9 +478,8 @@ struct SpoolReviewForm: View {
                     }
                 }
                 .font(.khayt(17, .semibold, relativeTo: .headline))
-                .foregroundStyle(KhaytDesign.onBrand)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .background(KhaytDesign.brand.opacity(missingMaterial ? 0.45 : 1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                .primaryFill(off: missingMaterial && !isUploading)
             }
             .buttonStyle(.plain)
             .disabled(isUploading || missingMaterial)

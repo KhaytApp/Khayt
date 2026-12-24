@@ -173,6 +173,20 @@ enum CareRules {
         var deferred: Bool
     }
 
+    /// Over by this much, the date or the hour has passed (`statusWord`).
+    static let overHours = -0.1
+    static let overDays = -1.0
+
+    /// `statusWord`: what a level is CALLED. "due" reads "overdue" once a clock
+    /// is past by a tenth of an hour or a whole day. The level still decides
+    /// order, colour and counts.
+    static func statusWord(_ st: Status) -> String {
+        guard st.status == "due" else { return st.status }
+        if let h = st.hoursRemaining, h <= overHours { return "overdue" }
+        if let d = st.daysRemaining, d <= overDays { return "overdue" }
+        return "due"
+    }
+
     struct Deferral: Equatable {
         var untilHours: Double?
         var untilMs: Double?

@@ -37,6 +37,8 @@ struct RecordPaymentSheet: View {
     let orderId: String
     let state: BookWriter.PaymentState
     let currency: String?
+    /// Whose money this is, said above it (Figma iPhone 627:6).
+    let job: JobHeading
     /// Opened from the money card's Record refund… (frame D): the refund form
     /// alone, with what the job keeps owed back.
     var refundOnly: Double? = nil
@@ -99,13 +101,17 @@ struct RecordPaymentSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if let refundDue {
-                    refundForm(refundDue).padding(16)
-                } else if let question {
-                    questionForm(question).padding(16)
-                } else {
-                    paymentForm.padding(16)
+                VStack(alignment: .leading, spacing: 12) {
+                    job
+                    if let refundDue {
+                        refundForm(refundDue)
+                    } else if let question {
+                        questionForm(question)
+                    } else {
+                        paymentForm
+                    }
                 }
+                .padding(16)
             }
             .editsShop()
             .scrollDismissesKeyboard(.interactively)
@@ -216,13 +222,13 @@ struct RecordPaymentSheet: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
                 V2Field(label: L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far")) {
                     TextField(L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far"), text: $amount,
-                              prompt: Text(verbatim: st.typed(0)))
+                              prompt: .hint(st.typed(0)))
                         .disabled(unanswered != nil)
                         .keyboardType(.decimalPad)
                         .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                         .accessibilityIdentifier("pay.amount")
                 }
-                V2Field(label: L10n.tr("pay.method"), last: !(thisPayment && unanswered == nil && !alreadySaved)) {
+                V2Field(label: L10n.tr("pay.method"), last: true) {
                     V2Chips(options: BookWriter.paymentMethods, selection: $method) { L10n.tr("pay.method.\($0)") }
                         .padding(.vertical, 4)
                         .disabled(unanswered != nil)
@@ -285,6 +291,7 @@ struct RecordPaymentSheet: View {
                         .accessibilityIdentifier("pay.paid_in_full")
                 }
                 CheckingTheJobNote()
+                if !ready, amount.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { V2Note(text: L10n.tr("pay.enter_amount")) }
                 V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
                     Task { await save() }
                 }
@@ -580,5 +587,42 @@ struct PaymentCard: View {
             .padding(14)
             .card()
         }
+    }
+}
+
+/// The job a payment belongs to: its name (two lines at most), then its number
+/// and customer. The number and the customer keep their places in Arabic too:
+/// the number is read first in both (`joinedLine`).
+struct JobHeading: View {
+    let title: String
+    let line: String
+
+    init(project: String?, reference: String, client: String?) {
+        func text(_ s: String?) -> String? {
+            guard let t = s?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+            return t
+        }
+        // A job with no name is called by its number, said once.
+        title = text(project) ?? reference
+        line = [text(project) == nil ? nil : reference, text(client)].compactMap { $0 }.joinedLine()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.khayt(20, .semibold, relativeTo: .title3))
+                .foregroundStyle(KhaytDesign.ink)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if !line.isEmpty {
+                Text(line)
+                    .font(.khayt(.footnote))
+                    .foregroundStyle(KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pay.job")
     }
 }
