@@ -452,6 +452,92 @@
    }
   },
   {
+   "why": "a total of 0 on an order that does not say it is paid is no price",
+   "lines": [
+    {
+     "name": "Bowl",
+     "qty": 1,
+     "productId": "P4",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {
+    "paidTotal": 0
+   },
+   "want": {
+    "price": null,
+    "unpriced": [
+     0
+    ]
+   }
+  },
+  {
+   "why": "a total of 0 on an unpaid order is no price",
+   "lines": [
+    {
+     "name": "Bowl",
+     "qty": 1,
+     "productId": "P4",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {
+    "paidTotal": 0,
+    "paid": false
+   },
+   "want": {
+    "price": null,
+    "unpriced": [
+     0
+    ]
+   }
+  },
+  {
+   "why": "a total of 0 on a paid order is a price",
+   "lines": [
+    {
+     "name": "Bowl",
+     "qty": 1,
+     "productId": "P4",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {
+    "paidTotal": 0,
+    "paid": true
+   },
+   "want": {
+    "price": 0,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "a product with a cost, a total of 0 and no word of payment: its cost",
+   "lines": [
+    {
+     "name": "Lantern",
+     "qty": 1,
+     "productId": "P1",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {
+    "paidTotal": 0
+   },
+   "want": {
+    "price": 9.1,
+    "unpriced": []
+   }
+  },
+  {
    "why": "an empty basket",
    "lines": [],
    "payload": {},

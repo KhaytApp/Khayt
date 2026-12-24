@@ -1039,6 +1039,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   if (!order) return { ok: false, error: 'Order not found' };
   if (order.voidedAt) return { ok: false, error: 'Invoice voided' };
   if (invoiceWaitsForNumber(order)) return { ok: false, error: 'Invoice number not issued yet' };
+  if (refuseWithoutPrice(order, { quiet: true })) return { ok: false, skipped: true, error: priceNeededText(order, KhaytPartFromPrintFile.priceNeeded(order)) };
   if (!zatcaPhase2Ready()) return { ok: false, error: 'ZATCA Phase 2 not configured' };
   // `orderEligibleForZatcaSubmit` is the same two conditions, named — and the
   // named one is what the tests exercise. The messages stay separate so a shop

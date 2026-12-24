@@ -55,3 +55,14 @@ test('a job without a price is not split into invoices', () => {
   const src = fs.readFileSync(path.join(__dirname, '../renderer/order-flows.js'), 'utf8');
   assert.match(src.split('async function splitOrderAcrossMachines')[1].slice(0, 500), /refuseWithoutPrice\(order\)\) return;/);
 });
+
+test('Import once without parts and without a price waits for one, as POST /api/orders does; a 0 sent is a price', () => {
+  const R = require('../lib/lan-rest.js');
+  const ctx = { nowMs: Date.parse('2026-12-24T09:00:30Z') };
+  const r = R.orderImport(store(), { id: 'PH-1', project: 'Lamp' }, ctx);
+  assert.equal(r.status, 201);
+  assert.deepEqual(F.priceNeeded(r.store.printLog[0]), { parts: [] });
+  assert.equal(r.body.order.priceToSet, true);
+  assert.deepEqual(r.body.order.uncosted, []);
+  for (const price of [0, 30]) assert.equal(F.priceNeeded(R.orderImport(store(), { id: 'PH-2', project: 'Lamp', price }, ctx).store.printLog[0]), null);
+});
