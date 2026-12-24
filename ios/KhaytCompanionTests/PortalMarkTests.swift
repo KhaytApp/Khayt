@@ -56,7 +56,8 @@ final class PortalMarkTests: XCTestCase {
     /// A note for the shop alone, a job with no page, and an edit that changed nothing.
     func testWhatThePageDoesNotShowOwesNothing() throws {
         var book = try book(Self.page)
-        try edit(book, .editJob, ["notes": .string("call first")])
+        try edit(book, .editJob, ["notes": .string("call first"), "priority": .string("rush")])
+        try edit(book, .assignMachine, ["machineId": .string("M-1"), "machine": .string("X1C")])
         XCTAssertNil(try row(book)["portalRepublishOwed"])
         let before = try row(book)
         try edit(book, .editJob, ["price": .number(100)])

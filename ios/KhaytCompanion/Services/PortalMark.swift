@@ -19,8 +19,9 @@ import KhaytCore
 /// have paid. `CompanionBook.storeUpdate` asks here for every person's edit, so
 /// a new one cannot forget to.
 enum PortalMark {
-    /// The shop's own note, and what stamps a record.
-    static let unseen: Set<String> = ["notes", "rev", "updatedAt"]
+    /// The shop's own notes, its machine and order of work, and what stamps a
+    /// record. The desktop checked these against the page it builds (Dec 24).
+    static let unseen: Set<String> = ["notes", "internalNotes", "machine", "machineId", "priority", "rev", "updatedAt"]
 
     static func owes(_ edit: BookEdit) -> Bool {
         switch edit.kind {
