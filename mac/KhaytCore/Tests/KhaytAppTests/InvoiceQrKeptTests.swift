@@ -87,6 +87,39 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("looking at the invoice keeps nothing; giving it keeps its QR, once")
+    func qr_lookingKeepsNothing() async throws {
+        try await withPerfBook(Self.qrBook([:])) { shop, _ in
+            let row = shop.orderRow("a1b2c3")
+            guard case .paper(let doc, _) = await shop.invoiceDocument(for: "a1b2c3", keep: false) else {
+                Issue.record("refused"); return
+            }
+            #expect(doc.html.contains("alt=\"ZATCA\""))
+            #expect(shop.orderRow("a1b2c3") == row)
+            #expect(await shop.invoiceToGive("a1b2c3", doc, drawnFrom: row) == nil)
+            let qr = Self.kept(shop)
+            #expect(qr != nil)
+            // Shared after it was saved: the same paper, and nothing more is written.
+            let after = shop.orderRow("a1b2c3")
+            #expect(await shop.invoiceToGive("a1b2c3", doc, drawnFrom: row) == nil)
+            #expect(shop.orderRow("a1b2c3") == after)
+        }
+    }
+
+    @Test("the job moved while the invoice was open: the paper given is drawn again, with its own QR")
+    func qr_movedWhileOpen() async throws {
+        try await withPerfBook(Self.qrBook([:])) { shop, _ in
+            guard case .paper(let doc, _) = await shop.invoiceDocument(for: "a1b2c3", keep: false) else {
+                Issue.record("refused"); return
+            }
+            var old = try #require(shop.orderRow("a1b2c3"))
+            if case .object(var o) = old { o["price"] = .number(2300); old = .object(o) }
+            let given = await shop.invoiceToGive("a1b2c3", doc, drawnFrom: old)
+            #expect(given.flatMap(Self.paper) != nil)
+            #expect(Self.kept(shop) != nil)
+        }
+    }
+
     @Test("nothing is kept for a proforma")
     func qr_notKept() async throws {
         try await withPerfBook(Self.qrBook([:])) { shop, _ in

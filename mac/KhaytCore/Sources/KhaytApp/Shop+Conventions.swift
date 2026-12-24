@@ -107,8 +107,13 @@ extension Shop {
     /// numbered first (`issueInvoiceNumberIfOwed`), and one still owed a
     /// number after that — this viewer could not give it one — is refused
     /// with the reason rather than drawn.
+    ///
+    /// `keep`: the paper is being given (printed, saved, shared), so its tax QR is kept on the job.
+    /// The invoice sheet draws it to be looked at, which keeps nothing, and keeps it when it is given
+    /// (`invoiceToGive`).
     func invoiceDocument(for id: Order.ID, proforma: Bool = false,
-                         milestone milestoneId: String? = nil, again: Bool = false) async -> InvoiceBuild {
+                         milestone milestoneId: String? = nil, keep keeps: Bool = true,
+                         again: Bool = false) async -> InvoiceBuild {
         guard orders.contains(where: { $0.id == id }) else {
             return .refused(words.callIt("mac.move_gone"))
         }
@@ -146,7 +151,7 @@ extension Shop {
         guard let doc = await Invoice.html(for: job, shop: self) else {
             return .refused(words.callIt("mac.no_document"))
         }
-        if let keep = doc.keepQr, await keepInvoiceQr(id, keep) == .changedElsewhere, !again {
+        if keeps, let keep = doc.keepQr, await keepInvoiceQr(id, keep) == .changedElsewhere, !again {
             return await invoiceDocument(for: id, again: true)
         }
         return .paper(doc, number: number)
@@ -160,6 +165,7 @@ extension Shop {
     func keepInvoiceQr(_ id: Order.ID, _ keep: JSONValue) async -> QrKept {
         guard let build = source.build, lockAllows("orders", "edit"),
               case .object(let row)? = orderRow(id) else { return .notKept }
+        if let had = row["invoiceQr"] { return had == keep ? .kept : .changedElsewhere }
         do {
             // lock: system — what the paper just drawn says, kept with it.
             let wrote = try await StoreWriter.updateOffMain(build) { root -> Bool in
@@ -175,6 +181,22 @@ extension Shop {
             moveProblem = said(error)
             return .notKept
         }
+    }
+
+    /// A paper the invoice sheet drew from `row`, now being given: its tax QR is kept first. The job
+    /// may have moved while the sheet was open (another price, a number, another computer's QR); then
+    /// the paper is drawn again from the job as it is. nil: give the one on screen.
+    func invoiceToGive(_ id: Order.ID, _ doc: InvoiceDocument, drawnFrom row: JSONValue?) async -> InvoiceBuild? {
+        guard let keep = doc.keepQr else { return nil }
+        if Self.asDrawn(orderRow(id)) == Self.asDrawn(row),
+           await keepInvoiceQr(id, keep) != .changedElsewhere { return nil }
+        return await invoiceDocument(for: id)
+    }
+
+    /// A job without what keeping its own QR changes on it.
+    private nonisolated static func asDrawn(_ row: JSONValue?) -> [String: JSONValue]? {
+        guard case .object(let o)? = row else { return nil }
+        return o.filter { !["invoiceQr", "updatedAt", "rev"].contains($0.key) }
     }
 
     /// `changedElsewhere`: another computer renumbered the invoice, or kept a QR of its own, since the
