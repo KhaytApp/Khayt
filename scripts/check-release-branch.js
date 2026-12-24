@@ -27,12 +27,15 @@ const { execFileSync } = require('child_process');
 
 const APP = 'KhaytApp/Khayt';
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
+/** What ci.yml itself runs, on a push or not: they decide what is tested, for either app. */
+const TESTING = ['mac/sync-js.sh', 'mac/test-shards.sh', 'scripts/check-changelog.js', 'scripts/check-dco.js',
+  'scripts/ci-full-gate.sh', 'scripts/ensure-electron.js'];
 const PRODUCTS = {
   mac: {
     releases: 'KhaytApp/khayt-mac', prefix: 'release/mac-', file: 'mac/version.json', version: VERSION,
     counts: (r) => r.draft === false,
     jobs: ['Syntax check', 'Mac app tests'],
-    scripts: ['mac/release-local.sh', 'mac/sync-js.sh', 'scripts/changelog-fold.js', 'scripts/changelog-section.js',
+    scripts: [...TESTING, 'mac/release-local.sh', 'scripts/changelog-fold.js', 'scripts/changelog-section.js',
       'scripts/mac-appcast.js', 'scripts/mac-appcast-verify.js', 'scripts/mac-site-version.js',
       'scripts/write-release-gates.js'],
   },
@@ -40,7 +43,7 @@ const PRODUCTS = {
     releases: APP, prefix: 'release/', file: 'package.json', version: /^\d+\.\d+\.\d+$/, tagged: true, patchOnly: true,
     counts: (r) => r.draft === false && r.prerelease === false,
     jobs: ['Syntax check', 'E2E smoke (Electron)', 'Mac app tests'],
-    scripts: ['scripts/build-bedready.mjs', 'scripts/build-store-metadata.mjs', 'scripts/carry-mac-manifest.js',
+    scripts: [...TESTING, 'scripts/build-bedready.mjs', 'scripts/build-store-metadata.mjs', 'scripts/carry-mac-manifest.js',
       'scripts/changelog-fold.js', 'scripts/changelog-section.js', 'scripts/check-release-claims.js',
       'scripts/verify-release.mjs', 'scripts/write-release-gates.js'],
   },

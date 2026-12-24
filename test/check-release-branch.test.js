@@ -153,10 +153,10 @@ test('all three places ask main\'s copy, and CI tests a push of a release branch
   assert.match(read('.github', 'workflows', 'ci.yml'), /branches: \[main, 'release\/\*\*'\]/);
 });
 
-test('every script a release runs is on its list, and every job it needs is one CI has', () => {
+test('every script a release or its tests run is on its list, and every job it needs is one CI has', () => {
   const calls = (text) => [...text.matchAll(/(?<![\w/.-])(?:scripts|mac)\/[\w-]+\.(?:m?js|sh)/g)].map((m) => m[0]);
   const wf = (f) => read('.github', 'workflows', f);
-  const used = { mac: wf('mac-publish.yml') + read('mac', 'release-local.sh'), desktop: wf('release.yml') + wf('cut-release.yml') };
+  const used = { mac: wf('ci.yml') + wf('mac-publish.yml') + read('mac', 'release-local.sh'), desktop: wf('ci.yml') + wf('release.yml') + wf('cut-release.yml') };
   const own = ['scripts/check-release-branch.js', 'mac/make-app.sh'];   // main's copy is run; the app's own build
   for (const [product, text] of Object.entries(used)) {
     const missing = [...new Set(calls(text))].filter((s) => fs.existsSync(path.join(__dirname, '..', s)) && !own.includes(s) && !PRODUCTS[product].scripts.includes(s));
