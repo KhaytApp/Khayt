@@ -1,5 +1,5 @@
 {
- "about": "What Settings shows for VAT (vatShown): what the bills do, by the listed rates (tax.rates), never the switch (enableVat) alone. on and rate fill the form; line says that the two disagree: carry = \"Your bills carry {percent}% VAT.\", none = \"Your bills carry no VAT. Turn it on to charge {percent}%.\". Nothing is repaired by itself; saving the form as shown changes no bill. set (setVat): VAT on or off outside the form, for example in setup, writes the switch, the older rate and the list together. Written by scripts/write-vat-shown-vectors.js; do not edit by hand.",
+ "about": "What Settings shows for VAT (vatShown): what the bills do, by the listed rates (tax.rates), never the switch (enableVat) alone. on and rate fill the form; line says that the two disagree: carry = \"Your bills carry {percent}% VAT.\", none = \"Your bills carry no VAT. Turn it on to charge {percent}%.\". Nothing is repaired by itself; saving the form as shown changes no bill. set (setVat): VAT on or off outside the form, for example in setup, writes the switch, the older rate and the list together. saudi (saudiVat): \"registered for VAT\" answered yes by a shop in SAR writes Saudi Arabia's 15% in the price and turns ZATCA invoices on, whatever rate it had. Written by scripts/write-vat-shown-vectors.js; do not edit by hand.",
  "shown": [
   {
    "name": "an older book, on at 15",
@@ -265,6 +265,39 @@
    "line": null
   },
   {
+   "name": "a listed rate stored as \"15%\" is none",
+   "settings": {
+    "enableVat": false,
+    "vatRate": 15,
+    "tax": {
+     "country": "SA",
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": "15%"
+      }
+     ]
+    }
+   },
+   "on": false,
+   "rate": 15,
+   "line": null
+  },
+  {
+   "name": "the older field stored as \"15\"",
+   "settings": {
+    "enableVat": true,
+    "vatRate": "15"
+   },
+   "on": true,
+   "rate": 15,
+   "line": null
+  },
+  {
    "name": "a rate that is no number is none",
    "settings": {
     "enableVat": false,
@@ -481,6 +514,182 @@
    "enableVat": false,
    "vatRate": 0,
    "rates": []
+  }
+ ],
+ "saudi": [
+  {
+   "name": "a new book",
+   "settings": {
+    "currency": "SAR"
+   },
+   "enableVat": true,
+   "vatRate": 15,
+   "enableZatca": true,
+   "country": "SA",
+   "mode": "inclusive",
+   "rates": [
+    15
+   ]
+  },
+  {
+   "name": "a UK shop, 20% on top",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 20,
+    "tax": {
+     "country": "GB",
+     "name": "VAT",
+     "mode": "exclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 20
+      }
+     ]
+    }
+   },
+   "enableVat": true,
+   "vatRate": 15,
+   "enableZatca": true,
+   "country": "SA",
+   "mode": "inclusive",
+   "rates": [
+    15
+   ]
+  },
+  {
+   "name": "an Indian shop, 9 + 9",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 9,
+    "tax": {
+     "country": "IN",
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "CGST",
+       "percent": 9
+      },
+      {
+       "id": "vat",
+       "label": "SGST",
+       "percent": 9
+      }
+     ]
+    }
+   },
+   "enableVat": true,
+   "vatRate": 15,
+   "enableZatca": true,
+   "country": "SA",
+   "mode": "inclusive",
+   "rates": [
+    15
+   ]
+  },
+  {
+   "name": "an older book with 5 stored",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "vatRate": 5
+   },
+   "enableVat": true,
+   "vatRate": 15,
+   "enableZatca": true,
+   "country": "SA",
+   "mode": "inclusive",
+   "rates": [
+    15
+   ]
+  },
+  {
+   "name": "Saudi Arabia with VAT off",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "vatRate": 0,
+    "tax": {
+     "country": "SA",
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    }
+   },
+   "enableVat": true,
+   "vatRate": 15,
+   "enableZatca": true,
+   "country": "SA",
+   "mode": "inclusive",
+   "rates": [
+    15
+   ]
+  },
+  {
+   "name": "Saudi Arabia at 15 already",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15,
+    "tax": {
+     "country": "SA",
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "enableVat": true,
+   "vatRate": 15,
+   "enableZatca": true,
+   "country": "SA",
+   "mode": "inclusive",
+   "rates": [
+    15
+   ]
+  },
+  {
+   "name": "Saudi Arabia at 15 on top already: its own choice stays",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15,
+    "tax": {
+     "country": "SA",
+     "name": "VAT",
+     "mode": "exclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "enableVat": true,
+   "vatRate": 15,
+   "enableZatca": true,
+   "country": "SA",
+   "mode": "exclusive",
+   "rates": [
+    15
+   ]
   }
  ]
 }

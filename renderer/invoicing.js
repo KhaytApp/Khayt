@@ -1203,7 +1203,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   // `orderEligibleForZatcaSubmit` is the same two conditions, named — and the
   // named one is what the tests exercise. The messages stay separate so a shop
   // is told which of the two stopped it.
-  if (!ZatcaSubmit().orderEligibleForZatcaSubmit(order)) {
+  if (!ZatcaSubmit().orderEligibleForZatcaSubmit(order, settings)) {
     return { ok: false, error: 'Order must be completed before ZATCA submission' };
   }
   if (order.zatcaSubmission?.status === 'accepted' && !manual) {

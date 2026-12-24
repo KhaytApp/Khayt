@@ -987,6 +987,19 @@
   }
 
   /**
+   * "Is your shop registered for VAT?" answered YES by a shop in SAR (setup, or the currency changed to SAR): Saudi
+   * Arabia's tax with its 15%, in the price, and ZATCA invoices (Dev Hub, Dec 25). Never the rate the shop had for
+   * another country: UK's 20% on top, or India's 9 + 9. A shop set to Saudi Arabia already, with 15% on its
+   * bills, keeps its profile (tax on top, its own name for it). Returns the settings to store.
+   */
+  function saudiVat(settings) {
+    const s = settings || {};
+    const rates = tax().profileFromSettings(s).rates;
+    const own = String((s.tax && s.tax.country) || '').toUpperCase() === 'SA' && rates.length === 1 && rates[0].percent === 15;
+    return { ...(own ? setVat(s, true) : chooseCountry(s, 'SA')), enableZatca: true };
+  }
+
+  /**
    * What Settings shows for VAT: what the BILLS do (the tax profile), never the switch alone (Dev Hub, Dec 25).
    * `line` when the two disagree: 'carry' (switch off, the bills carry `percent`) or 'none' (switch on at `percent`,
    * the bills carry nothing). Nothing is repaired here: the shop decides, and its next save writes both.
@@ -1102,7 +1115,7 @@
     return { rates, updatedAt: b.time_last_update_utc || null };
   }
 
-  const api = { apply, chooseCountry, setVat, vatShown, DAYS, WIP_COLUMNS, DEFAULT_EXPENSE_CATEGORIES, ELEC_RATE_BOUND,
+  const api = { apply, chooseCountry, setVat, saudiVat, vatShown, DAYS, WIP_COLUMNS, DEFAULT_EXPENSE_CATEGORIES, ELEC_RATE_BOUND,
     INV_NUM_FORMATS, invoiceNumbering, invoiceNumberGaps, exchangeRates, ratesFromFeed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSettingsEdit = api;
