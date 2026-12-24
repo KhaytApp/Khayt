@@ -1112,6 +1112,20 @@
 /* Rush, machine job */
 "orders.rush" = "特急";
 "orders.no_match" = "「%@」の検索結果はありません";
+"orders.group.late" = "遅れ";
+"orders.group.today" = "今日が期限";
+"orders.group.next" = "次";
+"orders.group.no_date" = "期限なし";
+"orders.due.today" = "今日";
+"orders.no_machine" = "装置未定";
+"orders.no_customer" = "顧客なし";
+"orders.mark.urgent" = "緊急";
+"orders.mark.high" = "優先度高";
+"orders.sort" = "並べ替え";
+"orders.sort.due" = "期限";
+"orders.sort.machine" = "装置";
+"orders.sort.customer" = "顧客";
+"orders.sort.newest" = "新しい順";
 "machines.job" = "ジョブ: %@";
 
 /* The New sheet (redesign phase 2). */

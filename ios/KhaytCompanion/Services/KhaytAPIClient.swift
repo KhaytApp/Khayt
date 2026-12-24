@@ -1018,6 +1018,13 @@ final class KhaytAPIClient: ObservableObject {
         return try await get("/api/queue", requiresPin: true, as: [QueueOrder].self)
     }
 
+    /// The Jobs list: in the one order when this phone holds the book. Without one, as the computer
+    /// sends them: `/api/queue` does not yet say what that order needs.
+    func fetchOpenJobs() async throws -> OpenJobs {
+        if let local = await fromBook({ try await $0.openJobs() }) { return local }
+        return OpenJobs(asSent: try await fetchQueue())
+    }
+
     func fetchRecentOrders(limit: Int = 40, status: String? = nil) async throws -> [OrderLogEntry] {
         var path = "/api/orders?limit=\(min(max(limit, 1), 200))"
         if let status, !status.isEmpty {

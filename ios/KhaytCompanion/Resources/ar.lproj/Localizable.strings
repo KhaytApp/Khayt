@@ -1112,6 +1112,20 @@
 /* Rush, machine job */
 "orders.rush" = "عاجل";
 "orders.no_match" = "لا نتائج لـ «%@»";
+"orders.group.late" = "متأخرة";
+"orders.group.today" = "موعدها اليوم";
+"orders.group.next" = "التالية";
+"orders.group.no_date" = "بلا موعد";
+"orders.due.today" = "اليوم";
+"orders.no_machine" = "بلا آلة بعد";
+"orders.no_customer" = "بلا عميل";
+"orders.mark.urgent" = "عاجل";
+"orders.mark.high" = "أولوية عالية";
+"orders.sort" = "الترتيب";
+"orders.sort.due" = "موعد التسليم";
+"orders.sort.machine" = "الآلة";
+"orders.sort.customer" = "العميل";
+"orders.sort.newest" = "الأحدث أولًا";
 "machines.job" = "الطلب: %@";
 
 /* The New sheet (redesign phase 2). */

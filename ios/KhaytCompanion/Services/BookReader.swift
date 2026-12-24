@@ -767,6 +767,15 @@ actor BookReader {
         return orders.map { $0.namingMachine(from: machines) }
     }
 
+    /// The open jobs in the one order every app works them in, those on hold included
+    /// (`JobOrder`). Straight from the records: the queue's own answer has no priority word, no day
+    /// it was made and no held job.
+    func openJobs(now: Date = Date(), zone: TimeZone = .current) throws -> OpenJobs {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"] else { return OpenJobs(printLog: [], machines: [], now: now, zone: zone) }
+        return OpenJobs(printLog: rows, machines: (try? machinesUnsafe(from: store)) ?? [], now: now, zone: zone)
+    }
+
     /// The machines out of an already-read store, so `queue()` does not read the
     /// book from disk twice for one screen.
     private func machinesUnsafe(from store: [String: JSONValue]) throws -> [MachineInfo] {

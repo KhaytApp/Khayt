@@ -1112,6 +1112,20 @@
 /* Rush, machine job */
 "orders.rush" = "Urgent";
 "orders.no_match" = "Aucun résultat pour « %@ »";
+"orders.group.late" = "En retard";
+"orders.group.today" = "Pour aujourd’hui";
+"orders.group.next" = "Ensuite";
+"orders.group.no_date" = "Sans date";
+"orders.due.today" = "Aujourd’hui";
+"orders.no_machine" = "Pas encore de machine";
+"orders.no_customer" = "Sans client";
+"orders.mark.urgent" = "Urgent";
+"orders.mark.high" = "Priorité haute";
+"orders.sort" = "Trier";
+"orders.sort.due" = "Date d’échéance";
+"orders.sort.machine" = "Machine";
+"orders.sort.customer" = "Client";
+"orders.sort.newest" = "Plus récentes d’abord";
 "machines.job" = "Tâche : %@";
 
 /* The New sheet (redesign phase 2). */

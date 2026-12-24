@@ -1112,6 +1112,20 @@
 /* Rush, machine job */
 "orders.rush" = "Acele";
 "orders.no_match" = "“%@” için sonuç yok";
+"orders.group.late" = "Geciken";
+"orders.group.today" = "Bugün teslim";
+"orders.group.next" = "Sıradaki";
+"orders.group.no_date" = "Tarihsiz";
+"orders.due.today" = "Bugün";
+"orders.no_machine" = "Henüz makine yok";
+"orders.no_customer" = "Müşteri yok";
+"orders.mark.urgent" = "Acil";
+"orders.mark.high" = "Yüksek öncelik";
+"orders.sort" = "Sırala";
+"orders.sort.due" = "Teslim tarihi";
+"orders.sort.machine" = "Makine";
+"orders.sort.customer" = "Müşteri";
+"orders.sort.newest" = "Önce en yeni";
 "machines.job" = "İş: %@";
 
 /* The New sheet (redesign phase 2). */

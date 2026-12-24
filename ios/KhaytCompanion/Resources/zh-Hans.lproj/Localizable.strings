@@ -1112,6 +1112,20 @@
 /* Rush, machine job */
 "orders.rush" = "加急";
 "orders.no_match" = "没有“%@”的结果";
+"orders.group.late" = "已逾期";
+"orders.group.today" = "今天到期";
+"orders.group.next" = "接下来";
+"orders.group.no_date" = "无日期";
+"orders.due.today" = "今天";
+"orders.no_machine" = "尚未分配设备";
+"orders.no_customer" = "无客户";
+"orders.mark.urgent" = "紧急";
+"orders.mark.high" = "高优先级";
+"orders.sort" = "排序";
+"orders.sort.due" = "交付日期";
+"orders.sort.machine" = "设备";
+"orders.sort.customer" = "客户";
+"orders.sort.newest" = "最新优先";
 "machines.job" = "作业：%@";
 
 /* The New sheet (redesign phase 2). */
