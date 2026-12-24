@@ -8,8 +8,10 @@ import KhaytCore
 /// (`AutoSync.wholeBookFloor`), and at once when:
 ///
 /// - what waits changed (an edit here, or the shop's computer took a part),
-/// - the cloud's revision moved,
 /// - somebody pressed "Sync now".
+///
+/// NOT when the cloud's revision moves: another device's change makes this
+/// batch no smaller, and in a busy shop that would be every few minutes.
 ///
 /// Only the upload waits. Every round still pulls, and the shop's own Wi-Fi
 /// route (`KhaytAPIClient.sendPendingChanges`), which sends in parts, never
@@ -37,20 +39,20 @@ final class TooLargeHold {
     }
 
     var now: () -> Date = Date.init
-    private var refused: (batch: Batch, rev: Int, at: Date)?
+    private var refused: (batch: Batch, at: Date)?
     private var measured: (batch: Batch, tooLarge: Bool)?
     /// "Sync now": the next upload goes, whatever was refused.
     var byHand = false
 
-    /// May this batch go up, measured against revision `rev`?
-    func mayTry(_ batch: Batch, rev: Int) -> Bool {
-        guard let refused, refused.batch == batch, refused.rev == rev, !byHand else { return true }
+    /// May this batch go up now?
+    func mayTry(_ batch: Batch) -> Bool {
+        guard let refused, refused.batch == batch, !byHand else { return true }
         let waited = now().timeIntervalSince(refused.at)
         // A clock set back must not hold it for longer.
         return waited < 0 || waited >= Self.floor
     }
 
-    func wasRefused(_ batch: Batch, rev: Int) { refused = (batch, rev, now()); byHand = false }
+    func wasRefused(_ batch: Batch) { refused = (batch, now()); byHand = false }
 
     /// The size of one batch is worked out once: it means sealing all of it.
     func isTooLarge(_ batch: Batch, measure: () -> Bool) -> Bool {

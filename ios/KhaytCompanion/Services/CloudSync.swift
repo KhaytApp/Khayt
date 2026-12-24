@@ -812,7 +812,7 @@ struct CloudSync {
             guard !payload.isEmpty else { return (s, macPaired && !stale.isEmpty ? .needsTheMac : .nothingToSend) }
             // Refused for its size a moment ago, and nothing has changed since.
             let batch = TooLargeHold.Batch(shopId: s.shopId, payload)
-            guard tooLargeHold.mayTry(batch, rev: base) else { return (s, .tooLarge) }
+            guard tooLargeHold.mayTry(batch) else { return (s, .tooLarge) }
             // The cloud may hold these edits from here (#3376 3): no Undo.
             // Not marked, not sent: the edits wait for the next round.
             let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: payload))
@@ -840,10 +840,10 @@ struct CloudSync {
                 if case .refused(let why) = pulled { return (s, .refused(why)) }
             } catch CloudWriter.Failure.chainFull, CloudWriter.Failure.notAccepted {
                 guard tooLargeHold.isTooLarge(batch, measure: { isTooLarge(payload) }) else { return (s, .needsTheMac) }
-                tooLargeHold.wasRefused(batch, rev: base)
+                tooLargeHold.wasRefused(batch)
                 return (s, .tooLarge)
             } catch CloudWriter.Failure.http(413, _) {
-                tooLargeHold.wasRefused(batch, rev: base)
+                tooLargeHold.wasRefused(batch)
                 return (s, .tooLarge)
             } catch CloudWriter.Failure.readOnly {
                 return (s, .readOnly)

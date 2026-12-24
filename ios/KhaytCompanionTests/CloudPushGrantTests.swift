@@ -188,14 +188,18 @@ final class CloudPushGrantTests: XCTestCase {
         XCTAssertEqual(pushes(cloud), 2)
     }
 
-    func testAMovedCloudGetsATooLargeBatchAtOnce() async throws {
+    /// Another device's change makes the batch no smaller: it comes down, and
+    /// nothing goes up.
+    func testAMovedCloudDoesNotGetATooLargeBatchAgain() async throws {
         let (api, cloud) = try await refusedForSize()
         defer { api.setCloudForTesting(nil) }
         var other = Self.shop
         other["machines"] = .array([.object(["id": .string("M-1"), "name": .string("X1"), "rev": .number(1)])])
         try cloud.setBase(other, rev: 2)
         _ = await api.syncThroughCloud()
-        XCTAssertEqual(pushes(cloud), 2)
+        XCTAssertEqual(pushes(cloud), 1)
+        XCTAssertNotNil(ImportHold.row(try book.read(), "machines/M-1"), "every round still pulls")
+        XCTAssertEqual(api.pendingCount, 1)
     }
 
     /// The hold is the cloud's alone: another shop starts afresh, and the size
@@ -209,11 +213,11 @@ final class CloudPushGrantTests: XCTestCase {
         var times = 0
         for _ in 0..<3 { XCTAssertTrue(hold.isTooLarge(a) { times += 1; return true }) }
         XCTAssertEqual(times, 1)
-        hold.wasRefused(a, rev: 1)
-        XCTAssertFalse(hold.mayTry(a, rev: 1))
-        XCTAssertTrue(hold.mayTry(b, rev: 1))
+        hold.wasRefused(a)
+        XCTAssertFalse(hold.mayTry(a))
+        XCTAssertTrue(hold.mayTry(b))
         hold.now = { Date().addingTimeInterval(-3600) }
-        XCTAssertTrue(hold.mayTry(a, rev: 1), "a clock set back")
+        XCTAssertTrue(hold.mayTry(a), "a clock set back")
     }
 
     /// A phone its Mac revoked (paired by number, no role now) and one whose

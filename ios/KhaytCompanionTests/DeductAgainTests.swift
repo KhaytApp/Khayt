@@ -322,8 +322,8 @@ final class FinishedJobStockTests: XCTestCase {
         let baseline = try XCTUnwrap(book.baseline())
         let waiting = try await BookReader.outbox(try KhaytEngine(), local: try book.read(), server: baseline)
         let batch = TooLargeHold.Batch(shopId: "shop_1", waiting)
-        api.tooLargeHold.wasRefused(batch, rev: 1)
-        XCTAssertFalse(api.tooLargeHold.mayTry(batch, rev: 1))
+        api.tooLargeHold.wasRefused(batch)
+        XCTAssertFalse(api.tooLargeHold.mayTry(batch))
         StaleMac.replies = [(200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
         _ = try await api.sendPendingChanges()
         XCTAssertEqual(StaleMac.posted.count, 1)
