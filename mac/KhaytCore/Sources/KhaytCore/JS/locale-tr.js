@@ -7705,10 +7705,10 @@
   "cloud.cam_up_sign_in": "Khayt Cloud oturumunuz sona erdi. Bunu değiştirmek için yeniden oturum açın.",
   "cloud.cam_up_offline": "Khayt Cloud'a ulaşılamadı. Hiçbir şey değişmedi.",
   "cloud.cam_up_failed": "Khayt Cloud bu değişikliği kabul etmedi. Hiçbir şey değişmedi; yeniden deneyin.",
-  "store.over_line": "{service} bu sipariş için toplam {total} bildirdi, istenen tutar ise {billed}: {over} fazla. {service} toplamı vergiyi zaten içerdiği için vergi iki kez eklenmiş olabilir. Khayt hiçbir şeyi değiştirmedi.",
+  "store.over_line": "Bu sipariş {service} üzerinden {total} olarak geldi, istenen tutar ise {billed}: {over} fazla. {service} toplamı vergiyi zaten içerdiği için vergi iki kez eklenmiş olabilir. Khayt hiçbir şeyi değiştirmedi.",
   "store.over_check": "{service} üzerindeki siparişle karşılaştırın ve fiyat fazlaysa faturayı kesmeden önce düzeltin.",
   "store.over_invoiced": "Fatura zaten kesildi. {service} üzerindeki siparişle karşılaştırın ve mali müşavirinize danışın.",
-  "dash.attn_store_over": "{name}: istenen {billed}, {service} bildirimi {total} ({over} fazla). Vergi iki kez eklenmiş olabilir",
-  "dash.attn_store_over_inv": "{name}: {billed} faturalandı, {service} bildirimi {total} ({over} fazla). Vergi iki kez eklenmiş olabilir",
+  "dash.attn_store_over": "{name}: istenen {billed}, {service} üzerinden gelen {total} ({over} fazla). Vergi iki kez eklenmiş olabilir",
+  "dash.attn_store_over_inv": "{name}: {billed} faturalandı, {service} üzerinden gelen {total} ({over} fazla). Vergi iki kez eklenmiş olabilir",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

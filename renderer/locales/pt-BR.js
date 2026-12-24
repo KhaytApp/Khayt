@@ -7706,10 +7706,10 @@
   "cloud.cam_up_sign_in": "Sua sessão no Khayt Cloud terminou. Entre novamente para mudar isso.",
   "cloud.cam_up_offline": "Não foi possível acessar o Khayt Cloud. Nada mudou.",
   "cloud.cam_up_failed": "O Khayt Cloud não aceitou essa mudança. Nada mudou; tente de novo.",
-  "store.over_line": "{service} informou um total de {total} para este pedido, e a cobrança é de {billed}: {over} a mais. O imposto pode estar em dobro, porque o total de {service} já o inclui. O Khayt não mudou nada.",
+  "store.over_line": "Este pedido chegou de {service} por {total}, e a cobrança é de {billed}: {over} a mais. O imposto pode estar em dobro, porque o total de {service} já o inclui. O Khayt não mudou nada.",
   "store.over_check": "Compare com o pedido em {service} e corrija o preço antes de faturar se estiver alto demais.",
   "store.over_invoiced": "Uma fatura já foi emitida. Compare com o pedido em {service} e consulte seu contador.",
-  "dash.attn_store_over": "{name}: cobrança de {billed}, {service} informou {total} ({over} a mais). O imposto pode estar em dobro",
-  "dash.attn_store_over_inv": "{name}: faturado em {billed}, {service} informou {total} ({over} a mais). O imposto pode estar em dobro",
+  "dash.attn_store_over": "{name}: cobrança de {billed}, chegou de {service} por {total} ({over} a mais). O imposto pode estar em dobro",
+  "dash.attn_store_over_inv": "{name}: faturado em {billed}, chegou de {service} por {total} ({over} a mais). O imposto pode estar em dobro",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

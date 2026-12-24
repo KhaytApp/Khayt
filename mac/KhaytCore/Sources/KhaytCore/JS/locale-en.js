@@ -7706,10 +7706,10 @@
   "cloud.cam_up_sign_in": "Your Khayt Cloud sign-in has ended. Sign in again to change this.",
   "cloud.cam_up_offline": "Khayt Cloud could not be reached. Nothing changed.",
   "cloud.cam_up_failed": "Khayt Cloud did not take that change. Nothing changed; try again.",
-  "store.over_line": "{service} reported a total of {total} for this order, and the bill is {billed}: {over} more. It may have the tax twice, because {service}’s total already includes it. Khayt changed nothing.",
+  "store.over_line": "This {service} order came in at {total}, and the bill is {billed}: {over} more. It may have the tax twice, because {service}’s total already includes it. Khayt changed nothing.",
   "store.over_check": "Compare it with the order in {service}, and correct the price before you invoice it if it’s too high.",
   "store.over_invoiced": "An invoice was already issued. Compare it with the order in {service}, and ask your tax adviser.",
-  "dash.attn_store_over": "{name}: billed {billed}, {service} reported {total} ({over} more). It may have the tax twice",
-  "dash.attn_store_over_inv": "{name}: invoiced at {billed}, {service} reported {total} ({over} more). It may have the tax twice",
+  "dash.attn_store_over": "{name}: billed {billed}, came in from {service} at {total} ({over} more). It may have the tax twice",
+  "dash.attn_store_over_inv": "{name}: invoiced at {billed}, came in from {service} at {total} ({over} more). It may have the tax twice",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

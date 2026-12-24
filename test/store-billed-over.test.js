@@ -36,4 +36,6 @@ test('it is an attention item, on both renders of the bar and in Today', () => {
   assert.equal((read('renderer/dashboard.js').match(/storeOver: storeOverOf\(/g) || []).length, 2);
   assert.match(read('renderer/themes/workbench/screens.js'), /a\.kind === 'store_over'/);
   assert.match(read('renderer/job-page.js'), /data-jp="store-over-checked"/);
+  // Somebody who may not edit invoicing isn't shown a button that does nothing for them.
+  assert.match(read('renderer/job-page.js'), /operatorCan\('invoicing', 'edit'\) \? ''\n\s*: html`<div class="jp-actions"><button type="button" class="btn small" data-jp="store-over-checked">/);
 });

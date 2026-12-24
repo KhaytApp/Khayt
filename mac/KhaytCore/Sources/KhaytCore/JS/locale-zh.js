@@ -7705,10 +7705,10 @@
   "cloud.cam_up_sign_in": "你的 Khayt Cloud 登录已结束。请重新登录后更改此项。",
   "cloud.cam_up_offline": "无法连接 Khayt Cloud。没有任何更改。",
   "cloud.cam_up_failed": "Khayt Cloud 未接受此更改。没有任何更改，请重试。",
-  "store.over_line": "{service} 上报此订单的总额为 {total}，而应收金额为 {billed}，多出 {over}。{service} 的总额已含税，因此税可能被计算了两次。Khayt 未作任何更改。",
+  "store.over_line": "此订单从 {service} 传入时为 {total}，而应收金额为 {billed}，多出 {over}。{service} 的总额已含税，因此税可能被计算了两次。Khayt 未作任何更改。",
   "store.over_check": "请与 {service} 中的订单核对；如果价格偏高，请在开票前更正。",
   "store.over_invoiced": "已开具发票。请与 {service} 中的订单核对，并咨询您的税务顾问。",
-  "dash.attn_store_over": "{name}：应收 {billed}，{service} 上报 {total}（多 {over}）。税可能被计算了两次",
-  "dash.attn_store_over_inv": "{name}：已开票 {billed}，{service} 上报 {total}（多 {over}）。税可能被计算了两次",
+  "dash.attn_store_over": "{name}：应收 {billed}，从 {service} 传入时为 {total}（多 {over}）。税可能被计算了两次",
+  "dash.attn_store_over_inv": "{name}：已开票 {billed}，从 {service} 传入时为 {total}（多 {over}）。税可能被计算了两次",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

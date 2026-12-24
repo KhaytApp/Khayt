@@ -225,7 +225,8 @@
     const storeOver = !so ? '' : html`<div class="jp-pav" role="alert">
         <b>${t('store.over_line', { service, billed: money(o, so.billed), total: money(o, so.reported), over: money(o, so.over) })}</b>
         <span>${t(so.invoiced ? 'store.over_invoiced' : 'store.over_check', { service })}</span>
-        <div class="jp-actions"><button type="button" class="btn small" data-jp="store-over-checked">${t('bnpl.checked')}</button></div>
+        ${typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit') ? ''
+      : html`<div class="jp-actions"><button type="button" class="btn small" data-jp="store-over-checked">${t('bnpl.checked')}</button></div>`}
       </div>`;
     const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
         <b>${l.heldFor ? t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: svcOf(l), amount: paidText(l), project }) : t('bnpl.unapplied_line', { service: svcOf(l), amount: paidText(l) })}</b>
