@@ -1658,6 +1658,7 @@
   "mach.scan_none": "Bu ağda yazıcı bulunamadı.",
   "mach.scan_use": "Kullan",
   "mach.scan_applied": "Bulunan yazıcıdan dolduruldu.",
+  "mach.code_needed": "Yeni yazıcının erişim kodunu veya anahtarını girin: eski yazıcınınki kaldırıldı.",
   "mach.scan_no_adapter": "Bulundu, ancak Khayt bu modele henüz bağlanamıyor",
   "mach.scan_moved": "Aynı yazıcı, yeni adres",
   "mach.moved_found": "{host} adresinde bulundu — adres değişti",

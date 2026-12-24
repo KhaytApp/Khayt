@@ -100,6 +100,25 @@ final class LibraryTests: XCTestCase {
         XCTAssertNil(other.lines[0].spoolId)
     }
 
+    /// A quote for five was saved as "Lantern" at the price of five.
+    func testAQuoteForSeveralPiecesSaysHowMany() throws {
+        let item = try JSONDecoder().decode(LibraryItem.self, from: Data(#"{"id":"PF-1","name":"Lantern"}"#.utf8))
+        let five = try JSONDecoder().decode(KhaytAPIClient.ModelEstimate.self,
+                                            from: Data(#"{"ok":true,"price":150,"currency":"SAR","qty":5}"#.utf8))
+        let quote = LibraryItemPage.draft(item, qty: 5, answer: five)
+        XCTAssertEqual(quote.project, "Lantern × 5")
+        XCTAssertEqual(quote.price, "150.00")
+        XCTAssertTrue(quote.isQuote)
+        XCTAssertEqual(LibraryItemPage.draft(item, qty: 7, answer: five).project, "Lantern × 5",
+                       "the count the price is for, not a newer one still being asked")
+        XCTAssertEqual(LibraryItemPage.draft(item, qty: 1, answer: nil).project, "Lantern")
+
+        XCTAssertEqual(NewOrderDraft.project("فانوس", pieces: 12), "فانوس × 12")
+        let long = NewOrderDraft.project(String(repeating: "a", count: 300), pieces: 1000)
+        XCTAssertTrue(long.hasSuffix(" × 1000"), "a long name is cut, never the count")
+        XCTAssertEqual(InputLimits.clamp(long, max: InputLimits.maxMaterial), long)
+    }
+
     func testTheCustomerGetsTheModelAndThePriceNotTheFigures() throws {
         let item = try JSONDecoder().decode(LibraryItem.self, from: Data(#"""
         {"id":"PF-1","name":"Lantern","grams":154,"printTimeMins":318,"plates":[{"index":2,"name":"Lid"},{"index":3}]}

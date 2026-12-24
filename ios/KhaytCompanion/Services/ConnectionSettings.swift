@@ -105,6 +105,19 @@ enum InputLimits {
     }
 }
 
+/// Here and not beside the draft: `scripts/ios-contract.sh` compiles the
+/// models file alone.
+extension NewOrderDraft {
+    /// The name of a quote whose price is for several pieces: "Lantern × 5",
+    /// or just the name for one. A long name is shortened, not the count, to
+    /// what `createOrder` sends a computer.
+    static func project(_ name: String, pieces: Int) -> String {
+        guard pieces > 1 else { return name }
+        let count = " × \(pieces)"
+        return name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(InputLimits.maxMaterial - count.count) + count
+    }
+}
+
 @MainActor
 final class ConnectionSettings: ObservableObject {
     @Published var host: String {

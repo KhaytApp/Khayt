@@ -59,7 +59,7 @@ struct QuoteFileSheet: View {
     /// Mac's figure as the price. The shop adds the customer and checks it.
     private var draft: NewOrderDraft {
         var d = NewOrderDraft()
-        d.project = name
+        d.project = NewOrderDraft.project(name, pieces: answer?.qty ?? qty)
         d.isQuote = true
         if let p = answer?.price { d.price = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), p) }
         return d
