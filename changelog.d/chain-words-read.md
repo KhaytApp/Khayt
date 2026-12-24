@@ -1,0 +1,1 @@
+- **"Net income" is called profit in every language.** In French, German, Spanish, Portuguese, Turkish and Chinese, the last row of the profit and loss table used a word for revenue or a person's income.
