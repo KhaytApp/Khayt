@@ -80,6 +80,23 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("over the Wi-Fi too: a copy that does not own the book sends nothing, and remembers nothing")
+    @MainActor func directSendNeedsTheLock() async throws {
+        try await Self.withCommandWaiting { shop, _, _ in
+            // No such printer: with the book, the answer is about the printer; no printer is reached either way.
+            let body: JSONValue = .object(["sendId": .string("0123456789abcdef0123456789abcdef"), "jobId": .string("J1"),
+                                           "file": .string("F1"), "start": .bool(false)])
+            guard case .ok(let read) = PhonePrinterSend.readBody(body) else { Issue.record("the fixture's body is not read"); return }
+            try Self.otherCopyTakesTheBook()
+            let refused = await shop.phonePrinterSend("nowhere", body: body, who: "device:d1")
+            #expect(refused.0 == 503 && refused.1.contains("busy"))
+            #expect(shop.phoneSends.entry(read.sendId, now: Date()) == nil)
+            try Self.weTakeItBack()
+            let owned = await shop.phonePrinterSend("nowhere", body: body, who: "device:d1")
+            #expect(owned.0 != 503)
+        }
+    }
+
     @Test("a book taken over between the poll and the command: this copy leaves it to the new owner")
     @MainActor func handOverMidPoll() async throws {
         try await Self.withCommandWaiting { shop, commands, cloud in

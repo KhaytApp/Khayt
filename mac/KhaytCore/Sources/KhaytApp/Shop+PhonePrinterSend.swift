@@ -259,6 +259,10 @@ extension Shop {
             }
             return (200, Self.jsonText(held.answer(body.sendId)))
         }
+        // OVER THE WI-FI, only the copy that owns the book sends, read fresh from the file: two copies of
+        // Khayt open on one book each know a printer the other may be sending to. "busy" is asked again by
+        // the phone itself, and nothing is remembered. (The relay asks before it hands a command over.)
+        if askTurn == nil, relayedAt == nil, let build = source.build, !StoreLock.weOwnIt(build) { return Self.refuse(503, "busy") }
         // CLAIMED NOW, before the first await (Fable, #3504 review): this runs on
         // the main actor, so nothing else reads the log between the check above
         // and this line. A second request with the same sendId that arrives
