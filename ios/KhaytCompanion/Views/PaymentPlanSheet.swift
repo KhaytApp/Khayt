@@ -419,6 +419,7 @@ private struct PlanRowRecorder: View {
                                 .environment(\.calendar, Calendar(identifier: .gregorian))
                         }
                     }
+                    CheckingTheJobNote()
                     V2PrimaryButton(title: L10n.tr("ppd.record"), busy: busy) {
                         Task {
                             busy = true

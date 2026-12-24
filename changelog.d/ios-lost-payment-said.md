@@ -1,0 +1,1 @@
+- iPhone: a payment or refund that couldn't be saved because the job had changed on another device now stays on the screen with its amount, date and method, until you dismiss it or record it again. Saving a payment also waits while the shop's computer is sending its copy of the job.
