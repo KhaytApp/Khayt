@@ -638,6 +638,19 @@ function renderInvoiceNumberingSection() {
    (lib/order-new.js keepNumbers), never given again, so it shows as a gap. Each waits here for the
    owner's OK (voidedToCheck / okVoided). Settings/edit only.
    ============================================================ */
+/** Where a voided number had already gone, and that it is to be corrected there; '' when it went nowhere. */
+function voidedSentText(r) {
+  return [r.accounts ? t('inv.twice_sent_accounts', { other: r.number }) : '', r.zatca ? t('inv.twice_sent_zatca', { other: r.number }) : ''].filter(Boolean).join(' ');
+}
+/** What is said when a merge settled two numbers on one job: which stands. `ids`: the jobs it touched. */
+function numberedTwiceText(ids) {
+  const N = OrderNew();
+  const rows = N && typeof N.voidedToCheck === 'function' ? N.voidedToCheck(typeof printLog !== 'undefined' ? printLog : []).filter((r) => ids.has(String(r.id))) : [];
+  if (!rows.length) return '';
+  const first = rows.length === 1 ? t('inv.twice_toast', { number: rows[0].kept, other: rows[0].number })
+    : t('inv.twice_toast_many', { n: new Set(rows.map((r) => String(r.id))).size, where: t('set.inv_num_title') });
+  return [first, ...rows.map(voidedSentText).filter(Boolean).slice(0, 3)].join(' ');
+}
 function renderVoidedBlock() {
   const host = typeof document !== 'undefined' ? document.querySelector('#invVoidedBlock') : null;
   if (!host) return;
@@ -649,7 +662,7 @@ function renderVoidedBlock() {
   // The adopt block's look (renderer/css/invoice-adopt.css): the same section, the same rows.
   const rowHtml = rows.map((r, i) => {
     const btn = !refused ? html`<button class="btn small ghost" data-act="inv-voided-ok" data-i="${String(i)}">${t('inv.twice_ok')}</button>` : '';
-    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${t('inv.twice_row', { kept: r.kept, number: r.number })}</div></div>${btn}</div>`;
+    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${t('inv.twice_row', { kept: r.kept, number: r.number })}</div>${voidedSentText(r) ? html`<div class="inv-adopt-sub">${voidedSentText(r)}</div>` : ''}</div>${btn}</div>`;
   });
   host.innerHTML = html`
     <div class="inv-adopt">
@@ -2287,7 +2300,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     numbersFromMain,
     nextInvoiceNumbers,
     sweepUnnumbered,
-    knownComputer,
+    knownComputer, adoptLinked, numberedTwiceText,
     allocateForNewJob,
     ensureNumberOnDisk, askClaimedNumbers, numberSync,
     reprintCreditNote,

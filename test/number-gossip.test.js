@@ -40,7 +40,8 @@ function recv(cur, inc) {
   return out;
 }
 
-const key = (o) => JSON.stringify([o.invoiceNumber, o.renumberedFrom || null, (o.voidedNumbers || []).map((v) => v.number + (v.used ? 'u' : ''))]);
+const key = (o) => JSON.stringify([o.invoiceNumber, o.renumberedFrom || null, (o.voidedNumbers || []).map((v) => v.number + (v.used ? 'u' : '') + (v.accounts ? 'a' : '') + (v.zatca ? 'z' : '')),
+  o.accountingPushedAt || null, o.accountingPushedFor || null, (o.zatcaSubmission || {}).status || null, o.zatcaSubmittedFor || null]);
 
 function trial(rnd, mix, flag = true) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -53,7 +54,7 @@ function trial(rnd, mix, flag = true) {
     const used = pick([null, null, null, 'z', 'cn', 'qr', 'acc']);
     if (used === 'z') o.zatcaSubmission = { status: 'accepted' };
     if (used === 'qr') o.invoiceQr = { text: 'q' + i };
-    if (used === 'acc') o.accountingPushedAt = '2026-12-22T10:00:00.000Z';
+    if (used === 'acc') o.accountingPushedAt = `2026-12-22T1${i}:00:00.000Z`;
     if (used === 'cn') o.creditNotes = [{ id: 'n' + i, issuedAt: '2026-12-22' }];
     if (mix === 'foreign' && rnd() < 0.3) o.renumberedFrom = 'INV-2026-0099';
     return o;
@@ -82,7 +83,9 @@ function trial(rnd, mix, flag = true) {
   const fin = reps[0];
   const accounted = new Set([fin.invoiceNumber, fin.renumberedFrom].concat(...(fin.voidedNumbers || []).map((v) => [v.number, v.replaced])));
   const lost = [...new Set(start.map((o) => o.invoiceNumber))].filter((n) => !accounted.has(n));
-  return { converged: new Set(reps.map(key)).size === 1 && steps < 3000, lost, start, fin };
+  // What says the job was sent is never lost, whichever copy had it (Fable F1).
+  const unsent = (start.some((o) => o.accountingPushedAt) && !fin.accountingPushedAt) || (start.some((o) => o.zatcaSubmission) && !fin.zatcaSubmission);
+  return { unsent, converged: new Set(reps.map(key)).size === 1 && steps < 3000, lost, start, fin };
 }
 
 // Any job since Dec 24, not only a phone's (`flag` false).
@@ -93,6 +96,7 @@ for (const [mix, seed, flag] of [['plain', 1, true], ['foreign', 2, true], ['rea
       const r = trial(rnd, mix, flag);
       const at = () => `run ${t}: ${JSON.stringify(r.start.map((o) => [o.invoiceNumber, o.rev, o.issuedAt || null, o.renumberedFrom || null]))} -> ${key(r.fin)}`;
       assert.ok(r.converged, 'did not converge, ' + at());
+      assert.ok(!r.unsent, 'a send forgotten, ' + at());
       assert.deepEqual(r.lost, [], 'a number lost unrecorded, ' + at());
     }
   });
