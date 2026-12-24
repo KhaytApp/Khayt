@@ -27,7 +27,7 @@ function run({ syncedHoursAgo, job, self, linked }) {
   vm.runInNewContext(`${cut(settingsJs, 'function numbersStuckText(', '\n}\n')}
     ${cut(page, '  function numberWaitsHtml(o) {', '\n  }\n')}${cut(page, '  function paintJobNumberWaits() {', '\n  }\n')}
     this.line = String(numberWaitsHtml(byId())); paintJobNumberWaits();`, box);
-  assert.equal(box.el.outerHTML, box.line, 'the line drawn again is the same line');
+  assert.equal(String(box.el.outerHTML), String(box.line), 'the line drawn again is the same line');
   return box.line;
 }
 
