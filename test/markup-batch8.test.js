@@ -33,7 +33,7 @@ g.KhaytOrderPayment = {
   effectiveCarry: () => 20, carryProblemOf: () => ({ reason: 'excess', counts: 20 }),
 };
 g.KhaytPortalOwner = { unresolvedMismatches: () => [{ amount: 9, paidIn: 'USD' + H, currency: 'SAR' }] };
-g.KhaytBnplConfirm = { unappliedLinks: () => [{ id: 'L1' + H, provider: 'tamara', amount: 12 }] };
+g.KhaytBnplConfirm = { paidIn: (l) => l, unappliedLinks: () => [{ id: 'L1' + H, provider: 'tamara', amount: 12 }] };
 g.KhaytInvoiceReversal = { creditNoteNumber: (o, n) => 'CN-' + n.id + H };
 g.KhaytPaymentReminder = { milestoneGap: () => ({ stale: true, price: 100, unissuedDiff: 3,
   rows: [{ id: 'm1', issued: true, diff: 4, expected: 54, amount: 50 }, { id: 'm2', issued: false, diff: 0, expected: 46, amount: 43 }] }) };

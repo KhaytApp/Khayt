@@ -167,12 +167,24 @@ function buildMakerToolsRow() {
  */
 /** The jobs with a Tabby/Tamara payment held off them, the job already paid (lib/bnpl-confirm.js, #3141). */
 function bnplUnappliedOf(orders) {
-  if (typeof KhaytBnplConfirm === 'undefined' || !KhaytBnplConfirm.unappliedLinks) return [];
+  const confirm = typeof KhaytBnplConfirm !== 'undefined' ? KhaytBnplConfirm : null; // Bed Ready doesn't load it
+  if (!confirm || !confirm.unappliedLinks) return [];
   const out = [];
   for (const o of Array.isArray(orders) ? orders : []) {
-    for (const l of KhaytBnplConfirm.unappliedLinks(o)) out.push({ order: o, provider: l.provider, amount: +l.amount || 0 });
+    const add = (l, extra) => { const got = confirm.paidIn(l); out.push({ order: o, provider: l.provider, amount: +got.amount || 0, currency: got.currency || '', ...extra }); };
+    for (const l of confirm.unappliedLinks(o)) add(l);
+    // Booked at the bare number by an older Khayt (100 SAR as 100 USD): to be checked by the shop.
+    if (confirm.bookedBare && Array.isArray(o && o.bnplLinks)) {
+      for (const x of confirm.bookedBare(o, { settings, clients: typeof clients !== 'undefined' ? clients : [] })) add(x.link, { bare: true });
+    }
   }
   return out;
+}
+
+/** One line for a pay-later payment to look at, in the currency it was paid in. */
+function bnplAttentionText(a) {
+  return t(a.bare ? 'dash.attn_bnpl_bare' : 'dash.attn_bnpl', { name: a.name || a.id, service: a.provider === 'tamara' ? 'Tamara' : 'Tabby',
+    amount: /^[A-Z]{3}$/.test(String(a.currency || '')) ? fmtMoneyMinor(a.amount, a.currency) : String(a.amount) });
 }
 
 /** The jobs with an online payment left unrecorded for a currency mismatch (lib/portal-owner.js). */
@@ -209,9 +221,7 @@ function buildAttentionBar(attn, machineCount) {
     }
     if (a.kind === 'portal_mismatch') return t('dash.attn_mismatch', { name: a.name || a.id, paid: a.paidIn, job: a.currency || '?' });
     if (a.kind === 'bnpl_unapplied') {
-      const job = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && x.id === a.id);
-      return t('dash.attn_bnpl', { name: a.name || a.id, service: a.provider === 'tamara' ? 'Tamara' : 'Tabby',
-        amount: job && typeof fmtOrderPrice === 'function' ? fmtOrderPrice(a.amount, job) : String(a.amount) });
+      return bnplAttentionText(a);
     }
     if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
@@ -1187,6 +1197,7 @@ function renderMaterialUsageChart() {
     // Today's Needs attention (themes/workbench/screens.js) lists these too.
     portalMismatchesOf,
     bnplUnappliedOf,
+    bnplAttentionText,
     renderDashboard,
     studioSparkSvg,
     renderFilamentAnalytics,
