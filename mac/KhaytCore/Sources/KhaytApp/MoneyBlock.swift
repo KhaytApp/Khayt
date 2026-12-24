@@ -40,6 +40,12 @@ struct MoneyBlock: View {
         case toSet
     }
 
+    /// "Price to be set" where it stands alone as the headline; in rows it stays small.
+    static func toSetHeadline(_ words: Words) -> String {
+        let text = words.callIt("job.price_tbd")
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
     static func state(of job: Order) -> State {
         let billed = job.figures?.due ?? job.price
         let reversed = job.voided || job.credited
@@ -67,7 +73,7 @@ struct MoneyBlock: View {
                     Text(Self.headlineLabel(state, words: words))
                         .font(TypeScale.caption())
                         .foregroundStyle(.secondary)
-                    Text(state == .toSet ? words.callIt("job.price_tbd") : Money.text(Self.headlineFigure(state), job.currency))
+                    Text(state == .toSet ? Self.toSetHeadline(words) : Money.text(Self.headlineFigure(state), job.currency))
                         .font(TypeScale.hero())
                         .tracking(TypeScale.tracking(.hero))
                         .monospacedDigit()

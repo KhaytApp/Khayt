@@ -25,6 +25,17 @@ struct MoneyBlockTests {
     }
 
     /// The frame's sample: a 468.52 job, half paid.
+    @Test("price to be set: a capital where it is the headline, small letters in a row")
+    func toSetHeadline() async throws {
+        let engine = try await KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        #expect(MoneyBlock.toSetHeadline(words) == "Price to be set")
+        #expect(words.callIt("job.price_tbd") == "price to be set")
+        await words.load("ar", engine: engine)
+        #expect(MoneyBlock.toSetHeadline(words) == words.callIt("job.price_tbd"))
+    }
+
     @Test("part paid: Owed is the headline, the bar is half, the line says paid of total")
     func partPaid() async throws {
         let json = #"{"id":"J1","status":"printing","price":468.52,"paidAmount":234.26,"currency":"SAR"}"#
