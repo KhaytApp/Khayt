@@ -2621,7 +2621,9 @@ function cloudSyncDeps() {
         if (typeof renderVoidedBlock === 'function') renderVoidedBlock();
       }
     },
-    onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
+    onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ }
+      if (typeof askClaimedNumbers === 'function') askClaimedNumbers().catch((e) => console.error('askClaimedNumbers:', e));
+    },
     // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,
     // kept on this device only (renderer/cloud-shop-data.js), never in the book.
     deletion: window.KhaytCloudShopData ? window.KhaytCloudShopData.memoStore(() => settings.cloud || {}) : null,
@@ -7975,6 +7977,7 @@ function renderNtfySettings() {
   });
 }
   const api = {
+    syncedAtKey,
     // wire-events.js is a separate IIFE and can only reach what is exported
     // here. Left out, the location buttons render and do nothing.
     //

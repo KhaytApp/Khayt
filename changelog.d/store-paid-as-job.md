@@ -4,3 +4,5 @@
 - The payment of a store order carries the day the store took it, or the day the order came in when the store doesn't say, instead of the day you imported it.
 - Recording what was paid at the store, in full, turns that quote into a job too: from the payment window, the button on the job, or a phone.
 - A paid quote that isn't accepted yet no longer goes to your accounting system under its quote number. It is sent by itself once the quote is accepted and has an invoice number, and Khayt says so when you record the payment.
+- In a shop with several computers, only one of them now gives a job its invoice number when the first try failed, and a number already given is never dropped by a newer edit made on another computer.
+- A quote that is cancelled before it has an invoice number is no longer sent to your accounting system.
