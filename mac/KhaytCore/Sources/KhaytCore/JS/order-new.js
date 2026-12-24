@@ -956,7 +956,7 @@
         if (full) next.creditedAt = full;
       }
       if (joined.length || (undone.length && Array.isArray(next.creditNotes))) next.creditNotes = joined;
-      if (undone.length) takeBackCredit(next, undone);
+      if (undone.length) { takeBackCredit(next, undone); creditedMoney(next, a, b, undone); }
     }
     return JSON.stringify(next) !== was;
   }
@@ -990,7 +990,9 @@
   /**
    * AFTER AN UNDO, in place: `order` as the undo left it, `was` as it stood before. Every note `was` had and
    * `order` has not is written down as undone, with what was undone before. `opts`: { now, currency } (the
-   * job's own currency wins). A note put back later is a NEW note: an undone id never counts again.
+   * job's own currency wins).
+   * A NOTE PUT BACK (Redo) IS A NEW NOTE, with a new id and the next number: the undone id and number stay on
+   * the cancelled one, and a row that has them back in `creditNotes` is dropped where two copies meet.
    */
   function keepUndone(order, was, opts) {
     if (!order || typeof order !== 'object') return order;
@@ -1015,13 +1017,33 @@
    * What an undone note left on a copy that still had it, in place: "credited in full" while something is left to
    * credit, and the money it moved to owed back (receipt `credit:<id>`), back to paid on the day of the undo.
    * Not once some of it was refunded: that money has left, and what is owed back stays as it is.
+   * LIVE AGAIN AFTER A FULL CREDIT, the invoice owes what the credit gave away (Dev Hub, Dec 25): a gift card
+   * that got its part back keeps it (`giftCardDiscount` goes down by it), and a refund stays recorded
+   * (lib/order-payment.js liveAgain). Never paid with no money there.
    */
   function takeBackCredit(next, undone) {
     const Pay = sibling('KhaytOrderPayment', './order-payment.js');
     const R = sibling('KhaytInvoiceReversal', './invoice-reversal.js');   // not in Bed Ready, which has no credit notes
     if (next.creditedAt && R && R.creditRoom(next) > 0) {
+      const creditDay = textOf(next.creditedAt).slice(0, 10) || null;
       delete next.creditedAt;
-      if (!next.voidedAt && !next.paidAfterVoid) { delete next.paidAtVoid; delete next.paidAtVoidAt; }
+      if (!next.voidedAt) {
+        const num = (v) => (Number.isFinite(+v) ? +v : 0);
+        if (num(next.giftCardRestored) > 0) {
+          next.giftCardDiscount = Math.max(0, Math.round((num(next.giftCardDiscount) - num(next.giftCardRestored)) * 1000) / 1000);
+          for (const k of ['giftCardRestored', 'giftCardRestoredAt', 'giftCardRestores']) delete next[k];
+          if (Pay) next.paymentStatus = Pay.statusOf(next, {});
+        }
+        if (next.paidAfterVoid && Pay && Pay.liveAgain) {
+          const last = undone[undone.length - 1];
+          const carried = next.carriedFrom && typeof next.carriedFrom === 'object' ? num(next.carriedFrom.amount) : 0;
+          Pay.liveAgain(next, { room: Math.max(0, R.creditRoom(next) - num(next.giftCardDiscount) - carried), creditDay,
+            day: textOf(last.at).slice(0, 10) || null, ref: textOf(last.id) || textOf(last.number) || textOf(last.at),
+            credits: undone.filter((u) => textOf(u.id)).map((u) => 'credit:' + u.id) });
+          return;
+        }
+        delete next.paidAtVoid; delete next.paidAtVoidAt;
+      }
     }
     if (!Pay || !Pay.reverseKeptReceipt || next.creditedAt || next.voidedAt || (next.overpaid && rowsOf(next.overpaid.refunds).length)) return;
     for (const u of undone) {
@@ -1034,6 +1056,32 @@
       next.paidAmount = Math.round((before + back) * 1000) / 1000;
       Pay.logPaymentChange(next, before, next.paidAmount, day, next.paymentMethod, next.paidAt, { why: 'credit_undone', key: 'undone:' + u.id });
     }
+  }
+  /**
+   * THE COPY THAT STANDS IS THE UNDONE ONE, and the other was still credited when money moved on it: a refund, a
+   * receipt after the credit, a gift card that got its part back. Kept as it stands, the invoice would read paid
+   * without that money. So, in place, `next` takes the other copy's money, live again, when both held the same
+   * money before the credit; when they didn't, a payment was changed here since, and that is not guessed at.
+   */
+  const MONEY_FIELDS = ['paidAmount', 'paidAt', 'paymentMethod', 'paymentStatus', 'paymentLog', 'overpaid', 'giftCardDiscount'];
+  function creditedMoney(next, a, b, undone) {
+    if (next.creditedAt || next.voidedAt || next.paidAfterVoid) return;
+    const their = [a, b].find((o) => o && o.creditedAt && !o.voidedAt && (o.paidAfterVoid || +o.giftCardRestored > 0)
+      && rowsOf(o.creditNotes).some((n) => undone.some((u) => sameNote(u, n))));
+    const Pay = sibling('KhaytOrderPayment', './order-payment.js');
+    if (!their || !Pay || !Pay.paidBeforeVoidOf) return;
+    const credit = (r) => undone.some((u) => textOf(u.id) && textOf(r.key) === 'credit:' + u.id);
+    const held = (o, paid) => {
+      const op = o.overpaid && typeof o.overpaid === 'object' ? o.overpaid : {}, kept = rowsOf(op.receipts);
+      return JSON.stringify([milliOf(paid) + kept.filter(credit).reduce((s, r) => s + milliOf(r.amount), 0), milliOf(o.giftCardDiscount),
+        kept.filter((r) => !credit(r) && milliOf(r.amount) > 0), rowsOf(op.refunds),
+        rowsOf(o.paymentLog).filter((e) => milliOf(e.amount) > 0 && e.why !== 'credit_undone')]);
+    };
+    if (held(next, next.paidAmount) !== held(their, Pay.paidBeforeVoidOf(their))) return;
+    const live = Object.assign(JSON.parse(JSON.stringify(their)), { price: next.price, creditNotes: next.creditNotes, carriedFrom: next.carriedFrom });
+    takeBackCredit(live, undone);
+    if (live.creditedAt) return;
+    for (const k of MONEY_FIELDS) { if (live[k] === undefined) delete next[k]; else next[k] = live[k]; }
   }
   /** Anything on the job that says it was sent or credited (what a merge must not drop). */
   const hasProof = (o) => !!o && (!!o.accountingPushedAt || zatcaAccepted(o) || (Array.isArray(o.creditNotes) && o.creditNotes.length > 0) || rowsOf(o.creditNotesUndone).length > 0);

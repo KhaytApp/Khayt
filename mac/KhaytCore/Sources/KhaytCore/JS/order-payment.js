@@ -1425,6 +1425,68 @@
     const refunds = Array.isArray(op.refunds) ? op.refunds : [];
     order.overpaid = Object.assign({}, op, { receipts, refunds }, reversals.length ? { reversals } : {});
   }
+  /**
+   * A JOB CREDITED IN FULL IS LIVE AGAIN (its credit note was taken back; lib/order-new.js takeBackCredit), and
+   * money moved while it was credited: what came in after the credit and what was refunded is in `paidAfterVoid`,
+   * a record live jobs don't have. It becomes a live job's own records, each on its own day:
+   *   - a receipt after the credit → an `overpaid` receipt, a refund → an `overpaid` refund (both stay recorded);
+   *   - `paidAmount` is what the shop still holds of it all, at most the bill (`room`: price less notes, less the
+   *     gift card and the carry), and never raised above what was paid before the credit when that was more (tax
+   *     on top is not in `room`); the rest is owed back. So a refunded invoice OWES that amount again, and no
+   *     invoice reads paid without the money.
+   * Paid lowered: on the day of the credit, paired with a receipt `refund:<ref>` of the same day. Paid raised (it
+   * came in after the credit): on the day of the undo, out of the kept receipts, `credits` first.
+   * `o`: { room, creditDay, day, ref, credits: [receipt keys] }. Only what is on the job goes into it, so two
+   * computers write the same rows. MUTATES; false when there is no such record.
+   */
+  function liveAgain(order, o) {
+    const pav = order && order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : null;
+    if (!pav || order.voidedAt || order.creditedAt) return false;
+    const listOf = (v) => (Array.isArray(v) ? v : []).filter((r) => r && typeof r === 'object' && numberOf(r.amount) > 0);
+    const after = milli(numberOf(pav.amount));
+    const before = Math.max(0, milli(numberOf(order.paidAmount) - after));
+    if (order.paidAtVoidAt) order.paidAt = order.paidAtVoidAt;   // a receipt after the credit had moved it
+    order.paidAmount = before;
+    const came = Array.isArray(pav.receipts) && pav.receipts.length ? listOf(pav.receipts) : (after > 0 ? [{ at: pav.at || null, amount: after }] : []);
+    came.forEach((r, i) => addOverpaid(order, { key: `after:${o.ref}:${i}`, at: r.at || o.creditDay, amount: r.amount, method: r.method }));
+    const back = listOf(pav.refunds).filter((r) => r.kind !== 'carried');   // the first carry design, never shipped
+    const undated = milli(numberOf(pav.refunded) - back.reduce((s, r) => s + numberOf(r.amount), 0));
+    if (undated > 0.005) back.unshift({ amount: undated, at: null, method: null, undated: true });
+    if (back.length) {
+      const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : {};
+      order.overpaid = Object.assign({ receipts: [] }, op, { refunds: (Array.isArray(op.refunds) ? op.refunds : []).concat(back) });
+    }
+    delete order.paidAfterVoid; delete order.paidAtVoid; delete order.paidAtVoidAt;
+    const held = Math.max(0, milli(before + overpaidIn(order) - overpaidRefunded(order)));
+    const paid = Math.min(held, Math.max(milli(o.room), before));
+    const log = (to, at, why, key) => {
+      if (Array.isArray(order.paymentLog)) order.paymentLog = order.paymentLog.slice();
+      const was = order.paidAmount;
+      order.paidAmount = to;
+      logPaymentChange(order, was, to, at, order.paymentMethod, order.paidAt, { why, key });
+    };
+    if (paid < before) {
+      const key = 'refund:' + o.ref;
+      addOverpaid(order, { key, at: o.creditDay, amount: milli(before - paid), method: order.paymentMethod });
+      log(paid, o.creditDay, 'credit_note', key);
+    } else if (paid > before) {
+      const op = order.overpaid, receipts = op.receipts.slice(), reversals = Array.isArray(op.reversals) ? op.reversals.slice() : [];
+      const turn = (r) => (o.credits.includes(String(r && r.key)) ? 0 : String((r && r.key) || '').startsWith(`after:${o.ref}:`) ? 1 : 2);
+      let left = milli(paid - before);
+      receipts.map((r, i) => i).sort((x, y) => turn(receipts[x]) - turn(receipts[y]) || x - y).forEach((i) => {
+        const cut = Math.min(left, numberOf(receipts[i] && receipts[i].amount));
+        if (!(cut > 0)) return;
+        left = milli(left - cut);
+        reverseReceipt(receipts, reversals, i, cut, 'shrunk', o.day);
+      });
+      withReversals(order, op, receipts, reversals);
+      log(paid, o.day, 'credit_undone', 'undone:' + o.ref);
+    }
+    order.paymentStatus = statusOf(order, {});
+    // Tax on top is not known here: a job that gave money back is never stored as paid.
+    if (order.paymentStatus === 'paid' && paid < before) order.paymentStatus = 'partial';
+    return true;
+  }
   /** The day a correction is made: the ctx's `today`, else this computer's day. */
   function correctionDay(c) {
     if (c && typeof c.today === 'string' && c.today) return dayOnly(c.today);
@@ -1960,7 +2022,7 @@
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, applyStorePayment, storeAsksFirst, storePaymentAnswer, storePaidWaits, storePaidOffer, storePaidDay, storeNotPaid, paymentDelta, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
-    logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, keepRepeatedAsk, answerAboveBill, aboveBillNow, planFloorOf, settingsAreTheShops, reverseKeptReceipt, correctionDay, resolvePaidAboveBill, minorDigitsOf };
+    logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, keepRepeatedAsk, answerAboveBill, aboveBillNow, planFloorOf, settingsAreTheShops, liveAgain, reverseKeptReceipt, correctionDay, resolvePaidAboveBill, minorDigitsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

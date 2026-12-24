@@ -15,7 +15,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert');
-require('../lib/order-payment.js');
+require('../lib/order-money.js'); require('../lib/tax.js');
+const Pay = require('../lib/order-payment.js');
 const R = require('../lib/invoice-reversal.js');
 const N = require('../lib/order-new.js');
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'credit-note-undone-vectors.json');
@@ -61,12 +62,43 @@ const MERGES = [
   { name: 'a voided job stays voided', held: job({ creditNotes: [], creditNotesUndone: [un(1, 30)], voidedAt: AT }), incoming: job({ creditNotes: [cn(1, 30)], voidedAt: AT, paidAtVoid: 50 }), for: { notes: [], undone: ['cn-1'], paidAtVoid: 50 } },
   { name: 'a job never numbered (older, invoiced under its id)', held: job({ invoiceNumber: undefined, invoiceNum: undefined, creditNotes: [], creditNotesUndone: [un(1, 30)] }), incoming: job({ invoiceNumber: undefined, invoiceNum: undefined, creditNotes: [cn(1, 30)] }), for: { notes: [], undone: ['cn-1'] } },
 ];
+// CREDITED IN FULL, AND MONEY MOVED BEFORE THE UNDO CAME (Dev Hub, Dec 25): live again, the invoice owes what the
+// credit gave away. 100 paid by card on Dec 1, credited on Dec 21.
+const LOG = [{ at: '2026-12-01', amount: 100, method: 'card' }];
+const paid = (x) => job({ paidAmount: 100, paidAt: '2026-12-01', paymentMethod: 'card', paymentLog: LOG, paymentStatus: 'paid', ...x });
+const credited = (x) => paid({ creditNotes: [cn(1, 100)], creditedAt: FULL, paidAtVoid: 100, paidAtVoidAt: '2026-12-01', ...x });
+const refund = (amount, at = '2026-12-22') => ({ amount: 0, refunds: [{ amount, at, method: 'cash' }], refunded: amount });
+const card = { giftCardCode: 'GC1', giftCardDiscount: 40, paidAmount: 60, paymentLog: [{ at: '2026-12-01', amount: 60, method: 'card' }] };
+const cardBack = { ...card, paidAtVoid: 60, giftCardRestored: 40, giftCardRestoredAt: FULL, giftCardRestores: [{ at: FULL, amount: 40 }] };
+const undoneJob = (x) => paid({ creditNotes: [], creditNotesUndone: [un(1, 100)], ...x });
+const live = (x) => ({ notes: [], undone: ['cn-1'], creditedAt: null, paidAtVoid: null, ...x });
+const LIVE = [
+  { name: 'refunded in full: it owes all of it again', held: undoneJob(), incoming: credited({ paidAfterVoid: refund(100) }), for: live({ paidAmount: 0, owedBack: 0, owes: 100, status: 'unpaid' }) },
+  { name: 'refunded in part: it owes that part again', held: undoneJob(), incoming: credited({ paidAfterVoid: refund(40) }), for: live({ paidAmount: 60, owedBack: 0, owes: 40, status: 'partial' }) },
+  { name: 'the gift card got its part back: it keeps it, and the invoice owes it', held: undoneJob(card), incoming: credited(cardBack), for: live({ paidAmount: 60, owedBack: 0, owes: 40, giftCardDiscount: 0, status: 'partial' }) },
+  { name: 'both: the card\'s part back and the money refunded', held: undoneJob(card), incoming: credited({ ...cardBack, paidAfterVoid: refund(60) }), for: live({ paidAmount: 0, owedBack: 0, owes: 100, giftCardDiscount: 0, status: 'unpaid' }) },
+  { name: 'one of the cards was deleted, so only 10 of 40 went back', held: undoneJob(card), incoming: credited({ ...cardBack, giftCardRestored: 10, giftCardRestores: [{ at: FULL, amount: 10 }] }), for: live({ paidAmount: 60, owedBack: 0, owes: 10, giftCardDiscount: 30, status: 'partial' }) },
+  { name: 'paid after the credit, on an unpaid invoice: it pays the invoice', held: undoneJob({ paidAmount: 0, paymentLog: [], paidAt: undefined, paymentStatus: 'unpaid' }),
+    incoming: credited({ paidAmount: 100, paidAtVoid: undefined, paidAtVoidAt: undefined, paidAt: '2026-12-23', paymentLog: [], paidAfterVoid: { receipts: [{ at: '2026-12-23', amount: 100 }], amount: 100, at: '2026-12-23' } }), for: live({ paidAmount: 100, owedBack: 0, owes: 0, status: 'paid' }) },
+  { name: 'paid again after the credit: that is owed back', held: undoneJob(), incoming: credited({ paidAmount: 150, paidAt: '2026-12-23', paidAfterVoid: { receipts: [{ at: '2026-12-23', amount: 50 }], amount: 50, at: '2026-12-23' } }), for: live({ paidAmount: 100, owedBack: 50, owes: 0, status: 'paid' }) },
+  { name: 'a refund from an older version, without its day', held: undoneJob(), incoming: credited({ paidAfterVoid: { amount: 0, refunded: 30 } }), for: live({ paidAmount: 70, owedBack: 0, owes: 30, status: 'partial' }) },
+  { name: 'credited in two notes, both undone, and refunded in full', held: paid({ creditNotes: [], creditNotesUndone: [un(1, 30), un(2, 70)] }),
+    incoming: paid({ ...JSON.parse(JSON.stringify(moved).replace(/"cash"/g, '"card"')), creditNotes: [cn(1, 30), cn(2, 70)], creditedAt: FULL, paidAtVoid: 70, paidAtVoidAt: '2026-12-01', paidAfterVoid: refund(100) }), for: live({ undone: ['cn-1', 'cn-2'], paidAmount: 0, owedBack: 0, owes: 100, status: 'unpaid' }) },
+  { name: 'the undone copy stands: the refund on the other one counts all the same', held: undoneJob(), incoming: credited({ paidAfterVoid: refund(100) }), stands: 'held', for: live({ paidAmount: 0, owedBack: 0, owes: 100, status: 'unpaid' }) },
+  { name: 'the undone copy stands: so does the card\'s part', held: undoneJob(card), incoming: credited(cardBack), stands: 'held', for: live({ paidAmount: 60, owedBack: 0, owes: 40, giftCardDiscount: 0, status: 'partial' }) },
+  { name: 'the undone copy stands and its payments were changed since: its own money stays', held: undoneJob({ paidAmount: 80, paymentStatus: 'partial', paymentLog: [...LOG, { at: '2026-12-25', amount: -20, method: 'card' }] }), incoming: credited({ paidAfterVoid: refund(100) }), stands: 'held', for: live({ paidAmount: 80, owedBack: 0, owes: 20, status: 'partial' }) },
+  { name: 'put back (Redo) as a new note: it stands, the undone one stays cancelled', held: undoneJob({ creditNotes: [cn(2, 100)], creditedAt: LATER, paidAtVoid: 100, paidAtVoidAt: '2026-12-01' }), incoming: undoneJob(), stands: 'held', for: { notes: ['cn-2'], undone: ['cn-1'], creditedAt: LATER, paidAmount: 100, status: 'voided' } },
+  { name: 'put back under its old id and number: dropped, so Redo never does that', held: credited({ creditNotesUndone: [un(1, 100)] }), incoming: undoneJob(), stands: 'held', for: live({ paidAmount: 100, owes: 0, status: 'paid' }) },
+];
+MERGES.push(...LIVE);
 const NUMBERS = [
   { name: 'an undone note\'s number is never given again', book: [job({ creditNotes: [cn(1, 30)], creditNotesUndone: [un(7, 20)] })], for: 'CN-2026-0008' },
   { name: 'the only note of the year, undone', book: [job({ creditNotesUndone: [un(1, 20)] })], for: 'CN-2026-0002' },
 ];
-const FIELDS = ['creditNotes', 'creditNotesUndone', 'creditedAt', 'paidAtVoid', 'paidAmount', 'overpaid', 'paymentLog'];
-const owedBack = (o) => (o.overpaid ? o.overpaid.receipts.reduce((s, r) => s + r.amount, 0) - o.overpaid.refunds.reduce((s, r) => s + r.amount, 0) : 0);
+const FIELDS = ['creditNotes', 'creditNotesUndone', 'creditedAt', 'paidAtVoid', 'paidAtVoidAt', 'paidAfterVoid', 'paidAmount', 'paidAt', 'paymentStatus', 'overpaid', 'paymentLog',
+  'giftCardDiscount', 'giftCardRestored', 'giftCardRestoredAt', 'giftCardRestores'];
+const CTX = { settings: { currency: 'SAR', businessName: 'Shop' }, clients: [], orders: [] };
+const owedBack = (o) => (o.overpaid ? o.overpaid.receipts.reduce((s, r) => s + r.amount, 0) - (o.overpaid.refunds || []).reduce((s, r) => s + r.amount, 0) : 0);
 
 function build() {
   const undo = UNDO.map(({ for: want, ...c }) => {
@@ -80,6 +112,9 @@ function build() {
     const got = merge(stands === 'held' ? c.held : c.incoming, c.held, c.incoming);
     const said = { notes: got.creditNotes ? got.creditNotes.map(who) : null, undone: got.creditNotesUndone ? got.creditNotesUndone.map(who) : null };
     for (const k of ['creditedAt', 'paidAtVoid', 'paidAmount']) if (k in want) said[k] = got[k] === undefined ? null : got[k];
+    if ('giftCardDiscount' in want) said.giftCardDiscount = got.giftCardDiscount;
+    if ('status' in want) said.status = Pay.statusOf(got, CTX);
+    if ('owes' in want) said.owes = Pay.manualCap(got, CTX).owedNow;
     if ('owedBack' in want) said.owedBack = owedBack(got);
     assert.deepStrictEqual(said, want, c.name);
     // Merged once more, with either copy, it doesn't move; and from the other side the notes are the same.
@@ -91,7 +126,7 @@ function build() {
     return { ...clone(c), stands, want: out };
   });
   const numbers = NUMBERS.map(({ for: want, ...c }) => { assert.strictEqual(R.allocateCreditNoteNumber({}, 2026, clone(c.book)), want, c.name); return { ...c, year: 2026, want }; });
-  return { about: 'A credit note taken back stays taken back. undo: lib/order-new.js keepUndone(after, before, { now, currency }).creditNotesUndone (null: not there). merges: keepNumbers with the copy that `stands` kept; `want` has the fields a credit touches, a missing one is not on the job. numbers: lib/invoice-reversal.js allocateCreditNoteNumber. Written by scripts/write-credit-note-undone-vectors.js; do not edit by hand.', undo, merges, numbers };
+  return { about: 'A credit note taken back stays taken back. undo: lib/order-new.js keepUndone(after, before, { now, currency }).creditNotesUndone (null: not there). merges: keepNumbers with the copy that `stands` kept; `want` has the fields a credit touches, a missing one is not on the job; a job live again after a full credit owes what was refunded and what its gift card got back. numbers: lib/invoice-reversal.js allocateCreditNoteNumber. Written by scripts/write-credit-note-undone-vectors.js; do not edit by hand.', undo, merges, numbers };
 }
 const text = JSON.stringify(build(), null, 1) + '\n';
 if (process.argv.includes('--check')) {
