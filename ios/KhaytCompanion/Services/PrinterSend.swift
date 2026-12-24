@@ -96,6 +96,12 @@ enum PrinterSend {
         var isSending: Bool { ok && state == "sending" }
         /// The end of a send: on the printer, printing, or failed.
         var isDone: Bool { ok && (state == "sent" || state == "printing") }
+        /// One computer's word about itself (busy, no such file, its record not
+        /// saved), which says nothing about another one sending the same file.
+        /// Every other refusal is final: the bed, too late, blocked.
+        var staysOpen: Bool {
+            !ok && (reason == "busy" || reason == "no-file" || (reason == "send-failed" && why == "not-saved"))
+        }
     }
 
     /// What the phone sends (`readBody` on the Mac). `start` is a real
@@ -398,6 +404,13 @@ protocol PrinterSendRoad: Sendable {
     /// `askedAt`: when the person tapped. Too long after it, nothing is sent.
     func send(machineId: String, body: PrinterSend.Body, askedAt: ContinuousClock.Instant) async -> PrinterSend.Answer
     func status(sendId: String) async -> PrinterSend.Answer
+    /// After an answer that `staysOpen`: another computer's yes to the same
+    /// send, when one comes; nil when there is nothing to wait for.
+    func better(sendId: String) async -> PrinterSend.Answer?
+}
+
+extension PrinterSendRoad {
+    func better(sendId: String) async -> PrinterSend.Answer? { nil }
 }
 
 extension KhaytAPIClient {
@@ -466,7 +479,10 @@ extension KhaytAPIClient {
     /// only, and both computers judge a command by its oldest stamp. The
     /// envelope's `at` is now: the cloud lists events by it, and one dated
     /// back could fall behind the computer's cursor and never be read.
-    func printerSendOverCloud(_ fields: [String: JSONValue], machineId: String?, seconds: Double,
+    ///
+    /// `send`: the send this command asks for, which an answer can leave open
+    /// (`PrinterReplies.betterAnswer`).
+    func printerSendOverCloud(_ fields: [String: JSONValue], machineId: String?, seconds: Double, send: String? = nil,
                               saidAgo: Duration = .zero, now: Date = Date()) async -> Data? {
         guard let session = cloudShop else { return nil }
         let id = BookWriter.lanId("cmd", now: now)
@@ -483,6 +499,7 @@ extension KhaytAPIClient {
         else { return nil }
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
+        if let send { PrinterReplies.shared.openSend(send, command: id) }
         let answer = Task { await PrinterReplies.shared.waitRaw(for: id, seconds: seconds) }
         await Task.yield()
         let status = ((try? await ShopHTTP.session.data(for: request))?.1 as? HTTPURLResponse)?.statusCode ?? 0
@@ -554,9 +571,11 @@ struct LivePrinterSendRoad: PrinterSendRoad {
         let fields: [String: JSONValue] = ["verb": .string("send"), "sendId": .string(body.sendId),
                                            "jobId": .string(body.jobId), "file": .string(body.file), "start": .bool(body.start),
                                            "computer": .string(computer)]
-        guard let data = await api.printerSendOverCloud(fields, machineId: machineId, seconds: 45, saidAgo: saidAgo) else { return .failed("no-answer") }
+        guard let data = await api.printerSendOverCloud(fields, machineId: machineId, seconds: 45, send: body.sendId, saidAgo: saidAgo) else { return .failed("no-answer") }
         return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: data)) ?? .failed("unreadable")
     }
+
+    func better(sendId: String) async -> PrinterSend.Answer? { await PrinterReplies.shared.betterAnswer(to: sendId) }
 
     func status(sendId: String) async -> PrinterSend.Answer {
         if await tryLan(), let lan = await api.printerSendOverLAN(path: "/api/printer/sends/\(Self.path(sendId))", method: "GET") {

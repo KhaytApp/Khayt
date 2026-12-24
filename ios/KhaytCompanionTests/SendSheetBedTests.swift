@@ -38,7 +38,99 @@ final class SendSheetBedTests: XCTestCase {
             sent.append(body)
             return said
         }
-        func status(sendId: String) async -> PrinterSend.Answer { said }
+        func status(sendId: String) async -> PrinterSend.Answer { polled.isEmpty ? said : polled.removeFirst() }
+
+        /// Answers to the questions after a send, in order, before `said`.
+        private var polled: [PrinterSend.Answer] = []
+        func poll(_ a: [PrinterSend.Answer]) { polled = a }
+        /// Another computer's later yes, by send.
+        private var hoping: [String: CheckedContinuation<PrinterSend.Answer?, Never>] = [:]
+        func better(sendId: String) async -> PrinterSend.Answer? { await withCheckedContinuation { hoping[sendId] = $0 } }
+        func hopes(_ id: String) -> Bool { hoping[id] != nil }
+        func yes(_ a: PrinterSend.Answer?, to id: String) { hoping.removeValue(forKey: id)?.resume(returning: a) }
+    }
+
+    private func until(_ what: () async -> Bool) async {
+        for _ in 0..<400 { if await what() { return }; try? await Task.sleep(for: .milliseconds(5)) }
+        XCTFail("it never came")
+    }
+
+    // MARK: Two computers answer one send
+
+    /// Busy shows at once, with Try again; the other computer's "sending"
+    /// then replaces it and is followed to its end.
+    func testBusyIsReplacedByTheComputerThatSends() async throws {
+        let model = await opened()
+        await computer.answer(.failed("busy"))
+        await send(model, start: false)
+        XCTAssertEqual(model.result?.reason, "busy")
+        XCTAssertFalse(model.sending, "no extra waiting")
+        XCTAssertTrue(SendSheetModel.mayGoAgain(try XCTUnwrap(model.result)))
+        let id = try XCTUnwrap(model.pending?.sendId)
+        await until { await computer.hopes(id) }
+
+        await computer.answer(.init(ok: true, sendId: id, state: "sent"))
+        await computer.yes(.init(ok: true, sendId: id, state: "sending"), to: id)
+        await until { model.result?.isDone == true }
+        await until { !model.sending }
+        XCTAssertFalse(SendSheetModel.mayGoAgain(try XCTUnwrap(model.result)), "Try again is gone")
+        let sent = await computer.sent
+        XCTAssertEqual(sent.count, 1, "nothing was sent again")
+    }
+
+    func testBusyAloneStaysWithTryAgain() async throws {
+        let model = await opened()
+        await computer.answer(.failed("busy"))
+        await send(model, start: false)
+        let id = try XCTUnwrap(model.pending?.sendId)
+        await until { await computer.hopes(id) }
+        await computer.yes(nil, to: id)
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertEqual(model.result?.reason, "busy")
+        XCTAssertFalse(model.sending)
+        XCTAssertNotNil(model.pending, "Try again sends the same one")
+    }
+
+    /// The first send was busy, and a new one was tapped: a late yes to the
+    /// first says nothing about the second.
+    func testALateYesToAnOlderSendDoesNotTouchTheNewOne() async throws {
+        let model = await opened()
+        await computer.answer(.failed("no-file"))
+        await send(model, start: false)
+        let old = try XCTUnwrap(model.pending?.sendId)
+        await until { await computer.hopes(old) }
+        await computer.answer(.failed("busy"))
+        await send(model, start: false)
+        let new = try XCTUnwrap(model.pending?.sendId)
+        XCTAssertNotEqual(old, new)
+        await until { await computer.hopes(new) }
+
+        await computer.yes(.init(ok: true, sendId: old, state: "sent"), to: old)
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertEqual(model.result?.reason, "busy")
+        await computer.yes(.init(ok: true, sendId: new, state: "sent"), to: new)
+        await until { model.result?.sendId == new }
+    }
+
+    /// "Sending" is on screen, and one question about it is answered by the
+    /// computer that is busy: the sheet goes on asking.
+    func testBusyAfterSendingDoesNotEndTheSend() async {
+        let model = await opened()
+        await computer.answer(.init(ok: true, sendId: "x", state: "sending"))
+        await computer.poll([.failed("busy"), .init(ok: true, sendId: "x", state: "sent")])
+        await send(model, start: false)
+        XCTAssertEqual(model.result?.state, "sent")
+    }
+
+    func testOnlyAComputersWordAboutItselfLeavesASendOpen() {
+        for a in [PrinterSend.Answer.failed("busy"), .failed("no-file"), .init(ok: false, reason: "send-failed", why: "not-saved")] {
+            XCTAssertTrue(a.staysOpen, "\(a)")
+        }
+        for a in [PrinterSend.Answer(ok: false, reason: "start-refused", why: "bed-not-clear"), .init(ok: false, reason: "start-refused", why: "stale"),
+                  .failed("stale"), .failed("blocked"), .failed("no-answer"), .init(ok: false, reason: "send-failed", why: "log-damaged"),
+                  .init(ok: true, state: "sending")] {
+            XCTAssertFalse(a.staysOpen, "\(a)")
+        }
     }
 
     private let computer = Computer()

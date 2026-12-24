@@ -54,6 +54,71 @@ final class PrinterControlTests: XCTestCase {
         XCTAssertEqual(got, PrinterReply(ok: true, state: "paused"))
     }
 
+    // MARK: Two computers answer one relayed send
+
+    private let sendKey = Data(repeating: 7, count: 32)
+
+    private func come(_ command: String, _ fields: [String: JSONValue]) throws {
+        let sealed = try SyncCrypto.seal(fields.merging(["id": .string(command)]) { a, _ in a }, dek: sendKey)
+        PrinterReplies.shared.receive(try JSONEncoder().encode(sealed), dek: sendKey)
+    }
+
+    private func first(_ command: String, for send: String, _ fields: [String: JSONValue]) async throws -> Data? {
+        PrinterReplies.shared.openSend(send, command: command, seconds: 5)
+        let waiting = Task { await PrinterReplies.shared.waitRaw(for: command, seconds: 5) }
+        await Task.yield()
+        try come(command, fields)
+        return await waiting.value
+    }
+
+    private let busy: [String: JSONValue] = ["ok": .bool(false), "reason": .string("busy")]
+    private let sendingNow: [String: JSONValue] = ["ok": .bool(true), "state": .string("sending")]
+
+    func testAYesAfterBusyIsKeptForTheSameSend() async throws {
+        let shown = try await first("cmd-s1", for: "send-1", busy)
+        XCTAssertNotNil(shown, "busy is handed over at once")
+        // Before the sheet asks for it, and once only.
+        try come("cmd-s1", sendingNow)
+        let better = await PrinterReplies.shared.betterAnswer(to: "send-1")
+        XCTAssertEqual(better?.state, "sending")
+        let twice = await PrinterReplies.shared.betterAnswer(to: "send-1")
+        XCTAssertNil(twice)
+
+        // While the sheet waits for it; another busy does not count.
+        _ = try await first("cmd-s2", for: "send-2", busy)
+        let waiting = Task { await PrinterReplies.shared.betterAnswer(to: "send-2") }
+        await Task.yield()
+        try come("cmd-s2", busy)
+        try come("cmd-s2", sendingNow)
+        let later = await waiting.value
+        XCTAssertEqual(later?.state, "sending")
+    }
+
+    func testNothingReplacesAYesOrAFinalRefusal() async throws {
+        _ = try await first("cmd-s3", for: "send-3", sendingNow)
+        try come("cmd-s3", busy)
+        let none = await PrinterReplies.shared.betterAnswer(to: "send-3")
+        XCTAssertNil(none)
+
+        _ = try await first("cmd-s4", for: "send-4", ["ok": .bool(false), "reason": .string("start-refused"), "why": .string("bed-not-clear")])
+        try come("cmd-s4", sendingNow)
+        let final = await PrinterReplies.shared.betterAnswer(to: "send-4")
+        XCTAssertNil(final, "the bed's refusal stays")
+    }
+
+    func testTheWaitForABetterAnswerEnds() async throws {
+        _ = try await first("cmd-s5", for: "send-5", busy)
+        let dropped = Task { await PrinterReplies.shared.betterAnswer(to: "send-5") }
+        await Task.yield()
+        dropped.cancel()
+        let cancelled = await dropped.value
+        XCTAssertNil(cancelled)
+
+        PrinterReplies.shared.openSend("send-6", command: "cmd-s6", seconds: 0.05)
+        let over = await PrinterReplies.shared.betterAnswer(to: "send-6")
+        XCTAssertNil(over)
+    }
+
     /// Which roads a command took, in order.
     private func roads(_ verb: PrinterVerb, inReach: Bool = true, cloud: Bool = true, there: Bool = true,
                        ages: [Double] = [], lan: PrinterRoads.Lan, second: PrinterReply = PrinterReply(ok: true, state: "cloud")) async -> (took: [String], reply: PrinterReply) {
