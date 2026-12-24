@@ -130,5 +130,5 @@ test('D4c: switching the currency to SAR later asks the same VAT question; yes t
   assert.match(src, /const currencyBefore = settings\.currency;/);
   assert.match(src, /askVatRegisteredIfNowSaudi\(currencyBefore\);\n\}/);
   assert.match(src, /if \(currencyBefore === 'SAR' \|\| settings\.currency !== 'SAR' \|\| settings\.enableZatca\) return;/);
-  assert.match(src, /settings = KhaytSettingsEdit\.setVat\(settings, true\);\n\s+settings\.enableZatca = true;/);
+  assert.match(src, /if \(!yes\) return;\n\s+settings = KhaytSettingsEdit\.saudiVat\(settings\);/);
 });

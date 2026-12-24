@@ -19,7 +19,7 @@ const listed = { country: 'SA', name: 'VAT', mode: 'inclusive', registration: 'V
 test('the shared cases are what the rule says', () => {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'write-vat-shown-vectors.js'), '--check'], { stdio: 'pipe' });
   const v = JSON.parse(read('test/fixtures/vat-shown-vectors.json'));
-  assert.deepEqual([v.shown.length, v.set.length], [15, 9]);
+  assert.deepEqual([v.shown.length, v.set.length, v.saudi.length], [17, 9, 7]);
 });
 
 /** The two functions of renderer/settings.js that draw it, run on a page. */
@@ -48,4 +48,9 @@ test('the form shows what the bills do, with one line when the switch says other
 
 test('nothing writes the switch without the profile', () => {
   for (const f of ['renderer/app-boot.js', 'renderer/settings.js']) assert.doesNotMatch(read(f), /settings\.(enableVat|vatRate) = /, f);
+  // "Registered for VAT", in setup and after a change to SAR: Saudi Arabia's own rate, never the one it had.
+  for (const f of ['renderer/app-boot.js', 'renderer/settings.js']) {
+    assert.equal(read(f).split('KhaytSettingsEdit.saudiVat(settings)').length - 1, 1, f);
+    assert.doesNotMatch(read(f), /setVat\(settings, true\)/, f);
+  }
 });

@@ -30,8 +30,8 @@
    * So: the first time a build opens a store written by an OLDER schema, copy that
    * store aside, verbatim, before anything in this build has touched it. It is
    * taken from the raw bytes read off disk rather than the normalized snapshot,
-   * because normalizeStoreSnapshot is an allowlist and dropping an unrecognised
-   * collection is one of the failures being insured against.
+   * because normalizeStoreSnapshot drops what it cannot read, and losing that
+   * is one of the failures being insured against.
    *
    * These backups are never rotated away — see isProtectedBackup. There is one per
    * schema version the shop has ever upgraded through, which is a handful of files

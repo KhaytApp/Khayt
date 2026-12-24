@@ -259,8 +259,8 @@ function initWizard() {
     // gets ZATCA invoices, and it gets VAT with them; every other new shop gets neither.
     const vatRegistered = ($('#wizCurrency')?.value || settings.currency) === 'SAR' && $('#wizEnableZatca')?.checked === true;
     settings.enableZatca = vatRegistered;
-    // The switch and the tax profile together: the bills go by the profile (lib/settings-edit.js setVat).
-    if (vatRegistered) settings = KhaytSettingsEdit.setVat(settings, true);
+    // Saudi Arabia's 15%, the switch and the tax profile together: the bills go by the profile (lib/settings-edit.js saudiVat).
+    if (vatRegistered) settings = KhaytSettingsEdit.saudiVat(settings);
     const enableOnline = $('#wizEnableOnline')?.checked === true;
     settings.onlineEnabled = enableOnline;
     if (enableOnline && typeof applyOnlineLanPrefs === 'function') {

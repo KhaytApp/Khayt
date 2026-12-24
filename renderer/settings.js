@@ -7042,16 +7042,15 @@ function saveSettingsFromForm() {
 
 /**
  * A shop that switches its currency to SAR later is asked what setup asks a Saudi shop (#2958
- * read, D4c): is it VAT-registered? Yes turns on VAT (15% unless a rate is set) and ZATCA
- * invoices together; No changes nothing. Asked only on the switch, and only while ZATCA is off.
+ * read, D4c): is it VAT-registered? Yes writes Saudi Arabia's 15% VAT and turns
+ * on ZATCA invoices together (lib/settings-edit.js saudiVat); No changes nothing. Asked only on the switch, and only while ZATCA is off.
  */
 async function askVatRegisteredIfNowSaudi(currencyBefore) {
   if (currencyBefore === 'SAR' || settings.currency !== 'SAR' || settings.enableZatca) return;
   if (typeof confirmModal !== 'function') return;
   const yes = await confirmModal(t('set.vat_registered_q'), { okText: t('set.vat_registered_yes'), cancelText: t('set.vat_registered_no') });
   if (!yes) return;
-  settings = KhaytSettingsEdit.setVat(settings, true);
-  settings.enableZatca = true;
+  settings = KhaytSettingsEdit.saudiVat(settings);
   saveAll();
   if (typeof loadSettingsIntoForm === 'function') loadSettingsIntoForm();
   toast(t('set.saved'), 'success');
@@ -7724,7 +7723,7 @@ async function clearAppDataForReset() {
   machMaintLog = []; consumables = []; suppliers = []; purchaseOrders = []; testPrints = [];
   locations = []; operators = []; waitingList = []; waitingListHistory = [];
   timeEntries = []; shiftLogs = []; giftCards = []; slicerProfiles = []; envLogs = [];
-  inventory = [];
+  inventory = []; otherLists = {};
   settings = defaultSettings();
   settings.firstRun = true;
   settings.firstRunDone = false;

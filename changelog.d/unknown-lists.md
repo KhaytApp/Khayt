@@ -1,0 +1,1 @@
+- When another computer in the shop runs a newer Khayt that keeps something new in the book, this version now carries it along instead of deleting it for everyone.

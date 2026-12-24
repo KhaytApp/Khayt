@@ -688,6 +688,7 @@ async function deleteClient(clientId) {
   renderClients();
   // The storefront's customer copy (renderer/customer-records.js) follows now, not in ten minutes.
   if (typeof customersChangedOnCloud === 'function') customersChangedOnCloud();
+  if (fullErase) forgetNameOnTakedowns(clientId);
   if (takedowns) runPortalTakedowns();
   toast(fullErase ? (t('priv.erased_full') || 'Customer fully erased') : t('ce.deleted'), 'success', 5000, removed ? {
     undo: () => {
@@ -727,8 +728,8 @@ async function runPortalTakedowns() {
   if (!(c.enabled && c.shopId && c.url) || !window.hubAPI?.cloudUnpublish) return;
   const shop = takedownShop(c);
   // The job is in the book again with its page (a restored backup): that page is wanted.
-  for (const token of takedownList(shop)) if (printLog.some((o) => o && o.trackingToken === token && o.cloudPublished === true)) forgetTakedown(shop, token);
-  const due = takedownList(shop).map((token) => ({ gone: true, token }))
+  for (const { token } of takedownList(shop)) if (printLog.some((o) => o && o.trackingToken === token && o.cloudPublished === true)) forgetTakedown(shop, token);
+  const due = takedownList(shop).map(({ token }) => ({ gone: true, token }))
     .concat(printLog.filter(o => o && o.portalTakedownPending && o.trackingToken)
       .map(o => ({ id: o.id, token: o.trackingToken })));
   if (!due.length) return;
@@ -739,6 +740,8 @@ async function runPortalTakedowns() {
     for (const d of due) {
       const r = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken: d.token }).catch(() => null);
       if (!r || !r.ok) continue;
+      // The entry as it is now: an erase may have taken the name off it while the request was out.
+      heldAsItWentDown(d.token, r.held, d.gone ? takedownList(shop).find((e) => e.token === d.token) : null);
       if (d.gone) { forgetTakedown(shop, d.token); continue; }
       const cur = printLog.find(o => o && o.id === d.id);
       if (cur && cur.trackingToken === d.token && cur.portalTakedownPending) {
@@ -757,8 +760,10 @@ async function runPortalTakedowns() {
  *
  * A delete took the job and left the customer's page up: they could still open the quote and approve
  * it, and nothing here knew it any more. The Mac takes the page down; so does this now, on the computer
- * the job was deleted on. The job is gone, so what is still to come down is kept as a list of tokens on
- * this computer, per cloud shop, and runPortalTakedowns goes on trying until the cloud says yes.
+ * the job was deleted on. The job is gone, so what is still to come down is kept as a list on this
+ * computer, per cloud shop, and runPortalTakedowns goes on trying until the cloud says yes. An entry is
+ * { token, id, name, quote, clientId, seen } so that an answer found as the page goes can name the job;
+ * `seen` holds the keys of the payments the job had.
  */
 const TAKEDOWN_KEY = 'khayt.portalTakedown.v1';
 const takedownShop = (c) => String((c && c.url) || '') + '|' + String((c && c.shopId) || '');
@@ -773,26 +778,68 @@ function takedownsAll() {
 }
 const takedownList = (shop) => {
   const all = takedownsAll();
-  return Object.prototype.hasOwnProperty.call(all, shop) && Array.isArray(all[shop]) ? all[shop].filter((x) => typeof x === 'string' && x) : [];
+  return Object.prototype.hasOwnProperty.call(all, shop) && Array.isArray(all[shop]) ? all[shop].filter((x) => x && typeof x.token === 'string' && x.token) : [];
 };
-function setTakedowns(shop, tokens) {
+function setTakedowns(shop, entries) {
   const all = takedownsAll();
-  if (tokens.length) all[shop] = tokens; else delete all[shop];
+  if (entries.length) all[shop] = entries; else delete all[shop];
   try { localStorage.setItem(TAKEDOWN_KEY, JSON.stringify(all)); } catch { /* kept in this window only */ }
 }
-const forgetTakedown = (shop, token) => setTakedowns(shop, takedownList(shop).filter((x) => x !== token));
+const forgetTakedown = (shop, token) => setTakedowns(shop, takedownList(shop).filter((x) => x.token !== token));
 
 /** Has this job a page a customer can open? */
 const hasPortalPage = (o) => !!(o && o.trackingToken && (o.cloudPublished === true || o.portalTakedownPending === true));
 
 /** Jobs that were just deleted: their pages come down, now or when the cloud can be reached. */
 function takeDownDeletedPages(orders) {
-  const tokens = (orders || []).filter(hasPortalPage).map((o) => String(o.trackingToken));
-  if (!tokens.length) return 0;
+  const pages = (orders || []).filter(hasPortalPage).map((o) => ({
+    token: String(o.trackingToken), id: String(o.id), name: String(o.project || ''), quote: o.status === 'quote',
+    clientId: o.clientId ? String(o.clientId) : '',
+    seen: (Array.isArray(o.portalPayments) ? o.portalPayments : []).map((p) => p && p.key).filter((k) => typeof k === 'string'),
+  }));
+  if (!pages.length) return 0;
   const shop = takedownShop(settings.cloud);
-  setTakedowns(shop, [...new Set(takedownList(shop).concat(tokens))]);
+  const now = new Map(takedownList(shop).concat(pages).map((e) => [e.token, e]));
+  setTakedowns(shop, [...now.values()]);
   runPortalTakedowns();
-  return tokens.length;
+  return pages.length;
+}
+
+/** A customer fully erased: their name leaves the entries, their pages still come down. */
+function forgetNameOnTakedowns(clientId) {
+  for (const shop of Object.keys(takedownsAll())) {
+    const list = takedownList(shop);
+    if (list.some((e) => e.clientId === clientId && e.name)) setTakedowns(shop, list.map((e) => (e.clientId === clientId ? { ...e, name: '' } : e)));
+  }
+}
+
+/**
+ * WHAT THE CUSTOMER HAD DONE ON A PAGE THAT CAME DOWN (`held`, lib/cloud-client.js unpublishPortal): the cloud
+ * tells it once and forgets it. A job still in the book takes it in as any answer; one whose customer was erased
+ * takes the payment alone. For a job that is gone, a payment or an approval nobody here had seen is said, and
+ * written in the activity log, where it stays. `entry`: the job as it was deleted.
+ */
+function heldAsItWentDown(token, held, entry) {
+  if (!held || typeof held !== 'object' || typeof KhaytPortalOwner === 'undefined') return;
+  const job = printLog.find((o) => o && o.trackingToken === token);
+  if (job) {
+    const erased = !!job.clientErasedAt;
+    const item = erased ? { token, payment: held.payment || null } : { ...held, token };
+    applyPortalResponse(job, [item], token, { quiet: true, mayMove: !erased && (typeof operatorCan !== 'function' || operatorCan('orders', 'edit')) });
+    return;
+  }
+  const e = entry || {};
+  const pay = held.payment || {}, act = held.action || {};
+  let key = '';
+  if (pay.status === 'paid' && !(Array.isArray(e.seen) ? e.seen : []).includes(KhaytPortalOwner.paymentKey(token, pay))) key = 'oe.deleted_was_paid';
+  // The look before the delete may have told about this approval already (answersBeforeDelete).
+  else if (e.quote === true && act.type === 'approve' && !(typeof _answersSaid !== 'undefined' && _answersSaid.has(`${token}|${act.at || ''}`))) key = 'oe.deleted_was_approved';
+  if (!key) return;
+  // The customer may have left the book since, by an erase here or on another computer.
+  const named = e.name && (!e.clientId || clients.some((c) => c && c.id === e.clientId));
+  const text = t(key, { name: '\u2068' + (named ? e.name : (e.id || '—')) + '\u2069' });
+  if (typeof logActivity === 'function') { logActivity('portal', text, e.id); saveAll(); }
+  toast(text, 'warning', 0, { sticky: true });
 }
 
 /** A publish the cloud has just taken, for a job deleted while it was out: that put the page back up. */
@@ -815,7 +862,7 @@ function unpublishRestored(deleted) {
     n += 1;
     o.cloudPublished = false;
     const token = String(o.trackingToken);
-    if (takedownList(shop).includes(token)) { o.portalTakedownPending = true; forgetTakedown(shop, token); }
+    if (takedownList(shop).some((e) => e.token === token)) { o.portalTakedownPending = true; forgetTakedown(shop, token); }
   }
   return n;
 }
@@ -2149,7 +2196,7 @@ function openCampaignModal() {
     deleteClient,
     runPortalTakedowns,
     takeDownDeletedPages,
-    takeDownIfDeleted,
+    takeDownIfDeleted, heldAsItWentDown,
     unpublishRestored,
     saidUnpublished,
     exportClientData,
