@@ -11160,6 +11160,37 @@ missing its dot. And a Prusa can be sent binary G-code.
   before the lift. The window is also told about the record that was written
   rather than a draft built before the write.
 
+## [4.0.0-beta.50] - 2026-12-24
+
+*Khayt for macOS only. The Windows and Linux app is on its own version — see
+[VERSIONING.md](./VERSIONING.md).*
+
+An early beta: it repairs the freeze in beta 49, and makes slicing inside Khayt safer.
+
+### Before you update
+
+- If the notice about replaced changes is open in beta 49, don't press Review. Press ✕ and confirm. The copies stay on this Mac. If Khayt has already stopped responding, force it to quit, open it again and press ✕.
+- If Khayt itself sliced a model without settings, such as an STL, since beta 44, slice it again before you print it. Khayt didn't name a build plate, and the slicer then assumed a cool plate, so the bed could be too cool or off. On a Snapmaker U1 the bed got 35 °C with PLA settings, and no heat with PETG, ABS or ASA settings. Khayt can also have used PLA settings for a model in another material. For a Bambu Lab printer, or with Bambu Studio, the file could also lack the printer's own start and end commands: delete it from the printer and slice the model in Bambu Studio. For Voron, Vzbot, Blocks, DeltaMaker, Peopoly, CoLiDo, SecKit, Vivedino, FlyingBear, InfiMech, Orca Arena, WonderMaker and the slicer's Custom printers (such as MyKlipper), the file could hold another maker's start or end commands. Projects that carry their own settings aren't affected.
+
+### Fixed
+
+- Khayt could stop responding and use several gigabytes of memory when you pressed Review in the notice about replaced changes. The list now opens quickly, however long it is. It shows up to 300 records, those with a payment first, says how many more there are, and Show in Finder has them all.
+- The notice no longer lists models only because Khayt read their file again (photo, plates, times, weights, colours). Beta 49 could add up to 2,000 of them at each start, although nothing of yours had changed. If a change you made yourself is replaced, Khayt still tells you and keeps the copy.
+- Khayt reads the kept copies once at each start, in the background, so it stays quick while the notice is open.
+- Beta 49 could, in some cases, replace a change of yours with another device's newer copy without telling you, and lose the kept copy. Payments and refunds on jobs weren't affected. If a record looks older than you remember, compare it with your other device, or with an earlier backup (Reveal Backups in the menu).
+- A WhatsApp delivery report on a customer is no longer listed as a replaced change, and stays on the customer after a sync.
+- When Khayt slices a model itself, it now names the printer's standard build plate, as the slicer does. If you use another plate, slice the model in your slicer. If a material needs a warm bed and its settings leave the bed cold on that plate, Khayt doesn't slice and says so.
+- When Khayt slices a model itself, it now uses settings for the job's or the loaded head's material. Before, it could use PLA settings for PETG, ABS, ASA or TPU. If your slicer has no settings for that material, Khayt doesn't slice and says so.
+- When Khayt slices a model itself, it now takes the printer's settings, and its start and end commands, from its own maker's profiles. Before, printers from some makers, such as Voron, could get another maker's.
+- If your slicer has no settings that fit the printer, Khayt doesn't slice a model without settings, and says what is missing.
+- Khayt no longer slices a model without settings for a Bambu Lab printer, or with Bambu Studio. It asks you to slice it in Bambu Studio.
+
+### Known issues
+
+- If a job has parts in different materials, Khayt uses the first part's material for every model without settings that it slices for that job. Slice the parts in other materials in your slicer.
+- Set the material on the job before Khayt slices a model without settings. If none is set, Khayt assumes PLA on a printer that reports its filaments; on any other printer it uses the filament last used in your slicer and doesn't name it. If the model is a project for another printer and names a different material than the job, a printer that doesn't report its filaments gets the project's material, and Khayt doesn't say so.
+- If your slicer is Bambu Studio, or has no profile for the spool you chose for customer quotes, the quote uses the estimate from the shape, and Khayt doesn't tell you.
+
 ## [4.0.0-beta.49] - 2026-12-24
 
 *Khayt for macOS only. The Windows and Linux app is on its own version — see

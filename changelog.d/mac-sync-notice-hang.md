@@ -1,5 +1,0 @@
-- Mac: the notice that another device's copy replaced yours no longer lists models whose only difference is what Khayt reads out of the file itself (the photo search, plates, times, weights and colours). Beta 49 added up to 2,000 of them at each launch, although nothing of yours had changed. Those readings now stay as they are after a sync. A change you made yourself is still told, and still kept.
-- Mac: Review in that notice opens at once, however long the list is. It shows up to 300 records, those with a payment first, says how many more there are, and Show in Finder has them all. In beta 49 a list of thousands stopped Khayt and used several gigabytes of memory.
-- Mac: the kept copies are read once, in the background, rather than each time the shop's book is read again.
-- Mac: when another device's change replaced one of yours in the same sync as another kept copy, Khayt could leave out your copy and say nothing. It now keeps every one and names them.
-- Mac: a WhatsApp delivery report on a customer is no longer listed as a replaced change, and stays on the customer after a sync.
