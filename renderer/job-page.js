@@ -484,6 +484,7 @@
     const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const ref = typeof jobRef === 'function' ? jobRef(o) : o.id;
     const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', o.material || ''].filter(Boolean).join(' · ');
+    const who = operatorHtml(o);
     const blocked = [steps.primary, ...(steps.secondary || [])].find((s) => s && s.blocked);
     const track = (steps.track || []).map((tk) => html`<li class="jp-track-step is-${tk.state}"><span class="jp-dot"></span>
         <span class="jp-track-name">${stageWord(tk.stage)}</span><span class="jp-sub">${day(tk.at)}</span></li>`);
@@ -496,7 +497,7 @@
           <h2 class="jp-title">${o.project || ref}
             <span class="badge ${steps.pill.stage === 'paid' ? 'pay-paid' : steps.pill.stage}">${stageWord(steps.pill.stage)}</span>
             ${steps.late ? html`<span class="badge overdue">${t('jp.late')}</span>` : ''}</h2>
-          <div class="jp-sub">${sub} · ${operatorHtml(o)}</div>
+          <div class="jp-sub">${sub}${sub && who ? ' · ' : ''}${who}</div>
         </div>
         <div class="jp-steps" role="group" aria-label="${t('jp.next_steps')}">
           ${(steps.secondary || []).map((s) => stepBtn(s, false))}

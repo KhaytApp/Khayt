@@ -20,7 +20,7 @@
 .lf-drive-ex { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: var(--fs-meta, 12.5px);
   color: var(--text-muted); margin-top: 6px; white-space: pre; unicode-bidi: isolate; }
 .lf-note { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: var(--fs-body, 13px); }
-.lf-note.is-bad { background: var(--st-late-bg, #fdecec); color: var(--danger); }
+.lf-note.is-bad { background: var(--st-late-bg, #fdecec); color: var(--st-late-ink, var(--danger)); }
 .lf-note-sub { margin-top: 4px; font-size: var(--fs-meta, 12.5px); color: var(--text-muted); }
 
 .lf-scan { margin-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-soft, var(--border)); }
