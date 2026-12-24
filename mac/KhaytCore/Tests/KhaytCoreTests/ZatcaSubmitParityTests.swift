@@ -41,6 +41,25 @@ struct ZatcaSubmitParityTests {
         }
     }
 
+    @Test("Phase 2 in use: the same answer, and this build sends nothing on either side")
+    func inUseMatches() throws {
+        let js = try js()
+        #expect(.bool(ZatcaSubmit.sending) == (try js.value("KhaytZatcaSubmit.ZATCA_SENDING", [])))
+        let certificates: [JSONValue] = [.string("P"), .string("\u{2022}\u{2022}\u{2022}\u{2022}"), .string(""), .null]
+        for enabled in [true, false] {
+            for certificate in certificates {
+                let s: [String: JSONValue] = ["enableZatca": .bool(true),
+                    "zatcaPhase2": .object(["enabled": .bool(enabled), "pcsid": certificate])]
+                for sending in [true, false] {
+                    let theirs = try js.value("KhaytZatcaSubmit.zatcaPhase2InUse(ARG0, ARG1)", [.object(s), .bool(sending)])
+                    #expect(.bool(ZatcaSubmit.phase2InUse(settings: s, sending: sending)) == theirs,
+                            Comment(rawValue: "\(s) \(sending)"))
+                }
+                #expect(ZatcaSubmit.phase2InUse(settings: s) == false)
+            }
+        }
+    }
+
     // MARK: - The counter
 
     @Test("a retry reuses its pending number rather than burning one")

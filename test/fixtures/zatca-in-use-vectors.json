@@ -1,0 +1,98 @@
+{
+ "about": "lib/zatca-submit.js zatcaPhase2InUse. Written by scripts/write-zatca-in-use-vectors.js; do not edit by hand.",
+ "sendingNow": false,
+ "cases": [
+  {
+   "name": "this build sends nothing: never in use, whatever the book says",
+   "sending": false,
+   "settings": {
+    "enableZatca": true,
+    "zatcaPhase2": {
+     "enabled": true,
+     "csid": "c",
+     "pcsid": "p"
+    }
+   },
+   "inUse": false
+  },
+  {
+   "name": "sending, switched on, live certificate",
+   "sending": true,
+   "settings": {
+    "enableZatca": true,
+    "zatcaPhase2": {
+     "enabled": true,
+     "pcsid": "p"
+    }
+   },
+   "inUse": true
+  },
+  {
+   "name": "sending, switched on, test certificate only",
+   "sending": true,
+   "settings": {
+    "enableZatca": true,
+    "zatcaPhase2": {
+     "enabled": true,
+     "csid": "c"
+    }
+   },
+   "inUse": true
+  },
+  {
+   "name": "sending, the certificate masked for a phone",
+   "sending": true,
+   "settings": {
+    "enableZatca": true,
+    "zatcaPhase2": {
+     "enabled": true,
+     "pcsid": "••••••••"
+    }
+   },
+   "inUse": true
+  },
+  {
+   "name": "sending, no certificate",
+   "sending": true,
+   "settings": {
+    "enableZatca": true,
+    "zatcaPhase2": {
+     "enabled": true,
+     "csid": "",
+     "pcsid": ""
+    }
+   },
+   "inUse": false
+  },
+  {
+   "name": "sending, switched off",
+   "sending": true,
+   "settings": {
+    "enableZatca": true,
+    "zatcaPhase2": {
+     "enabled": false,
+     "pcsid": "p"
+    }
+   },
+   "inUse": false
+  },
+  {
+   "name": "sending, ZATCA invoices off",
+   "sending": true,
+   "settings": {
+    "enableZatca": false,
+    "zatcaPhase2": {
+     "enabled": true,
+     "pcsid": "p"
+    }
+   },
+   "inUse": false
+  },
+  {
+   "name": "a new shop",
+   "sending": true,
+   "settings": {},
+   "inUse": false
+  }
+ ]
+}

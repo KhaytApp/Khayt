@@ -4798,6 +4798,10 @@
   "bnpl.held": "{service}によると、{project}に{amount}が支払われました。ジョブの通貨でいくらになるか分からないため、何も記録していません。{service}で確認し、ご自身で入金を記録してください。",
   "bnpl.held_amount": "{service}によると{project}は支払い済みですが、金額が示されていないため、何も記録していません。{service}で確認し、ご自身で入金を記録してください。",
   "bnpl.handled": "対応済み",
+  "bnpl.note_by_hand": "{service}：{project}の支払いのうち{amount}は{service}のポータルですでに回収済みですが、支払いはまだ完了していません。{service}側で完了すると、Khaytが記録します。残りを回収しない場合は、ポータルで完了してください。",
+  "bnpl.note_part": "{service}：{project}では{asked}のうち{amount}だけが回収され、Khaytはその金額を記録しました。後で{service}のポータルで追加分を回収した場合は、ご自身で記録してください。",
+  "bnpl.note_refund": "{service}：返金後、{project}の残りは{asked}のうち{amount}で、Khaytはその金額を記録しました。",
+  "bnpl.note_unfinished": "{service}：{project}の支払いリンクは30日以内に完了しなかったため、Khaytは確認を終了しました。お客様が支払い済みの場合は{service}のポータルに表示されます。支払いはご自身で記録してください。",
   "bnpl.asked_short": "以前の{service}リンクの{project}への請求額が不足していました。入金は{amount}、残りの未払いは{owed}です。",
   "bnpl.bare_line": "{service}の入金は{amount}ですが、以前のバージョンが{booked}として記録しました。お客様の未払い額を確認してください。",
   "bnpl.bare_worth": "このジョブのレートでは{amount}です。",
@@ -7688,5 +7692,10 @@
   "cloud.cam_up_sign_in": "Khayt Cloud へのサインインが終了しました。変更するには再度サインインしてください。",
   "cloud.cam_up_offline": "Khayt Cloud に接続できませんでした。何も変更されていません。",
   "cloud.cam_up_failed": "Khayt Cloud はその変更を受け付けませんでした。何も変更されていません。もう一度お試しください。",
+  "zatca2.off": "KhaytはまだZATCAに請求書を送信しません。フェーズ2には、ZATCAのフェーズ2の要件を満たすシステムをご利用ください。請求書にはこれまでどおりフェーズ1のQRコードが付きます。",
+  "zatca2.kept_title": "Khaytが送信を試みた請求書",
+  "zatca2.off_title": "KhaytはZATCAへの請求書の送信をやめました",
+  "zatca2.off_notice": "ZATCAへの請求書の送信（フェーズ2）がオンになっていました。Khaytの請求書はまだZATCAのフェーズ2の要件を満たしていないため、報告済みだとは考えないでください。ZATCAまたは税理士にご確認ください。\n\n新しい請求書にはフェーズ1のQRコードが付きます。",
+  "zatca2.off_show": "請求書を表示",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

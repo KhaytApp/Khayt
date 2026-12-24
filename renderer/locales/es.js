@@ -4798,6 +4798,10 @@
   "bnpl.held": "{service} indica que se pagó {amount} por {project}. Khayt no sabe cuánto es en la moneda del trabajo, así que no se registró nada. Compruébalo en {service} y registra el pago tú mismo.",
   "bnpl.held_amount": "{service} indica que {project} se pagó, pero no cuánto, así que no se registró nada. Compruébalo en {service} y registra el pago tú mismo.",
   "bnpl.handled": "Ya me encargué",
+  "bnpl.note_by_hand": "{service}: ya se cobraron {amount} del pago de {project} en el portal de {service}, y el pago sigue abierto allí. Khayt lo registra cuando {service} lo cierre. Si no vas a cobrar el resto, ciérralo en el portal.",
+  "bnpl.note_part": "{service}: solo se cobraron {amount} de {asked} por {project}, y eso es lo que registró Khayt. Si más adelante cobras más en el portal de {service}, regístralo tú.",
+  "bnpl.note_refund": "{service}: tras un reembolso, quedan {amount} de {asked} por {project}, y eso es lo que registró Khayt.",
+  "bnpl.note_unfinished": "{service}: el enlace de pago de {project} no se completó en 30 días, así que Khayt ya no lo comprueba. Si el cliente sí pagó, lo verás en el portal de {service}: registra el pago tú.",
   "bnpl.asked_short": "Un enlace antiguo de {service} pidió de menos por {project}: entraron {amount} y todavía se deben {owed}.",
   "bnpl.bare_line": "{service} pagó {amount}, pero una versión anterior lo registró como {booked}. Comprueba cuánto debe todavía el cliente.",
   "bnpl.bare_worth": "Al tipo de cambio de este trabajo son {amount}.",
@@ -7688,5 +7692,10 @@
   "cloud.cam_up_sign_in": "Tu sesión en Khayt Cloud ha terminado. Vuelve a iniciar sesión para cambiar esto.",
   "cloud.cam_up_offline": "No se pudo conectar con Khayt Cloud. No ha cambiado nada.",
   "cloud.cam_up_failed": "Khayt Cloud no aceptó ese cambio. No ha cambiado nada; inténtalo de nuevo.",
+  "zatca2.off": "Khayt todavía no envía facturas a ZATCA. Para la Fase 2, usa un sistema que cumpla las normas de la Fase 2 de ZATCA. Tus facturas conservan el código QR de la Fase 1.",
+  "zatca2.kept_title": "Facturas que Khayt intentó enviar",
+  "zatca2.off_title": "Khayt ya no envía facturas a ZATCA",
+  "zatca2.off_notice": "Tenías activado el envío de facturas a ZATCA (Fase 2). Las facturas de Khayt todavía no cumplen las normas de la Fase 2 de ZATCA, así que no des por hecho que se hayan comunicado. Consúltalo con ZATCA o con tu asesor fiscal.\n\nLas facturas nuevas llevan el código QR de la Fase 1.",
+  "zatca2.off_show": "Mostrar las facturas",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
