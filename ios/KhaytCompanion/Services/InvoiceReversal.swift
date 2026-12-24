@@ -411,7 +411,7 @@ extension BookReader {
                                      noQr: kept["zatcaQr"] == .string("0"))
         guard var doc = try? await engine.creditNoteHtml(
             order: row, note: note, settings: c.settings, language: language,
-            shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
+            shopName: c.shopName, currencySymbol: c.legacySymbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
             clientName: hasSnapshot ? c.clientName : c.legacyClientName, clientSub: c.clientSub, today: Self.noteDay(note),
             tax: c.tax, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
             return .refused(.failed)
@@ -463,6 +463,10 @@ extension BookReader {
         /// #3137 (the job's `client` text, else the linked client's `name`,
         /// else walk-in), so such a note reprints as it was given.
         var legacyClientName: String
+        /// The symbol a note that kept none was printed with before Dec 24:
+        /// the job's own currency, else the shop's. The shared rule reads a
+        /// kept one first, so this is only for a note without it.
+        var legacySymbol: String
 
         /// `note.issued` as the desktop writes it, less what the shared rule
         /// adds itself (title, second language, invoice date). Plain text:
@@ -495,7 +499,10 @@ extension BookReader {
         var customers: [JSONValue] = []
         if case .array(let c)? = store["clients"] { customers = c }
         let code = BookWriter.jobCurrency(order: order, settings: live, clients: customers) ?? ""
-        let symbol = ((try? await engine.currencies()) ?? [:])[code]?.symbol ?? code
+        let table = (try? await engine.currencies()) ?? [:]
+        let symbol = table[code]?.symbol ?? code
+        let legacyCode = text(order["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? text(live["currency"]) ?? ""
+        let legacySymbol = table[legacyCode]?.symbol ?? legacyCode
         // The customer, as the invoice names them and as the desktop and the
         // Mac freeze it (`Shop.creditNoteClientName`): the linked client's
         // name in the shop's language, else the job's project, else walk-in.
@@ -526,7 +533,7 @@ extension BookReader {
             vatNumber: (text(issued["vat"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             shopAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
             settings: issued, tax: try? await engine.taxProfile(settings: issued),
-            fromStamp: stamp != nil, legacyClientName: legacy)
+            fromStamp: stamp != nil, legacyClientName: legacy, legacySymbol: legacySymbol)
     }
 
     /// Settings that are the shop's (`lib/invoice-document.js invoiceTaxOf`'s

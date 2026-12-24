@@ -108,6 +108,32 @@ final class WhatsAppUpdateTests: XCTestCase {
         XCTAssertEqual(marked, sar)
     }
 
+    /// A note already given to a customer never changes its currency.
+    func testAnIssuedCreditNoteKeepsTheCurrencyItWasPrintedWith() async throws {
+        let engine = try await reader.sharedEngine()
+        let all = try await engine.currencies()
+        let usd = try XCTUnwrap(all["USD"]?.symbol), sar = try XCTUnwrap(all["SAR"]?.symbol)
+        func paper(_ issued: JSONValue?) async throws -> String {
+            var note: [String: JSONValue] = ["id": .string("CN-1"), "number": .string("CN-1"), "amount": .number(25),
+                                             "issuedAt": .string("2026-10-01"), "reason": .string("Late")]
+            note["issued"] = issued
+            try book.replace(with: [
+                "settings": .object(["currency": .string("SAR"), "bizEn": .string("Tuwaiq Shop")]),
+                "printLog": .array([.object(["id": .string("J-1"), "clientId": .string("C-1"), "price": .number(100),
+                                             "creditNotes": .array([.object(note)])])]),
+                "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara"), "currency": .string("USD")])]),
+            ], scope: nil)
+            guard case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: "CN-1", language: "en")
+            else { XCTFail("no paper"); return "" }
+            return doc.html
+        }
+        let old = try await paper(nil)
+        XCTAssertTrue(old.contains(sar), "kept none: as it was printed, in the shop's")
+        XCTAssertFalse(old.contains(usd))
+        let kept = try await paper(.object(["currencySymbol": .string(usd)]))
+        XCTAssertTrue(kept.contains(usd), "kept one: that one")
+    }
+
     func testOpeningItLogsToTheCustomerAndTheJobKnowsItWent() async throws {
         let engine = try await reader.sharedEngine()
         let at = Date(timeIntervalSince1970: 1_791_000_000)
