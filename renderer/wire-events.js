@@ -1980,7 +1980,11 @@ function wireEvents() {
       if (!inst) return;
       const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
       const clientName = client ? localName(client) : (order.project || jobRef(order));
-      const msg = `Hi ${clientName}! A payment of ${fmtMoney(inst.amount || 0)} ${currencySymbol()} for order #${order.id} (${inst.note || ''}) is due on ${inst.dueDate || ''}. Please let us know if you have any questions.`;
+      // In the job's own currency at its own decimals, by the number the customer knows the job by.
+      const msg = t(inst.dueDate ? 'inst.remind_msg' : 'inst.remind_msg_undated', {
+        name: clientName, amount: fmtMoneyMinor(+inst.amount || 0, orderCurrency(order)),
+        job: jobRef(order) + (inst.note ? ` (${inst.note})` : ''), date: inst.dueDate || '',
+      });
       const phone = client?.phone || '';
       if (window.hubAPI?.shareWhatsApp) {
         window.hubAPI.shareWhatsApp({ phone, message: msg, pdfPath: null });

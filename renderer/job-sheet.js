@@ -398,6 +398,7 @@
         return t({ price_fixed: 'js.markup_fixed', bad_markup: 'js.markup_bad', ask_price: 'js.markup_q' }[v.reason]);
       }
       if (v.reason === 'bad_price' && v.step === 'price') return t('oe.price_negative');
+      if (v.reason === 'no_rate') return t('js.reprice_no_rate', { currency: v.currency });
       if (v.reason === 'nothing_to_price') return t('js.reprice_nothing', { price: priceText(+order.price || 0) });
       if (v.reason === 'lines_unpriced') return t('js.reprice_lines', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
       if (v.reason === 'parts_uncosted') return t('js.reprice_uncosted', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
@@ -666,7 +667,7 @@
       if (!dry.ok) { if (line) { line.textContent = reasonText(dry); line.hidden = false; } return; }
       const was = +order.price || 0;
       const now = +trial.price || 0;
-      if (Math.abs(now - was) < 0.005 && order.priceSource !== 'override') { toast(t('js.reprice_same'), 'info'); return; }
+      if (Math.abs(now - was) < 0.005 && order.priceSource !== 'override' && order.priceToSet !== true) { toast(t('js.reprice_same'), 'info'); return; }
       // At most three names, then "and 4 more" (Figma 416:231).
       const say = (key, names) => (names && names.length ? '\n\n' + t(key, { parts: names.slice(0, 3).join(', ') + (names.length > 3 ? ' ' + t('plib.lh_more', { n: String(names.length - 3) }) : '') }) : '');
       const rates = say('js.reprice_rates', dry.ratesFilled) + say('js.reprice_kept', dry.costKept);

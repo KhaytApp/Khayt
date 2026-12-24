@@ -1303,7 +1303,7 @@ async function aiDraftReply(orderId) {
   }
   if (typeof KhaytAiReply === 'undefined') { toast(t('common.feature_missing'), 'error'); return; }
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
-  const cur = (typeof currencySymbol === 'function') ? currencySymbol() : '';
+  const cur = (typeof orderCurrencySymbol === 'function') ? orderCurrencySymbol(order) : ((typeof currencySymbol === 'function') ? currencySymbol() : '');
   const intents = KhaytAiReply.REPLY_INTENTS;
 
   const generate = async (intent, extra, statusEl) => {
@@ -2540,6 +2540,12 @@ function trackShipment(trackingNumber, carrier) {
     if (!order || !order.contactSuggestion) return false;
     if (link && s) {
       const was = order.clientId;
+      // The job keeps the currency it is in: with none written it is read in its customer's, so a 50 SAR
+      // request linked to a customer kept in dollars became 50 USD. The desk's own rule for a changed
+      // customer (lib/order-edit.js changeCustomer).
+      if (!order.currency && typeof orderCurrency === 'function' && orderCurrency(order) !== clientCurrency(s.target.id)) {
+        order.currency = orderCurrency(order);
+      }
       order.clientId = s.target.id;
       const made = s.madeClientId && s.madeClientId === was ? clients.find((c) => c && c.id === s.madeClientId) : null;
       if (made) {
@@ -3086,6 +3092,12 @@ function trackShipment(trackingNumber, carrier) {
       order.price = ask.price === null ? 0 : ask.price;
       priced = ask.price !== null;
       order.storeLines = order.storeLines.map((l, i) => (ask.unpriced.includes(i) ? { ...l, unpriced: true } : l));
+    }
+    // THE BUYER SAW THE SHOP'S CURRENCY: put on a customer kept in another one, a job that says none is
+    // read in the customer's, and 50 SAR became 50 USD (test/fixtures/job-currency-vectors.json, 'web').
+    if (order.clientId && typeof clientCurrency === 'function') {
+      const shopCur = settings.currency || 'SAR';
+      if (clientCurrency(order.clientId) !== shopCur) order.currency = shopCur;
     }
     if (!priced) order.priceToSet = true;   // lib/part-from-print-file.js priceNeeded: no invoice, link or approval at 0
     // What came off the shelf: the count goes down (and is re-dated, because

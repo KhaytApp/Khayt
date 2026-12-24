@@ -210,9 +210,17 @@
       </div>`).concat((BC && BC.askedShortLinks ? BC.askedShortLinks(o, bcCtx) : []).map((x) => html`<div class="jp-pav" role="alert">
         <b>${t('bnpl.asked_short', { service: svcOf(x.link), amount: paidText(x.link), owed: money(o, x.owed), project })}</b>
       </div>`));
+    // Its invoice went to ZATCA with another currency's amounts as riyals (lib/zatca-qr.js reportedForeign).
+    const zf = global.KhaytZatcaQr && global.KhaytZatcaQr.reportedForeign
+      ? global.KhaytZatcaQr.reportedForeign(o, global.settings, global.clients, ((global.settings || {}).zatcaPhase2 || {}).submissions) : null;
+    const zatcaOld = !zf ? '' : html`<div class="jp-pav" role="alert">
+        <b>${t(zf.sure ? 'zatca2.foreign_line' : 'zatca2.foreign_maybe', { currency: zf.currency })}</b>
+        <span>${t('zatca2.foreign_ask')}</span>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="zatca-checked">${t('bnpl.checked')}</button></div>
+      </div>`;
     const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
         <b>${l.heldFor ? t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: svcOf(l), amount: paidText(l), project }) : t('bnpl.unapplied_line', { service: svcOf(l), amount: paidText(l) })}</b>
-        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>
+        <div class="jp-actions">${BC.canApply(o, l, bcCtx) ? html`<button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>` : ''}
           <button type="button" class="btn small" data-jp="bnpl-same" data-link="${String(l.id)}">${t(l.heldFor ? 'bnpl.handled' : 'bnpl.same_payment')}</button></div>
       </div>`);
     // THE CREDIT NOTES ISSUED ON THIS JOB (#3174, Figma 259:351; the Mac's InvoiceBlock): its number,
@@ -262,7 +270,7 @@
       owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : ''];
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
-      mismatch, bnplOld, bnplHeld, pav,
+      mismatch, zatcaOld, bnplOld, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
@@ -616,10 +624,12 @@
       if (out.overpaid > 0) global.toast(t('pay.overpaid', { amount: money(o, out.overpaid) }), 'warning', 12000);
       else global.toast(t('bnpl.applied'), 'success');
     } else {
+      const held = !!((o.bnplLinks || []).find((x) => x && String(x.id) === String(linkId)) || {}).heldFor;
       const out = BC.dismissUnapplied(o, linkId, new Date().toISOString());
       if (!out.ok) return;
       if (typeof global.saveAll === 'function') global.saveAll();
-      global.toast(t('bnpl.dismissed'), 'success');
+      // A held payment was taken care of by hand, not "the same payment": the line simply goes.
+      if (!held) global.toast(t('bnpl.dismissed'), 'success');
     }
     render();
   }
@@ -858,6 +868,11 @@
     if (b.dataset.jp === 'bnpl-checked') {
       const o = byId(openId);
       if (o && mayEditInvoicing() && global.KhaytBnplConfirm.reviewBooked(o, b.dataset.link, new Date().toISOString()).ok) { global.saveAll(); render(); }
+      return;
+    }
+    if (b.dataset.jp === 'zatca-checked') {
+      const o = byId(openId);
+      if (o && mayEditInvoicing() && global.KhaytZatcaQr.reviewReported(o, new Date().toISOString()).ok) { global.saveAll(); render(); }
       return;
     }
     if (b.dataset.jp === 'bnpl-apply' || b.dataset.jp === 'bnpl-same') { settleUnapplied(openId, b.dataset.link, b.dataset.jp === 'bnpl-apply'); return; }

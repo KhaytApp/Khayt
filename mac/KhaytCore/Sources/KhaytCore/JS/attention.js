@@ -228,6 +228,14 @@ function selectAttention(input) {
       ...(m.currency ? { currency: m.currency } : {}), ...(m.bare ? { bare: true } : {}) });
   }
 
+  // ── Invoices sent to ZATCA with another currency's amounts as riyals (the caller opts in) ──
+  // `inp.zatcaForeign`: [{ order, currency }] (lib/zatca-qr.js reportedForeign).
+  for (const m of Array.isArray(inp.zatcaForeign) ? inp.zatcaForeign : []) {
+    const o = m && m.order;
+    if (!o || !o.id) continue;
+    items.push({ severity: 'warn', kind: 'zatca_currency', id: o.id, name: o.project || '', currency: m.currency || '' });
+  }
+
   // ── Customer pages the cloud refused to take (desktop only: the caller opts in) ──
   // `inp.portalNotUpdated`: the jobs whose portal page was given up on (lib/portal-refresh.js
   // pagesNotUpdated). A host that does not pass it lists nothing here, as before.

@@ -923,9 +923,9 @@ async function sendQuoteFollowUp(orderId, opts = {}) {
   const name = client ? localName(client) : (order.project || jobRef(order));
   const message = t('quote.followup_msg', {
     name,
-    id: order.id,
+    id: jobRef(order),
     project: order.project || jobRef(order),
-    total: fmtPrice(order.price),
+    total: fmtMoneyMinor(order.price, orderCurrency(order)),
     expires: order.quoteExpiresAt || '',
   });
   if (window.hubAPI?.shareWhatsApp) {
@@ -1732,6 +1732,7 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
     jobRef: jobRef(order) || '',
     currencySymbol: String(orderCurrencySymbol(order) || ''),
     currency: String(orderCurrency(order) || ''),
+    digits: String(creditAmountPlaces(order)),
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
     shopName: String(sellerField('biz') || ''),

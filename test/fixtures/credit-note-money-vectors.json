@@ -1,0 +1,138 @@
+{
+ "note": "Written by scripts/write-credit-note-money-vectors.js. Do not edit by hand.",
+ "freeze": [
+  {
+   "why": "never printed: today's words",
+   "had": null,
+   "passed": {
+    "currencySymbol": "KWD",
+    "currency": "KWD",
+    "digits": "3"
+   },
+   "want": {
+    "currencySymbol": "KWD",
+    "currency": "KWD",
+    "digits": "3"
+   }
+  },
+  {
+   "why": "printed on a phone in dinars, today in riyals: the paper's words stay",
+   "had": {
+    "currencySymbol": "KWD",
+    "currency": "KWD",
+    "digits": "3"
+   },
+   "passed": {
+    "currencySymbol": "SAR",
+    "currency": "SAR",
+    "digits": "2"
+   },
+   "want": {
+    "currencySymbol": "KWD",
+    "currency": "KWD",
+    "digits": "3"
+   }
+  },
+  {
+   "why": "symbol and decimals kept, no code, the same symbol today: today's code is added",
+   "had": {
+    "currencySymbol": "KWD",
+    "digits": "3"
+   },
+   "passed": {
+    "currencySymbol": "KWD",
+    "currency": "KWD",
+    "digits": "3"
+   },
+   "want": {
+    "currencySymbol": "KWD",
+    "currency": "KWD",
+    "digits": "3"
+   }
+  },
+  {
+   "why": "symbol and decimals kept, no code, another symbol today: no code is made up",
+   "had": {
+    "currencySymbol": "KWD",
+    "digits": "3"
+   },
+   "passed": {
+    "currencySymbol": "SAR",
+    "currency": "SAR",
+    "digits": "2"
+   },
+   "want": {
+    "currencySymbol": "KWD",
+    "digits": "3"
+   }
+  },
+  {
+   "why": "only a symbol kept: its decimals aren't known and stay missing",
+   "had": {
+    "currencySymbol": "KWD"
+   },
+   "passed": {
+    "currencySymbol": "KWD",
+    "currency": "KWD",
+    "digits": "3"
+   },
+   "want": {
+    "currencySymbol": "KWD",
+    "currency": "KWD"
+   }
+  },
+  {
+   "why": "only a code kept",
+   "had": {
+    "currency": "KWD"
+   },
+   "passed": {
+    "currencySymbol": "SAR",
+    "currency": "SAR",
+    "digits": "2"
+   },
+   "want": {
+    "currency": "KWD"
+   }
+  },
+  {
+   "why": "decimals that are no number of places are not kept",
+   "had": null,
+   "passed": {
+    "currencySymbol": "KWD",
+    "currency": "KWD",
+    "digits": "12"
+   },
+   "want": {
+    "currencySymbol": "KWD",
+    "currency": "KWD"
+   }
+  }
+ ],
+ "places": [
+  {
+   "why": "as issued, whatever the job says today",
+   "digits": "3",
+   "today": 2,
+   "want": 3
+  },
+  {
+   "why": "a yen's none",
+   "digits": "0",
+   "today": 2,
+   "want": 0
+  },
+  {
+   "why": "from before it was kept: the app's own rule",
+   "digits": null,
+   "today": 3,
+   "want": 3
+  },
+  {
+   "why": "not a number of places: the app's own rule",
+   "digits": "x",
+   "today": 2,
+   "want": 2
+  }
+ ]
+}

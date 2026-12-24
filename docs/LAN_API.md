@@ -1346,8 +1346,20 @@ Use `"status": "quote"` for a quote (sets expiry from desktop `quoteValidityDays
 The record is `lib/order-new.js newOrder`'s in **both apps** (Nov 2026) — the one the desk's
 calculator makes: numbered from the shop's counter (`INV-2026-0042-…`, `QUO-2026-0007-…`),
 with its invoice number, an estimated due date when none is sent, and every field a job
-has. `price` is taken as the job's total. The desktop also gives it a tracking token (and a
-quote its approval token).
+has. `price` is taken as the job's total.
+
+`currency` (optional, a code such as `"SAR"`; the iPhone sends it from Dec 2026) is the
+currency `price` was **typed in**, not the job's. For a customer kept in another one, the
+computer converts at save, as the owner's phone does in its own book: 100 with `"SAR"` for
+a USD customer at a rate of 3.75 is a job of 26.67 USD with `fxRate` 3.75; with no rate it
+stays 100 and the job is stamped SAR. Without the field, `price` is read as typed in the
+shop's own currency. A price typed in a currency the shop has no rate for keeps that
+currency on the job. Anything that is not a three-letter code counts as the
+shop's currency, and the job's `internalNotes` say what was sent (never a 400). A price **edit** is in the job's own currency. Rules and examples:
+`lib/order-new.js` `typedPrice`, `test/fixtures/typed-price-vectors.json`. (Computers from
+before Dec 2026 ignore the field and take `price` as being in the job's currency.)
+
+The desktop also gives it a tracking token (and a quote its approval token).
 
 **Response 201:** `{ "ok": true, "order": { ... } }`  
 **Desktop side effect:** `lan-order-created` IPC with `{ order, settingsChanged }` — the
@@ -1967,7 +1979,7 @@ A **signed, enrolled phone only**: the PIN alone, an API token, or a token besid
 What is carried: the parts (their run and delivery removed), customer — dropped when the book no longer has them (a walk-in) — reference, product, currency (back through today's rate), notes, components, discount, shipping, extra lines (a percentage line priced again), a once-job's labour and packaging. Charged as a new job is: the shop's overhead per print hour (`lib/public-quote.js` `overheadPerHourFor`, the figure both desks' sheets add). Never: payments, invoice number, dates, shipping state, archive, tags, priority, a typed or rounded price, rush, deposit, "from stock", photos and files. A quote still waiting (on hold too) copies as a quote; a voided original copies like any other (the desk's "New invoice" after a void is this copy).
 
 - `201 { ok, order: { id, project, client, status, price, material, dueDate, quoteExpiresAt }, duplicateOf }`, and `lan-order-created` to the window.
-- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries). `409 { code: 'parts_uncosted', parts: [names] }` when a part has nothing to price it from (`lib/part-from-print-file.js`): the copy would open at 0, at labour alone, or below what the original's cost made it. Nothing is written. The Mac answers the same (`PartFigures.swift`, held to `test/fixtures/part-figures-vectors.json`). Do not send the person to edit the job: a finished one cannot be edited. The desk's own Duplicate opens the copy in its calculator instead.
+- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries). `409 { code: 'no_rate', currency }` when the job has shipping, a fixed line or an agreed price in a currency with no rate. `409 { code: 'parts_uncosted', parts: [names] }` when a part has nothing to price it from (`lib/part-from-print-file.js`): the copy would open at 0, at labour alone, or below what the original's cost made it. Nothing is written. The Mac answers the same (`PartFigures.swift`, held to `test/fixtures/part-figures-vectors.json`). Do not send the person to edit the job: a finished one cannot be edited. The desk's own Duplicate opens the copy in its calculator instead.
 - `503 { ok: false, reason: 'busy' }` with `Retry-After` while the book is not read yet; never kept for the `Idempotency-Key`.
 - Role: `orders:write`; a copy of a quote still waiting is `quote:write`.
 - Every answer is signed (`x-khayt-reply-mac`), the idempotency layer's replay and refusals included, over the retry's own nonce. `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.
