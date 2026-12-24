@@ -2615,9 +2615,9 @@ function cloudSyncDeps() {
       if (typeof numberArrivedPhoneJobs === 'function') Promise.resolve().then(() => numberArrivedPhoneJobs([...ids])).catch(() => {});
       // ONE JOB, TWO NUMBERS (lib/order-new.js keepNumbers): the merge kept the first issued and voided
       // the other; the owner is told once per merge that leaves one waiting for an OK.
-      const NV = window.KhaytOrderNew;
-      if (NV && typeof NV.voidedToCheck === 'function' && NV.voidedToCheck(printLog).some((v) => ids.has(String(v.id)))) {
-        toast(t('inv.twice_toast', { where: t('set.inv_num_title') }), 'warning', 12000);
+      const twice = typeof numberedTwiceText === 'function' ? numberedTwiceText(ids) : '';
+      if (twice) {
+        toast(twice, 'warning', 12000);
         if (typeof renderVoidedBlock === 'function') renderVoidedBlock();
       }
     },
@@ -2829,13 +2829,24 @@ function syncHeldText(prefix) {
   const { collection, id, record } = held[0];
   return t(prefix, { job: collection === 'inventory' && typeof _spoolLabel === 'function' ? _spoolLabel(record) : KhaytSync.noticeName(record, id) });
 }
-/** The jobs that wait for an invoice number because this computer's syncing isn't going through (lib/order-new.js numbersStuck), or ''. */
+/** The jobs that have waited over an hour for an invoice number: this computer's syncing isn't going through
+    (lib/order-new.js numbersStuck), or the computer that is to number them is off (numbersElsewhere). Else ''. */
 function numbersStuckText(prefix, only) {
   const N = window.KhaytOrderNew;
   if (!N || typeof N.numbersStuck !== 'function' || typeof numberSync !== 'function' || !Array.isArray(printLog)) return '';
   // `only`: one job, for its own page.
   const jobs = N.numbersStuck(only ? [only] : printLog, settings, Date.now(), numberSync());
-  if (!jobs.length) return '';
+  if (!jobs.length) {
+    // Syncing works here, and the computer that is to number them has not for over an hour (it is off).
+    const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+    if (!self || typeof N.numbersElsewhere !== 'function') return '';
+    const there = N.numbersElsewhere(only ? [only] : printLog, settings, Date.now(), numberSync(), self, typeof adoptLinked === 'function' ? adoptLinked() : []);
+    if (!there.length) return '';
+    const key = prefix === 'cloud.numbers_wait' ? 'cloud.numbers_elsewhere' : prefix;
+    if (there.length > 1) return t(key + '_many', { n: there.length });
+    const { job, label } = there[0];
+    return t(key === 'cloud.numbers_elsewhere' && !label ? key + '_unnamed' : key, { job: KhaytSync.noticeName(job, job.id), computer: label || '' });
+  }
   return jobs.length === 1 ? t(prefix, { job: KhaytSync.noticeName(jobs[0], jobs[0].id) }) : t(prefix + '_many', { n: jobs.length });
 }
 

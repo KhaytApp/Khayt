@@ -11,13 +11,14 @@ const cut = (src, head, end) => { const i = src.indexOf(head); assert.ok(i >= 0,
 const page = read('renderer/job-page.js');
 const settingsJs = read('renderer/settings.js');
 
-function run({ syncedHoursAgo, job }) {
+function run({ syncedHoursAgo, job, self, linked }) {
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const o = { id: 'QUO-1', project: '<b>Desk</b> sign', status: 'pending', quoteAcceptedAt: '2026-12-24', pendingNumber: true, pendingNumberAt: ago(5), ...job };
   const box = {
     printLog: [o], settings: {}, KhaytOrderNew: require('../lib/order-new.js'), KhaytSync: require('../lib/sync.js'),
     numberSync: () => ({ on: true, syncedAt: ago(syncedHoursAgo) }),
-    t: (k, p) => `${k}|${(p && (p.job || p.n)) || ''}`,
+    knownComputer: () => self, adoptLinked: () => linked || [],
+    t: (k, p) => `${k}|${(p && (p.job || p.n)) || ''}${p && p.computer ? '|' + p.computer : ''}`,
     html: require('../lib/html-tag.js').html,
     openId: 'QUO-1', byId: () => o, el: { outerHTML: '' }, String, Date, Array,
   };
@@ -48,4 +49,14 @@ test('the line stands with the job\'s number and is drawn again when syncing cha
   assert.match(page, /jp\.eyebrow', \{ ref \}\)\}<\/div>\s*\$\{numberWaitsHtml\(o\)\}/);
   assert.match(page, /Object\.assign\(global, \{[^}]*paintJobNumberWaits/);
   assert.match(cut(settingsJs, 'KhaytCloudSync.onStatus((s, detail) => {', 'if (!badge) return;'), /paintJobNumberWaits\(\)/);
+});
+
+test('syncing works, and the computer that is to number it has not for over an hour: named, or "another computer"', () => {
+  const linked = [{ path: '/x', computer: 'pcB', label: 'Front desk' }], theirs = { pendingNumberBy: 'pcB' };
+  assert.match(run({ syncedHoursAgo: 0.1, self: 'pcA', linked, job: theirs }), /title="cloud\.numbers_elsewhere\|.*\|Front desk"/);
+  assert.match(run({ syncedHoursAgo: 0.1, self: 'pcA', job: theirs }), /title="cloud\.numbers_elsewhere_unnamed\|/);
+  assert.match(run({ syncedHoursAgo: 0.1, self: 'pcB', linked, job: theirs }), / hidden/, 'it is this computer that asks');
+  assert.match(run({ syncedHoursAgo: 0.1, linked, job: theirs }), / hidden/, 'which computer this is, not known yet');
+  const now = new Date(Date.now() - 10 * 60e3).toISOString();
+  assert.match(run({ syncedHoursAgo: 0.1, self: 'pcA', linked, job: { ...theirs, pendingNumberAt: now } }), / hidden/, 'ten minutes is not an hour');
 });
