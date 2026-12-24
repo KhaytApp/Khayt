@@ -1,5 +1,5 @@
 {
- "about": "One order for open jobs, all apps (Dev Hub, Dec 24 2026). GROUPS: late (due day before today), today, next (due later), noDate. One exception: an urgent job with NO date is in `today`, counted as due today; its row says Urgent, not Today (`want.saysUrgent`). INSIDE a group: urgent, high, normal; then due day; then the older `date`, by its day only, never its time (a job without one after those with one); then id, compared by code unit, never by locale. LEVEL is lib/order-edit.js priorityOf: priorityLevel urgent/high/normal, else priority true = high. A DAY is the day in `zone`: YYYY-MM-DD as written, a time after it is T, HH:MM, then :SS and a fraction or not, then Z or an offset like +03:00: the day that moment falls on there; with neither Z nor offset it is the shop's own clock, so the day as written, whatever zone the computer is in. Anything else, junk after a real day too, is no date: the job stays, among those without one. GROUPS hold every open job (queued, pending, printing, post, qc, on_hold), never quote, split (its pieces are jobs of their own), completed, shipped, delivered, cancelled or voided. A job with no status, or an empty one, is pending; a status nobody knows is in no group. NEXT for a machine is the first in that order that is pending or queued and given to that machine: by machineId, and by the machine's exact name only when the job has no machineId, or an empty one (old books), and never when two machines share that name: then it counts for neither until someone chooses. None = null. A dragged board position (queuePos, queueCol) is not read.",
+ "about": "One order for open jobs, all apps (Dev Hub, Dec 24 2026). GROUPS: late (due day before today), today, next (due later), noDate. One exception: an urgent job with NO date is in `today`, counted as due today; its row says Urgent, not Today (`want.saysUrgent`). INSIDE a group: urgent, high, normal; then due day; then the older `date`, by its day only, never its time (a job without one after those with one); then id, compared by code unit, never by locale. LEVEL is lib/order-edit.js priorityOf: priorityLevel urgent/high/normal, else priority true = high. A DAY is the day in `zone`: YYYY-MM-DD as written, a time after it is T, HH:MM, then :SS and a fraction or not, then Z or an offset like +03:00: the day that moment falls on there; with neither Z nor offset it is the shop's own clock, so the day as written, whatever zone the computer is in. Hour 24 and second 60 do not exist. Anything else, junk after a real day too, is no date: the job stays, among those without one. GROUPS hold every job that is not quote, split (its pieces are jobs of their own), completed, shipped, delivered, cancelled (or canceled) or voided. A job with no status, or an empty one, is pending. A status nobody knows, one written as a number too, stays in its group, so the job is seen, but it is never next and nothing starts it by itself. An id or a machineId written as a number is the same id as text, 0 too. NEXT for a machine is the first in that order that is pending or queued and given to that machine: by machineId, and by the machine's exact name only when the job has no machineId, or an empty one (old books), and never when two machines share that name: then it counts for neither until someone chooses. None = null. A dragged board position (queuePos, queueCol) is not read.",
  "now": "2026-12-28T09:00:00.000Z",
  "zone": "Asia/Riyadh",
  "machines": [
@@ -1207,7 +1207,7 @@
    }
   },
   {
-   "name": "no status is pending, an unknown one is nowhere",
+   "name": "no status is pending, an unknown one is seen in its group and never next",
    "jobs": [
     {
      "id": "a",
@@ -1226,7 +1226,9 @@
    ],
    "want": {
     "groups": {
-     "late": [],
+     "late": [
+      "b"
+     ],
      "today": [],
      "next": [
       "a"
@@ -1562,6 +1564,226 @@
     },
     "next": {
      "m1": "😀",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a status written as a number is an unknown one",
+   "jobs": [
+    {
+     "id": "a",
+     "status": 3,
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    },
+    {
+     "id": "b",
+     "status": 0,
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "a"
+     ],
+     "next": [
+      "b"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "shipped, cancelled and canceled are nowhere",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "shipped",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "b",
+     "status": "cancelled",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "c",
+     "status": "canceled",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "ids written as numbers are text: 12 before 9, and 0 is an id",
+   "machines": [
+    {
+     "id": "7",
+     "name": "Bambu X1C"
+    }
+   ],
+   "jobs": [
+    {
+     "id": 9,
+     "status": "pending",
+     "machineId": 7,
+     "date": "2026-12-10"
+    },
+    {
+     "id": 12,
+     "status": "pending",
+     "machineId": 7,
+     "date": "2026-12-10"
+    },
+    {
+     "id": 0,
+     "status": "pending",
+     "machineId": 7,
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "0"
+     ],
+     "noDate": [
+      "12",
+      "9"
+     ]
+    },
+    "next": {
+     "7": "0"
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "the machine id 0 is a machine, not none: the name does not decide",
+   "machines": [
+    {
+     "id": "0",
+     "name": "Bambu X1C"
+    },
+    {
+     "id": "m2",
+     "name": "Prusa MK4"
+    }
+   ],
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": 0,
+     "date": "2026-12-10",
+     "machine": "Prusa MK4",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "0": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "hour 24 and second 60 are no date",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T24:00:00"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T24:00:00Z"
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T23:59:60Z"
+    },
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T10:00:60"
+    },
+    {
+     "id": "e",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T23:59:59"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "e"
+     ],
+     "today": [],
+     "next": [],
+     "noDate": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ]
+    },
+    "next": {
+     "m1": "e",
      "m2": null
     },
     "saysUrgent": []
