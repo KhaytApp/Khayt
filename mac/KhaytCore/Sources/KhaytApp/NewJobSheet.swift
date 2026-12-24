@@ -194,6 +194,15 @@ struct NewJobSheet: View {
 
         var isComplete: Bool { (TypedNumber.parse(grams) ?? 0) > 0 || (TypedNumber.parse(hours) ?? 0) > 0 }
 
+        /// What the costing answered. No answer is not a cost of 0: the part is named as having
+        /// none, and the job waits for a typed price.
+        mutating func take(_ costed: KhaytEngine.CostedPart?) {
+            cost = costed?.cost ?? 0
+            parts = costed?.parts
+            rates = costed?.rates
+            if costed == nil { uncosted = true }
+        }
+
         /// One of a product's parts, as this sheet holds it.
         ///
         /// The same fields `ProductSheet.PartRow` writes, read back — a job
@@ -1256,10 +1265,13 @@ struct NewJobSheet: View {
                                            grams: TypedNumber.parse(next.grams) ?? 0,
                                            hours: TypedNumber.parse(next.hours) ?? 0,
                                            qty: next.qty, extra: next.raw)
-        next.cost = costed?.cost ?? 0
-        next.parts = costed?.parts
-        next.rates = costed?.rates
-        if copied { next.uncosted = next.cost <= 0 }
+        next.uncosted = false
+        next.take(costed)
+        // A copied part that still says no price for its filament stays named, not priced without it.
+        if copied, next.cost <= 0 || (!shop.spools.contains { $0.id == next.spoolId }
+            && PartFigures.weighedWithoutFilamentPrice(next.raw.merging(["printWeight": .number(TypedNumber.parse(next.grams) ?? 0)]) { $1 })) {
+            next.uncosted = true
+        }
         // A part added AFTER the customer was chosen takes their agreed price
         // too. The other app applies agreements only at the moment the
         // customer is picked; here the customer is usually picked first.

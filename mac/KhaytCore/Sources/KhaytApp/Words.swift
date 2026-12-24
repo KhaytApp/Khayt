@@ -1050,6 +1050,8 @@ final class Words {
         "mac.what_is_it":    ["en": "What is it?",    "ar": "ما هو؟"],
         "mac.walk_in":       ["en": "No customer",    "ar": "بلا عميل"],
         "mac.a_part":        ["en": "A part",         "ar": "قطعة"],
+        "mac.part_not_costed": ["en": "Nothing was saved: the cost of {parts} could not be worked out. Check its figures and try again.",
+                                "ar": "لم يُحفظ شيء: تعذّر حساب تكلفة {parts}. تحقق من بياناتها وحاول مرة أخرى."],
         "mac.add_part":      ["en": "Add part",       "ar": "إضافة قطعة"],
         "mac.pay_total_note": ["en": "This is everything paid so far ({amount} recorded), not only this payment.", "ar": "هذا مجموع ما دُفع حتى الآن (المسجَّل {amount})، وليس هذه الدفعة فقط."],
         "mac.pay_over_bill": ["en": "More than the bill. {amount} will be recorded.", "ar": "أكثر من قيمة الفاتورة. سيُسجَّل {amount}."],

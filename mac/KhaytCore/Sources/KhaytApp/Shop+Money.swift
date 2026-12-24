@@ -1306,6 +1306,12 @@ extension Shop {
         let (spool, costed): (Spool?, KhaytEngine.CostedPart?) = recost
             ? await partEditCost(raw: rawPart(orderId, partId: partId), now, opened: opened)
             : (nil, nil)
+        // The new figures beside the old cost would be saved as if they agreed.
+        if recost, costed == nil {
+            moveProblem = words.callIt("mac.part_not_costed").replacingOccurrences(
+                of: "{parts}", with: now.name.isEmpty ? words.callIt("mac.a_part") : now.name)
+            return false
+        }
 
         let refusals = Self.partsRefusalWords(words)
         let reclaims = reclaimsTax
@@ -1390,6 +1396,7 @@ extension Shop {
          "milestones_issued": words.callIt("mac.reprice_milestones_issued"),
          "no_parts": words.callIt("mac.parts_last"),
          "missing": words.callIt("mac.move_gone"),
+         "not_costed": words.callIt("mac.part_not_costed"),
          "unknown": words.callIt("mac.move_refused")]
     }
 

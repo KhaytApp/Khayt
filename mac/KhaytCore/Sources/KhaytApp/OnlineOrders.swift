@@ -806,13 +806,9 @@ extension Shop {
                     // A new part, as the desktop's intake makes it
                     // (`intakeQuotePart`): on the new quantity rule.
                     for (key, value) in Shop.newPartMark { unpriced.raw[key] = value }
-                    if let costed = await costedPart(spoolId: sheetSpool, grams: shown.grams, hours: shown.hours,
-                                                     qty: unpriced.qty, presetId: sheetPreset,
-                                                     extra: Shop.newPartMark) {
-                        unpriced.cost = costed.cost
-                        unpriced.parts = costed.parts
-                        unpriced.rates = costed.rates
-                    }
+                    unpriced.take(await costedPart(spoolId: sheetSpool, grams: shown.grams, hours: shown.hours,
+                                                   qty: unpriced.qty, presetId: sheetPreset,
+                                                   extra: Shop.newPartMark))
                 }
                 drafts.append(unpriced)
                 origin.append(nil)

@@ -906,14 +906,11 @@ extension Shop {
             // costing it from grams and hours alone priced a 35.91 part at
             // 10.57 and opened the job at 15 where the catalogue said 50.
             draft.uncosted = PartFigures.figures(row) == .none
-            if draft.isComplete,
-               let costed = await costedPart(spoolId: draft.spoolId,
-                                             grams: TypedNumber.parse(draft.grams) ?? 0,
-                                             hours: TypedNumber.parse(draft.hours) ?? 0,
-                                             qty: draft.qty, extra: draft.raw) {
-                draft.cost = costed.cost
-                draft.parts = costed.parts
-                draft.rates = costed.rates
+            if draft.isComplete {
+                draft.take(await costedPart(spoolId: draft.spoolId,
+                                            grams: TypedNumber.parse(draft.grams) ?? 0,
+                                            hours: TypedNumber.parse(draft.hours) ?? 0,
+                                            qty: draft.qty, extra: draft.raw))
             }
             out.append(draft)
         }

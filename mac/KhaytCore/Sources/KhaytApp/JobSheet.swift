@@ -592,8 +592,10 @@ struct JobSheet: View {
         save.printingOn = Self.printer(was: opened.printingOn, chosen: form.printingOn,
                                        printing: job?.status == "printing")
         if partsChanged {
-            save.parts = await shop.partsForSave(subject.id, drafts: parts,
-                                                 clientId: form.customerId.isEmpty ? nil : form.customerId)
+            let costed = await shop.costedPartsForSave(subject.id, drafts: parts,
+                                                       clientId: form.customerId.isEmpty ? nil : form.customerId)
+            save.parts = costed.parts
+            save.notCosted = costed.notCosted
         }
         save.keepPrice = keepPrice
         save.priceSeenOk = priceSeenOk

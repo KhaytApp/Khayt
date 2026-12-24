@@ -19,6 +19,7 @@
  "inv.unit_ml": "Mililitros: resina o tinta",
  "inv.unit_sheet": "Hojas: tablero o acrílico",
  "mac.a_part": "Una pieza",
+ "mac.part_not_costed": "No se guardó nada: no se pudo calcular el coste de {parts}. Revisa sus datos e inténtalo de nuevo.",
  "mac.about_khayt": "Acerca de Khayt",
  "mac.acc_measured_only": "Solo impresiones que la propia impresora cronometró. Un tiempo escrito al terminar suele ser la estimación confirmada, y haría que todas las máquinas parecieran perfectas.",
  "mac.acc_power_note": "Solo impresiones medidas por un enchufe inteligente. Tu factura de electricidad sigue en tus gastos.",

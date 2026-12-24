@@ -19,6 +19,7 @@
  "inv.unit_ml": "Milliliter – Harz oder Tinte",
  "inv.unit_sheet": "Bögen – Platten oder Acryl",
  "mac.a_part": "Ein Teil",
+ "mac.part_not_costed": "Nichts wurde gespeichert: Die Kosten für {parts} konnten nicht berechnet werden. Prüfe die Angaben und versuche es erneut.",
  "mac.about_khayt": "Über Khayt",
  "mac.acc_measured_only": "Nur Drucke, die ein Drucker selbst gemessen hat. Eine bei Abschluss eingetippte Zeit ist meist die bestätigte Schätzung, womit jede Maschine als perfekt gelten würde.",
  "mac.acc_power_note": "Nur Drucke, die eine smarte Steckdose gemessen hat. Ihre Stromrechnung bleibt in Ihren Ausgaben.",

@@ -121,7 +121,9 @@ public enum PartFigures {
             let bare = figures(p) == .none
             let counts: Bool
             if let cost, cost > 0 {
-                counts = !bare || above0(p["baseCost"])
+                // Costed at the shop's rates alone, its filament at nothing: its material is missing.
+                let noFilament = weighedWithoutFilamentPrice(p) && !rates.contains { real(p[$0]) != nil } && real(p["baseCost"]) != 0
+                counts = (!bare || above0(p["baseCost"])) && !noFilament
             } else {
                 counts = cost == 0 && !bare && (rates.contains { real(p[$0]) != nil } || real(p["baseCost"]) == 0)
             }
@@ -129,6 +131,11 @@ public enum PartFigures {
             return .object(p)
         })
         return o
+    }
+
+    /// A weight, but nothing that says what its filament costs.
+    public static func weighedWithoutFilamentPrice(_ p: [String: JSONValue]) -> Bool {
+        above0(p["printWeight"]) && real(p["spoolCost"]) == nil && list(p["extraMaterials"]).isEmpty
     }
 
     /// Why `original` can't be copied at a price; nil when it can.

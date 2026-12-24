@@ -19,6 +19,7 @@
  "inv.unit_ml": "Millilitres — résine ou encre",
  "inv.unit_sheet": "Feuilles — carton ou acrylique",
  "mac.a_part": "Une pièce",
+ "mac.part_not_costed": "Rien n’a été enregistré : le coût de {parts} n’a pas pu être calculé. Vérifiez ses données et réessayez.",
  "mac.about_khayt": "À propos de Khayt",
  "mac.acc_measured_only": "Uniquement les impressions chronométrées par l’imprimante elle-même. Une durée saisie à la fin est souvent l’estimation confirmée, ce qui ferait passer chaque machine pour parfaite.",
  "mac.acc_power_note": "Uniquement les impressions mesurées par une prise connectée. Votre facture d’électricité reste dans vos dépenses.",

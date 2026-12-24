@@ -186,7 +186,9 @@ public enum DuplicateJob {
         }
         var costed: [JSONValue] = []
         for part in parts {
-            guard case .object(var copy) = part else { continue }
+            guard case .object(let said) = part else { continue }
+            // Rates the part does not say are filled first, and stay on the copy.
+            var copy = PrintRates.forCopy(said, settings: book.settings)
             if unmarked { copy["orderLevelCosts"] = .bool(true) }
             copy["baseCost"] = .number(try await money.partTotalCost(.object(copy), book.inventory,
                                                                      book.settings, book.consumables))
