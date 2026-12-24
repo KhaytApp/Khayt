@@ -86,56 +86,88 @@ struct MoneyMade: Codable, Equatable, Sendable, Identifiable {
         return text(row["at"]) == day && text(row["method"]) == method
     }
 
-    /// The same money recorded again: the line has done its work.
+    /// The same money recorded again: the line has done its work. The same
+    /// place in the list too, or the next equal instalment would clear the
+    /// line of one never entered again (Fable, #3597 F3).
     func isAgain(_ other: MoneyMade) -> Bool {
-        key == other.key && refund == other.refund && abs(amount - other.amount) < 0.0005
+        key == other.key && list == other.list && index == other.index && abs(amount - other.amount) < 0.0005
     }
 
     /// "65.00 SAR (Cash, 24 Dec 2026)", then the job.
-    @MainActor var line: String {
+    @MainActor var line: String { say(refund ? "pay.refund_not_kept" : "pay.payment_not_kept") }
+    /// An equal row stands already, from another device.
+    @MainActor var softLine: String { say(refund ? "pay.refund_maybe_twice" : "pay.payment_maybe_twice") }
+
+    @MainActor private func say(_ words: String) -> String {
         var how: [String] = []
         if let method { how.append(BookWriter.paymentMethods.contains(method) ? L10n.tr("pay.method.\(method)") : method) }
         if let day { how.append(DueDateParser.display(day) ?? day) }
         let money = Money.text(amount, currency, places: places) + (how.isEmpty ? "" : " (" + how.joined(separator: " · ") + ")")
         let job = [project, number].compactMap { $0 }.map(ImportOnce.stripBidi).joined(separator: " · ")
-        return L10n.format(refund ? "pay.refund_not_kept" : "pay.payment_not_kept", money, job)
+        return L10n.format(words, money, job)
     }
 }
 
-/// What this phone recorded and had not sent when a sync began. Taken before
-/// the book moves: the fold takes a replaced edit's journal entry with it.
+/// What this phone recorded that the last known shop's copy does not hold yet.
+/// Taken before the book moves: the fold takes a replaced edit's journal
+/// entry with it.
 struct MoneyWaiting: Sendable {
-    var rows: [MoneyMade] = []
-    var upTo = 0
+    struct Row: Sendable {
+        let made: MoneyMade
+        /// An earlier send carried it, and its outcome is not known.
+        var carried: Bool
+    }
+    var rows: [Row] = []
+
+    static func read(_ book: CompanionBook, baseline: [String: JSONValue]) -> MoneyWaiting {
+        MoneyWaiting(rows: EditJournal.read(book).flatMap { entry in
+            (entry.made ?? []).filter { !$0.isOn(ImportHold.row(baseline, $0.key)) }
+                .map { Row(made: $0, carried: entry.carried == true) }
+        })
+    }
+
+    /// Both readings, each row once.
+    func with(_ other: MoneyWaiting) -> MoneyWaiting {
+        var out = rows
+        for r in other.rows {
+            if let at = out.firstIndex(where: { $0.made.id == r.made.id }) {
+                out[at].carried = out[at].carried || r.carried
+            } else { out.append(r) }
+        }
+        return MoneyWaiting(rows: out)
+    }
+
+    func carried() -> MoneyWaiting { MoneyWaiting(rows: rows.map { Row(made: $0.made, carried: true) }) }
 }
 
 extension KhaytAPIClient {
 
-    /// Money recorded here that the last copy known to be on the computer does
-    /// not hold yet.
     func moneyWaiting() -> MoneyWaiting {
         guard let book else { return MoneyWaiting() }
-        let journal = EditJournal.read(book), made = journal.flatMap { $0.made ?? [] }
-        guard !made.isEmpty else { return MoneyWaiting(upTo: journal.last?.seq ?? 0) }
-        let there = book.baseline() ?? [:]
-        return MoneyWaiting(rows: made.filter { !$0.isOn(ImportHold.row(there, $0.key)) }, upTo: journal.last?.seq ?? 0)
+        return .read(book, baseline: book.baseline() ?? [:])
     }
 
-    /// `keys` lost this phone's edit to the computer's copy: any payment or
-    /// refund among them is said with its figure. `before` was taken when the
-    /// sync began; one recorded since is read from the journal. Called once
-    /// the copy that stands is in the book: a payment it holds landed (only
-    /// the reply was lost), and nothing is said of it.
+    /// `keys` lost this phone's edit to the shop's copy: any payment or refund
+    /// among them is said with its figure. `before` was read before the book
+    /// moved; one recorded since is read from the journal. Called once the
+    /// copy that stands is in the book.
+    ///
+    /// The row has no id, so an equal row there (place, amount, day, method)
+    /// is this payment only if a send may have landed it: then nothing is
+    /// said. Never sent, it is somebody else's, and perhaps a second payment:
+    /// said softly (Fable, #3597 F2).
     func sayMoneyNotKept(_ keys: Set<String>, before: MoneyWaiting) {
         guard !keys.isEmpty, let book else { return }
         let now = (try? book.read()) ?? [:]
-        let since = EditJournal.read(book).filter { $0.seq > before.upTo }.flatMap { $0.made ?? [] }
-        let lost = (before.rows + since).filter {
-            keys.contains($0.key) && !moneySaid.contains($0.id) && !$0.isOn(ImportHold.row(now, $0.key))
+        var lines: [NotSaved] = []
+        for row in before.with(moneyWaiting()).rows where keys.contains(row.made.key) && !moneySaid.contains(row.made.id) {
+            let there = row.made.isOn(ImportHold.row(now, row.made.key))
+            if there, row.carried { continue }
+            moneySaid.insert(row.made.id)
+            lines.append(NotSaved(line: there ? row.made.softLine : row.made.line, record: nil,
+                                  shop: settings.macIdentityKey, money: row.made))
         }
-        guard !lost.isEmpty else { return }
-        moneySaid.formUnion(lost.map(\.id))
-        addNotSaved(lost.map { NotSaved(line: $0.line, record: nil, shop: settings.macIdentityKey, money: $0) })
+        if !lines.isEmpty { addNotSaved(lines) }
     }
 
     /// Record money on a job (`body` is the write alone, never the send after

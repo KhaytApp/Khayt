@@ -99,16 +99,16 @@ final class MoneyNotKeptTests: XCTestCase {
         XCTAssertEqual(try local()["notes"], .string("on the computer"))
         XCTAssertNil(try local()["paidAmount"], "never put back by itself")
         XCTAssertEqual(moneyLines(api).count, 1)
-        let line = try XCTUnwrap(api.notSavedOnMac)
+        let line = try XCTUnwrap(api.moneyNotKept)
         for part in [Money.text(65, "SAR"), L10n.tr("pay.method.cash"), "Signage", "1042"] {
             XCTAssertTrue(line.contains(part), "\(part) in \(line)")
         }
         let again = client()
-        XCTAssertEqual(again.notSavedOnMac, line, "after a restart too")
+        XCTAssertEqual(again.moneyNotKept, line, "after a restart too")
         await send(again)
         XCTAssertEqual(moneyLines(again).count, 1, "said once")
-        again.notSavedOnMac = nil
-        XCTAssertNil(client().notSavedOnMac)
+        again.dismissMoneyNotKept()
+        XCTAssertNil(client().moneyNotKept)
     }
 
     /// Two payments waiting on one job are two lines.
@@ -150,7 +150,7 @@ final class MoneyNotKeptTests: XCTestCase {
         let lost = moneyLines(api)
         XCTAssertEqual(lost.map(\.refund), [true])
         XCTAssertEqual(lost.map(\.amount), [40])
-        XCTAssertEqual(api.notSavedOnMac, lost.first?.line)
+        XCTAssertEqual(api.moneyNotKept, lost.first?.line)
     }
 
     /// The payment landed and only the reply was lost: nothing is said.
@@ -159,10 +159,12 @@ final class MoneyNotKeptTests: XCTestCase {
         var there = try local()
         there["rev"] = .number(9)
         there["notes"] = .string("on the computer")
-        try macHolds(there)
-        StaleMac.replies = [(409, Self.stale)]
+        StaleMac.replies = [(500, "{}"), (409, Self.stale)]
         let api = client()
         await send(api)
+        try macHolds(there)
+        await send(api)
+        XCTAssertEqual(StaleMac.posted.count, 2)
         XCTAssertEqual(try local()["paidAmount"], .number(65))
         XCTAssertEqual(moneyLines(api), [])
     }
@@ -251,7 +253,8 @@ final class MoneyNotKeptTests: XCTestCase {
         var sync = CloudSync(book: book, engine: try KhaytEngine())
         sync.fetch = { try cloud.answer($0) }
         var said: Set<String> = []
-        sync.moneyNotKept = { said.formUnion($0) }
+        var rows: [Double] = []
+        sync.moneyNotKept = { said.formUnion($0); rows += $1.rows.map(\.made.amount) }
         let session = CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok", dek: dek, role: "owner", seenRev: nil)
         let (s, _) = try await sync.pull(session)
         try await pay(65)
@@ -261,5 +264,134 @@ final class MoneyNotKeptTests: XCTestCase {
         _ = try await sync.pull(s)
         XCTAssertNil(try local()["paidAmount"])
         XCTAssertEqual(said, ["printLog/J-1"])
+        XCTAssertEqual(rows, [65], "read before the swap prunes the journal (F1)")
+    }
+
+    /// Recorded DURING the cloud round, the other copy two revs ahead: the
+    /// swap prunes its journal entry, and it is named all the same (F1).
+    func testAPaymentDuringACloudRoundIsSaid() async throws {
+        let dek = Data(repeating: 7, count: 32)
+        let cloud = CloudSyncTests.FakeCloud(dek: dek)
+        try cloud.setBase(store(job()), rev: 1)
+        var sync = CloudSync(book: book, engine: try KhaytEngine())
+        sync.fetch = { try cloud.answer($0) }
+        let session = CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok", dek: dek, role: "owner", seenRev: nil)
+        let (s, _) = try await sync.pull(session)
+        try cloud.append(["deltas": .array([.object(["collection": .string("printLog"),
+                                                     "record": .object(job(rev: 9, ["notes": .string("elsewhere")]))])]),
+                          "tombstones": .array([]), "cursor": .object(["rev": .number(0), "ts": .string("")])])
+        let api = client(), here = book!, before = api.moneyWaiting()
+        XCTAssertTrue(before.rows.isEmpty)
+        let once = Once()
+        sync.fetch = { request in
+            if once.first() {
+                try here.updateRecord(.test, collection: "printLog", id: "J-1") {
+                    $0["paidAmount"] = .number(65)
+                    $0["paymentLog"] = .array([.object(["at": .string("2026-12-24"), "amount": .number(65), "method": .string("cash")])])
+                }
+            }
+            return try cloud.answer(request)
+        }
+        sync.moneyNotKept = { api.sayMoneyNotKept($0, before: before.with($1)) }
+        _ = try await sync.pull(s)
+        XCTAssertNil(try local()["paidAmount"])
+        XCTAssertTrue(EditJournal.read(book).isEmpty, "pruned by the swap")
+        XCTAssertEqual(moneyLines(api).map(\.amount), [65])
+    }
+
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        func first() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
+    }
+
+    /// Never sent before, and an equal row stands: somebody else's, perhaps a
+    /// second payment. Said softly, never silent (F2).
+    func testAnEqualPaymentFromAnotherDeviceIsSaidSoftly() async throws {
+        try await pay(65)
+        var there = try local()
+        there["rev"] = .number(9)
+        there["notes"] = .string("on the computer")
+        try macHolds(there)
+        StaleMac.replies = [(409, Self.stale)]
+        let api = client()
+        await send(api)
+        let made = try XCTUnwrap(moneyLines(api).first)
+        XCTAssertEqual(api.moneyNotKept, made.softLine)
+        XCTAssertNotEqual(made.softLine, made.line)
+    }
+
+    /// The next equal instalment is not the lost one entered again (F3).
+    func testAnotherEqualPaymentLeavesTheLine() async throws {
+        try await pay(65)
+        let taken: [String: JSONValue] = ["paidAmount": .number(20), "paymentLog": .array([
+            .object(["at": .string("2026-12-20"), "amount": .number(20), "method": .string("cash")])])]
+        try macHolds(job(rev: 9, taken))
+        let api = client()
+        _ = try await api.pullBook(into: book)
+        XCTAssertEqual(moneyLines(api).count, 1)
+        let found = await api.paymentState(orderId: "J-1")
+        let shown = try XCTUnwrap(found)
+        _ = try? await api.recordThisPayment(orderId: "J-1", thisPayment: 65, shown: shown, method: "cash",
+                                             sheetKey: "manual:next", answer: nil)
+        XCTAssertEqual(try local()["paidAmount"], .number(85))
+        XCTAssertEqual(moneyLines(api).count, 1, "one place further in the log: it stays until dismissed")
+    }
+
+    /// Said, dismissed, the app started again, another edit of the job lost:
+    /// the old payment is not said a second time (F4).
+    func testALostPaymentIsNotSaidAgainAfterARestart() async throws {
+        try await pay(65)
+        try macHolds(job(rev: 2, ["notes": .string("one")]))
+        StaleMac.replies = [(409, Self.stale)]
+        let api = client()
+        await send(api)
+        XCTAssertEqual(moneyLines(api).count, 1)
+        api.dismissMoneyNotKept()
+        let again = client()
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("call first") }
+        try macHolds(job(rev: 4, ["notes": .string("two")]))
+        StaleMac.replies = [(409, Self.stale)]
+        await send(again)
+        XCTAssertEqual(try local()["notes"], .string("two"))
+        XCTAssertNil(again.moneyNotKept)
+    }
+
+    /// Two Dones: a refused expense's does not take the payment with it. And
+    /// leaving the shop names how many are listed (F5).
+    func testTheMoneyHasItsOwnDoneAndIsNamedBeforeLeaving() async throws {
+        try await pay(65)
+        try macHolds(job(rev: 9))
+        let api = client()
+        _ = try await api.pullBook(into: book)
+        api.addNotSaved([.init(line: "Expense", record: nil, shop: settings?.macIdentityKey ?? "")])
+        XCTAssertEqual(api.notSavedOnMac, "Expense")
+        api.notSavedOnMac = nil
+        XCTAssertNotNil(api.moneyNotKept)
+        XCTAssertEqual(api.moneyListed, 1)
+        XCTAssertTrue(api.moneyListedLine.contains(L10n.format("pay.not_kept_listed", 1)))
+        let left = LeftShop(name: "Ward 3D", unsent: 0, signedOutByMac: false, money: 1)
+        XCTAssertTrue(left.warning.contains(L10n.format("pay.not_kept_listed", 1)))
+        XCTAssertEqual(left.body, L10n.format("pay.not_kept_listed", 1))
+        do { try await api.openSampleShopIfNothingUnsent(); XCTFail("it would wipe the line") } catch {}
+        XCTAssertEqual(api.moneyListed, 1)
+        api.dismissMoneyNotKept()
+        XCTAssertEqual(api.moneyListedLine, "")
+    }
+
+    /// A lost instalment has its money line: recording one writes a log row.
+    func testALostInstalmentIsSaid() async throws {
+        let engine = try await BookReader(book: book).sharedEngine(), w = BookWriter(book: book)
+        let start = try await w.planSheet(orderId: "J-1", rows: [PlanRow(id: "a", amount: 200, dueDate: "2026-12-24"),
+                                                                 PlanRow(id: "b", amount: 300, dueDate: "2027-01-24")], engine: engine)
+        try await w.savePlan(orderId: "J-1", rows: start.rows, engine: engine)
+        try book.markSynced(try book.read())
+        let rows = try await w.planSheet(orderId: "J-1", engine: engine).rows
+        try await w.recordPlanRow(orderId: "J-1", rows: rows, rowId: rows[0].id, method: "mada", paidAt: "2026-12-24", engine: engine)
+        try macHolds(job(rev: 99))
+        let api = client()
+        _ = try await api.pullBook(into: book)
+        XCTAssertEqual(moneyLines(api).map(\.amount), [200])
+        XCTAssertEqual(moneyLines(api).map(\.method), ["mada"])
     }
 }

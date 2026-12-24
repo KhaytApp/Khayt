@@ -156,7 +156,8 @@ struct SettingsTeamPage: View {
             .disabled(leavePassword.isEmpty)
             Button(L10n.tr("common.cancel"), role: .cancel) { leavePassword = "" }
         } message: {
-            Text(Self.leaveMessage(wipes: wipesAtLeave, unsent: unsentAtLeave, held: api.heldAtSignOut))
+            Text(Self.leaveMessage(wipes: wipesAtLeave, unsent: unsentAtLeave, held: api.heldAtSignOut)
+                 + (wipesAtLeave ? api.moneyListedLine : ""))
         }
     }
 

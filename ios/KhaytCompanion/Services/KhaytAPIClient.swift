@@ -65,12 +65,32 @@ final class KhaytAPIClient: ObservableObject {
     /// person dismissing them; a wipe forgets every shop's (`forgetNotSaved`).
     var notSavedOnMac: String? {
         get {
-            let mine = notSaved.filter { $0.shop == settings.macIdentityKey }
+            let mine = notSaved.filter { $0.shop == settings.macIdentityKey && $0.money == nil }
             return mine.isEmpty ? nil : mine.map(\.line).joined(separator: "\n")
         }
-        set { if newValue == nil { notSaved.removeAll { $0.shop == settings.macIdentityKey } } }
+        set { if newValue == nil { notSaved.removeAll { $0.shop == settings.macIdentityKey && $0.money == nil } } }
     }
     func forgetNotSaved() { notSaved = [] }
+    /// Payments and refunds that were not kept: a strip and a Done of their
+    /// own, so none goes unseen with a refused expense (Fable, #3597 F5).
+    var moneyNotKept: String? {
+        let mine = notSaved.filter { $0.shop == settings.macIdentityKey && $0.money != nil }
+        return mine.isEmpty ? nil : mine.map(\.line).joined(separator: "\n")
+    }
+    func dismissMoneyNotKept() { notSaved.removeAll { $0.shop == settings.macIdentityKey && $0.money != nil } }
+    /// How many are still listed, whichever name the shop had: what leaving it asks about.
+    var moneyListed: Int { notSaved.filter { $0.money != nil }.count }
+    /// For the message of a question that ends in wiping them. Empty: none.
+    var moneyListedLine: String { Self.moneyListedLine(moneyListed) }
+    nonisolated static func moneyListedLine(_ n: Int) -> String {
+        n > 0 ? "\n\n" + L10n.format("pay.not_kept_listed", n) : ""
+    }
+    /// The same shop under a new name (a re-keyed Mac, one paired after the cloud).
+    func keepMoneyLinesWithTheShop() {
+        let shop = settings.macIdentityKey
+        guard notSaved.contains(where: { $0.money != nil && $0.shop != shop }) else { return }
+        notSaved = notSaved.map { $0.money == nil ? $0 : NotSaved(line: $0.line, record: $0.record, shop: shop, money: $0.money) }
+    }
     func addNotSaved(_ lines: [NotSaved]) { notSaved += lines }
     /// One line of the same money, recorded again now.
     func dropNotSaved(money: MoneyMade) {
@@ -132,7 +152,9 @@ final class KhaytAPIClient: ObservableObject {
         guard let book, book.exists else { return .same }
         let held = try ImportHold.read(book)
         let outbox = try await reader.pendingChanges()
-        guard !(outbox?.isEmpty ?? true) || !ImportHold.heldKeys(held).isEmpty else { return .same }
+        // Lost payments still listed are this shop's too: another shop's book
+        // takes its place only after the question that names them (#3597 F5).
+        guard !(outbox?.isEmpty ?? true) || !ImportHold.heldKeys(held).isEmpty || moneyListed > 0 else { return .same }
         return Self.shopMatch(local: try book.read(), upstream: upstream,
                               origin: settings.bookMacIdentity, now: settings.macIdentityKey,
                               justPaired: settings.pullBeforeSend)
@@ -1085,6 +1107,8 @@ final class KhaytAPIClient: ObservableObject {
         guard unsent == 0 else {
             throw KhaytAPIError.server(unsent.map { L10n.count("pair.sample.unsent", $0) } ?? L10n.tr("pair.sample.unsent_unknown"))
         }
+        // Lost payments still listed go with the shop: Sign out names them first.
+        guard moneyListed == 0 else { throw KhaytAPIError.server(L10n.format("pay.not_kept_listed", moneyListed)) }
         try openSampleShop(now: now)
     }
 
@@ -1289,8 +1313,8 @@ final class KhaytAPIClient: ObservableObject {
             }
             let money = moneyWaiting()
             do {
-                let lost = try await reader.adopt(store, scope: envelope.scope)
-                sayMoneyNotKept(lost, before: money)
+                let (lost, waited) = try await reader.adoptNamingMoney(store, scope: envelope.scope)
+                sayMoneyNotKept(lost, before: money.with(waited))
                 // The fold may have taken the Mac's copy of part of a delivery,
                 // or of a spool a finished job drew from.
                 // Busy: asked again before anything is sent.
@@ -1307,6 +1331,7 @@ final class KhaytAPIClient: ObservableObject {
             sameShopConfirmed = false
             settings.pullBeforeSend = false
             settings.bookMacIdentity = settings.macIdentityKey
+            keepMoneyLinesWithTheShop()
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
@@ -1509,12 +1534,16 @@ final class KhaytAPIClient: ObservableObject {
         // Undo for them (#3376 3), unless the request provably never left.
         // Not marked, not sent: the edits wait for the next round.
         let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: outbox))
+        let carried = EditJournal.markCarried(book, BookReader.sentKeys(of: outbox))
         let data: Data, response: URLResponse
         do {
             (data, response) = try await request(path: "/api/store/deltas", method: "POST",
                                                  body: body, requiresPin: true, signing: signing)
         } catch {
-            if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
+            if EditJournal.neverLeft(error) {
+                EditJournal.unmarkAttempted(attempted, in: book)
+                EditJournal.takeBackCarried(carried, in: book)
+            }
             throw error
         }
         guard let http = response as? HTTPURLResponse else {
@@ -1556,6 +1585,7 @@ final class KhaytAPIClient: ObservableObject {
             // is handed back whole for its caller to undo, said with the reason.
             if strict { throw KhaytAPIError.server(refused.first.map { Self.notSavedLine(Self.refusedName($0.key, in: (try? book.read()) ?? [:]), $0) }
                                                   ?? L10n.format("expense.not_saved.other", "")) }
+            EditJournal.takeBackCarried(carried, in: book)
             return try await undoRefused(refused, stale: alsoStale, sent: BookReader.sentKeys(of: outbox), measured: measured,
                                          in: book, reader: reader, round: staleRound, holder: holder)
         }
@@ -1565,6 +1595,7 @@ final class KhaytAPIClient: ObservableObject {
             // since: not rebased and sent again, but handed back whole, so the
             // caller undoes it and says so (`withTheMac`).
             if strict { throw ChangedOnMac() }
+            EditJournal.takeBackCarried(carried, in: book)
             return try await rebaseStale(stale, sent: BookReader.sentKeys(of: outbox), in: book, reader: reader,
                                          round: staleRound, holder: holder)
         }
@@ -1582,6 +1613,7 @@ final class KhaytAPIClient: ObservableObject {
                 throw unreadableReply()
             }
             if strict { throw ChangedOnMac() }
+            EditJournal.takeBackCarried(carried, in: book)
             return try await rebaseStale(keys.map { StaleRecord(key: $0, gone: false) }, sent: BookReader.sentKeys(of: outbox),
                                          in: book, reader: reader, round: staleRound, holder: holder)
         }
@@ -1755,7 +1787,8 @@ final class KhaytAPIClient: ObservableObject {
                 let only = BookReader.countable(baseline: baselineSent, held: baseRevs)
                 let lost: Set<String> = only?.isEmpty == true ? []
                     : BookReader.notKeptKeys(outbox, baseline: baselineSent, result: macStore, only: only)
-                sayMoneyNotKept(lost, before: money)
+                // The round sent them, so the Mac may hold them by way of the cloud.
+                sayMoneyNotKept(lost, before: money.carried())
                 // A row set aside above is said already, as not saved.
                 noteNotKept(lost.subtracting(saidNotKept ?? []).subtracting(doorRefused.keys))
             }
@@ -2171,6 +2204,7 @@ final class KhaytAPIClient: ObservableObject {
             let said = try await keepWhole(in: book, reader: reader).said
             dropped.removeAll { said.contains($0.key) }
             noteNotKept(dropped)
+            book.pruneJournal()
         }
         taken()
         await refreshPendingCount()
@@ -2214,6 +2248,7 @@ final class KhaytAPIClient: ObservableObject {
         let said = try await keepWhole(in: book, reader: reader).said
         dropped.removeAll { said.contains($0.key) }
         noteNotKept(dropped)
+        book.pruneJournal()
         await refreshPendingCount()
         let sent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false)
         if !dropped.isEmpty, let said = notKeptOnMac { throw KhaytAPIError.server(said) }
@@ -2594,7 +2629,7 @@ final class KhaytAPIClient: ObservableObject {
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
             let money = moneyWaiting()
-            sync.moneyNotKept = { [weak self] keys in self?.sayMoneyNotKept(keys, before: money) }
+            sync.moneyNotKept = { [weak self] keys, waited in self?.sayMoneyNotKept(keys, before: money.with(waited)) }
             sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
             sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
             sync.macPaired = settings.isMacLinked
@@ -5669,7 +5704,7 @@ final class KhaytAPIClient: ObservableObject {
         let unsent = cloud == nil ? await unsentBeforeSignOut() : nil
         // Answered twice, or paired again while that was counted: not this pairing.
         guard settings.device == device else { return }
-        guard cloud == nil, unsent == 0, !settings.isSampleShop else {
+        guard cloud == nil, unsent == 0, moneyListed == 0, !settings.isSampleShop else {
             settings.forgetMac(keepShop: cloud != nil, keepUnanswered: cloud == nil)
             return
         }

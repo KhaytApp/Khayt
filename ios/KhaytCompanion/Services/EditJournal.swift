@@ -85,6 +85,11 @@ enum EditJournal {
         /// The payments and refunds this edit recorded, so one that is lost is
         /// said with its figure (`MoneyMade`). Nil: none, or an earlier build.
         var made: [MoneyMade]? = nil
+        /// A send carried it whose outcome is not known to be "nothing taken":
+        /// the shop's copy may hold this very payment. Unlike `attempted`,
+        /// taken back when the answer proves nothing was applied. Nil: never
+        /// sent, or an earlier build.
+        var carried: Bool? = nil
 
         /// No Undo: a money kind, a kind this build does not know, or a money
         /// field changed.
@@ -387,6 +392,28 @@ enum EditJournal {
             throw CompanionBook.Failure.journalUnwritable
         }
         return marked
+    }
+
+    /// Edits this send carries that none carried before: their ids, to take
+    /// back (`takeBackCarried`) when the answer says nothing was applied.
+    static func markCarried(_ book: CompanionBook, _ sent: Set<Key>) -> Set<String> {
+        var marked = Set<String>()
+        _ = try? change(book) { all in
+            for i in all.indices where all[i].carried != true && !all[i].keys.isDisjoint(with: sent) {
+                all[i].carried = true
+                marked.insert(all[i].id)
+            }
+            return !marked.isEmpty
+        }
+        return marked
+    }
+
+    static func takeBackCarried(_ ids: Set<String>, in book: CompanionBook) {
+        guard !ids.isEmpty else { return }
+        _ = try? change(book) { all in
+            for i in all.indices where ids.contains(all[i].id) { all[i].carried = nil }
+            return true
+        }
     }
 
     /// The send never reached anyone (no route to the host): not attempted.
