@@ -822,6 +822,7 @@
   "inv.qr_not_compliant": "此发票没有 ZATCA 二维码",
   "inv.qr_missing_vat": "请在设置中填写您的税号",
   "inv.qr_foreign_currency": "此订单使用其他货币，且没有保存的汇率可换算为 SAR",
+  "inv.qr_currency_unknown": "无法确定此单据开具时使用的货币",
   "inv.qr_phase2_foreign_currency": "尚不支持以 SAR 以外货币开具的第二阶段发票",
   "inv.qr_missing_seller": "请在设置中填写您的企业名称",
   "inv.qr_failed": "无法生成该二维码",

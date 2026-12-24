@@ -822,6 +822,7 @@
   "inv.qr_not_compliant": "This invoice has no ZATCA QR code",
   "inv.qr_missing_vat": "add your VAT number in Settings",
   "inv.qr_foreign_currency": "this job is in another currency and has no saved rate to state it in SAR",
+  "inv.qr_currency_unknown": "the currency this note was issued in is not known",
   "inv.qr_phase2_foreign_currency": "a Phase 2 invoice in a currency other than SAR is not supported yet",
   "inv.qr_missing_seller": "add your business name in Settings",
   "inv.qr_failed": "the code could not be generated",
