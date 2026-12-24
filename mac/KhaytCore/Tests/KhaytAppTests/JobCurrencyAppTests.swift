@@ -162,12 +162,12 @@ struct JobCurrencyAppTests {
             #expect(reprinted.html.contains(says) && new.html.contains(says))
             // A carried note's first print keeps the symbol; one already kept stays.
             let order: JSONValue = .object(["creditNotes": .array([old, kept])])
-            let first = Shop.keepingCurrency(order, noteId: "n1", symbol: "NEWMARK", digits: "3")
+            let first = Shop.keepingCurrency(order, noteId: "n1", symbol: "NEWMARK", code: "KWD", digits: "3")
             guard case .object(let o) = first, case .array(let notes)? = o["creditNotes"], case .object(let n1) = notes[0] else {
                 Issue.record("no notes"); return
             }
-            #expect(n1["issued"] == .object(["currencySymbol": .string("NEWMARK"), "digits": .string("3")]) && notes[1] == kept)
-            #expect(Shop.keepingCurrency(order, noteId: "n2", symbol: "NEWMARK", digits: "3") == order)
+            #expect(n1["issued"] == .object(["currencySymbol": .string("NEWMARK"), "currency": .string("KWD"), "digits": .string("3")]) && notes[1] == kept)
+            #expect(Shop.keepingCurrency(order, noteId: "n2", symbol: "NEWMARK", code: "KWD", digits: "3") == order)
         }
     }
 
@@ -182,15 +182,15 @@ struct JobCurrencyAppTests {
                                             "status": .string("completed"), "date": .string("2026-11-28")])])
         let engine = try KhaytEngine()
         let out = try await Shop.applyCredit(&root, id: "a1b2c3", amount: 1500, reason: "x", engine: engine, now: Date(), noteId: "n1",
-                                             nothing: "none", gone: "gone", issued: ["currencySymbol": "JPY", "digits": "0", "clientName": "Ann"],
+                                             nothing: "none", gone: "gone", issued: ["currencySymbol": "JPY", "currency": "JPY", "digits": "0", "clientName": "Ann"],
                                              language: "en", year: 2026)
         guard case .object(let note)? = out.note, case .object(let kept)? = note["issued"] else { Issue.record("no note"); return }
-        #expect(kept["digits"] == .string("0") && kept["currencySymbol"] == .string("JPY") && kept["clientName"] == .string("Ann"))
+        #expect(kept["digits"] == .string("0") && kept["currency"] == .string("JPY") && kept["currencySymbol"] == .string("JPY") && kept["clientName"] == .string("Ann"))
         try await withPerfBook(root) { shop, _ in
             let row = try #require(shop.orderRow("a1b2c3"))
             let c = try #require(await shop.creditNoteContext("a1b2c3"))
             let engine = try #require(shop.engine)
-            #expect(c.places == 0 && c.snapshot["digits"] == "0")
+            #expect(c.places == 0 && c.snapshot["digits"] == "0" && c.snapshot["currency"] == "JPY")
             let new = try #require(await shop.creditNoteDocument(row: row, note: .object(note), context: c, engine: engine, reprint: true))
             #expect(new.html.contains("1,500") && !new.html.contains("1,500.00"))
             var before = kept
@@ -222,8 +222,37 @@ struct JobCurrencyAppTests {
             withDigits["digits"] = .string("3")
             let new = try #require(await shop.creditNoteDocument(row: row, note: note(withDigits), context: c, engine: engine, reprint: false))
             #expect(new.html.contains("2.345") && !new.html.contains("2.350"))
+            // The code it kept decides, whatever its symbol looks like today.
+            var coded = withDigits
+            coded["currency"] = .string("KWD")
+            coded["currencySymbol"] = .string("OTHERMARK")
+            let byCode = try #require(await shop.creditNoteDocument(row: row, note: note(coded), context: c, engine: engine, reprint: true))
+            #expect(byCode.html.contains("2.345") && byCode.html.contains("OTHERMARK"))
             let old = try #require(await shop.creditNoteDocument(row: row, note: note(kept), context: c, engine: engine, reprint: true))
             #expect(!old.html.contains("2.345"))
+        }
+    }
+
+    @Test("a carried note is numbered with its currency, once; one that can't be numbered is not printed")
+    func carriedNoteNumbered() async throws {
+        var root = PerfBook.synthesize(models: 1)
+        root["settings"] = .object(["bizEn": .string("Athar"), "currency": .string("KWD")])
+        root["printLog"] = .array([.object([
+            "id": .string("a1b2c3"), "project": .string("Hook"), "price": .number(20.345), "currency": .string("KWD"),
+            "status": .string("completed"), "date": .string("2026-11-28"),
+            "creditNotes": .array([.object(["id": .string("n1"), "amount": .number(2.345), "carried": .bool(true)])]),
+        ])])
+        try await withPerfBook(root) { shop, _ in
+            #expect(await shop.numberCarriedCreditNote("a1b2c3", noteId: "nobody") == nil)
+            guard case .object(let first)? = await shop.numberCarriedCreditNote("a1b2c3", noteId: "n1"),
+                  case .object(let kept)? = first["issued"] else { Issue.record("not numbered"); return }
+            #expect(kept["currency"] == .string("KWD") && kept["digits"] == .string("3") && kept["currencySymbol"] != nil)
+            // Asked again with the note as it was shown: the number it has, not a second one.
+            guard case .object(let again)? = await shop.numberCarriedCreditNote("a1b2c3", noteId: "n1") else { Issue.record("lost"); return }
+            #expect(again["number"] == first["number"] && first["number"] != nil)
+            shop.moveProblem = nil
+            await shop.showCreditNote("a1b2c3", note: .object(["id": .string("gone"), "carried": .bool(true)]))
+            #expect(shop.creditPaper == nil && shop.moveProblem != nil)
         }
     }
 

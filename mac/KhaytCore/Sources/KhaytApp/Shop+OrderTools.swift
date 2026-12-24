@@ -298,9 +298,10 @@ extension Shop {
         // the engine's crossing), so a reprint follows the paper given. This
         // used to be a Swift copy of the rule, which wrote a mark on LOST
         // settings too, where the rule leaves it unset as the desktop does.
-        // The decimals go beside the symbol; the shared rule keeps only the fields it knows.
+        // The currency's code and decimals go beside the symbol; the shared rule keeps only the fields it knows.
         let issuedOrder = kept.flatMap { k in
-            k["digits"].map { Self.keepingCurrency(out.order, noteId: noteId, symbol: k["currencySymbol"] ?? "", digits: $0) }
+            k["digits"].map { Self.keepingCurrency(out.order, noteId: noteId, symbol: k["currencySymbol"] ?? "",
+                                                  code: k["currency"] ?? "", digits: $0) }
         } ?? out.order
         let note = Self.creditNote(in: issuedOrder, id: noteId) ?? out.note
         var undo: [ChangedRecord] = []
@@ -375,7 +376,8 @@ extension Shop {
         /// is issued in a tax (`withSeller`), as the phone keeps them.
         func snapshot(withSeller: Bool) -> [String: String] {
             var s = ["clientName": clientName, "clientSub": clientSub, "invoiceNumber": invoiceNumber,
-                     "jobRef": jobRef, "currencySymbol": symbol, "digits": String(places), "project": project, "shopName": shopName]
+                     "jobRef": jobRef, "currencySymbol": symbol, "currency": code, "digits": String(places),
+                     "project": project, "shopName": shopName]
             if withSeller { s["vatNumber"] = vatNumber; s["shopAddress"] = shopAddress }
             return s.filter { !$0.value.isEmpty }
         }
@@ -422,8 +424,13 @@ extension Shop {
         // any other note is printed as it is.
         let noteId = Self.asObject(given).flatMap { Self.plainString($0["id"]) } ?? ""
         var note = given
-        if case .object(let n) = given, n["carried"] == .bool(true), Self.plainString(n["number"]) == nil,
-           let numbered = await numberCarriedCreditNote(id, noteId: noteId) {
+        if case .object(let n) = given, n["carried"] == .bool(true), Self.plainString(n["number"]) == nil {
+            // Not numbered, not printed: a paper without its number would leave the shop, and the
+            // next print would say another.
+            guard let numbered = await numberCarriedCreditNote(id, noteId: noteId) else {
+                if moveProblem == nil { moveProblem = words.callIt("mac.no_document") }
+                return
+            }
             note = numbered
         }
         guard let engine, let row = orderRow(id), let job = orders.first(where: { $0.id == id }),
@@ -449,11 +456,16 @@ extension Shop {
         var kept: [String: JSONValue] = [:]
         var hasSnapshot = false
         var note = note
-        var keptSymbol = "", digits = 2, keptDecimals = false
+        var keptSymbol = "", digits = 2, keptCode = ""
         if case .object(var n) = note, case .object(let k)? = n["issued"] {
             keptSymbol = Self.plainString(k["currencySymbol"]) ?? ""
             digits = Self.keptDigits(k)
-            keptDecimals = k["digits"] != nil
+            // The code it kept; a note with its decimals but no code: today's, if that is still
+            // the currency its symbol says.
+            if k["digits"] != nil {
+                keptCode = Self.plainString(k["currency"]) ?? ""
+                if keptCode.isEmpty, keptSymbol == c.symbol { keptCode = c.code }
+            }
             if k.keys.allSatisfy({ ["currencySymbol", "digits", "currency"].contains($0) }) {
                 // Only the currency was kept (a carried note's first print): the rest is as
                 // for a note without a snapshot, and its reprint says so.
@@ -480,9 +492,9 @@ extension Shop {
         // customer: a job that names no currency is given the one this note was issued in.
         // Not for a note that kept no decimals: it prints as it was given.
         var row = row
-        if keptDecimals, keptSymbol == c.symbol, !c.code.isEmpty, case .object(var job) = row,
+        if !keptCode.isEmpty, case .object(var job) = row,
            (Self.plainString(job["currency"]) ?? "").isEmpty {
-            job["currency"] = .string(c.code)
+            job["currency"] = .string(keptCode)
             row = .object(job)
         }
         guard var doc = try? await engine.creditNoteHtml(
@@ -517,15 +529,16 @@ extension Shop {
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
 
-    /// The note with the currency its paper names, `issued.currencySymbol` and `issued.digits`
-    /// (text, "3" for a dinar), kept together. A note that kept another symbol is left alone.
-    nonisolated static func keepingCurrency(_ order: JSONValue, noteId: String, symbol: String, digits: String) -> JSONValue {
+    /// The note with the currency its paper names, kept together: `issued.currencySymbol`,
+    /// `issued.currency` (its code) and `issued.digits` (text, "3" for a dinar). A note that kept another symbol is left alone.
+    nonisolated static func keepingCurrency(_ order: JSONValue, noteId: String, symbol: String, code: String, digits: String) -> JSONValue {
         guard !symbol.isEmpty, case .object(var o) = order, case .array(var notes)? = o["creditNotes"],
               let i = notes.firstIndex(where: { recordId($0) == noteId }), case .object(var note) = notes[i] else { return order }
         var issued: [String: JSONValue] = [:]
         if case .object(let kept)? = note["issued"] { issued = kept }
         if let had = plainString(issued["currencySymbol"]), !had.isEmpty, had != symbol { return order }
         issued["currencySymbol"] = .string(symbol)
+        if issued["currency"] == nil, !code.isEmpty { issued["currency"] = .string(code) }
         if issued["digits"] == nil { issued["digits"] = .string(digits) }
         note["issued"] = .object(issued)
         notes[i] = .object(note)
@@ -545,9 +558,10 @@ extension Shop {
     func numberCarriedCreditNote(_ id: Order.ID, noteId: String) async -> JSONValue? {
         guard let build = source.build, !noteId.isEmpty else { return nil }
         // Its first print: the currency it names is kept, in the same write, as the phone
-        // does, so every reprint says the same.
-        let context = await creditNoteContext(id)
-        let symbol = context?.symbol ?? "", digits = String(context?.places ?? 2)
+        // does, so every reprint says the same. When it can't be told no number is written either:
+        // a numbered note is never asked again.
+        guard let context = await creditNoteContext(id), !context.symbol.isEmpty else { return nil }
+        let symbol = context.symbol, code = context.code, digits = String(context.places)
         let year = Calendar.book.component(.year, from: Date())
         let numbered: JSONValue?
         do {
@@ -559,8 +573,10 @@ extension Shop {
                 // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
                 let out = CreditNotes.ensure(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                              year: year, book: orders)
-                guard out.ok, out.counter != nil else { return nil }
-                let order = Self.keepingCurrency(out.order, noteId: noteId, symbol: symbol, digits: digits)
+                guard out.ok else { return nil }
+                // Numbered since it was shown (by another computer): that one is printed.
+                guard out.counter != nil else { return Self.creditNote(in: target, id: noteId) }
+                let order = Self.keepingCurrency(out.order, noteId: noteId, symbol: symbol, code: code, digits: digits)
                 guard case .object(let job) = order else { return nil }
                 StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
