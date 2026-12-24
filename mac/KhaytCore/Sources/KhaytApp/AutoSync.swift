@@ -112,5 +112,34 @@ enum AutoSync {
         /// every try would be refused the same way. The shop's changes stay
         /// in the book and go up after it signs in again.
         case needsSignIn
+        /// Khayt Cloud won't take the book at this size (a 413 on the whole book). Not on a backoff:
+        /// tried again after an edit, by hand or after a plan change (`TooLargeHold`). The changes
+        /// stay in the book, and what other computers send still comes in.
+        case tooLarge
+    }
+
+    /// A book Khayt Cloud refused for its size, and what has to change before it is sent again.
+    ///
+    /// Every try is a backup, a merge and the whole book on the wire, for the same answer. So: never more
+    /// often than `wholeBookFloor`, and never with the same changes twice.
+    struct TooLargeHold: Equatable, Sendable {
+        var size: CloudWriter.TooLarge
+        var at: Date
+        /// What was waiting to go up (`Shop.tooLargeMark`). Empty after a plan change: anything may go.
+        var refused: String
+        /// The plan the shop was on, once Settings has read it.
+        var plan: String?
+
+        /// How long until the next try may be made. A clock set back never makes it longer than the floor.
+        func wait(now: Date = Date()) -> TimeInterval {
+            let gone = now.timeIntervalSince(at)
+            return gone < 0 ? wholeBookFloor : max(0, wholeBookFloor - gone)
+        }
+
+        /// The delay for a try asked for by an edit.
+        func delay(now: Date = Date()) -> Duration {
+            let left = wait(now: now)
+            return left > 0 ? .seconds(Int(left.rounded(.up))) : debounce
+        }
     }
 }

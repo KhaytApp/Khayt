@@ -381,13 +381,31 @@ struct CloudRefusalsTests {
         #expect(await Self.send(401, "{}") as? CloudWriter.Failure == .unauthorised)
     }
 
-    /// 413 and 412 answer with a sentence written for a person. Showing 200
+    /// Changes too large for one request are not the end: the whole book goes up instead, as for a full chain.
+    @Test("a 413 on the changes means the whole book, once")
+    func changesTooLarge() async {
+        #expect(await Self.send(413, #"{"error":"Body too large","reason":"body-size"}"#) as? CloudWriter.Failure == .chainFull(12))
+    }
+
+    @Test("why a book is too large is read from the reason, never from the sentence")
+    func tooLargeReason() {
+        func reason(_ s: String) -> CloudWriter.TooLarge.Reason { CloudWriter.TooLarge.read(Data(s.utf8), bytes: 9).reason }
+        #expect(reason(#"{"reason":"plan-size"}"#) == .plan)
+        #expect(reason(#"{"reason":"body-size"}"#) == .body)
+        #expect(reason(#"{"reason":"server-size"}"#) == .server)
+        #expect(reason(#"{"error":"Store exceeds your plan’s size limit"}"#) == .unsaid)
+        #expect(reason(#"{"reason":"something-new"}"#) == .unsaid)
+        #expect(reason("<html>413</html>") == .unsaid)
+        #expect(CloudWriter.TooLarge.read(Data(), bytes: 9).bytes == 9)
+    }
+
+    /// A 412 answers with a sentence written for a person. Showing 200
     /// bytes of the JSON around it showed the shop the envelope, not the letter.
     @Test("what the service said is what the shop is shown")
     func theServerSentence() async {
-        let failure = await Self.send(413, #"{"error":"Store exceeds your plan’s size limit"}"#)
+        let failure = await Self.send(412, #"{"error":"Update Khayt to sync this shop"}"#)
         #expect(failure as? CloudWriter.Failure
-                == .http(413, "Store exceeds your plan’s size limit"))
+                == .http(412, "Update Khayt to sync this shop"))
         // And an answer that is not that shape still says something.
         let odd = await Self.send(502, "<html>bad gateway</html>")
         #expect((odd as? CloudWriter.Failure)?.description.contains("bad gateway") == true)

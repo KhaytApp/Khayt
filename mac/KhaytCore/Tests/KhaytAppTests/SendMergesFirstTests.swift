@@ -25,6 +25,9 @@ import KhaytCore
         var before: (() async throws -> Void)?
         /// The next accepted POST's answer never arrives.
         var loseAnswer = false
+        /// The whole book is refused for its size, with this body; a change alone, with `changesTooLarge`.
+        var bookTooLarge: String?
+        var changesTooLarge = false
         var head: Int { chain.last?.rev ?? base.rev }
 
         init(_ book: Book) throws { base = (1, try SyncCrypto.seal(book, dek: SendMergesFirstTests.dek)) }
@@ -49,6 +52,8 @@ import KhaytCore
                 return (try JSONEncoder().encode(held), got.1)
             }
             if let first = before { before = nil; try await first() }
+            if deltas, changesTooLarge { return reply(413, "{\"error\":\"Body too large\"}") }
+            if !deltas, let why = bookTooLarge { return reply(413, why) }
             let sent = try JSONDecoder().decode(Sent.self, from: r.httpBody!)
             if deltas, state == .closed { return reply(404, "{}") }
             if deltas, state == .full { return reply(409, "{\"rev\":\(head),\"compact\":true}") }
