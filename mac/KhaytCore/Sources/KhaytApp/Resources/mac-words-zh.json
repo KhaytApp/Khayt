@@ -4919,5 +4919,6 @@
  "mac.relay_stop_late": "打印机没有停止。您的停止指令到达得太晚。如果仍需停止，请再次按“停止”。",
  "mac.relay_resume_late": "没有继续打印：指令到达得太晚，或打印机的状态此后已改变。请先检查打印机，然后重试。",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud 已保存你的新同步密码，但这台 Mac 未能完成登录。请用新的同步密码登录。",
- "mac.cn_counter_unreadable": "贷项通知单的计数器不是有效数字，因此没有分配编号。"
+ "mac.cn_counter_unreadable": "无法分配编号：无法从贷项通知单的计数器或已使用的编号继续计数。",
+ "mac.cn_gone": "此贷项通知单已不在该订单中。"
 }

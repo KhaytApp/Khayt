@@ -1,0 +1,1 @@
+- Mac: a credit note carried over to a split job opens with its own number or not at all, and Khayt says why. It could open as "CN-" and the job's number, even when another computer had already numbered it.

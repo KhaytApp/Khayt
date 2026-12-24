@@ -403,11 +403,14 @@ extension Shop {
     func showCreditNote(_ id: Order.ID, note given: JSONValue, reprint: Bool = false) async {
         // A CARRIED note (a split's share) takes its number at its first print
         // (`ensureCreditNoteNumber`, #3075), written with the shop's counter;
-        // any other note is printed as it is.
+        // any other note is printed as it is: one from before notes were
+        // numbered keeps "CN-<job id>". A carried one that got no number opens
+        // nothing, and `moveProblem` says why: it used to open as "CN-<job
+        // id>", also when another computer had numbered it meanwhile.
         let noteId = Self.asObject(given).flatMap { Self.plainString($0["id"]) } ?? ""
         var note = given
-        if case .object(let n) = given, n["carried"] == .bool(true), Self.plainString(n["number"]) == nil,
-           let numbered = await numberCarriedCreditNote(id, noteId: noteId) {
+        if case .object(let n) = given, n["carried"] == .bool(true), !Self.hasOwnNumber(given) {
+            guard let numbered = await numberCarriedCreditNote(id, noteId: noteId) else { return }
             note = numbered
         }
         guard let engine, let row = orderRow(id), let job = orders.first(where: { $0.id == id }),
@@ -479,9 +482,12 @@ extension Shop {
     }
 
     /// Number a carried credit note in the book (`ensureCreditNoteNumber`),
-    /// keeping the counter. → the note as numbered; nil when it could not be.
+    /// keeping the counter. → the note as the book holds it now, with the
+    /// number it was given here or by another computer; nil when it has none,
+    /// and `moveProblem` says why.
     func numberCarriedCreditNote(_ id: Order.ID, noteId: String) async -> JSONValue? {
-        guard let build = source.build, !noteId.isEmpty else { return nil }
+        moveProblem = nil
+        guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return nil }
         let year = Calendar.book.component(.year, from: Date())
         let numbered: JSONValue?
         do {
@@ -494,14 +500,28 @@ extension Shop {
                 let out = CreditNotes.ensure(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                              year: year, book: orders)
                 if out.refused == "counter" { throw CreditCounterUnreadable() }
-                guard out.ok, out.counter != nil, case .object(let job) = out.order else { return nil }
-                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
-                Self.keepCreditCounter(&root, out.counter)
+                guard out.ok, case .object(let job) = out.order else { return nil }
+                // No counter: another computer numbered it since this window
+                // read the book. Its number stands, and nothing changes.
+                if out.counter != nil {
+                    StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
+                    Self.keepCreditCounter(&root, out.counter)
+                }
                 return Self.creditNote(in: out.order, id: noteId)
             }
             await load(source)
         } catch {
-            moveProblem = error is CreditCounterUnreadable ? words.callIt("mac.cn_counter_unreadable") : self.said(error)
+            let why = error is CreditCounterUnreadable ? words.callIt("mac.cn_counter_unreadable") : self.said(error)
+            // Read again: the book may hold its number all the same.
+            await load(source)
+            if let row = orderRow(id), let now = Self.creditNote(in: row, id: noteId), Self.hasOwnNumber(now) {
+                return now
+            }
+            moveProblem = why
+            return nil
+        }
+        guard let numbered, Self.hasOwnNumber(numbered) else {
+            moveProblem = words.callIt(orderRow(id) == nil ? "mac.move_gone" : "mac.cn_gone")
             return nil
         }
         return numbered
@@ -536,6 +556,12 @@ extension Shop {
             return nil
         }
         return given
+    }
+
+    /// Whether a note carries a number of its own (`CreditNotes.number`).
+    nonisolated static func hasOwnNumber(_ note: JSONValue) -> Bool {
+        guard case .object(let n) = note else { return false }
+        return !(plainString(n["number"]) ?? "").isEmpty
     }
 
     /// One credit note of a job, by its id.
@@ -956,5 +982,6 @@ extension Shop {
     }
 }
 
-/// The shop's credit note counter is no figure to count on from, so the note got no number.
+/// The credit note counter, or a number already in the book, is no figure to count on from:
+/// the note got no number.
 struct CreditCounterUnreadable: Error {}
