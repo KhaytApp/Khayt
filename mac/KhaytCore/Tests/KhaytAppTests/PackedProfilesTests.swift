@@ -10,12 +10,54 @@ import KhaytCore
 /// desktop stops there (main.js); so does the Mac, on Send and on a quote.
 @MainActor struct PackedProfilesTests {
 
-    @Test("packed profiles stop the slice; other refusals still try the model as before")
-    func stops() {
-        #expect(SlicerRun.stops("packed-profiles"))
-        #expect(!SlicerRun.stops(nil))
-        #expect(!SlicerRun.stops("missing"))
-        #expect(!SlicerRun.stops(""))
+    @Test("no settings that fit: never sliced with the slicer's own defaults, and it says why, in words",
+          arguments: [("", "slicer.no_printer_chosen"), ("A printer nobody has", "slicer.no_printer_profile")])
+    func none(machine: String, key: String) async throws {
+        let s = try Self.shop(machine: machine)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
+        #expect(input.stops && input.key == key, Comment(rawValue: input.key ?? "none"))
+        #expect(input.params["printer"] == .string(machine))
+        #expect(Words().callIt(key, input.params) != key)
+    }
+
+    @Test("the printer is there and no print or filament settings fit it",
+          arguments: [("process", "slicer.no_process_profile"), ("filament", "slicer.no_filament_profile")])
+    func missing(kind: String, key: String) async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        try FileManager.default.removeItem(at: s.root.appending(path: "Snapmaker Orca.app/Contents/Resources/profiles/Snapmaker/\(kind)"))
+        let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
+        #expect(input.stops && input.key == key, Comment(rawValue: input.key ?? "none"))
+        #expect(input.params["printer"] == .string(Self.u1))
+    }
+
+    @Test("a slicer never opened, and a file no settings can go into, stop as well")
+    func neverOpened() async throws {
+        let s = try Self.shop(machine: Self.u1, folder: false)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let engine = try KhaytEngine()
+        let input = await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
+        #expect(input.stops && input.key == "slicer.no_profiles")
+        let obj = s.root.appending(path: "part.obj")
+        try Data("v 0 0 0".utf8).write(to: obj)
+        let other = await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: obj, outDir: s.out, home: s.home)
+        #expect(other.stops)
+    }
+
+    @Test("a name that says no material is not answered with \"load it\"",
+          arguments: [("Silk", "PLA", "slicer.no_material_profile"), ("PETG", "PLA", nil), ("PLA", "PLA", nil)] as [(String, String, String?)])
+    func unreadable(job: String, head: String, key: String?) async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        var templates: [String: String] = [:]
+        for k in KhaytEngine.headCheckKeys { templates[k] = k }
+        let heads = SlicerProject.HeadTarget(loaded: [.init(slot: 0, hex: "#FFFFFF", material: head)], count: 4, printer: "U1", material: job, lang: "en", templates: templates)
+        let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: s.model, outDir: s.out, heads: heads, home: s.home)
+        #expect(input.stops == (job != head))
+        #expect(input.key == key)
+        #expect((input.said != nil) == (job == "PETG"))
+        if key != nil { #expect(input.params["material"] == .string(job)) }
     }
 
     /// The made-up slicer of `SlicerPresetsTests.tree`, as an app with its settings folder in a
@@ -172,9 +214,7 @@ import KhaytCore
                                     "\(file): the stop must come before the slice")
             #expect(stop.upperBound <= argv.lowerBound)
         }
-        // Said in the shop's language, not the lib's English.
-        #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains(#"words.callIt(input.key ?? "slicer.packed_profiles", input.params)"#))
-        // The refusal carries its code through to `stops`.
-        #expect(MenuCoverageTests.source("SlicerRun.swift").contains("stops: Self.stops(choice.code)"))
+        // Said in the shop's language, by the key the refusal names.
+        #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains("input.key.map { words.callIt($0, input.params) }"))
     }
 }

@@ -171,7 +171,7 @@ enum SlicerProject {
         let settings: String
         do { settings = try naming(plate, in: await engine.projectSettingsJson(machine: machine, process: process,
                                                                               filament: filament, colours: colours)) }
-        catch { return Prepared(model: model, problem: nil) }
+        catch { return Prepared(model: model, problem: ErrorText.plain(error), stops: true) }
         let out = outDir.appending(path: "khayt-project.3mf")
         do {
             switch plan {
@@ -182,16 +182,16 @@ enum SlicerProject {
             case "stl":
                 guard let size = (try? FileManager.default.attributesOfItem(atPath: model.path))?[.size] as? Int,
                       size <= stlLimit else {
-                    return Prepared(model: model, problem: "This STL is too large to slice from Khayt. Open it in the slicer itself.")
+                    return Prepared(model: model, problem: "This STL is too large to slice from Khayt. Open it in the slicer itself.", stops: true)
                 }
                 try await stlProject(model, settings: settings, modelSettings: modelSettings,
                                      machine: machine, engine: engine, writing: out)
             default:
                 return Prepared(model: model, problem: plan == "unsupported"
-                                ? "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself." : nil)
+                                ? "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself." : nil, stops: true)
             }
         } catch {
-            return Prepared(model: model, problem: "Khayt could not prepare this model for the slicer: \(ErrorText.plain(error))")
+            return Prepared(model: model, problem: "Khayt could not prepare this model for the slicer: \(ErrorText.plain(error))", stops: true)
         }
         return Prepared(model: out, problem: nil)
     }

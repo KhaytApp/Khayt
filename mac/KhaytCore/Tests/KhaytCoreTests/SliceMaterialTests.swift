@@ -73,6 +73,16 @@ struct SliceMaterialTests {
         }
     }
 
+    @Test("the material a name asks for: the shared names")
+    func kinds() throws {
+        let data = try Data(contentsOf: InvoiceNumberOwedVectorTests.repo.appending(path: "test/fixtures/filament-for-head-vectors.json"))
+        guard case .object(let root) = try JSONValue.decode(JSONValue.self, from: data), let kinds = V.object(root["kinds"]) else {
+            Issue.record("no names"); return
+        }
+        #expect(kinds.count >= 32)
+        for (name, want) in kinds { #expect(.string(SliceMaterial.kind(name)) == want, "\(name)") }
+    }
+
     @Test("a job goes on a head of its own material only: the shared pairs")
     func agree() async throws {
         let rows = try Self.rows("agree"), engine = try KhaytEngine()

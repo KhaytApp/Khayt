@@ -207,8 +207,8 @@ enum SlicerRun {
     /// Every decision is the shared rule's: which family, whether the default
     /// arguments run, whether the model needs presets, where the slicer keeps
     /// them, which to take, what the project holds. This sequences them and
-    /// does the file I/O. The model itself comes back when nothing is needed or
-    /// nothing can be done (a slice is still attempted), with the reason.
+    /// does the file I/O. The model itself comes back when nothing is needed. When
+    /// settings are needed and none could be put in, it `stops`, with the reason.
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
                            outDir: URL, heads: SlicerProject.HeadTarget? = nil,
@@ -235,18 +235,20 @@ enum SlicerRun {
         guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
               (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
         else { return asIs }
+        // Settings are needed from here on: without them the slicer would use its own defaults, for no
+        // printer the shop has and on a cool plate. So nothing below slices the bare model (Dec 24).
+        guard asked != false else { return asIs }
         let foreign = (try? await engine.foreignProject(config)) == true
-        guard asked == true,
-              let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
-        else { return asIs }
+        guard let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
+        else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
         if plan == "unsupported" {
-            return SlicerProject.Prepared(model: model, problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.")
+            return SlicerProject.Prepared(model: model, problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.", stops: true)
         }
         var isDir: ObjCBool = false
         guard let roots = (try? await engine.presetRoots(slicer: slicer.path, home: home))?
             .first(where: { FileManager.default.fileExists(atPath: $0.dir, isDirectory: &isDir) && isDir.boolValue })
         else {
-            return SlicerProject.Prepared(model: model, problem: "Open the slicer once and pick your printer, so Khayt can use its settings.")
+            return SlicerProject.Prepared(model: model, problem: "Open the slicer once and pick your printer, so Khayt can use its settings.", stops: true, key: "slicer.no_profiles")
         }
         let conf = (try? String(contentsOfFile: roots.confFile, encoding: .utf8)) ?? ""
         // ── EACH FILAMENT ON A HEAD THAT HOLDS IT ────────────────────────
@@ -278,6 +280,13 @@ enum SlicerRun {
                                                           printer: heads.printer)
             else { return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: "") }
             guard check.ok, let map = check.map else {
+                // "Load it, then send again" is no help for a name that says no material ("Silk").
+                if let odd = check.map?.problems.first(where: { $0.code == "no-type" }),
+                   let type = filaments.first(where: { $0.index == odd.index })?.type.trimmingCharacters(in: .whitespaces),
+                   !type.isEmpty, SliceMaterial.kind(type).isEmpty {
+                    return SlicerProject.Prepared(model: model, problem: nil, stops: true, key: "slicer.no_material_profile",
+                                                  params: ["material": .string(type), "printer": .string(heads.printer)])
+                }
                 return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: check.said)
             }
             let slots = (try? await engine.headSlots(map.assign, count: heads.count)) ?? []
@@ -329,12 +338,11 @@ enum SlicerRun {
         guard let choice = try? await engine.choosePresets(conf: conf, user: roots.user,
                                                             system: roots.system, bundled: roots.bundled, want: want,
                                                             from: .object(from))
-        else { return asIs }
+        else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
         guard choice.ok, let machine = choice.machine, let process = choice.process,
               let filament = choice.filament else {
-            return SlicerProject.Prepared(model: model, problem: choice.error,
-                                          stops: Self.stops(choice.code) || heads != nil,
-                                          key: choice.key, params: choice.params ?? [:])
+            let said = Self.refusal(choice)
+            return SlicerProject.Prepared(model: model, problem: choice.error, stops: true, key: said.key, params: said.params)
         }
         if case .object(let o) = machine,
            let stop = bambu(["name", "printer_model"].compactMap({ if case .string(let name)? = o[$0] { name } else { nil } })) {
@@ -360,11 +368,17 @@ enum SlicerRun {
         return prepared
     }
 
-    /// The preset rule's refusals that mean "do not run the slicer": the
-    /// printer's settings are there and unreadable, so its defaults would be
-    /// used instead (`lib/slicer-presets.js`, as main.js stops on it).
-    /// Or the slicer has none for the material: another's is never used instead.
-    nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" || code == "material-missing" }
+    /// The preset rule's refusal as a sentence in the shop's language: its own, or by its code. The rule
+    /// names the printer in quotes in its English only.
+    nonisolated static func refusal(_ choice: KhaytEngine.PresetChoice) -> (key: String?, params: [String: JSONValue]) {
+        if let key = choice.key { return (key, choice.params ?? [:]) }
+        let keys = ["printer-missing": "slicer.no_printer_profile", "process-missing": "slicer.no_process_profile",
+                    "filament-missing": "slicer.no_filament_profile", "no-printer": "slicer.no_printer_chosen"]
+        let error = choice.error ?? ""
+        var printer = ""
+        if let a = error.firstIndex(of: "\""), let b = error.lastIndex(of: "\""), a < b { printer = String(error[error.index(after: a)..<b]) }
+        return (keys[choice.code ?? ""], ["printer": .string(printer)])
+    }
 
     /// The program a 3MF says it was saved by, from the start of its model.
     static func application(_ model: URL, entries: [Zip.Entry]) -> String {

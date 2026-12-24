@@ -138,13 +138,14 @@ extension Shop {
             sendNote = text
             return
         }
-        // The printer's settings can't be read (OrcaSlicer 2.5's packed
-        // profiles), or can't be trusted (`input.key`): the slicer is not run, and the shop is told why, rather
+        // None of the slicer's settings fits, or they can't be read or
+        // trusted (`input.key`): the slicer is not run, and the shop is told why, rather
         // than sent G-code sliced for the slicer's default printer.
         if input.stops {
             // In the shop's language: the lib's `problem` is the English of
             // this same key (`lib/slicer-presets.js`, #2758).
-            let said = words.callIt("slicer.fail") + " " + words.callIt(input.key ?? "slicer.packed_profiles", input.params)
+            let why = input.key.map { words.callIt($0, input.params) } ?? input.problem ?? ""
+            let said = [words.callIt("slicer.fail"), why].filter { !$0.isEmpty }.joined(separator: " ")
             printerProblem[machine.id] = said
             sendNote = said
             return
