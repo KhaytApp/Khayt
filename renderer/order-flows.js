@@ -2174,11 +2174,11 @@ function openOrderEditor(orderId) {
         <input type="number" data-f="discountPct" value="${draft.discountPct}" min="0" max="100" step="1">
       </div>
       <div>
-        <label style="margin-top:0;">${escapeHtml(t('oe.shipping'))} (${currencySymbol()})</label>
+        <label style="margin-top:0;">${escapeHtml(t('oe.shipping'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
         <input type="number" data-f="shippingCost" value="${draft.shippingCost}" min="0" step="0.01">
       </div>
       <div>
-        <label style="margin-top:0;">${escapeHtml(t('pe.price_override'))} (${currencySymbol()})</label>
+        <label style="margin-top:0;">${escapeHtml(t('pe.price_override'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
         <input type="number" data-f="priceOverride" min="0" step="${1 / Math.pow(10, editPricePlaces(order))}" placeholder="${escapeHtml((+order.price || 0).toFixed(editPricePlaces(order)))}"
                title="${escapeHtml(t('pe.price_override_hint') || '')}">
       </div>

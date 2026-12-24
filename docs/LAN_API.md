@@ -1346,8 +1346,20 @@ Use `"status": "quote"` for a quote (sets expiry from desktop `quoteValidityDays
 The record is `lib/order-new.js newOrder`'s in **both apps** (Nov 2026) — the one the desk's
 calculator makes: numbered from the shop's counter (`INV-2026-0042-…`, `QUO-2026-0007-…`),
 with its invoice number, an estimated due date when none is sent, and every field a job
-has. `price` is taken as the job's total. The desktop also gives it a tracking token (and a
-quote its approval token).
+has. `price` is taken as the job's total.
+
+`currency` (optional, a code such as `"SAR"`; the iPhone sends it from Dec 2026) is the
+currency `price` was **typed in**, not the job's. For a customer kept in another one, the
+computer converts at save, as the owner's phone does in its own book: 100 with `"SAR"` for
+a USD customer at a rate of 3.75 is a job of 26.67 USD with `fxRate` 3.75; with no rate it
+stays 100 and the job is stamped SAR. Without the field, `price` is read as typed in the
+shop's own currency. A price typed in a currency the shop has no rate for keeps that
+currency on the job. Anything that is not a three-letter code is **400** `bad_currency`,
+and nothing is written. A price **edit** is in the job's own currency. Rules and examples:
+`lib/order-new.js` `typedPrice`, `test/fixtures/typed-price-vectors.json`. (Computers from
+before Dec 2026 ignore the field and take `price` as being in the job's currency.)
+
+The desktop also gives it a tracking token (and a quote its approval token).
 
 **Response 201:** `{ "ok": true, "order": { ... } }`  
 **Desktop side effect:** `lan-order-created` IPC with `{ order, settingsChanged }` — the

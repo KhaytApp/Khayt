@@ -157,14 +157,13 @@ function renderDepositAuditBanner() {
   const hits = A.findErasedDeposits(printLog);
   if (!hits.length) { el.innerHTML = ''; return; }
 
-  const cur = (typeof currencySymbol === 'function') ? currencySymbol() : '';
-  const money = (n) => `${(typeof fmtMoney === 'function' ? fmtMoney(n) : Math.round(n))}${cur ? ' ' + cur : ''}`;
+  const money = (n, o) => fmtMoneyMinor(n, orderCurrency(o));   // the job's own currency
   const rows = hits.map((e) => `
     <div class="dep-audit-row">
       <span class="dep-audit-name">${escapeHtml(e.order.project || jobRef(e.order))}</span>
-      <span class="dep-audit-gap">${escapeHtml(money(e.currentPaid))}</span>
+      <span class="dep-audit-gap">${escapeHtml(money(e.currentPaid, e.order))}</span>
       <span class="dep-audit-arrow" aria-hidden="true">→</span>
-      <span class="dep-audit-fixed">${escapeHtml(money(e.recovered))}</span>
+      <span class="dep-audit-fixed">${escapeHtml(money(e.recovered, e.order))}</span>
       <button type="button" class="btn small" data-act="dep-restore" data-id="${escapeHtml(e.order.id)}">${escapeHtml(t('dep.restore_btn') || 'Restore')}</button>
     </div>`).join('');
 
@@ -873,7 +872,7 @@ async function batchArchiveOrders() {
 function exportOrdersCsv() {
   const rows = getFilteredLogs();
 
-  const headers = ['ID', 'Date', 'Client', 'Material', 'Print Time (hrs)', `Price (${currencySymbol()})`, 'Status', 'Payment', 'Paid Amount', 'Due Date', 'Machine', 'Tags', 'Notes'];
+  const headers = ['ID', 'Date', 'Client', 'Material', 'Print Time (hrs)', 'Price', 'Status', 'Payment', 'Paid Amount', 'Due Date', 'Machine', 'Tags', 'Notes', 'Currency'];
   const lines = [
     headers.map(csvEsc).join(','),
     ...rows.map(o => [
@@ -889,7 +888,8 @@ function exportOrdersCsv() {
       o.dueDate || '',
       machines.find(m => m.id === o.machineId)?.name || '',
       (o.tags || []).join(', '),
-      (o.notes || '').replace(/\n/g, ' ')
+      (o.notes || '').replace(/\n/g, ' '),
+      orderCurrency(o),   // each row's own: a USD job stood under "Price (SAR)"
     ].map(csvEsc).join(','))
   ];
 
