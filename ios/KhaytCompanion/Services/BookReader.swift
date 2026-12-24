@@ -208,13 +208,18 @@ actor BookReader {
             merged = Self.keepConflicts(merged, upstream: upstream, local: local, edited: Self.sentKeys(of: outbox))
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
-            let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
+            var revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
                 .filter { !gaveWay.contains($0.key) }
+            // The computer only published the page meanwhile: no conflict.
+            let page = Self.pageOnly(Self.sentKeys(of: outbox).subtracting(gaveWay), local: local, baseline: baseline,
+                                     upstream: upstream, held: ImportHold.heldKeys(held), noted: try book.baseRevs())
+            merged = page.onto(merged)
+            revs.merge(page.bases) { $1 }
             // With no baseline every record looks edited: only the records
             // this phone noted as edited are counted (#2914 N1).
             let only = Self.countable(baseline: baseline, held: try book.baseRevs())
             let lost: Set<String> = only?.isEmpty == true ? []
-                : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
+                : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only).subtracting(page.bases.keys)
             // A handover while the engine folded changes what must be kept:
             // measured again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
@@ -286,6 +291,53 @@ actor BookReader {
             func content(_ r: [String: JSONValue]) -> [String: JSONValue] { var o = r; o["rev"] = nil; o["updatedAt"] = nil; return o }
             return content(theirs) != content(was)
         }
+    }
+
+    /// Edits waiting here on jobs whose incoming copy changed only in what a
+    /// computer notes when it publishes the customer's page.
+    struct PageOnly: Sendable {
+        /// Each job as it waits now: this phone's edit on the incoming copy.
+        var rows: [String: [String: JSONValue]] = [:]
+        /// The rev each edit now starts from: the incoming copy's.
+        var bases: [String: Double] = [:]
+
+        func onto(_ store: [String: JSONValue]) -> [String: JSONValue] {
+            rows.sorted { $0.key < $1.key }.reduce(store) { out, row in
+                guard let (collection, _) = BookReader.split(row.key) else { return out }
+                return ImportHold.overlay(out, from: [collection: .array([.object(row.value)])], keys: [row.key])
+            }
+        }
+    }
+
+    /// Publishing the page takes `portalRepublishOwed` off the job and raises
+    /// its rev. A person's next edit, made before this phone pulled that (the
+    /// last payment, then Hand over), was refused as stale over nothing they
+    /// did. It moves onto the incoming copy instead: that copy's page fields,
+    /// owed again if the edit moves the page (what was published does not show
+    /// it), and that copy's rev as its base.
+    ///
+    /// Only an edit made from the baseline's own copy (`noted`): one already
+    /// waiting on a real conflict has an older base, and stays refused however
+    /// often the page is published after it.
+    nonisolated static func pageOnly(_ edited: Set<String>, local: [String: JSONValue], baseline: [String: JSONValue],
+                                     upstream: [String: JSONValue], held: Set<String>, noted: [String: Double]) -> PageOnly {
+        var out = PageOnly()
+        for key in edited.subtracting(held) where key.hasPrefix("printLog/") {
+            guard let mine = ImportHold.row(local, key), let was = ImportHold.row(baseline, key),
+                  let theirs = ImportHold.row(upstream, key), rev(theirs) > rev(was), noted[key] ?? rev(was) == rev(was),
+                  PortalMark.onlyPage(theirs, from: was) else { continue }
+            var row = PortalMark.takingPage(mine, from: theirs)
+            row["rev"] = .number(max(rev(mine), rev(theirs) + 1))
+            out.rows[key] = row
+            out.bases[key] = rev(theirs)
+        }
+        return out
+    }
+
+    /// A record's rev, 0 without one (`lib/sync.js revOf`).
+    nonisolated static func rev(_ record: [String: JSONValue]) -> Double {
+        if case .number(let n)? = record["rev"], n.isFinite, n > 0 { return n }
+        return 0
     }
 
     nonisolated static func split(_ key: String) -> (String, String)? {
@@ -885,6 +937,7 @@ actor BookReader {
         let keys = Set(stale.keys).intersection(sent)
         for _ in 1...3 {
             let local = try book.read()
+            let noted = try book.baseRevs()
             var next = local
             var dropped: [Dropped] = []
             var resolved: Set<String> = []
@@ -900,6 +953,10 @@ actor BookReader {
                 guard held[key] != nil || row(baseline) != nil else { continue }
                 let gone = stale[key] ?? false
                 let mine = row(before.local), now = row(local), pulled = row(upstream)
+                // The pull moved this edit onto the Mac's copy (`pageOnly`): it
+                // is not stale any more, and goes with the resend.
+                if let now, let pulled, let was = row(baseline), now != pulled, noted[key] == Self.rev(pulled),
+                   PortalMark.onlyPage(pulled, from: was) { continue }
                 resolved.insert(key)
                 // On the Mac, newer, but outside what the pull brought: this
                 // phone's edit or delete of it is dropped all the same, and the

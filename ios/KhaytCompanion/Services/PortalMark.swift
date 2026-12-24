@@ -47,6 +47,26 @@ enum PortalMark {
         moved(from: before, to: job) ? job.merging(["portalRepublishOwed": .bool(true)]) { $1 } : job
     }
 
+    /// What a computer notes on a job when it publishes the page, no person's
+    /// edit: its tries, and which computer published last (`portalPageBy`).
+    static func isPageNote(_ field: String) -> Bool { field.hasPrefix("portalRepublish") || field == "portalPageBy" }
+
+    /// The job changed only in those notes and the stamps.
+    static func onlyPage(_ now: [String: JSONValue], from was: [String: JSONValue]) -> Bool {
+        func bare(_ o: [String: JSONValue]) -> [String: JSONValue] {
+            o.filter { !isPageNote($0.key) && $0.key != "rev" && $0.key != "updatedAt" }
+        }
+        return bare(now) == bare(was)
+    }
+
+    /// `mine` with the page notes of `theirs`, and owed a page if it differs
+    /// from what `theirs` published.
+    static func takingPage(_ mine: [String: JSONValue], from theirs: [String: JSONValue]) -> [String: JSONValue] {
+        var out = mine.filter { !isPageNote($0.key) }
+        for (k, v) in theirs where isPageNote(k) { out[k] = v }
+        return marked(out, from: theirs)
+    }
+
     /// Mark the published jobs that differ between the two books.
     static func mark(from before: [String: JSONValue], to after: inout [String: JSONValue]) {
         guard case .array(let was)? = before["printLog"], case .array(var rows)? = after["printLog"], was != rows else { return }
