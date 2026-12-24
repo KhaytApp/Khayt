@@ -195,3 +195,26 @@ test('nothing is said when no payment is lost: an ordinary edit on top of the pa
   assert.equal(A.job().paidAmount, 40);
   assert.deepEqual([A.said, B.said, A.kept(), B.kept()], [[], [], [], []]);
 });
+
+test('ties an older Khayt left behind are found from what it kept: the later replacement is said, with and without money', async () => {
+  for (const [mine, said] of [[note('mine'), /Desk sign/], [pay, OWN]]) {
+    const { A, B, settle } = await two();
+    B.edit(note('one')); await B.send(); A.edit(mine); await A.send(); await settle();
+    // Updated: the new version starts with the book and the saved view only, both at the same rev.
+    A.said.length = 0; A.restart();
+    B.edit(note('two')); await B.send(); await settle();
+    assert.equal(A.job().notes, 'two');
+    assert.equal(A.said.length, 1, JSON.stringify(A.said));
+    assert.match(A.said[0], said);
+  }
+});
+
+test('fields an app version tidied on one computer are not an edit: a later change is not called a loss', async () => {
+  const { A, B, settle } = await two();
+  // Content differs, version and time do not.
+  A.job().notes = 'tidied'; A.restart(); await A.pull(); await A.send();
+  assert.equal(A.job().notes, 'tidied', 'the copy here won the tie');
+  B.edit(note('two')); await B.send(); await settle();
+  assert.equal(A.job().notes, 'two');
+  assert.deepEqual(A.said, []);
+});
