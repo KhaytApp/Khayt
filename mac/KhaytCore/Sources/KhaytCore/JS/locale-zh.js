@@ -7700,5 +7700,10 @@
   "cloud.cam_up_sign_in": "你的 Khayt Cloud 登录已结束。请重新登录后更改此项。",
   "cloud.cam_up_offline": "无法连接 Khayt Cloud。没有任何更改。",
   "cloud.cam_up_failed": "Khayt Cloud 未接受此更改。没有任何更改，请重试。",
+  "zatca2.off": "Khayt 目前还不会向 ZATCA 发送发票。第二阶段请使用符合 ZATCA 第二阶段要求的系统。您的发票仍带有第一阶段二维码。",
+  "zatca2.kept_title": "Khayt 曾尝试发送的发票",
+  "zatca2.off_title": "Khayt 不再向 ZATCA 发送发票",
+  "zatca2.off_notice": "您曾开启向 ZATCA 发送发票（第二阶段）。Khayt 的发票尚不符合 ZATCA 第二阶段的要求，因此请不要认为它们已经上报。请向 ZATCA 或您的税务顾问确认。\n\n新发票带有第一阶段二维码。",
+  "zatca2.off_show": "显示这些发票",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -1039,6 +1039,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   if (!order) return { ok: false, error: 'Order not found' };
   if (order.voidedAt) return { ok: false, error: 'Invoice voided' };
   if (invoiceWaitsForNumber(order)) return { ok: false, error: 'Invoice number not issued yet' };
+  if (!ZatcaSubmit().ZATCA_SENDING) return { ok: false, skipped: true, error: t('zatca2.off') };
   if (!zatcaPhase2Ready()) return { ok: false, error: 'ZATCA Phase 2 not configured' };
   // `orderEligibleForZatcaSubmit` is the same two conditions, named — and the
   // named one is what the tests exercise. The messages stay separate so a shop
@@ -1123,7 +1124,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
 
 function maybeAutoSubmitZatca(order) {
   const z2 = settings.zatcaPhase2 || {};
-  if (!zatcaPhase2Ready() || z2.autoSubmit === false) return;
+  if (!ZatcaSubmit().ZATCA_SENDING || !zatcaPhase2Ready() || z2.autoSubmit === false) return;
   if (order.voidedAt || order.status === 'quote') return;
   if (order.status !== 'completed' && order.status !== 'delivered') return;
   if (order.zatcaSubmission?.status === 'accepted') return;
@@ -1219,7 +1220,8 @@ async function renderInvoiceForOrder(order, opts = {}) {
     // the whole document belongs with the Phase 2 work, so until then a job in
     // another currency gets no Phase 2 QR rather than a EUR figure signed as
     // riyals (lib/zatca-qr.js phase2Currency).
-    const z2on = !!(S.zatcaPhase2?.enabled && (S.zatcaPhase2.csid || S.zatcaPhase2.pcsid));
+    // Only while Khayt sends (lib/zatca-submit.js): otherwise every invoice has the Phase 1 QR.
+    const z2on = ZatcaSubmit().zatcaPhase2InUse(S);
     const z2cur = z2on ? ZatcaQr().phase2Currency(order, S, book) : { ok: true, missing: [] };
     // Phase 1's is the one kept: Phase 2 signs its own at every print.
     if (ready.keep && !z2on) {
@@ -1236,7 +1238,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
       if (!ready.ok) throw new Error('zatca-qr-not-ready');
       const z2 = S.zatcaPhase2;
       let tlvB64;
-      if (z2?.enabled && (z2.csid || z2.pcsid)) {
+      if (z2on) {
         // Phase 2: generate UBL XML (the one builder the submission uses too), sign it, build TLV with tags 1–8
         const xml = buildZatcaInvoiceXml(zatcaInvoiceXmlFields(order, {
           uuid: order.zatcaUuid || order.id, invoiceCounter: (z2.invoiceCounter || 0) + 1 }));
