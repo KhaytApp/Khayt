@@ -937,6 +937,16 @@ final class PrinterWatch {
         }
     }
 
+    /// What a printer says now, written down nowhere; nil when it does not answer within
+    /// `limit`. Asked also while this Mac uploads to it, when the poll steps aside.
+    func saysNow(_ machine: Machine, shop: Shop, limit: Duration = .seconds(5)) async -> KhaytEngine.PrinterStatus? {
+        guard let engine = shop.engine else { return nil }
+        let heard = PhoneLatch<Heard>()
+        Task { @MainActor in heard.open(await self.hear(machine, engine: engine, shop: shop)) }
+        guard case .status(let says)? = await heard.wait(atMost: limit) else { return nil }
+        return says
+    }
+
     /// Write down what one machine said, and act on it.
     /// `now` is the tests' to say.
     func record(_ machine: Machine, _ answer: Heard, shop: Shop, now: Date = Date()) async {

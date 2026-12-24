@@ -4954,6 +4954,9 @@
  "mac.sendlog_ask_body": "Khayt ne saura plus ce que les téléphones ont déjà envoyé. Si un téléphone répète un envoi, l’impression pourrait redémarrer. Vérifiez d’abord vos imprimantes.",
  "mac.sendlog_not_cleared": "La liste n’a pas pu être effacée. Vérifiez que le disque n’est pas plein, puis réessayez.",
  "mac.relay_stop_late": "L’imprimante n’a PAS été arrêtée. Votre arrêt est arrivé trop tard. S’il faut encore l’arrêter, appuyez de nouveau sur Arrêter.",
+ "mac.relay_stop_waiting": "L’impression était en cours d’envoi : on ne sait pas encore si elle s’est arrêtée. Khayt l’arrêtera dès que l’imprimante l’aura reçue. Regardez l’imprimante.",
+ "mac.relay_not_printing": "L’imprimante n’imprime pas en ce moment. Si une impression vient de lui être envoyée, regardez l’imprimante.",
+ "mac.relay_resume_replaced": "Pas de reprise : un arrêt ou une pause est arrivé ensuite, donc rien n’a été envoyé à l’imprimante.",
  "mac.relay_resume_late": "Pas de reprise : la demande est arrivée trop tard, ou l’imprimante a changé d’état depuis. Vérifiez l’imprimante, puis réessayez.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud a enregistré votre nouvelle phrase de synchronisation, mais ce Mac n’a pas pu terminer la connexion. Connectez-vous avec la nouvelle phrase de synchronisation."
 }

@@ -430,6 +430,7 @@ extension Shop {
     /// `waits`: why the shop should look before this file is started; it is sent, not started.
     func sendToPrinter(_ original: URL, machineId: String, startPrint wanted: Bool, jobId: String? = nil,
                        startGate: (@MainActor () -> String?)? = nil, byPhone: Bool = false,
+                       phoneStart: PhoneTurns.Start? = nil,
                        route: ForeignPrinter.Route = .sheet, shown: SendRule.Answer? = nil, waits: String? = nil) async -> SendOutcome {
         guard let engine else { return .notSent }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
@@ -483,9 +484,15 @@ extension Shop {
         do {
             let key = await PrinterControl.key(for: machine, build: source.build)
             let sent = try await printers.commanding(machine, shop: self) {
-                if let uploadInstead { return try await uploadInstead(file, startPrint, machine) }
-                return try await PrinterSend.send(file, to: machine, key: key, startPrint: startPrint, engine: engine)
+                if let uploadInstead {
+                    phoneStart?.name = original.lastPathComponent
+                    return try await uploadInstead(file, startPrint, machine)
+                }
+                return try await PrinterSend.send(file, to: machine, key: key, startPrint: startPrint, engine: engine,
+                                                  named: { phoneStart?.name = $0 })
             }
+            // A Stop that waits for this start goes now, not after what is written down below.
+            if let phoneStart { phoneTurns.end(phoneStart, started: sent.started, at: phoneSendClock()) }
             let to: [String: JSONValue] = ["name": .string(machine.name)]
             if let why = noStart {
                 sendNote = words.callIt("mac.sf_not_started", to) + " " + why

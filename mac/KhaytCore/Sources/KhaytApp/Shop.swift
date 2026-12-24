@@ -2435,6 +2435,10 @@ final class Shop {
     var owedSeen: [String: Double] = [:]
     /// The sends phones asked for, by `sendId` (`Shop+PhonePrinterSend`).
     @ObservationIgnored var phoneSends = PhoneSendLog()
+    /// What phones asked of each printer that is not over yet (`Shop+PhoneStops`).
+    @ObservationIgnored let phoneTurns = PhoneTurns()
+    /// The time a phone's start is aged by; the tests put their own.
+    @ObservationIgnored var phoneSendClock: @MainActor () -> Date = { Date() }
     /// That list is damaged, so every phone send is refused until it is cleared (the banner).
     var phoneSendsDamaged = false
     /// The system and private folders no link may touch. A test hands in its
@@ -2695,6 +2699,8 @@ final class Shop {
     /// Tests only: takes the upload's place, so a send can be followed to its end
     /// without a printer. Given the file whose bytes would go, and whether it starts.
     @ObservationIgnored var uploadInstead: ((URL, Bool, Machine) async throws -> PrinterSend.Sent)?
+    /// Tests only: takes the place of a phone's pause, resume or stop at the printer.
+    @ObservationIgnored var commandInstead: ((PrinterVerb, Machine) async throws -> Void)?
     /// The machine a model is being sliced for, while the slicer runs
     /// (`Shop+PrintPrep.swift`).
     var slicingFor: String?

@@ -111,13 +111,9 @@ enum ShopEventPublisher {
     static func send(_ connection: CloudReader.Connection, token: String, dek: Data,
                      kind: String, at: String, payload: [String: JSONValue], id: String? = nil,
                      fetch: (URLRequest) async throws -> (Data, URLResponse)) async throws -> Outcome {
-        let sealed = try seal(payload, dek: dek)
-        guard try wire.encode(sealed).count <= maxCiphertextBytes else { return .tooLarge }
-        var request = try CloudReader.request(connection, token: token, method: "POST", tail: "/events")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try wire.encode(Body(id: id, kind: kind, at: at, ciphertext: sealed))
-        let (_, response) = try await fetch(request)
-        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        guard let (status, _) = try await post(connection, token: token, dek: dek, kind: kind, at: at,
+                                               payload: payload, id: id, fetch: fetch) else { return .tooLarge }
+        switch status {
         case 200: return .sent
         case 403: return .readOnly
         case 404: return .notOffered
@@ -125,6 +121,22 @@ enum ShopEventPublisher {
         case 429: return .rateLimited
         case let code: return .failed(code)
         }
+    }
+
+    /// Seal and post one event; what the cloud answered, or nil when it is over the cap
+    /// and nothing was posted. For a caller that must read the answer: `duplicate` says
+    /// the cloud already had this `id` (`RelayedSendTurn`).
+    static func post(_ connection: CloudReader.Connection, token: String, dek: Data,
+                     kind: String, at: String, payload: [String: JSONValue], id: String?, timeout: TimeInterval? = nil,
+                     fetch: (URLRequest) async throws -> (Data, URLResponse)) async throws -> (status: Int, body: JSONValue?)? {
+        let sealed = try seal(payload, dek: dek)
+        guard try wire.encode(sealed).count <= maxCiphertextBytes else { return nil }
+        var request = try CloudReader.request(connection, token: token, method: "POST", tail: "/events")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try wire.encode(Body(id: id, kind: kind, at: at, ciphertext: sealed))
+        if let timeout { request.timeoutInterval = timeout }
+        let (data, response) = try await fetch(request)
+        return ((response as? HTTPURLResponse)?.statusCode ?? 0, try? JSONDecoder().decode(JSONValue.self, from: data))
     }
 
     /// `at` as the contract stores it: UTC, second precision.
