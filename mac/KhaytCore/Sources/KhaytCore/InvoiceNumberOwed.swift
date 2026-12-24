@@ -226,19 +226,23 @@ public enum InvoiceNumberOwed {
         // by rev, and the one that does not stand is written down, as `renumberedFrom` or voided.
         func record(_ i: Int, _ other: [String: JSONValue]) {
             guard case .object(let cur) = log[i], let k = idKey(cur) else { return }
-            guard cur["numberedOnArrival"] == .bool(true), other["numberedOnArrival"] == .bool(true) else { return }
             guard hasNumber(cur), hasNumber(other), numberOf(cur) != numberOf(other) else { return }
             if renumberedFrom(cur) == numberOf(other) { return }
             var row: [String: JSONValue] = ["number": .string(numberOf(other)), "reason": .string("renumbered")]
             if case .string(let by)? = other["numberedBy"] { row["by"] = .string(by) }
             if case .string(let at)? = other["issuedAt"] { row["issuedAt"] = .string(at) }
             if numberUsed(other) { row["used"] = .bool(true) }
+            // Reset on purpose: the standing number came from the renumber tool and the other copy is
+            // the job from before it. Written down, with nothing to check.
+            let reset = !bothArrived(cur, other) && JSSemantics.truthy(cur["renumberedFrom"])
+                && (!JSSemantics.truthy(other["renumberedFrom"]) || oneIssue(cur, other))
+            if reset { row["ok"] = .bool(true) }
             let had = Set(mergeVoided(cur["voidedNumbers"], other["voidedNumbers"]).compactMap(voidedNumber))
             var next = cur
             next["voidedNumbers"] = .array(mergeVoided(cur["voidedNumbers"], .array([.object(row)])))
             log[i] = .object(next)
             keep(k)
-            if !had.contains(numberOf(other)), !settled.contains(k) { settled.append(k) }
+            if !reset, !had.contains(numberOf(other)), !settled.contains(k) { settled.append(k) }
         }
         for i in log.indices {
             guard case .object(let o) = log[i], let k = idKey(o), let w = was[k] else { continue }
@@ -331,17 +335,29 @@ public enum InvoiceNumberOwed {
         a.utf16.lexicographicallyPrecedes(b.utf16)
     }
 
-    /// Two copies each numbered on arrival by two computers, with different numbers (`twoNumbers`):
-    /// not when one is the other renumbered, nor one computer's own change (the same `issuedAt`
-    /// and `numberedBy`).
+    static func bothArrived(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
+        a["numberedOnArrival"] == .bool(true) && b["numberedOnArrival"] == .bool(true)
+    }
+
+    /// One computer's own change: the same `issuedAt` and `numberedBy` (`oneIssue`).
+    static func oneIssue(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
+        func by(_ o: [String: JSONValue]) -> String {
+            JSSemantics.truthy(o["numberedBy"]) ? JSSemantics.text(o["numberedBy"]) : ""
+        }
+        return nonEmptyString(a["issuedAt"]) && a["issuedAt"] == b["issuedAt"] && by(a) == by(b)
+    }
+
+    /// Two copies of ANY job, numbered by two computers with different numbers (`twoNumbers`): not
+    /// when one is the other renumbered, nor one computer's own change. A job not numbered on
+    /// arrival may have its number from before the moment was kept; a copy the renumber tool changed
+    /// is then settled only when both say when they were numbered.
     static func twoNumbers(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
         guard hasNumber(a), hasNumber(b), numberOf(a) != numberOf(b) else { return false }
-        guard a["numberedOnArrival"] == .bool(true), b["numberedOnArrival"] == .bool(true) else { return false }
+        let renumbered = JSSemantics.truthy(a["renumberedFrom"]) || JSSemantics.truthy(b["renumberedFrom"])
+        if !bothArrived(a, b), renumbered,
+           !(JSSemantics.truthy(a["issuedAt"]) && JSSemantics.truthy(b["issuedAt"])) { return false }
         if renumberedFrom(a) == numberOf(b) || renumberedFrom(b) == numberOf(a) { return false }
-        if nonEmptyString(a["issuedAt"]), a["issuedAt"] == b["issuedAt"],
-           (JSSemantics.truthy(a["numberedBy"]) ? JSSemantics.text(a["numberedBy"]) : "")
-            == (JSSemantics.truthy(b["numberedBy"]) ? JSSemantics.text(b["numberedBy"]) : "") { return false }
-        return true
+        return !oneIssue(a, b)
     }
 
     /// Two different numbers to settle: `twoNumbers`, or either is voided on either copy (`toSettle`).
