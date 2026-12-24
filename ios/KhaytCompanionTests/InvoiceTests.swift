@@ -166,6 +166,7 @@ final class InvoiceTests: XCTestCase {
         let r = try reader { store in
             guard case .object(var s)? = store["settings"] else { return }
             s["enableZatca"] = .bool(true); s["vat"] = .string("300000000000003")
+            s["enableVat"] = .bool(true)   // without VAT a job has a plain invoice (`ZatcaPaper`)
             s["currency"] = .string("SAR")
             store["settings"] = .object(s)
             self.addOrder(&store, ["id": .string("S-4001"), "status": .string("completed")])
@@ -186,6 +187,37 @@ final class InvoiceTests: XCTestCase {
         }
         XCTAssertFalse(doc.html.contains("alt=\"ZATCA\""), "no riyal figure, so no QR")
         XCTAssertTrue(doc.html.contains("no saved rate to state it in SAR"), "the reason prints in its place")
+    }
+
+    /// The Mac fills in a switch an older book never stored, and says so
+    /// (`zatcaAssumed`). An invoice given out before that had no code: it
+    /// prints without one again. One issued since says its kind, and has it.
+    func testAnInvoiceGivenOutWithoutTheCodePrintsWithoutItAgain() async throws {
+        func paper(_ more: [String: JSONValue], assumed: Bool = true) async throws -> String {
+            let r = try reader { store in
+                guard case .object(var s)? = store["settings"] else { return }
+                s["enableZatca"] = .bool(true); s["vat"] = .string("300000000000003"); s["currency"] = .string("SAR")
+                s["enableVat"] = .bool(true)
+                if assumed { s[ZatcaPaper.assumed] = .bool(true) }
+                store["settings"] = .object(s)
+                self.addOrder(&store, ["id": .string("S-4201"), "status": .string("completed"),
+                                       "invoiceNumber": .string("INV-2025-0009")].merging(more) { $1 })
+            }
+            guard case .paper(let doc, _) = try await r.invoice(orderId: "S-4201", language: "en") else {
+                XCTFail("expected paper"); return ""
+            }
+            return doc.html
+        }
+        let code = "alt=\"ZATCA\""
+        let given = try await paper([:])
+        XCTAssertFalse(given.contains(code), "given out before the switch was filled in")
+        let since = try await paper(["invoiceType": .string("simplified")])
+        XCTAssertTrue(since.contains(code), "issued since, with its kind")
+        let stored = try await paper([:], assumed: false)
+        XCTAssertTrue(stored.contains(code), "a shop that switched it on itself: as before")
+        let untaxed = try await paper(["invoiceType": .string("simplified"),
+                                       "invoiceTax": .object(["untaxed": .bool(true)])], assumed: false)
+        XCTAssertFalse(untaxed.contains(code), "issued as a plain invoice")
     }
 
     /// The QR an invoice was first drawn with stays on its job: written once,

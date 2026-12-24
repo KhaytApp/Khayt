@@ -159,6 +159,12 @@ extension BookReader {
             number = try await engine.documentNumber(order: row, settings: settings)
         }
 
+        // The ZATCA code and its title only where this invoice has them, by the
+        // Mac's rule: a book that never stored the switch gets it from the Mac,
+        // and an invoice given out before that prints without the code again.
+        // A proforma is not issued.
+        settings = ZatcaPaper.settings(settings, for: proforma ? .object([:]) : row)
+
         // AN ISSUED INVOICE IS DRAWN AS ISSUED (#3120), as the Mac draws it
         // (`Invoice.ingredients`): the tax, the VAT number and the seller
         // stamped on the job when its number was given (`order.invoiceTax`),

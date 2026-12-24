@@ -1,0 +1,1 @@
+- **iPhone: an invoice given out without the ZATCA code prints without it again**, also after a newer Khayt on the Mac switches the code on for the shop. The same goes for its credit notes.

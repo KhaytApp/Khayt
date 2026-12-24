@@ -224,10 +224,12 @@ extension BookWriter {
             // A note issued without a tax keeps no seller VAT number or
             // address: its paper is the total alone, and stays so.
             let snapshot = context?.snapshot(withSeller: tax != nil)
-            let zatca = live["enableZatca"] == .bool(true)
+            // With the code only when its invoice has one (`ZatcaPaper`).
+            let zatca = ZatcaPaper.prints(order: order, settings: live)
             let out = try await engine.creditNote(order, amount: amount, reason: reason, now: now,
                                                   id: Self.creditNoteId(now), issued: snapshot,
-                                                  settings: live, language: language, counter: counter,
+                                                  settings: ZatcaPaper.settings(live, for: order),
+                                                  language: language, counter: counter,
                                                   year: Self.bookYear(now), book: orders, tax: tax,
                                                   stampInvoice: true, full: full, seenRoom: seenRoom,
                                                   clients: clients, seenPlaces: seenPlaces)
@@ -408,7 +410,7 @@ extension BookReader {
         let vatNumber = Self.text(kept["vatNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.vatNumber
         // Whether the note was issued with its ZATCA QR (`zatcaQr`): a
         // reprint follows the paper given, not today's switch; a note from
-        // before the mark follows today's.
+        // before the mark follows its invoice (`ZatcaPaper`, in the context).
         var qrSettings = c.settings
         if kept["zatcaQr"] == .string("1") { qrSettings["enableZatca"] = .bool(true) }
         // What the paper says is worked out by the shared rule in the one
@@ -525,7 +527,7 @@ extension BookReader {
                                               language: String) async -> CreditNoteContext? {
         guard case .object(let order) = row else { return nil }
         var live: [String: JSONValue] = [:]
-        if case .object(let st)? = store["settings"] { live = st }
+        if case .object(let st)? = store["settings"] { live = ZatcaPaper.settings(st, for: row) }
         let stamp = InvoiceTaxStamp.issuedSettings(order: row, settings: live)
         let issued = stamp ?? live
         let orderId = text(order["id"]) ?? ""
