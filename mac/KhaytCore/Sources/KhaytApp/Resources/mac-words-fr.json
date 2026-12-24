@@ -4962,5 +4962,6 @@
  "mac.relay_resume_replaced": "Pas de reprise : un arrêt ou une pause est arrivé ensuite, donc rien n’a été envoyé à l’imprimante.",
  "mac.relay_resume_late": "Pas de reprise : la demande est arrivée trop tard, ou l’imprimante a changé d’état depuis. Vérifiez l’imprimante, puis réessayez.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud a enregistré votre nouvelle phrase de synchronisation, mais ce Mac n’a pas pu terminer la connexion. Connectez-vous avec la nouvelle phrase de synchronisation.",
- "mac.cn_counter_unreadable": "Le compteur des avoirs ne contient pas de nombre valable. Aucun numéro n’a été attribué."
+ "mac.cn_counter_unreadable": "Aucun numéro n’a pu être attribué : le compteur des avoirs, ou un numéro déjà utilisé sur un avoir, ne permet pas de continuer.",
+ "mac.cn_gone": "Cet avoir ne figure plus sur la commande."
 }

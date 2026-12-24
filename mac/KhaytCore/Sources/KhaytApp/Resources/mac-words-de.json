@@ -4962,5 +4962,6 @@
  "mac.relay_resume_replaced": "Nicht fortgesetzt: Danach kam ein Stopp oder eine Pause, daher wurde nichts an den Drucker gesendet.",
  "mac.relay_resume_late": "Nicht fortgesetzt: Es kam zu spät an, oder am Drucker hat sich seitdem etwas geändert. Prüfen Sie den Drucker und versuchen Sie es dann erneut.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud hat deine neue Sync-Passphrase gespeichert, aber dieser Mac konnte die Anmeldung nicht abschließen. Melde dich mit der neuen Sync-Passphrase an.",
- "mac.cn_counter_unreadable": "Der Zähler für Gutschriften enthält keine brauchbare Zahl. Es wurde keine Nummer vergeben."
+ "mac.cn_counter_unreadable": "Es konnte keine Nummer vergeben werden: Vom Zähler für Gutschriften oder von einer schon verwendeten Gutschriftnummer lässt sich nicht weiterzählen.",
+ "mac.cn_gone": "Diese Gutschrift gehört nicht mehr zum Auftrag."
 }

@@ -4962,5 +4962,6 @@
  "mac.relay_resume_replaced": "Não retomada: um comando de parar ou pausar veio depois, então nada foi enviado à impressora.",
  "mac.relay_resume_late": "Não foi retomada: o comando chegou tarde demais ou a impressora mudou desde então. Verifique a impressora e tente de novo.",
  "mac.cloud_recover_saved_not_here": "O Khayt Cloud salvou sua nova frase de sincronização, mas este Mac não conseguiu concluir o login. Entre com a nova frase de sincronização.",
- "mac.cn_counter_unreadable": "O contador de notas de crédito não contém um número válido. Nenhum número foi atribuído."
+ "mac.cn_counter_unreadable": "Não foi possível atribuir um número: não dá para continuar a contagem a partir do contador de notas de crédito ou de um número já usado em uma delas.",
+ "mac.cn_gone": "Esta nota de crédito não está mais no trabalho."
 }
