@@ -875,6 +875,182 @@
    }
   },
   {
+   "why": "the same, and the slicer added to the name: still the one that waits",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.stl"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.stl"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "vase_PLA_1h.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "the same, with OctoPrint's underscores",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "my vase.stl"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "my vase.stl"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "my_vase.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "on hold with that file, and two that wait have it too: asked about those two",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.stl"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.stl"
+      }
+     ]
+    },
+    {
+     "id": "C",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.stl"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "vase_PLA.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [
+     "B",
+     "C"
+    ]
+   }
+  },
+  {
+   "why": "on hold, its file names no model, and nothing waits: that one",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "plate_1.gcode.3mf"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "plate_1.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [],
+    "held": "A"
+   }
+  },
+  {
    "why": "on hold, and another one prints: nothing",
    "log": [
     {
@@ -2024,6 +2200,40 @@
    "job": "vase.stl",
    "printer": "CUSTOM~1.GCO",
    "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "benchy~2.gcode",
+   "fits": false,
+   "why": "only an old printer's short name says nothing"
+  },
+  {
+   "job": "vase.stl",
+   "printer": "benchy-big~2.gco",
+   "fits": false
+  },
+  {
+   "job": "vase.stl.3mf",
+   "printer": "vase.gcode",
+   "fits": true,
+   "why": "two endings"
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase😀pla.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "𝑎vase.gcode",
+   "fits": false,
+   "why": "a letter outside the first plane"
+  },
+  {
+   "job": "vase.stl",
+   "printer": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn vase.gcode",
+   "fits": false,
+   "why": "only the first 255 characters are read"
   },
   {
    "job": "vase.stl",

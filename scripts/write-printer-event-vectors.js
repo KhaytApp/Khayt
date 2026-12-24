@@ -41,6 +41,10 @@ const cases = [
   ['the same, and nothing else waits', [job('A', 'on_hold', file('vase.stl'))], { event: 'PrintStarted', file: 'vase_PLA_1h.gcode' }, null, [], undefined, 'A'],
   ['the one on hold names it, the one that waits says no file: the one on hold', [job('A', 'on_hold', file('vase.gcode')), job('B', 'pending')], { event: 'PrintStarted', file: 'vase.gcode' }, null, [], undefined, 'A'],
   ['on hold and waiting with one file: the one that waits', [job('A', 'on_hold', file('vase.gcode')), job('B', 'pending', file('vase.gcode'))], { event: 'PrintStarted', file: 'vase.gcode' }, 'B'],
+  ['the same, and the slicer added to the name: still the one that waits', [job('A', 'on_hold', file('vase.stl')), job('B', 'pending', file('vase.stl'))], { event: 'PrintStarted', file: 'vase_PLA_1h.gcode' }, 'B'],
+  ['the same, with OctoPrint\'s underscores', [job('A', 'on_hold', file('my vase.stl')), job('B', 'pending', file('my vase.stl'))], { event: 'PrintStarted', file: 'my_vase.gcode' }, 'B'],
+  ['on hold with that file, and two that wait have it too: asked about those two', [job('A', 'on_hold', file('vase.stl')), job('B', 'pending', file('vase.stl')), job('C', 'pending', file('vase.stl'))], { event: 'PrintStarted', file: 'vase_PLA.gcode' }, null, ['B', 'C']],
+  ['on hold, its file names no model, and nothing waits: that one', [job('A', 'on_hold', file('plate_1.gcode.3mf'))], { event: 'PrintStarted', file: 'plate_1.gcode' }, null, [], undefined, 'A'],
   ['on hold, and another one prints: nothing', [job('A', 'on_hold', file('vase.gcode')), job('B', 'printing')], { event: 'PrintStarted', file: 'vase.gcode' }, null],
   ['on hold for another printer', [job('A', 'on_hold', Object.assign({ machineId: 'm2' }, file('vase.gcode'))), job('B', 'pending')], { event: 'PrintStarted', file: 'vase.gcode' }, 'B'],
   ['on hold, and the file names no model: the one that waits', [job('A', 'on_hold', file('plate_1.gcode.3mf')), job('B', 'pending', file('lid.stl'))], { event: 'PrintStarted', file: 'plate_1.gcode' }, 'B'],
@@ -81,7 +85,7 @@ const names = [
   ['a-very-long-bracket-name-v2.stl', 'a_very_long_brack.gcode', true, 'the printer cut it off'], ['abcdefghijkl-lid.stl', 'abcdefghijkl.gcode', true, '12 characters'], ['abcdefghijk-lid.stl', 'abcdefghijk.gcode', false, '11'],
   ['testimonial-stand.stl', 'test.gcode', false], ['partition-clip.stl', 'part.gcode', false], ['cube-organizer.stl', 'cube.gcode', false], ['benchy-holder-for-customer.stl', 'benchy.gcode', false],
   ['test.stl', 'testimonial-stand.gcode', false], ['cup.stl', 'cupcake_PLA.gcode', false], ['cup.stl', 'teacup.gcode', false], ['cup.stl', 'cup2_PLA.gcode', false], ['cup.stl', 'cupcake_cup.gcode', true], ['body_v2.stl', 'body.gcode', false],
-  ['vase.stl', 'plate_1.gcode', true, 'a name that says nothing is no name'], ['vase.stl', 'Plate 1.gcode', true], ['vase.stl', 'CUSTOM~1.GCO', true], ['vase.stl', '20261224.gcode', true], ['plate_1.gcode.3mf', 'cube.gcode', true],
+  ['vase.stl', 'plate_1.gcode', true, 'a name that says nothing is no name'], ['vase.stl', 'Plate 1.gcode', true], ['vase.stl', 'CUSTOM~1.GCO', true], ['vase.stl', 'benchy~2.gcode', false, 'only an old printer\'s short name says nothing'], ['vase.stl', 'benchy-big~2.gco', false], ['vase.stl.3mf', 'vase.gcode', true, 'two endings'], ['vase.stl', 'vase\u{1f600}pla.gcode', true], ['vase.stl', '\u{1d44e}vase.gcode', false, 'a letter outside the first plane'], ['vase.stl', 'n'.repeat(260) + ' vase.gcode', false, 'only the first 255 characters are read'], ['vase.stl', '20261224.gcode', true], ['plate_1.gcode.3mf', 'cube.gcode', true],
   ['vase.stl', 'plate_lid.gcode', false],
 ].map(([job, printer, fits, why]) => Object.assign({ job, printer, fits }, why ? { why } : {}));
 

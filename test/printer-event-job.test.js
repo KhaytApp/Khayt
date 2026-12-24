@@ -85,3 +85,13 @@ test('Today says it in every language, with the board\'s own word for the stage'
     assert.match(s, /"queue\.printing": "[^"]+"[\s\S]*"queue\.on_hold": "|"queue\.on_hold": "[^"]+"[\s\S]*"queue\.printing": "/, lang);
   }
 });
+
+test('a name of a million characters is answered at once', () => {
+  for (const [mine, theirs] of [['vase.stl', 'vase'.repeat(200000)], ['a.stl', 'a'.repeat(900000)], ['ab '.repeat(200000), 'ab'.repeat(200000)], ['x.stl', '.g'.repeat(300000)], ['x.stl', '%41'.repeat(300000)], ['x.stl', '1~'.repeat(300000) + '.gco'], ['a'.repeat(900000), 'a'.repeat(899999)]]) {
+    const b = book(); b.printLog = [Object.assign(b.printLog[0], { status: 'pending', parts: [{ fileRef: mine }] }), Object.assign({}, b.printLog[0], { id: 'H', status: 'on_hold' })];
+    const t0 = process.hrtime.bigint();
+    R.printerEvent(b, 'm1', { state: 'printing', filename: theirs }, ctx);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert.ok(ms < 1000, `${theirs.slice(0, 6)}: ${ms} ms`);
+  }
+});
