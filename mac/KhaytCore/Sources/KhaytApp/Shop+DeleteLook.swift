@@ -6,13 +6,14 @@ import KhaytCore
 ///
 /// Taking a page down also deletes what the customer did on it, so an
 /// approval or a payment given since the last look went with it. What is
-/// found is taken in as any answer is, and the job stays.
+/// found is taken in as any answer is, and the job stays. When the pages could not be read, every job
+/// with a page stays too (Dev Hub, Dec 25): the cloud can be slow or refuse once, and a moment later take
+/// the page down with an answer nobody has seen.
 extension Shop {
 
-    enum JustAnswered: Equatable, Sendable { case approved, paid }
+    enum JustAnswered: Equatable, Sendable { case approved, paid, unchecked }
 
-    /// How long the look may hold a delete up. After it, the delete goes on
-    /// as it does without internet.
+    /// How long the look may hold a delete up. After it, the jobs with a page stay.
     static let answerWait: Duration = .seconds(5)
 
     /// A published job about to be deleted, as it is at the click.
@@ -28,8 +29,7 @@ extension Shop {
         return log.count
     }
 
-    /// The jobs to keep, and why. Empty when nothing is new, when the cloud
-    /// cannot be asked, and when it does not answer in time.
+    /// The jobs to keep, and why. Empty when nothing is new, and when there is no cloud to ask.
     ///
     /// An approval counts once: a second delete of the same job goes through,
     /// or a quote nobody here may move on could never be deleted. A payment,
@@ -54,18 +54,21 @@ extension Shop {
             guard let self else { return .null }
             return try await self.publishedPages(engine)
         }
+        // Asked even while the automatic look waits out a refusal (`portalWatchNotBefore`, an hour): a person
+        // is deleting, it is one request, and refused again the jobs only stay.
         let items = await Self.answer(within: wait, of: ask)
         slow.cancel()
         moveNotices = []
-        guard let items else { return [:] }
+        guard let items else { return Dictionary(uniqueKeysWithValues: asked.map { ($0.id, .unchecked) }) }
 
         var kept: [Order.ID: JustAnswered] = [:]
         for one in asked {
             // The job as it is now: a merge, or the automatic look, may have
             // changed it while the cloud was asked.
-            guard portalToken(one.id) == one.token, let page = PortalQuestions.item(in: items, token: one.token),
-                  let took = await takeInAnswer(one.id, token: one.token, items: items, engine: engine, quiet: true)
+            guard portalToken(one.id) == one.token, let page = PortalQuestions.item(in: items, token: one.token)
             else { continue }
+            guard let took = await takeInAnswer(one.id, token: one.token, items: items, engine: engine, quiet: true)
+            else { kept[one.id] = .unchecked; continue }
             let nowPaid = portalRecord(one.id).map { portalPaymentCount($0) > one.payments } ?? false
             let paid = nowPaid || (took.money.map(\.isNews) ?? false)
             let key = one.token + "|" + Self.answeredAt(page)
@@ -83,6 +86,17 @@ extension Shop {
     /// one, a count for several.
     func saidKept(_ kept: [Order.ID: JustAnswered], ofOne: Bool) -> String? {
         guard let first = kept.values.first else { return nil }
+        let unchecked = kept.filter { $0.value == .unchecked }.map(\.key).sorted()
+        if !unchecked.isEmpty {
+            if ofOne { return words.callIt("oe.not_checked") }
+            var names = unchecked.prefix(3).map { id in
+                Figure.isolated(orders.first { $0.id == id }.flatMap { $0.project.isEmpty ? nil : $0.project } ?? id)
+            }.joined(separator: " · ")
+            if unchecked.count > 3 {
+                names = words.callIt("mac.sync_and_more", ["list": .string(names), "n": .string(words.numeral(unchecked.count - 3))])
+            }
+            return words.callIt("oe.kept_unchecked", ["list": .string(names)])
+        }
         guard ofOne else {
             // Arabic has a form for two, for three to ten and for eleven up,
             // in the shared catalogue, where `counting` does not look.
@@ -99,8 +113,15 @@ extension Shop {
     /// Every published page with what its customer did.
     private func publishedPages(_ engine: KhaytEngine) async throws -> JSONValue {
         let creds = try await portalCredentials()
-        return try await PortalClient.listPublished(baseUrl: creds.url, shopId: creds.shopId,
-                                                    token: creds.token, engine: engine)
+        do {
+            return try await PortalClient.listPublished(baseUrl: creds.url, shopId: creds.shopId,
+                                                        token: creds.token, engine: engine)
+        } catch {
+            if case PortalClient.Failure.owner(let said)? = error as? PortalClient.Failure, said.code == "rate" {
+                portalWatchNotBefore = Date().addingTimeInterval(Self.portalWatchBackOff)
+            }
+            throw error
+        }
     }
 
     /// When the customer answered, as the page says it: which answer was told.

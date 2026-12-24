@@ -7910,6 +7910,9 @@ final class Words {
         // the order editor, void and credit note, RMA and reprint, the
         // timeline and edit history, and the job intake waiting list.
         "oe.title", "oe.notes", "oe.internal_notes", "oe.internal_notes_ph", "oe.invoice_notes",
+        // Before a published job is deleted (`Shop+DeleteLook.swift`).
+        "oe.just_approved", "oe.just_paid", "oe.kept_answered", "oe.kept_answered_one", "oe.not_checked",
+        "oe.kept_unchecked", "cloud.portal_checking",
         "oe.invoice_notes_hint", "oe.discount_pct", "oe.shipping", "oe.delivery_address",
         "oe.select_address", "oe.courier", "oe.tracking_number", "op.assigned", "op.unassigned",
         "tag.label", "tag.ph", "tag.hint", "calc.extra_lines", "calc.add_extra_line", "calc.extra_label_ph",

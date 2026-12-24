@@ -66,23 +66,51 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("nothing new, a decline, an older version's answer, another job's answer, no list, an error: deleted as before")
+    @Test("nothing new, a decline, an older version's answer, another job's answer: deleted as before")
     @MainActor func look_nothingNew() async throws {
-        struct Offline: Error {}
         let looks: [(String, @MainActor @Sendable () async throws -> JSONValue)] = [
             ("nothing new", { .array([Self.page("tokQ1")]) }),
             ("a decline", { .array([Self.page("tokQ1", action: "reject")]) }),
             ("a lapsed approval", { .array([Self.page("tokQ1", more: [
                 "actionStale": .bool(true), "lapsedAction": .object(["type": .string("approve")])])]) }),
             ("another job's approval", { .array([Self.page("other", action: "approve")]) }),
-            ("no list", { .null }),
-            ("offline", { throw Offline() }),
         ]
         for (why, look) in looks {
             try await withPerfBook(Self.lookBook([Self.publishedQuote()])) { shop, url in
                 await shop.deleteJobs(["Q1"], look: look)
                 #expect(try Self.idsOnDisk(url).isEmpty, Comment(rawValue: why))
             }
+        }
+    }
+
+    @Test("the look failed: a job with a page stays, page and all, and one without a page goes")
+    @MainActor func look_failed() async throws {
+        struct Offline: Error {}
+        let looks: [@MainActor @Sendable () async throws -> JSONValue] = [{ .null }, { throw Offline() }]
+        for look in looks {
+            let jobs = [Self.publishedQuote("A"), Self.publishedQuote("B", ["cloudPublished": .bool(false)])]
+            try await withPerfBook(Self.lookBook(jobs)) { shop, url in
+                await shop.deleteJobs(["A", "B"], look: look)
+                #expect(try Self.idsOnDisk(url) == ["A"])
+                #expect(try DepositsAndRemindersTests.onDisk(url, "A")["cloudPublished"] == .bool(true))
+                #expect(shop.moveNotices.last == shop.saidKept(["A": .unchecked], ofOne: false))
+                await shop.deleteJobs(["A"], look: look)
+                #expect(shop.moveNotices == [shop.words.callIt("oe.not_checked")])
+                // The cloud answers again: nothing new, so it goes.
+                await shop.deleteJobs(["A"]) { .array([Self.page("tokA")]) }
+                #expect(try Self.idsOnDisk(url).isEmpty)
+            }
+        }
+    }
+
+    @Test("while the automatic look waits out a refusal, a person's delete still asks once")
+    @MainActor func look_backingOff() async throws {
+        try await withPerfBook(Self.lookBook([Self.publishedQuote()])) { shop, url in
+            let looks = Looks()
+            shop.portalWatchNotBefore = Date().addingTimeInterval(60)
+            await shop.deleteJobs(["Q1"]) { looks.n += 1; return .array([Self.page("tokQ1")]) }
+            #expect(looks.n == 1)
+            #expect(try Self.idsOnDisk(url).isEmpty)
         }
     }
 
@@ -96,7 +124,7 @@ extension LibraryEditPerfTests {
                 while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)); if Task.isCancelled { break } }
                 return .array([Self.page("tokQ1", action: "approve")])
             }
-            #expect(kept.isEmpty)
+            #expect(kept == ["Q1": .unchecked])
             #expect(ContinuousClock.now - from < .seconds(10))
         }
     }
