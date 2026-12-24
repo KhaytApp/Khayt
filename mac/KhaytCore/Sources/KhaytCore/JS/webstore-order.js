@@ -779,8 +779,8 @@
   const paidAtOf = (payload) => { const v = sp(payload || {}).paidAt; return momentOf(v) === null ? '' : v; };
 
   /**
-   * THE DAY A STORE ORDER WAS PAID (Dev Hub Dec 24: tax goes by the day the money came in, not the day
-   * Khayt imported it): the day of `paidAt` when the store gave one, else of `filedAt`, when the order reached
+   * THE DAY A STORE ORDER WAS PAID, for the payment record (Dev Hub Dec 24). The invoice and the tax still go by
+   * the day the order became a job (lib/payment-terms.js); the earliest of the two is January's work. The day of `paidAt` when the store gave one, else of `filedAt`, when the order reached
    * Khayt Cloud; in the shop's time zone and never after `today`, which is the answer when neither can be read.
    * `timeZone`: this computer's when not given.
    */

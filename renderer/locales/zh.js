@@ -991,6 +991,7 @@
   "pay.method.other": "其他",
   "pay.modal_title": "记录付款",
   "pay.saved": "付款已记录",
+  "pay.saved_still_quote": "付款已保存。这仍是报价：批准后才会成为订单。",
   "pay.price_below_paid_head": "价格现已低于已付金额：多付了 {excess}。",
   "pay.price_below_paid_sub": "这 {excess} 如何处理？在您选择之前不会有任何变化。",
   "pay.price_below_changed": "提问后金额已变化。差额现为 {excess}：请核对后重新选择。",

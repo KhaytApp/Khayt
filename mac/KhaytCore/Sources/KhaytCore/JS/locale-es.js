@@ -991,6 +991,7 @@
   "pay.method.other": "Otro",
   "pay.modal_title": "Registrar pago",
   "pay.saved": "Pago registrado",
+  "pay.saved_still_quote": "Pago guardado. Esto sigue siendo un presupuesto: apruébalo para que pase a ser un trabajo.",
   "pay.price_below_paid_head": "El precio ahora es menor que lo pagado: {excess} de más.",
   "pay.price_below_paid_sub": "¿Qué pasa con los {excess}? Nada cambia hasta que elija.",
   "pay.price_below_changed": "Las cifras cambiaron desde la pregunta. La diferencia ahora es {excess}: revísela y elija de nuevo.",

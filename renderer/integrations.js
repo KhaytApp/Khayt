@@ -2995,8 +2995,9 @@ function trackShipment(trackingNumber, carrier) {
       // cannot say, keeps the request.
       const saved = await intakeSavedToDisk();
       if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: had.id };
-      // Made as a job by a first import whose save failed: its number was never asked for.
-      if (had.pendingNumber && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(had.id);
+      // Made as a job by a first import whose save failed: its number was never asked for. Maybe on another
+      // computer, so by whose turn it is.
+      if (had.pendingNumber && typeof sweepUnnumbered === 'function') await sweepUnnumbered();
       // Several files: level 4 here too (#2948 read). A retried import (the quote made, its delete
       // refused or unconfirmed) sent 3, the cloud answered 409 needs 4, and the request stayed for ever.
       return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };

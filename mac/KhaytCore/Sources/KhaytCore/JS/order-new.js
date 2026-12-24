@@ -965,18 +965,93 @@
   }
   function clearNumberPending(order) {
     if (!order) return;
-    delete order.pendingNumber; delete order.pendingNumberAt; delete order.pendingNumberBy;
+    delete order.pendingNumber; delete order.pendingNumberAt; delete order.pendingNumberBy; delete order.pendingNumberClaim;
+  }
+  /** A computer that stands in for the one that was to ask: `pendingNumberClaim` says whose mark it took over. */
+  const NUMBER_WAIT_MS = 86400000;
+  const markKey = (o) => `${(o && o.pendingNumberBy) || ''}|${(o && o.pendingNumberAt) || ''}`;
+  /**
+   * WHOSE TURN IS IT TO ASK for the number a job waits for (Dev Hub Dec 24)? The mark syncs, and two computers
+   * asking at once give one job two numbers. `computer`: this one's id. `sync`: { on, syncedAt }: whether this shop
+   * syncs, and when the last completed sync of this computer STARTED (what was in the book then is in the cloud).
+   *   'ask'    ask now
+   *   'claim'  write this computer's name on it first (claimNumber); asked for once a sync has taken that name up
+   *            and it still stands (keepWaits: the one the cloud had first does)
+   *   'date'   the mark is dated in the future (another clock): date it now, so a day from now is the most it holds
+   *   ''       not this computer's turn (yet)
+   * The computer that marked it asks at once. A mark naming nobody (a phone that knows no computer, an older
+   * version) or left for a day, by this computer too, is claimed first. Without sync there is nobody to ask first.
+   */
+  function numberTurn(order, computer, nowMs, sync) {
+    if (!order || order.pendingNumber !== true || hasInvoiceNumber(order)) return '';
+    const s = sync && typeof sync === 'object' ? sync : {};
+    const me = typeof computer === 'string' && COMPUTER_ID_RE.test(computer) ? computer : null;
+    const at = Date.parse(order.pendingNumberAt);
+    const by = order.pendingNumberBy || null;
+    const ahead = at > nowMs;
+    const old = !Number.isFinite(at) || nowMs - at >= NUMBER_WAIT_MS;
+    const claimed = typeof order.pendingNumberClaim === 'string';
+    if (by && by !== me && !old) return ahead ? 'date' : '';
+    if (by && by === me && !old && !claimed) return 'ask';
+    if (s.on !== true) return 'ask';
+    if (!me) return '';
+    if (by === me && !old && !ahead) {
+      const synced = Date.parse(s.syncedAt);
+      return synced >= at && synced <= nowMs ? 'ask' : '';
+    }
+    return 'claim';
+  }
+  /** Write this computer's name on a waiting job, in place. */
+  function claimNumber(order, computer, atIso) {
+    const was = markKey(order);
+    order.pendingNumberBy = computer; order.pendingNumberAt = atIso; order.pendingNumberClaim = was;
+  }
+  const WAIT_FIELDS = ['pendingNumberBy', 'pendingNumberAt', 'pendingNumberClaim'];
+  /** Of two marks on one waiting job, this book's and the cloud's: true when this book's stands. */
+  function ourMarkStands(ours, theirs) {
+    if (!theirs.pendingNumberBy) return !!ours.pendingNumberBy;     // an older version dropped the name
+    if (!ours.pendingNumberBy) return false;
+    const weClaim = typeof ours.pendingNumberClaim === 'string', theyClaim = typeof theirs.pendingNumberClaim === 'string';
+    if (weClaim !== theyClaim) return weClaim;                      // a claim is never undone by the mark before it
+    return weClaim && ours.pendingNumberClaim === markKey(theirs);  // ours replaced it; else the cloud had theirs first
   }
   /**
-   * May THIS computer ask for the number a job waits for? The mark syncs, and two computers asking at once give
-   * one job two numbers. So the one that marked it asks, and another only when it is still without after a day
-   * (or the mark names none, as older versions left it).
+   * AFTER A MERGE FROM THE CLOUD: a waiting job's number and claim don't go by revision. `held`: the waiting jobs
+   * as this book had them (heldWaits, before the merge); `incoming`: the cloud's copies. In `log`, in place:
+   *   - a number the cloud's copy carries is taken, whichever copy stood: a claim is a newer edit than the number
+   *     another computer gave meanwhile, and would have thrown it away and asked for a second;
+   *   - of two claims the one the cloud had first stands, and no copy without it (an older version's) removes it.
+   * Returns { numbered, marks }: the ids changed. The cloud's copy differs, so the host stamps them.
    */
-  function mayAskNumber(order, computer, nowMs) {
-    if (!order || order.pendingNumber !== true || hasInvoiceNumber(order)) return false;
-    if (!order.pendingNumberBy || order.pendingNumberBy === computer) return true;
-    const at = Date.parse(order.pendingNumberAt);
-    return !Number.isFinite(at) || nowMs - at >= 86400000;
+  function heldWaits(log) {
+    return (Array.isArray(log) ? log : []).filter((o) => o && typeof o === 'object' && o.id != null && o.pendingNumber === true && !hasInvoiceNumber(o))
+      .map((o) => Object.assign({}, o));
+  }
+  function keepWaits(log, held, incoming) {
+    const out = { numbered: [], marks: [] };
+    if (!Array.isArray(log) || !Array.isArray(held) || !held.length || !Array.isArray(incoming)) return out;
+    const theirs = new Map(incoming.filter((r) => r && typeof r === 'object' && r.id != null).map((r) => [String(r.id), r]));
+    const ours = new Map(held.map((o) => [String(o.id), o]));
+    for (let i = 0; i < log.length; i++) {
+      const o = log[i];
+      if (!o || typeof o !== 'object' || o.id == null || hasInvoiceNumber(o)) continue;
+      const h = ours.get(String(o.id)), r = theirs.get(String(o.id));
+      if (!h || !r) continue;
+      if (hasInvoiceNumber(r)) {
+        log[i] = keepIssuedFromDisk(o, r);
+        clearNumberPending(log[i]);
+        out.numbered.push(o.id);
+        continue;
+      }
+      if (o.pendingNumber !== true || r.pendingNumber !== true) continue;
+      const stands = ourMarkStands(h, r) ? h : r;
+      if (WAIT_FIELDS.every((k) => o[k] === stands[k])) continue;
+      const next = Object.assign({}, o);
+      for (const k of WAIT_FIELDS) { if (stands[k] === undefined) delete next[k]; else next[k] = stands[k]; }
+      log[i] = next;
+      out.marks.push(o.id);
+    }
+    return out;
   }
 
   function hasInvoiceNumber(order) {
@@ -1049,6 +1124,7 @@
     next.invoiceNumber = diskJob.invoiceNumber || diskJob.invoiceNum;
     next.invoiceNum = diskJob.invoiceNum || diskJob.invoiceNumber;
     delete next.numberOwed;   // numbered: owed nothing now (a phone job, numberOnArrival)
+    clearNumberPending(next);   // nor waiting for one
     // A phone job numbered on arrival prints that number (documentNumber): the copy that left the
     // phone before it was numbered never carries the flag, so it comes back with the number.
     if (diskJob.numberedOnArrival === true) next.numberedOnArrival = true;
@@ -1847,7 +1923,7 @@
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, jobRate, typedPrice, inShopCurrency, overheadHours, isAgreed,
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
-    awaitingApproval, hasInvoiceNumber, markNumberPending, clearNumberPending, mayAskNumber, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
+    awaitingApproval, hasInvoiceNumber, markNumberPending, clearNumberPending, numberTurn, claimNumber, heldWaits, keepWaits, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
     ISSUE_DATE_FIELDS, issueOrder, voidedToCheck, okVoided, numberUsed, twoNumbers, toSettle, spentNumbers, voidedNumbersIn,
     adoptable, adopt, markSeen, madeAt, isoMs, dateMs, ADOPT_AFTER_MS,
   };

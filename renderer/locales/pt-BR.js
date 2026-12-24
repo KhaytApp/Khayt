@@ -992,6 +992,7 @@
   "pay.method.other": "Outro",
   "pay.modal_title": "Registrar pagamento",
   "pay.saved": "Pagamento registrado",
+  "pay.saved_still_quote": "Pagamento salvo. Isto ainda é um orçamento: aprove-o para que vire um trabalho.",
   "pay.price_below_paid_head": "O preço agora está abaixo do que foi pago: {excess} a mais.",
   "pay.price_below_paid_sub": "O que acontece com os {excess}? Nada muda até você escolher.",
   "pay.price_below_changed": "Os valores mudaram desde a pergunta. A diferença agora é {excess}: confira e escolha de novo.",

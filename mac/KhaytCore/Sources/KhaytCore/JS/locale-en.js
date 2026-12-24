@@ -991,6 +991,7 @@
   "pay.method.other": "Other",
   "pay.modal_title": "Record payment",
   "pay.saved": "Payment recorded",
+  "pay.saved_still_quote": "Payment saved. This is still a quote: approve it to make it a job.",
   "pay.price_below_paid_head": "The price is now below what was paid: {excess} more.",
   "pay.price_below_paid_sub": "What happens to the {excess}? Nothing changes until you choose.",
   "pay.price_below_changed": "The figures changed since you were asked. The difference is now {excess}: check it and choose again.",

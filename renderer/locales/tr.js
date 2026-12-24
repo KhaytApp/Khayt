@@ -991,6 +991,7 @@
   "pay.method.other": "Diğer",
   "pay.modal_title": "Ödeme kaydet",
   "pay.saved": "Ödeme kaydedildi",
+  "pay.saved_still_quote": "Ödeme kaydedildi. Bu hâlâ bir teklif: işe dönüşmesi için onaylayın.",
   "pay.price_below_paid_head": "Fiyat artık ödenenin altında: {excess} fazla.",
   "pay.price_below_paid_sub": "{excess} ne olacak? Siz seçene kadar hiçbir şey değişmez.",
   "pay.price_below_changed": "Sorulduğundan beri rakamlar değişti. Fark artık {excess}: kontrol edip yeniden seçin.",

@@ -134,18 +134,21 @@
     // not honoured (lib/order-new.js dropAddedMarkers; Fable, #3446 re-review).
     const marks = N && typeof N.dropAddedMarkers === 'function' && local && Array.isArray(local.printLog)
       ? local.printLog.filter((o) => o && typeof o === 'object' && o.id != null).map((o) => ({ id: o.id, numberOwed: o.numberOwed })) : null;
+    // Jobs waiting for their number, as this book had them (lib/order-new.js keepWaits).
+    const waits = N && typeof N.heldWaits === 'function' && local ? N.heldWaits(local.printLog) : [];
     const report = sync.applyDeltas(local || {}, payload, applyOpts) || {};
     const droppedMarkers = marks && Array.isArray(local.printLog) ? N.dropAddedMarkers(local.printLog, marks) : [];
     // The copies this merge brought, compared even where the book's stood on rev (Fable L9 on #3520).
     const brought = (Array.isArray(payload.deltas) ? payload.deltas : [])
       .filter((d) => d && d.collection === 'printLog' && d.record && typeof d.record === 'object').map((d) => d.record);
+    const waited = waits.length && Array.isArray(local.printLog) ? N.keepWaits(local.printLog, waits, brought) : { numbered: [], marks: [] };
     const settledNumbers = [];
     const keptNumbers = numbered && Array.isArray(local.printLog) && (numbered.length || brought.length)
       ? N.keepNumbers(local.printLog, numbered, { incoming: brought, settled: settledNumbers }) : [];
     return {
       store: local,
-      // Jobs whose invoice number the merge would have dropped, kept (ids).
-      keptNumbers,
+      // Jobs whose invoice number, or whose claim on one, the merge would have dropped, kept (ids).
+      keptNumbers: keptNumbers.concat(waited.numbered.filter((id) => !keptNumbers.includes(id)), waited.marks),
       // Jobs that came with a second number, settled to one (lib/order-new.js keepNumbers; ids).
       settledNumbers,
       // Jobs whose added marker the merge dropped (ids): the book's copy is not the cloud's, so the
@@ -159,7 +162,7 @@
       removed: report.removed || 0,
       // Tombstones added, raised or trimmed: a change to the book with no
       // record applied or removed (lib/sync.js applyDeltas).
-      recorded: report.recorded || 0,
+      recorded: (report.recorded || 0) + waited.numbered.length + waited.marks.length,
       // A local edit thrown away because the record was deleted elsewhere.
       // Delete wins — but not silently, which is what this list is for.
       conflicts: report.conflicts || [],

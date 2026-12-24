@@ -8,7 +8,10 @@
  *   `button`: KhaytOrderPayment.storePaidDay(order, { today, timeZone }) → want
  *   `pays`:  KhaytOrderPayment.recordPayment(order, { amount, method, paidAt: today }, { settings, clients: [], orders: [],
  *            today, now, computer }) → want.filed, want.status, and the effect types in order
- *   `asks`:  KhaytOrderNew.mayAskNumber(order, computer, now) → want
+ *   `asks`:  KhaytOrderNew.numberTurn(order, computer, now, sync) → want: 'ask', 'claim' (claimNumber), 'date' or ''
+ *   `claims`: claimNumber(order, computer, at) → want, the three fields
+ *   `meets`: a waiting job, `ours` in this book and `theirs` in the cloud, `merged` as the merge left it by revision:
+ *            keepWaits([merged], [ours], [theirs]) → want, the job after it
  *   `holds`: KhaytAccountingPush.waitsForNumber(order, settings) → want.waits; hold(order, at) → want.mark; released → want.released
  *   `owed`:  after filing, KhaytOrderNew.invoiceNumberOwed(order, settings)
  */
@@ -93,16 +96,66 @@ const pays = [
   G('numbered already', { invoiceNumber: 'INV-2026-0007' }, 100, 'pending'),
 ];
 const pend = { id: 'QUO-2026-0001', status: 'pending', pendingNumber: true, pendingNumberAt: at, pendingNumberBy: 'PC-1' };
-const K = (why, over, computer, hours, want) => ({ why, order: { ...pend, ...over }, computer, now: Date.parse(at) + hours * 3600000, want });
+const H1 = 3600000, atMs = Date.parse(at);
+const iso = (h) => new Date(atMs + h * H1).toISOString();
+// `synced`: hours after the mark at which this computer's last completed sync started; null: never; 'off': no sync.
+const K = (why, over, computer, hours, synced, want) => ({ why, order: { ...pend, ...over }, computer, now: atMs + hours * H1,
+  sync: synced === 'off' ? { on: false, syncedAt: null } : { on: true, syncedAt: synced === null ? null : iso(synced) }, want });
+const nobody = { pendingNumberBy: undefined };
+const claim = { pendingNumberBy: 'PC-2', pendingNumberClaim: `|${iso(-1)}` };
 const asks = [
-  K('the computer that marked it', {}, 'PC-1', 0, true),
-  K('another one: not yet', {}, 'PC-2', 1, false),
-  K('another one, just under a day', {}, 'PC-2', 23.99, false),
-  K('another one, a day later', {}, 'PC-2', 24, true),
-  K('a computer that does not know its id: not yet', {}, null, 1, false),
-  K('marked by nobody, as before this rule', { pendingNumberBy: undefined, pendingNumberAt: undefined }, 'PC-2', 0, true),
-  K('numbered meanwhile', { invoiceNumber: 'INV-2026-0007' }, 'PC-1', 0, false),
-  K('not marked', { pendingNumber: undefined }, 'PC-1', 0, false),
+  K('the computer that marked it', {}, 'PC-1', 0, null, 'ask'),
+  K('another one: not yet', {}, 'PC-2', 1, 0.5, ''),
+  K('another one, just under a day', {}, 'PC-2', 23.99, 23, ''),
+  K('another one, a day later: its name first', {}, 'PC-2', 24, 23, 'claim'),
+  K('another one, no sync: not before a day either', {}, 'PC-2', 1, 'off', ''),
+  K('another one, no sync, a day later', {}, 'PC-2', 24, 'off', 'ask'),
+  K('the one that marked it, back after a week: another may have it by now', {}, 'PC-1', 168, 0.1, 'claim'),
+  K('the same without sync', {}, 'PC-1', 168, 'off', 'ask'),
+  K('a computer that does not know its id: not yet', {}, null, 1, 0.5, ''),
+  K('nor after a day: it has no name to write', {}, null, 25, 24, ''),
+  K('names nobody: its name first', nobody, 'PC-2', 0, 0, 'claim'),
+  K('names nobody, no sync: at once', nobody, 'PC-2', 0, 'off', 'ask'),
+  K('names nobody and no time, as older versions left it', { ...nobody, pendingNumberAt: undefined }, 'PC-2', 0, 0, 'claim'),
+  K('claimed, not synced yet', claim, 'PC-2', 0.01, null, ''),
+  K('claimed, the last sync started before it', claim, 'PC-2', 0.01, -0.01, ''),
+  K('claimed and synced', claim, 'PC-2', 0.02, 0.01, 'ask'),
+  K('claimed, then sync switched off', claim, 'PC-2', 0.01, 'off', 'ask'),
+  K('claimed by another', claim, 'PC-1', 1, 0.5, ''),
+  K('claimed by another a day ago', claim, 'PC-1', 24, 23, 'claim'),
+  K('claimed a day ago and never answered: again', claim, 'PC-2', 24, 23, 'claim'),
+  K('dated tomorrow by another clock: dated now', {}, 'PC-2', -24, -25, 'date'),
+  K('the one that marked it, its clock set back since', {}, 'PC-1', -24, -25, 'ask'),
+  K('claimed, the clock set back since: claimed again', claim, 'PC-2', -24, -25, 'claim'),
+  K('claimed, the last sync noted by a clock ahead of now', claim, 'PC-2', 0.01, 48, ''),
+  K('numbered meanwhile', { invoiceNumber: 'INV-2026-0007' }, 'PC-1', 0, 0, ''),
+  K('not marked', { pendingNumber: undefined }, 'PC-1', 0, 0, ''),
+];
+const J = (why, over, want) => ({ why, order: { ...pend, ...over }, computer: 'PC-2', at: iso(30),
+  want: { pendingNumberBy: 'PC-2', pendingNumberAt: iso(30), pendingNumberClaim: want } });
+const claims = [
+  J('from the computer that left it', {}, `PC-1|${at}`),
+  J('from nobody', nobody, `|${at}`),
+  J('no name, no time', { ...nobody, pendingNumberAt: undefined }, '|'),
+  J('its own, a day old', { ...claim }, `PC-2|${at}`),
+];
+const by = (who, h, from) => ({ pendingNumberBy: who, pendingNumberAt: iso(h), ...(from === undefined ? {} : { pendingNumberClaim: from }) });
+const M = (why, ours, theirs, wantMark, over) => { const o = { ...pend, project: 'ours', ...ours }, t = { ...pend, project: 'theirs', ...theirs };
+  // Whichever copy the revisions chose, the mark is the same.
+  return ['ours', 'theirs'].map((side) => { const merged = side === 'ours' ? o : t; const w = { ...merged };
+    for (const k of ['pendingNumberBy', 'pendingNumberAt', 'pendingNumberClaim']) { delete w[k]; if (wantMark && wantMark[k] !== undefined) w[k] = wantMark[k]; }
+    if (over) { delete w.pendingNumber; Object.assign(w, over); }
+    return { why: `${why} (${side} stood)`, ours: o, theirs: t, merged, want: w }; }); };
+const k0 = `PC-1|${at}`, A = by('PC-2', 24, k0), Bc = by('PC-3', 24.01, k0), noName = { pendingNumberBy: undefined };
+const meets = [
+  ...M('both claimed in the same minute: the cloud had theirs first', Bc, A, A),
+  ...M('ours replaces the mark the cloud still has', A, {}, A),
+  ...M('theirs replaced the mark we have', {}, A, A),
+  ...M('ours replaces a claim left for a day', by('PC-3', 60, `PC-2|${iso(24)}`), A, by('PC-3', 60, `PC-2|${iso(24)}`)),
+  ...M('an older version sent it back without a name', A, noName, A),
+  ...M('an older version sent back the mark before the claim', A, { project: 'edited there' }, A),
+  ...M('named there, nobody here', noName, {}, by('PC-1', 0)),
+  ...M('the cloud\'s copy has the number', A, { pendingNumber: undefined, pendingNumberAt: undefined, pendingNumberBy: undefined, invoiceNumber: 'INV-2026-0007', invoiceNum: 'INV-2026-0007' }, null, { invoiceNumber: 'INV-2026-0007', invoiceNum: 'INV-2026-0007' }),
 ];
 const books = { currency: 'SAR', accountingSync: { enabled: true, webhookUrl: 'https://books.test/x' } };
 const held = { accountingPushFailedAt: '2026-12-23T09:00:00.000Z', accountingPushError: 'no invoice number yet' };
@@ -117,7 +170,14 @@ const holds = [
   H('a phone job another computer numbers', { id: 'MOB-1', status: 'pending', statusHistory: [], numberOwed: 'PC-2' }, 'number', mark, false),
   H('a job that never was a quote', { id: 'INV-2026-0003', status: 'pending', statusHistory: [] }, '', mark, false),
   H('failed for another reason: the launch retries it, not this', { status: 'pending', quoteAcceptedAt: today, invoiceNumber: 'INV-2026-0007', accountingPushFailedAt: at, accountingPushError: 'HTTP 500' }, '', mark, false),
+  H('cancelled before it was accepted: neither held nor sent', { status: 'cancelled', ...held }, '', null, false),
+  H('accepted, then cancelled before it had a number', { status: 'cancelled', quoteAcceptedAt: today, ...held }, '', null, false),
+  H('cancelled with its number: it goes, a credit note takes it back', { status: 'cancelled', quoteAcceptedAt: today, invoiceNumber: 'INV-2026-0007', ...held }, '', null, true),
+  H('cancelled, never a quote: its id is its number', { id: 'INV-2026-0003', status: 'cancelled', statusHistory: [], ...held }, '', null, true),
+  H('a phone job cancelled before it had a number', { id: 'MOB-1', status: 'cancelled', statusHistory: [], numberOwed: 'PC-2', ...held }, '', null, false),
+  H('voided', { status: 'pending', invoiceNumber: 'INV-2026-0007', paymentStatus: 'voided', voidedAt: at, ...held }, '', null, false),
+  H('split into parts before it had a number', { status: 'split', splitInto: ['a', 'b'], ...held }, '', null, false),
   H('sent under the quote\'s number by an older version: left as it is', { accountingPushedAt: at, status: 'pending', quoteAcceptedAt: today, invoiceNumber: 'INV-2026-0007' }, '', mark, false),
 ];
-fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'store-paid-job-vectors.json'), JSON.stringify({ comes, files, days, button, pays, asks, holds }, null, 1) + '\n');
-console.log(`${comes.length} payloads, ${files.length} jobs, ${days.length} days, ${button.length} buttons, ${pays.length} payments, ${asks.length} asks, ${holds.length} held`);
+fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'store-paid-job-vectors.json'), JSON.stringify({ comes, files, days, button, pays, asks, claims, meets, holds }, null, 1) + '\n');
+console.log(`${comes.length} payloads, ${files.length} jobs, ${days.length} days, ${button.length} buttons, ${pays.length} payments, ${asks.length} asks, ${claims.length} claims, ${meets.length} merges, ${holds.length} held`);
