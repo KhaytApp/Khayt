@@ -24,6 +24,18 @@ struct StorePaymentAnswerVectorTests {
         }
     }
 
+    @Test("it wasn't paid: every job comes out as the desktop's does")
+    func notPaidVectors() throws {
+        let data = try Data(contentsOf: CrossAppFixtureTests.fixture("store-payment-vectors.json"))
+        let cases = V.rows(V.obj(try JSONDecoder().decode(JSONValue.self, from: data))["notPaid"]).map { V.obj($0) }
+        #expect(cases.count >= 13)
+        for c in cases {
+            let order = V.obj(c["order"]), want = V.obj(c["want"])
+            #expect(StorePaymentAnswer.notPaid(order) == V.obj(want["after"]), "\(V.str(c["why"]))")
+            #expect(.bool(StorePaymentAnswer.paidWaits(order)) == want["ok"], "\(V.str(c["why"]))")
+        }
+    }
+
     @Test("it wasn't paid: only the mark goes, and only while it waits")
     func notPaid() {
         let job: [String: JSONValue] = ["id": .string("J1"), "status": .string("pending"), "price": .number(120),

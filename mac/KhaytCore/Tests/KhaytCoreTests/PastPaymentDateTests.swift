@@ -11,12 +11,16 @@ struct PastPaymentDateTests {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    static let vectors: [[String: JSONValue]] = {
+    static let vectors = block("vectors")
+    /// Paid or reserved at the store, not answered yet: a block of its own in the same file.
+    static let storeWaits = block("storeWaits")
+
+    static func block(_ name: String) -> [[String: JSONValue]] {
         guard let data = try? Data(contentsOf: repo.appending(path: "test/fixtures/overdue-invoices-vectors.json")),
               case .object(let root)? = try? JSONValue.decode(JSONValue.self, from: data),
-              case .array(let list)? = root["vectors"] else { return [] }
+              case .array(let list)? = root[name] else { return [] }
         return list.compactMap { if case .object(let o) = $0 { return o }; return nil }
-    }()
+    }
 
     static func str(_ v: JSONValue?) -> String { if case .string(let s)? = v { return s }; return "" }
     static func num(_ v: JSONValue?) -> Double { if case .number(let n)? = v { return n }; return .nan }
@@ -35,6 +39,19 @@ struct PastPaymentDateTests {
             if mine { past += 1 }
         }
         #expect(past >= 10 && past <= Self.vectors.count - 10, "both answers are exercised")
+    }
+
+    @Test("every job with a store's mark: past exactly when lib says")
+    func storeWaitsVectors() {
+        #expect(Self.storeWaits.count >= 8, "the block is read")
+        for v in Self.storeWaits {
+            guard case .object(let order)? = v["order"] else { Issue.record("no order: \(Self.str(v["name"]))"); continue }
+            var client: [String: JSONValue]?
+            if case .object(let c)? = v["client"] { client = c }
+            let mine = PastPaymentDate.isPast(order, owed: Self.num(v["owed"]), client: client,
+                                              today: Self.str(v["today"]), places: Int(Self.num(v["places"])))
+            #expect(.bool(mine) == v["expect"], "\(Self.str(v["name"]))")
+        }
     }
 
     @Test("due today is not past; a bad day is never past")
