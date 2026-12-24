@@ -1881,13 +1881,18 @@ function bambuStop(modelPath, slicerPath, args, bare, jobPrinter) {
   return SlicerProject.bambuSliceStop(q);
 }
 
+/** The settings of a project on disk ({ config, listed }): config null when it has none, or isn't a project. */
+function projectConfigOf(p) {
+  if (!/\.3mf$/i.test(p)) return { config: null, listed: [] };
+  const buf = fs.readFileSync(p), listed = require('./lib/zip-read').listEntries(buf);
+  return { config: require('./lib/main/orca-project.js').readProjectConfig(buf, listed), listed };
+}
+
 /** What is wrong with the start code of the project the slicer is about to get (lib/slicer-project.js startCodeProblem). */
 function projectStartCode(p, slicerPath, args) {
   const family = slicerFamily(slicerPath);
   if (!/\.3mf$/i.test(p) || (family !== 'orca' && family !== 'prusa')) return null;
-  const buf = fs.readFileSync(p);
-  const listed = require('./lib/zip-read').listEntries(buf);
-  const config = require('./lib/main/orca-project.js').readProjectConfig(buf, listed);
+  const { config, listed } = projectConfigOf(p);
   // PrusaSlicer passes over a Bambu or Orca project's settings and slices the shape with its bare
   // defaults: "G28" for a start, whatever the printer. Only with settings the shop loads itself.
   if (family === 'prusa') {
@@ -2016,6 +2021,13 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   if (require('./lib/slicer-project.js').towerOffBed(buf)) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return { ok: false, error: 'The prime tower would print outside the printer\'s bed, so Khayt didn\'t keep this slice. Open the project in your slicer, move the tower onto the bed and slice it there.', said: [{ key: 'slicer.tower_off_bed' }] };
+  }
+  // The start code Khayt put into the project is the one that came out, or nobody gets this file. A shop's
+  // own arguments that load settings bring their own.
+  if (slicerFamily(slicerPath) === 'orca' && !/--load-settings(?![A-Za-z0-9_-])/.test(String(args || ''))
+    && !require('./lib/slicer-project.js').startCodeKept(projectConfigOf(target.path).config, buf.toString('utf8'))) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return { ok: false, error: 'The finished slice doesn\'t have the start code of your printer\'s profile, so Khayt didn\'t keep it. Slice this file in your slicer.', said: [{ key: 'slicer.start_code_lost' }] };
   }
   const missing = objectsMissing(target.path, buf, gpath);
   if (missing.left) {

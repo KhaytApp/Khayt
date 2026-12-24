@@ -161,6 +161,10 @@ function rows(findings, ctx) {
         title = say('sc.not_sliced');
         hint = say('sc.slice_for', { printer });
         break;
+      case 'no-start-code':
+        title = say('sc.no_start');
+        hint = say(f.start === 'none' ? 'sc.no_start_hint' : 'sc.basic_start_hint', { printer });
+        break;
       // Nobody can tell whose file it is. `unread`: its contents were not read. A stop is Khayt's
       // own slice, or a project before it: `ask` when the shop's tick can answer it.
       case 'not-checked': {

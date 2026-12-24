@@ -43,7 +43,7 @@
  */
 
 const CODES = ['type-unsupported', 'bed-footprint', 'bed-height', 'bed-rotate', 'bed-not-cleared', 'sliced-for-other',
-  'material-mismatch', 'colour-far', 'head-not-reported', 'bed-unknown', 'head-empty', 'not-checked', 'not-sliced'];
+  'material-mismatch', 'colour-far', 'head-not-reported', 'bed-unknown', 'head-empty', 'not-checked', 'not-sliced', 'no-start-code'];
 const SEVERITIES = ['block', 'warn', 'info'];
 const RANK = { block: 0, warn: 1, info: 2 };
 
@@ -468,8 +468,11 @@ function blocks(findings) {
  *                 not in a way this rule can compare
  *   not-sliced    a project sent as it is, with no G-code in it (or nothing
  *                 shows that there is)
+ *   no-start-code nothing heats or homes the printer before the file prints (`start: 'none'`), or a
+ *                 Bambu Lab would get a slicer's basic start code instead of its own ('bare', 'generic').
+ *                 A stop on every route: no tick answers it
  */
-const RULE_CODES = ['not-checked', 'not-sliced'];
+const RULE_CODES = ['not-checked', 'not-sliced', 'no-start-code'];
 /**
  * Who is sending:
  *   phone      a paired phone, on the Wi-Fi or through Khayt Cloud
@@ -489,7 +492,7 @@ function fileOf(facts) {
   const file = { name: f.sentAs || f.name || '', read: f.read === true };
   if (!file.read) return file;
   file.sliced = f.sliced === true;
-  for (const k of ['printerNames', 'carries', 'filaments', 'header', 'bounds']) if (f[k]) file[k] = f[k];
+  for (const k of ['printerNames', 'carries', 'startCode', 'filaments', 'header', 'bounds']) if (f[k]) file[k] = f[k];
   return file;
 }
 
@@ -506,6 +509,7 @@ function fileOf(facts) {
  *   carries       whose machine code is in it, when that is certainly not the printer it names
  *                 (lib/slicer-project.js codeOwner): converted and sliced by an older Khayt, its
  *                 header names the right printer. It counts as sliced for that other one.
+ *   startCode     how it starts, when that is not right (lib/slicer-project.js fileStart): 'none', 'bare', 'generic'
  *
  * @param {{route: string, start?: boolean, seen?: boolean, sure?: string[], file: object, machine: object,
  *          loaded?: object[], live?: object, opts?: object}} q
@@ -555,6 +559,13 @@ function sendRule(q) {
   if (project && !typed && !proven && (strict || given.sliced === false || !/\.gcode\.3mf$/i.test(String(given.name)))) add('not-sliced', 'block');
   const unsure = read && proven && verdict === 'unknown' && !found.some((f) => f.code === 'sliced-for-other');
   if (unsure && !typed) add('not-checked', route === 'own-slice' || (project && strict) ? 'block' : 'info');
+  // Its start code, whoever made the file (Dev Hub, Dec 24). The basic ones are wrong for a Bambu Lab alone;
+  // a bare one is also what PrusaSlicer writes for a shop's own simple printer, so there a file that names its printer passes.
+  const startsAs = read ? String(given.startCode || '') : '';
+  const bambu = (isObj(machine.printerApi) && machine.printerApi.type === 'bambu') || machineModels(machine).some((m) => /^bambu ?lab\b/i.test(String(m)));
+  if (startsAs === 'none' || (bambu && (startsAs === 'generic' || (startsAs === 'bare' && !filePrinters(file).length)))) {
+    found.push({ code: 'no-start-code', severity: 'block', start: startsAs });
+  }
   // Khayt's own slice is always readable G-code: unread is a failure, not a pass.
   if (route === 'own-slice' && !read) add('not-checked', 'block');
 

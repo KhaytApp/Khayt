@@ -41,13 +41,15 @@ function shop(t) {
       put(`${at}/filament/PLA @${model}.json`, JSON.stringify({ type: 'filament', name: `PLA @${model}`, filament_type: ['PLA'], compatible_printers: [name] }));
     }
   }
-  const ran = [];
+  const ran = [], lose = {};
   const src = read('main.js');
   const code = src.slice(src.indexOf('const { isAllowedSlicerBinary, sliceArgv'), src.indexOf("ipcMain.handle('hub:slice',"));
   const spawn = (bin, argv, opts) => {
     ran.push(argv);
     const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
-    fs.writeFileSync(path.join(opts.cwd, 'plate_1.gcode'), '; printer_model = X\nG28\nG1 X1 Y1 E1\n; total filament weight [g] : 2.00\n');
+    // Like the slicers, it repeats the start code it was given.
+    const start = lose.start ? 'G28 ; home all axes' : (() => { try { const z = openZip(fs.readFileSync(argv.find((a) => /\.3mf$/i.test(a)))); return JSON.parse(z.file('Metadata/project_settings.config')).machine_start_gcode; } catch (_) { return ''; } })();
+    fs.writeFileSync(path.join(opts.cwd, 'plate_1.gcode'), `; printer_model = X\nG28\nG1 X1 Y1 E1\n; total filament weight [g] : 2.00\n; machine_start_gcode = ${String(start).replace(/\n/g, '\\n')}\n`);
     setImmediate(() => child.emit('close', 0, null));
     return child;
   };
@@ -59,7 +61,7 @@ function shop(t) {
     req, fs, path, { platform: process.platform, env }, require('../lib/gcode-parse').parseGcodeText);
   const zip = (app, config) => writeZip([{ name: '3D/3dmodel.model', data: MODEL(app) }].concat(config ? [{ name: 'Metadata/project_settings.config', data: JSON.stringify(config) }] : []));
   const pick = (app, machine) => put(`${base}/${app}/${app}.conf`, JSON.stringify({ presets: { machine } }));
-  return { put, pick, ran, zip, studio: put('bin/BambuStudio', ''), orca: put('bin/OrcaSlicer', ''),
+  return { put, pick, ran, lose, zip, studio: put('bin/BambuStudio', ''), orca: put('bin/OrcaSlicer', ''),
     slice: async (o) => { const r = await runSlice(Object.assign({ args: '', heads: null }, o)); if (r.outDir) fs.rmSync(r.outDir, { recursive: true, force: true }); return r; } };
 }
 const keys = (r) => (r.ok ? 'sliced' : (r.said || []).map((s) => s.key || s.text).join());
@@ -116,6 +118,10 @@ test('a project whose settings Bambu Studio would drop is not sliced there; its 
   assert.equal(keys(await s.slice({ send: true, modelPath: s.put('u1.stl', STL), slicerPath: s.orca, jobPrinter: 'Snapmaker U1 0.4 nozzle' })), 'sliced');
   assert.equal(keys(await s.slice({ modelPath: s.put('q.stl', STL), slicerPath: s.orca })), 'sliced');
   assert.equal(s.ran.length, 4);
+  // And one that comes out with another start code than its project has is not kept.
+  s.lose.start = true;
+  assert.equal(keys(await s.slice({ send: true, modelPath: own, slicerPath: s.studio, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' })), 'slicer.start_code_lost');
+  assert.equal(keys(await s.slice({ modelPath: s.put('q2.stl', STL), slicerPath: s.orca })), 'slicer.start_code_lost', 'for a quote too');
 });
 
 test('a quote whose slice gives no weight changes nothing and never says it was applied', async () => {

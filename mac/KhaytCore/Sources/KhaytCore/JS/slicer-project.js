@@ -244,6 +244,84 @@
     return len('nozzle_diameter') !== n || len('extruder_variant_list') !== n || ids.size !== n;
   }
 
+  // Start code one way: "\\n" written out or real, each line trimmed, no blank ones.
+  const codeLines = (v) => [].concat(v == null ? [] : v).join('\n').replace(/\\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+  // The same in the settings a slicer repeats in its file, on one line: quotes and backslashes are escaped there too.
+  const repeatedLines = (v) => codeLines(String(v).replace(/^"([\s\S]*)"$/, '$1').replace(/\\(["\\nr])/g, (_, c) => (c === 'n' ? '\n' : c === 'r' ? '' : c)));
+  /** What Bambu Studio and PrusaSlicer write when no printer is chosen at all. */
+  const BARE_START = 'G28 ; home all axes\nG1 Z5 F5000 ; lift nozzle';
+  /**
+   * The start code every Bambu Lab profile inherits and each one replaces (BambuStudio.app, BBL/machine/
+   * fdm_machine_common.json): what a Bambu gets when its own is lost. It heats no bed and loads no filament.
+   */
+  const GENERIC_START = ['G0 Z20 F9000', 'G92 E0; G1 E-10 F1200', 'G28', 'M970 Q1 A10 B10 C130 K0', 'M970 Q1 A10 B131 C250 K1', 'M974 Q1 S1 P0',
+    'M970 Q0 A10 B10 C130 H20 K0', 'M970 Q0 A10 B131 C250 K1', 'M974 Q0 S1 P0', 'M220 S100 ;Reset Feedrate', 'M221 S100 ;Reset Flowrate', 'G29 ;Home', 'G90;',
+    'G92 E0 ;Reset Extruder', 'G1 Z2.0 F3000 ;Move Z Axis up', 'G1 X10.1 Y20 Z0.28 F5000.0 ;Move to start position', 'M109 S205;',
+    'G1 X10.1 Y200.0 Z0.28 F1500.0 E15 ;Draw the first line', 'G1 X10.4 Y200.0 Z0.28 F5000.0 ;Move to side a little', 'G1 X10.4 Y20 Z0.28 F1500.0 E30 ;Draw the second line',
+    'G92 E0 ;Reset Extruder', 'G1 X110 Y110 Z2.0 F3000 ;Move Z Axis up'].join('\n');
+  const isGeneric = (v) => codeLines(v).join('\n') === GENERIC_START;
+
+  // Commands that neither heat, home nor belong to a printer: slicers write them before any start code.
+  const PLAIN = new Set('G0 G1 G2 G3 G4 G10 G11 G17 G18 G19 G20 G21 G53 G54 G60 G61 G90 G91 G92 M17 M18 M73 M82 M83 M84 M105 M106 M107 M110 M115 M117 M118 M201 M202 M203 M204 M205 M207 M208 M211 M220 M221 M400 M486 M572 M593 M900 SET_VELOCITY_LIMIT SET_PRESSURE_ADVANCE EXCLUDE_OBJECT_DEFINE EXCLUDE_OBJECT_START EXCLUDE_OBJECT_END'.split(' '));
+
+  /**
+   * How a finished G-code STARTS, whoever made it (Dev Hub, Dec 24 2026): up to its first extrusion.
+   *  - none:    nothing before it heats, homes or calls a macro. A command nobody here knows counts as a macro.
+   *  - bare:    exactly what Bambu Studio writes with no printer chosen (its own heating lines beside it).
+   *  - generic: Bambu Lab's shared start code, of no Bambu Lab printer.
+   *  - null:    it has a start, or no extrusion was found and nothing can be said.
+   * `text`: the file from its beginning, as far as it was read. `rest`: its end, where some slicers keep their settings.
+   * `sendRule` (lib/send-checks.js) says what each means for a printer. Vectors: test/fixtures/file-start-vectors.json.
+   */
+  const WORDS = { E: /E(-?\d*\.?\d+)/i, X: /X(-?\d*\.?\d+)/i, Y: /Y(-?\d*\.?\d+)/i, S: /S(-?\d*\.?\d+)/i, R: /R(-?\d*\.?\d+)/i };
+  function fileStart(text, rest) {
+    const code = String(text || ''), SAID = /^; machine_start_gcode = (.*)$/m;
+    const kept = SAID.exec(code) || SAID.exec(String(rest || ''));
+    if (kept && repeatedLines(kept[1]).join('\n') === GENERIC_START) return 'generic';
+    let e = 0, relative = false, homes = 0, starts = false, own = false, from = 0, bare = false, last = '';
+    while (from < code.length) {
+      let to = code.indexOf('\n', from);
+      if (to < 0) to = code.length;
+      const line = code.slice(from, to).trim();
+      from = to + 1;
+      if (!line || line[0] === ';') continue;
+      const said = line.split(';')[0].replace(/^[Nn]\d+\s+/, '').trim();
+      if (!said) continue;
+      // "G1X10", "g01 X10", "T0", "START_PRINT BED=60".
+      const plain = /^([GMT])(\d+(?:\.\d+)?)(?![A-Za-z_]{2})/i.exec(said), raw = plain ? plain[0] : said.split(/\s+/)[0];
+      const cmd = plain ? plain[1].toUpperCase() + String(Number(plain[2])) : raw.toUpperCase();
+      const args = said.slice(raw.length), at = (k) => { const m = WORDS[k].exec(args); return m ? Number(m[1]) : null; };
+      if (/^G[123]$/.test(cmd)) {
+        const amount = at('E');
+        if (amount !== null) {
+          const more = relative ? amount > 0 : amount > e;
+          if (more && (at('X') !== null || at('Y') !== null)) return !starts ? 'none' : bare && !own && homes === 1 ? 'bare' : null;
+          if (!relative) e = amount;
+        }
+        if (last === 'G28 ; home all axes' && line === 'G1 Z5 F5000 ; lift nozzle') bare = true;
+      } else if (cmd === 'G92') { if (at('E') !== null) e = at('E'); }
+      else if (cmd === 'M82') relative = false;
+      else if (cmd === 'M83') relative = true;
+      else if (cmd === 'G28') { starts = true; homes++; }
+      else if (/^M(104|109|140|190)$/.test(cmd)) { if (!(at('S') === 0 || at('R') === 0)) starts = true; }
+      else if (!PLAIN.has(cmd) && !/^T\d+$/.test(cmd)) { starts = true; own = true; }
+      last = line;
+    }
+    return null;
+  }
+
+  /**
+   * Is the start code Khayt put into the project the one the slicer worked with? It repeats its settings
+   * at the end of the file with the placeholders as they were. False when it shows another, or none.
+   * True also when the project had none to compare.
+   */
+  function startCodeKept(projectConfig, gcode) {
+    const put = codeLines(projectConfig && projectConfig.machine_start_gcode).join('\n');
+    if (!put) return true;
+    const said = /^; machine_start_gcode = (.*)$/m.exec(String(gcode || ''));
+    return !!said && repeatedLines(said[1]).join('\n') === put;
+  }
+
   /**
    * Why Khayt must not slice a project by command line, by the G-code it holds: null (nothing
    * wrong), 'lists', 'missing' or 'foreign'.
@@ -252,6 +330,7 @@
    *    G-code out (lib/mf-convert.js dropForeignGcode) and could find no other to put in. In the
    *    slicer's window it gets the printer's own; the command line writes a bare "G28" and leaves
    *    the filament changes out.
+   *    A Bambu with only the start code all Bambus inherit has none of its own either (GENERIC_START).
    *  - foreign: any of its G-code, the filaments' too, is another printer's: a file converted by an
    *    older Khayt, or by another tool. An A1's time-lapse code in a U1 file drives to X-48 on
    *    every layer.
@@ -269,7 +348,7 @@
     // and nothing asked (Dec 24 2026). Another maker's may be empty on purpose.
     const bambu = /^\s*Bambu ?Lab\b/i.test(model || String(c.printer_settings_id || ''));
     const none = c.machine_start_gcode == null || (bambu && ![].concat(c.machine_start_gcode).some((v) => String(v == null ? '' : v).replace(/\\n/g, '').trim()));
-    const missing = none && (!!model || String(c.printer_settings_id || '').trim() !== '') ? 'missing' : null;
+    const missing = (none || (bambu && isGeneric(c.machine_start_gcode))) && (!!model || String(c.printer_settings_id || '').trim() !== '') ? 'missing' : null;
     if (!model) return missing; // a preset's name alone may be the shop's own word
     const code = Object.keys(c).filter((k) => /_gcode$/i.test(k) && c[k] != null).map((k) => [].concat(c[k]).join('\n')).join('\n').replace(/\\n/g, '\n');
     const named = [c.print_settings_id, c.default_print_profile, c.print_compatible_printers].map((v) => [].concat(v == null ? [] : v).join(' ')).join(' ');
@@ -521,7 +600,7 @@
     return { text: stripped.length ? out : raw, stripped };
   }
 
-  const api = { plan, bambuSliceStop, signedForBambu, startCodeProblem, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  const api = { plan, bambuSliceStop, signedForBambu, startCodeProblem, fileStart, startCodeKept, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
