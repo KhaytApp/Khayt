@@ -53,9 +53,10 @@ test('a status bar counts in the language\'s own plural', () => {
   assert.equal(ar.html('workbench.status.orders_n', 11), '<b>11</b> طلبًا');
   assert.equal(ar.html('workbench.status.orders_n', 100), '<b>100</b> طلب');
   assert.equal(ar.plain('maint.days_n', 30), '30 يومًا');
+  assert.deepEqual([1, 2, 5, 30].map((n) => ar.plain('maint.every_days_n', n)), ['كل يوم', 'كل يومين', 'كل 5 أيام', 'كل 30 يومًا']);
   assert.equal(phrases('de').html('workbench.status.orders_n', 1), '<b>1</b> Auftrag');
   for (const lang of LANGS) {
-    for (const key of ['workbench.status.orders_n', 'workbench.status.printing_n', 'dash.pstat_jobs_n', 'maint.days_n']) {
+    for (const key of ['workbench.status.orders_n', 'workbench.status.printing_n', 'dash.pstat_jobs_n', 'maint.days_n', 'maint.every_days_n']) {
       for (const n of [0, 1, 2, 3, 11, 100]) assert.ok(!phrases(lang).html(key, n).includes(key), `${lang} ${key} ${n}`);
     }
   }
