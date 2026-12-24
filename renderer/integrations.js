@@ -1701,7 +1701,7 @@ function applyPortalResponse(order, items, pubToken, opts) {
   if (said.paid) recordPortalDepositFrom(items, pubToken, order);
   let advanced = false;
   if (said.advance && o.mayMove !== false && typeof updateStatus === 'function') {
-    updateStatus(order.id, 'pending');
+    updateStatus(order.id, 'pending', { auto: o.quiet === true });
     advanced = order.status === 'pending';
     if (advanced && o.quiet) {
       const ref = order.project || (typeof jobRef === 'function' ? jobRef(order) : order.id);
@@ -1754,7 +1754,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
     ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
   const amount = fmtMoneyIn(out.amount, code);
   if (out.outcome === 'recorded') {
-    runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
+    runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'), { auto: true });
     if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
     // More came in than the bill: the rest is owed back to the customer (lib/order-payment.js overpaid).
     if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtMoneyIn(out.overpaid, code) }), 'warning', 12000);
@@ -3204,7 +3204,7 @@ function trackShipment(trackingNumber, carrier) {
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
     // Its number first: what goes to the accounts carries it. One that fails is asked for again by itself.
-    if (order.pendingNumber && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(order.id);
+    if (order.pendingNumber && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(order.id, { mine: true });
     // The payment's webhooks and the customer's page, as the Mac sends them. No receipt by mail (the store
     // sent the buyer one), and nothing to the accounts for what is still a quote.
     const later = paid.effects.filter((e) => ['webhook', 'order_webhook', 'republish_portal'].includes(e.type) || (e.type === 'accounting' && order.status !== 'quote'));

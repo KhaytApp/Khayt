@@ -293,6 +293,12 @@
     // failing, offline, or switched off entirely. When cloud sync is off there
     // is nothing to claim, so the segment is omitted rather than reassuring.
     const sync = syncSegment();
+    // Jobs left without an invoice number because syncing isn't going through: said beside it.
+    const waits = typeof numbersStuckText === 'function' ? numbersStuckText('workbench.status.no_number') : '';
+    if (waits) {
+      sync.dot = 'var(--wb-amber)';
+      sync.html += `${sync.html ? '<span class="sepr">·</span>' : ''}<span class="wb-warn" title="${escapeHtml(numbersStuckText('cloud.numbers_wait'))}">${escapeHtml(waits)}</span>`;
+    }
 
     bar.innerHTML = `
       <span class="wb-dot" style="background:${sync.dot}"></span>

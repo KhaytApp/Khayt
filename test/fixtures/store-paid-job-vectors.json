@@ -780,6 +780,48 @@
      "quoteAcceptedAt": "2026-12-24"
     }
    }
+  },
+  {
+   "why": "no computer is known: marked, naming nobody",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": true,
+    "owed": true,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      },
+      {
+       "status": "pending",
+       "at": "2026-12-24T09:00:00.000Z"
+      }
+     ],
+     "quoteAcceptedAt": "2026-12-24",
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z"
+    }
+   }
   }
  ],
  "days": [
@@ -1029,7 +1071,12 @@
      "email",
      "accounting",
      "republish_portal"
-    ]
+    ],
+    "mark": {
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+     "pendingNumberBy": "PC-1"
+    }
    }
   },
   {
@@ -1066,7 +1113,12 @@
      "email",
      "accounting",
      "republish_portal"
-    ]
+    ],
+    "mark": {
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+     "pendingNumberBy": "PC-1"
+    }
    }
   },
   {
@@ -1102,7 +1154,12 @@
      "email",
      "accounting",
      "republish_portal"
-    ]
+    ],
+    "mark": {
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+     "pendingNumberBy": "PC-1"
+    }
    }
   },
   {
@@ -1218,7 +1275,12 @@
      "email",
      "accounting",
      "republish_portal"
-    ]
+    ],
+    "mark": {
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+     "pendingNumberBy": "PC-1"
+    }
    }
   },
   {
@@ -1429,6 +1491,45 @@
      "accounting",
      "republish_portal"
     ]
+   }
+  },
+  {
+   "why": "no computer is known: marked, naming nobody",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": true,
+    "status": "pending",
+    "numberBefore": [
+     "webhook",
+     "order_webhook",
+     "email",
+     "accounting",
+     "republish_portal"
+    ],
+    "mark": {
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z"
+    }
    }
   }
  ],
@@ -1847,6 +1948,44 @@
    "want": ""
   },
   {
+   "why": "claimed: the only sync since is the one it had seen then, noted by a clock that ran ahead",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-2",
+    "pendingNumberClaim": "|2026-12-24T08:00:00.000Z",
+    "pendingNumberSeen": "2026-12-24T11:00:00.000Z"
+   },
+   "computer": "PC-2",
+   "now": 1798113600000,
+   "sync": {
+    "on": true,
+    "syncedAt": "2026-12-24T11:00:00.000Z"
+   },
+   "want": ""
+  },
+  {
+   "why": "the same, synced since",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-2",
+    "pendingNumberClaim": "|2026-12-24T08:00:00.000Z",
+    "pendingNumberSeen": "2026-12-24T11:00:00.000Z"
+   },
+   "computer": "PC-2",
+   "now": 1798113600000,
+   "sync": {
+    "on": true,
+    "syncedAt": "2026-12-24T11:30:00.000Z"
+   },
+   "want": "ask"
+  },
+  {
    "why": "numbered meanwhile",
    "order": {
     "id": "QUO-2026-0001",
@@ -1893,10 +2032,12 @@
    },
    "computer": "PC-2",
    "at": "2026-12-25T15:00:00.000Z",
+   "syncedAt": null,
    "want": {
     "pendingNumberBy": "PC-2",
     "pendingNumberAt": "2026-12-25T15:00:00.000Z",
-    "pendingNumberClaim": "PC-1|2026-12-24T09:00:00.000Z"
+    "pendingNumberClaim": "PC-1|2026-12-24T09:00:00.000Z",
+    "pendingNumberSeen": null
    }
   },
   {
@@ -1909,10 +2050,12 @@
    },
    "computer": "PC-2",
    "at": "2026-12-25T15:00:00.000Z",
+   "syncedAt": null,
    "want": {
     "pendingNumberBy": "PC-2",
     "pendingNumberAt": "2026-12-25T15:00:00.000Z",
-    "pendingNumberClaim": "|2026-12-24T09:00:00.000Z"
+    "pendingNumberClaim": "|2026-12-24T09:00:00.000Z",
+    "pendingNumberSeen": null
    }
   },
   {
@@ -1924,10 +2067,12 @@
    },
    "computer": "PC-2",
    "at": "2026-12-25T15:00:00.000Z",
+   "syncedAt": null,
    "want": {
     "pendingNumberBy": "PC-2",
     "pendingNumberAt": "2026-12-25T15:00:00.000Z",
-    "pendingNumberClaim": "|"
+    "pendingNumberClaim": "|",
+    "pendingNumberSeen": null
    }
   },
   {
@@ -1942,11 +2087,359 @@
    },
    "computer": "PC-2",
    "at": "2026-12-25T15:00:00.000Z",
+   "syncedAt": null,
    "want": {
     "pendingNumberBy": "PC-2",
     "pendingNumberAt": "2026-12-25T15:00:00.000Z",
-    "pendingNumberClaim": "PC-2|2026-12-24T09:00:00.000Z"
+    "pendingNumberClaim": "PC-2|2026-12-24T09:00:00.000Z",
+    "pendingNumberSeen": null
    }
+  },
+  {
+   "why": "with a sync seen",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "at": "2026-12-25T15:00:00.000Z",
+   "syncedAt": "2026-12-25T14:00:00.000Z",
+   "want": {
+    "pendingNumberBy": "PC-2",
+    "pendingNumberAt": "2026-12-25T15:00:00.000Z",
+    "pendingNumberClaim": "PC-1|2026-12-24T09:00:00.000Z",
+    "pendingNumberSeen": "2026-12-25T14:00:00.000Z"
+   }
+  },
+  {
+   "why": "never synced: an earlier claim's sync goes",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-2",
+    "pendingNumberClaim": "|2026-12-24T08:00:00.000Z",
+    "pendingNumberSeen": "2026-12-24T10:00:00.000Z"
+   },
+   "computer": "PC-2",
+   "at": "2026-12-25T15:00:00.000Z",
+   "syncedAt": null,
+   "want": {
+    "pendingNumberBy": "PC-2",
+    "pendingNumberAt": "2026-12-25T15:00:00.000Z",
+    "pendingNumberClaim": "PC-2|2026-12-24T09:00:00.000Z",
+    "pendingNumberSeen": null
+   }
+  }
+ ],
+ "elsewhere": [
+  {
+   "why": "named another computer",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "now": 1798106400000,
+   "want": true
+  },
+  {
+   "why": "claimed by another computer",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-2",
+    "pendingNumberClaim": "|2026-12-24T08:00:00.000Z"
+   },
+   "computer": "PC-1",
+   "now": 1798106400000,
+   "want": true
+  },
+  {
+   "why": "just under a day",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "now": 1798189164000,
+   "want": true
+  },
+  {
+   "why": "a day later",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "now": 1798189200000,
+   "want": false
+  },
+  {
+   "why": "dated ahead",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "now": 1798016400000,
+   "want": true
+  },
+  {
+   "why": "its own",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-1",
+   "now": 1798106400000,
+   "want": false
+  },
+  {
+   "why": "names nobody",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z"
+   },
+   "computer": "PC-2",
+   "now": 1798106400000,
+   "want": false
+  },
+  {
+   "why": "this computer doesn't know its id",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": null,
+   "now": 1798106400000,
+   "want": true
+  },
+  {
+   "why": "numbered meanwhile",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1",
+    "invoiceNumber": "INV-2026-0007"
+   },
+   "computer": "PC-2",
+   "now": 1798106400000,
+   "want": false
+  },
+  {
+   "why": "not marked",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "now": 1798106400000,
+   "want": false
+  }
+ ],
+ "stuck": [
+  {
+   "why": "waiting over an hour, never synced",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798106400000,
+   "sync": {
+    "on": true,
+    "syncedAt": null
+   },
+   "want": true
+  },
+  {
+   "why": "under an hour",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798106364000,
+   "sync": {
+    "on": true,
+    "syncedAt": null
+   },
+   "want": false
+  },
+  {
+   "why": "synced within the hour: another computer has it",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798120800000,
+   "sync": {
+    "on": true,
+    "syncedAt": "2026-12-24T13:30:00.000Z"
+   },
+   "want": false
+  },
+  {
+   "why": "the last sync over an hour ago",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798120800000,
+   "sync": {
+    "on": true,
+    "syncedAt": "2026-12-24T13:00:00.000Z"
+   },
+   "want": true
+  },
+  {
+   "why": "claimed a moment ago, waiting since long before",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-2",
+    "pendingNumberClaim": "|2026-12-24T08:00:00.000Z"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798103160000,
+   "sync": {
+    "on": true,
+    "syncedAt": "2026-12-24T07:00:00.000Z"
+   },
+   "want": true
+  },
+  {
+   "why": "no time on it",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberBy": "PC-1"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798102800000,
+   "sync": {
+    "on": true,
+    "syncedAt": null
+   },
+   "want": true
+  },
+  {
+   "why": "sync off: asked for at once",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798120800000,
+   "sync": {
+    "on": false,
+    "syncedAt": null
+   },
+   "want": false
+  },
+  {
+   "why": "numbered meanwhile",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1",
+    "invoiceNumber": "INV-2026-0007"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798120800000,
+   "sync": {
+    "on": true,
+    "syncedAt": null
+   },
+   "want": false
+  },
+  {
+   "why": "cancelled: owed none",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "cancelled",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "now": 1798120800000,
+   "sync": {
+    "on": true,
+    "syncedAt": null
+   },
+   "want": false
   }
  ],
  "meets": [
@@ -2920,6 +3413,32 @@
     "paymentStatus": "paid",
     "statusHistory": [],
     "numberOwed": "PC-2",
+    "accountingPushFailedAt": "2026-12-23T09:00:00.000Z",
+    "accountingPushError": "no invoice number yet"
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "",
+    "mark": null,
+    "released": false
+   }
+  },
+  {
+   "why": "cancelled, not a quote, its id no invoice number",
+   "order": {
+    "id": "ORD-77",
+    "status": "cancelled",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [],
     "accountingPushFailedAt": "2026-12-23T09:00:00.000Z",
     "accountingPushError": "no invoice number yet"
    },

@@ -50,8 +50,10 @@ function trial(rnd, mix, flag = true) {
     const o = { id: 'X', invoiceNumber: n, invoiceNum: n, ...(flag ? { numberedOnArrival: true } : {}), rev: 1 + Math.floor(rnd() * 3), updatedAt: 'u' + i };
     const at = pick(ats);
     if (at !== null) { o.issuedAt = at; o.issueDate = at.slice(0, 10); o.numberedBy = 'comp' + i; }
-    const used = pick([null, null, 'z', 'cn']);
+    const used = pick([null, null, null, 'z', 'cn', 'qr', 'acc']);
     if (used === 'z') o.zatcaSubmission = { status: 'accepted' };
+    if (used === 'qr') o.invoiceQr = { text: 'q' + i };
+    if (used === 'acc') o.accountingPushedAt = '2026-12-22T10:00:00.000Z';
     if (used === 'cn') o.creditNotes = [{ id: 'n' + i, issuedAt: '2026-12-22' }];
     if (mix === 'foreign' && rnd() < 0.3) o.renumberedFrom = 'INV-2026-0099';
     return o;

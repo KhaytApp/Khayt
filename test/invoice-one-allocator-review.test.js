@@ -101,7 +101,7 @@ test('review 5 + 6: one job per press; a failed number is asked again and swept 
   assert.match(read('renderer/job-sheet.js'), /if \(creating\) return false;\s*creating = true;/);
   const inv = read('renderer/invoicing.js');
   assert.match(inv, /for \(let attempt = 0; attempt < 3 && !r; attempt\+\+\)/);
-  assert.match(inv, /async function sweepUnnumbered\(\)/);
+  assert.match(inv, /async function sweepUnnumbered\(/);
   assert.match(inv, /\.filter\(\(o\) => o && o\.id != null && o\.pendingNumber === true\)/, 'the sweep takes only marked jobs');
   assert.match(inv, /if \(o && OrderNew\(\)\.markNumberPending\(o, [^)]*\(\)\.toISOString\(\), knownComputer\(\)\)\) saveAll\(\);/);
   assert.match(read('renderer/app-boot.js'), /sweepUnnumbered\(\)\.catch/);

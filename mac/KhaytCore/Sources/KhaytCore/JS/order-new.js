@@ -832,11 +832,14 @@
 
   /**
    * A number already on paper (Fable M2): its invoice was accepted by ZATCA, or a credit note against
-   * it was issued (a note with `issuedAt` is frozen to that invoice).
+   * it was issued (a note with `issuedAt` is frozen to that invoice), it was printed or shared with its tax
+   * QR (`invoiceQr`, kept at the first), or it went to the shop's accounts. A printed invoice without a QR
+   * leaves no trace in the book.
    */
   function numberUsed(o) {
     if (!o || typeof o !== 'object') return false;
     if (o.zatcaSubmission && typeof o.zatcaSubmission === 'object' && o.zatcaSubmission.status === 'accepted') return true;
+    if (o.accountingPushedAt || (o.invoiceQr && typeof o.invoiceQr === 'object')) return true;
     return Array.isArray(o.creditNotes) && o.creditNotes.some((n) => n && typeof n === 'object' && n.issuedAt);
   }
 
@@ -980,7 +983,7 @@
   }
   function clearNumberPending(order) {
     if (!order) return;
-    delete order.pendingNumber; delete order.pendingNumberAt; delete order.pendingNumberBy; delete order.pendingNumberClaim;
+    delete order.pendingNumber; delete order.pendingNumberAt; delete order.pendingNumberBy; delete order.pendingNumberClaim; delete order.pendingNumberSeen;
   }
   /** A computer that stands in for the one that was to ask: `pendingNumberClaim` says whose mark it took over. */
   const NUMBER_WAIT_MS = 86400000;
@@ -988,7 +991,9 @@
   /**
    * WHOSE TURN IS IT TO ASK for the number a job waits for (Dev Hub Dec 24)? The mark syncs, and two computers
    * asking at once give one job two numbers. `computer`: this one's id. `sync`: { on, syncedAt }: whether this shop
-   * syncs, and when the last completed sync of this computer STARTED (what was in the book then is in the cloud).
+   * syncs, and when the last completed sync of this computer STARTED (what was in the book then is in the cloud). A
+   * claim is confirmed by a sync OTHER than the last one it saw (`pendingNumberSeen`): a time noted while the
+   * clock was wrong confirms nothing.
    *   'ask'    ask now
    *   'claim'  write this computer's name on it first (claimNumber); asked for once a sync has taken that name up
    *            and it still stands (keepWaits: the one the cloud had first does)
@@ -1011,17 +1016,42 @@
     if (s.on !== true) return 'ask';
     if (!me) return '';
     if (by === me && !old && !ahead) {
-      const synced = Date.parse(s.syncedAt);
+      const synced = s.syncedAt === (order.pendingNumberSeen || null) ? NaN : Date.parse(s.syncedAt);
       return synced >= at && synced <= nowMs ? 'ask' : '';
     }
     return 'claim';
   }
-  /** Write this computer's name on a waiting job, in place. */
-  function claimNumber(order, computer, atIso) {
+  /** Write this computer's name on a waiting job, in place. `syncedAt`: its last completed sync, as numberTurn's. */
+  function claimNumber(order, computer, atIso, syncedAt) {
     const was = markKey(order);
     order.pendingNumberBy = computer; order.pendingNumberAt = atIso; order.pendingNumberClaim = was;
+    if (syncedAt) order.pendingNumberSeen = String(syncedAt); else delete order.pendingNumberSeen;
   }
-  const WAIT_FIELDS = ['pendingNumberBy', 'pendingNumberAt', 'pendingNumberClaim'];
+  /**
+   * Another computer's name is on this waiting job, for less than a day (or by a clock that runs ahead): nothing
+   * here numbers it by itself. A person who asks for the invoice gets a number (Dev Hub, Dec 24).
+   */
+  function numberHeldElsewhere(order, computer, nowMs) {
+    if (!order || order.pendingNumber !== true || hasInvoiceNumber(order)) return false;
+    if (!order.pendingNumberBy || order.pendingNumberBy === computer) return false;
+    return nowMs - Date.parse(order.pendingNumberAt) < NUMBER_WAIT_MS;
+  }
+  /**
+   * The jobs that have waited over an hour for a number while this computer's syncing isn't going through (no
+   * completed sync in the last hour): said where sync trouble is said. A person can still number one, by asking
+   * for its invoice. `sync` as numberTurn's. A claim counts from the mark it took over.
+   */
+  const NUMBER_STUCK_MS = 3600000;
+  function numbersStuck(log, settings, nowMs, sync) {
+    const s = sync && typeof sync === 'object' ? sync : {};
+    if (s.on !== true || nowMs - Date.parse(s.syncedAt) < NUMBER_STUCK_MS) return [];
+    return (Array.isArray(log) ? log : []).filter((o) => {
+      if (!o || typeof o !== 'object' || o.pendingNumber !== true || !invoiceNumberOwed(o, settings)) return false;
+      const since = [o.pendingNumberAt, String(o.pendingNumberClaim || '').split('|')[1]].map((x) => Date.parse(x)).filter(Number.isFinite);
+      return !since.length || nowMs - Math.min(...since) >= NUMBER_STUCK_MS;
+    });
+  }
+  const WAIT_FIELDS = ['pendingNumberBy', 'pendingNumberAt', 'pendingNumberClaim', 'pendingNumberSeen'];
   /** Of two marks on one waiting job, this book's and the cloud's: true when this book's stands. */
   function ourMarkStands(ours, theirs) {
     if (!theirs.pendingNumberBy) return !!ours.pendingNumberBy;     // an older version dropped the name
@@ -1938,7 +1968,7 @@
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, jobRate, typedPrice, inShopCurrency, overheadHours, isAgreed,
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
-    awaitingApproval, hasInvoiceNumber, markNumberPending, clearNumberPending, numberTurn, claimNumber, heldWaits, keepWaits, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
+    awaitingApproval, hasInvoiceNumber, markNumberPending, clearNumberPending, numberTurn, claimNumber, numberHeldElsewhere, numbersStuck, heldWaits, keepWaits, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
     ISSUE_DATE_FIELDS, issueOrder, stampNumbered, voidedToCheck, okVoided, numberUsed, twoNumbers, toSettle, spentNumbers, voidedNumbersIn,
     adoptable, adopt, markSeen, madeAt, isoMs, dateMs, ADOPT_AFTER_MS,
   };

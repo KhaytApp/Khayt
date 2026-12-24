@@ -68,6 +68,7 @@ async function allocateForNewJob(asQuote) {
  * after a quote becomes an order (moved on, approved here, by the customer's link or the API). This
  * window's change is saved first, so main reads the job as it now is. Idempotent: a job that already
  * has a number keeps it, so a re-read that failed, or two paths at once, never give it a second one.
+ * Every ask comes through ensureNumberOnDisk, which says whose turn it is.
  */
 const _ensuring = new Map();
 /**
@@ -81,33 +82,63 @@ function numberSync() {
   try { syncedAt = localStorage.getItem(syncedAtKey()); } catch (e) { /* private mode: never confirmed */ }
   return { on: !!(c.enabled && c.shopId), syncedAt };
 }
-/** A sync went through: ask for the numbers this computer claimed before it. */
+/** A sync went through: the jobs that wait for a number are looked at with what the other computers have. */
 async function askClaimedNumbers() {
-  if ((typeof printLog !== 'undefined' ? printLog : []).some((o) => o && o.pendingNumber === true && o.pendingNumberClaim !== undefined)) await sweepUnnumbered();
+  if ((typeof printLog !== 'undefined' ? printLog : []).some((o) => o && o.pendingNumber === true)) await sweepUnnumbered({ synced: true });
 }
-async function sweepUnnumbered() {
+/** Is it this computer's turn to ask for this waiting job's number? Writes its claim, or its date, on the job. */
+function takeTurn(order, self) {
+  const N = OrderNew(), sync = numberSync(), at = new Date();
+  const turn = N.numberTurn(order, self, at.getTime(), sync);
+  if (turn === 'claim') N.claimNumber(order, self, at.toISOString(), sync.syncedAt);
+  else if (turn === 'date') order.pendingNumberAt = at.toISOString();
+  else return { ask: turn === 'ask', wrote: false };
+  return { ask: false, wrote: true };
+}
+/**
+ * `synced`: a sync has just gone through. In a shop that syncs, a number is only asked for then: another
+ * computer may have given one since this book last heard (Fable, M1). Without `synced` this starts a sync,
+ * and onSynced (renderer/settings.js) comes back here.
+ */
+async function sweepUnnumbered({ synced = false } = {}) {
   if (!hasMainNumbers()) return 0;
   const N = OrderNew();
   if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
   // ONLY jobs a failed ask marked (pendingNumber), never every job the rule calls owed: the Mac does not
   // number old jobs on open either (Shop+Jobs.swift), and a 2024 job must not take a number from today.
-  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
-  let n = 0;
+  const waiting = () => (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
+  if (!waiting().length) return 0;
   const self = await adoptSelf();
-  let changed = false;
+  const on = numberSync().on;
+  let n = 0, changed = false;
   const mine = [];
-  for (const o of owed) {
-    const turn = N.numberTurn(o, self, Date.now(), numberSync());
-    if (turn === 'ask') mine.push(o.id);
-    else if (turn) {
-      const at = new Date().toISOString();
-      if (turn === 'claim') N.claimNumber(o, self, at); else o.pendingNumberAt = at;
-      changed = true;
-    }
+  for (const o of waiting()) {
+    const t1 = takeTurn(o, self);
+    if (t1.wrote) changed = true;
+    if (t1.ask && (synced || !on)) mine.push(o.id);
   }
   if (changed) saveAll();   // and synced: a claim is asked for after it (onSynced)
-  for (const id of mine) if (await ensureNumberOnDisk(id)) n++;
+  if (on && !synced) syncFirst().catch(() => {});
+  for (const id of mine) if (await ensureNumberOnDisk(id, { synced })) n++;
   return n;
+}
+/**
+ * WHAT THE OTHER COMPUTERS HAVE, FIRST: one sync, waited for eight seconds at most. Resolves in any case. A
+ * number that comes in later than that meets the one given here (lib/order-new.js keepNumbers).
+ */
+let _syncingFirst = null;
+function syncFirst() {
+  const C = typeof window !== 'undefined' ? window.KhaytCloudSync : null;
+  if (!C || !C.isOn() || !numberSync().on) return Promise.resolve();
+  if (!_syncingFirst) {
+    const goes = Promise.resolve().then(async () => {
+      const r = await C.flush();
+      // One was under way: that one, to its end.
+      if (r && r.error === 'in-flight') await new Promise((res) => { let off = null; off = C.onStatus((s) => { if (s !== 'syncing') { res(); if (off) off(); } }); });
+    }).catch(() => {});
+    _syncingFirst = Promise.race([goes, new Promise((res) => setTimeout(res, 8000))]).finally(() => { _syncingFirst = null; });
+  }
+  return _syncingFirst;
 }
 /**
  * PHONE JOBS FROM THE CLOUD (Dev Hub, Dec 18). A job a phone made offline arrives marked `numberOwed`;
@@ -130,25 +161,71 @@ async function numberArrivedPhoneJobs(ids) {
   const brought = new Set((Array.isArray(ids) ? ids : []).map((x) => String(x)));
   const owed = self ? waiting.filter((o) => N.owedTo(o) === self && brought.has(String(o.id))).reverse() : [];
   let n = 0;
-  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  for (const o of owed) { if (await ensureNumberOnDisk(o.id, { synced: true })) n++; }
   // The ones another computer is to number: this computer notes when it first saw them (adopt waits
   // a day from then, lib/main/owed-seen.js). Asked here, as they arrive, not only when Settings opens.
   if (waiting.length > n) await adoptSeen();
   return n;
 }
-function ensureNumberOnDisk(orderId) {
-  if (!hasMainNumbers()) return Promise.resolve(null);
+/** The job with this id as the window has it now: a merge replaces the rows. */
+const rowOf = (id) => (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === String(id));
+/**
+ * MAY THIS ASK FOR THE JOB'S NUMBER (Fable M1; Dev Hub Dec 24)? In a shop that syncs, by numberTurn, and only
+ * right after a sync (`synced`), or in the act that marked it (`mine`: a store order just paid or imported here,
+ * named if it isn't yet). A job nobody marked is marked first, naming nobody. Without sync: yes, by numberTurn.
+ */
+async function mayAskNumber(key, { mine = false, synced = false }) {
+  const self = await adoptSelf();
+  const N = OrderNew(), o = rowOf(key);
+  if (!o) return true;
+  let wrote = false;
+  if (!o.pendingNumber) {
+    // A phone's job goes by the computer it names (main), and one owed no number gets none there.
+    if (!numberSync().on || N.owedTo(o) != null || !N.invoiceNumberOwed(o, settings)) return true;
+    wrote = N.markNumberPending(o, new Date().toISOString());
+  }
+  if (mine && !o.pendingNumberBy && self) { o.pendingNumberBy = self; wrote = true; }
+  const turn = takeTurn(o, self);
+  if (wrote || turn.wrote) saveAll();
+  if (!turn.ask) return false;
+  if (mine || synced || !numberSync().on) return true;
+  syncFirst().catch(() => {});   // asked for after it (onSynced)
+  return false;
+}
+/**
+ * A PERSON WANTS THE INVOICE (print, share, Approve): what the other computers have comes first, if it can; a
+ * number already given is taken, else the job is numbered here, whoever's name is on it. Marked meanwhile, so
+ * a quit in those seconds leaves nothing unnumbered. The number, when a sync brought one.
+ */
+async function numberFirstSynced(key) {
+  if (!numberSync().on) return null;
+  const N = OrderNew(), o = rowOf(key);
+  if (!o || N.hasInvoiceNumber(o)) return null;
+  if (N.invoiceNumberOwed(o, settings) && N.owedTo(o) == null && N.markNumberPending(o, new Date().toISOString(), knownComputer())) saveAll();
+  await syncFirst();
+  const now = rowOf(key);
+  return now && N.hasInvoiceNumber(now) ? now.invoiceNumber || now.invoiceNum : null;
+}
+/** `person`: somebody asks for this invoice now; else see mayAskNumber. */
+async function ensureNumberOnDisk(orderId, { person = false, mine = false, synced = false } = {}) {
+  if (!hasMainNumbers()) return null;
   const key = String(orderId);
-  if (_ensuring.has(key)) return _ensuring.get(key);
+  if (_ensuring.has(key)) {
+    const got = await _ensuring.get(key);
+    if (got || !person) return got;      // an ask that wasn't this computer's turn: the person's own now
+    if (_ensuring.has(key)) return _ensuring.get(key);
+  }
   const run = (async () => {
     try {
+      if (person) { const had = await numberFirstSynced(key); if (had) return had; }
+      else if (!(await mayAskNumber(key, { mine, synced }))) return null;
       if (typeof flushSave === 'function') await flushSave();
       // A FAILED ASK IS ASKED AGAIN (#3178 review 6): three tries a moment apart; still failing, the job
       // is left for the launch sweep (sweepUnnumbered), never silently unnumbered for good.
       let r = null, lastErr = null;
       for (let attempt = 0; attempt < 3 && !r; attempt++) {
         if (attempt) await new Promise((res) => setTimeout(res, 400 * attempt));
-        try { r = await numbersFromMain({ op: 'ensure', orderId: key }); } catch (e) { lastErr = e; }
+        try { r = await numbersFromMain({ op: 'ensure', orderId: key, ...(person ? { person: true } : {}) }); } catch (e) { lastErr = e; }
       }
       if (!r) {
         // Still failing: MARKED, so the launch sweep numbers this job, and only jobs so marked (#3178
@@ -157,6 +234,7 @@ function ensureNumberOnDisk(orderId) {
         if (o && OrderNew().markNumberPending(o, new Date().toISOString(), knownComputer())) saveAll();
         throw lastErr || new Error('numbers_failed');
       }
+      if (r.held) return null;   // another computer is giving it
       const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
       if (order && order.pendingNumber) OrderNew().clearNumberPending(order);   // asked and answered: unmarked
       // A phone job, numbered: main's flag with it, or this window's save would drop it and the paper
@@ -207,15 +285,16 @@ function ensureNumberOnDisk(orderId) {
  * The Mac (Shop+Jobs.swift invoiceNumbering, `.notIssued`) and the phone refuse it; so does this. It is
  * asked of main first, as the Mac asks issueInvoiceNumberIfOwed: main numbers it only when this computer
  * is the one named. Still owed, it is refused in the Mac's words. True when refused.
+ * Any other job marked as waiting for its number (`pendingNumber`) is numbered here first, on the same terms.
  */
 function invoiceWaitsForNumber(order) {
   const N = OrderNew();
   return !!order && !!N && typeof N.owedTo === 'function' && typeof N.invoiceNumberOwed === 'function'
-    && N.owedTo(order) != null && N.invoiceNumberOwed(order, settings);
+    && (N.owedTo(order) != null || order.pendingNumber === true) && N.invoiceNumberOwed(order, settings);
 }
 async function refuseInvoiceWithoutNumber(order, { quiet = false } = {}) {
   if (!invoiceWaitsForNumber(order)) return false;
-  try { await ensureNumberOnDisk(order.id); } catch (_) { /* left owed: refused below */ }
+  try { await ensureNumberOnDisk(order.id, { person: true }); } catch (_) { /* left owed: refused below */ }
   const now = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && o.id === order.id) || order;
   if (!invoiceWaitsForNumber(now)) return false;
   if (!quiet && typeof toast === 'function') toast(t('inv.not_issued'), 'warning');
@@ -269,7 +348,8 @@ function stampNewlyIssuedInvoice(order) {
   OrderNew().stampNewlyIssued(order, typeof settings !== 'undefined' ? settings : {}, typeof clients !== 'undefined' ? clients : []);
 }
 
-function ensureOrderInvoiceNumber(order, newStatus) {
+/** `auto`: Khayt moves the job itself (a customer's answer online), which every open computer of the shop does. */
+function ensureOrderInvoiceNumber(order, newStatus, { auto = false } = {}) {
   if (!order || order.status !== 'quote' || newStatus === 'quote' || newStatus === 'cancelled') return false;
   const had = order.invoiceNum || order.invoiceNumber;
   if (had) {
@@ -278,7 +358,12 @@ function ensureOrderInvoiceNumber(order, newStatus) {
     return false;
   }
   // Numbered by main once this move is saved (ensureNumberOnDisk). Without main, here, as before.
-  if (hasMainNumbers()) { Promise.resolve().then(() => ensureNumberOnDisk(order.id)); return true; }
+  if (hasMainNumbers()) {
+    // One computer gives it: named by nobody, claimed, asked for after a sync.
+    const waits = auto && numberSync().on && OrderNew().markNumberPending(order, new Date().toISOString());
+    Promise.resolve().then(() => (waits ? sweepUnnumbered() : ensureNumberOnDisk(order.id, { person: !auto })));
+    return true;
+  }
   order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
   order.invoiceNumber = order.invoiceNum;
   stampNewlyIssuedInvoice(order);
@@ -412,7 +497,7 @@ function approveQuote(orderId) {
   order.quoteAcceptedAt = localDateStr();
   // Numbered by main once this approval is saved (ensureNumberOnDisk, #3166 review); without main, here.
   if (!OrderNew().hasInvoiceNumber(order)) {
-    if (hasMainNumbers()) Promise.resolve().then(() => ensureNumberOnDisk(order.id));
+    if (hasMainNumbers()) Promise.resolve().then(() => ensureNumberOnDisk(order.id, { person: true }));
     else {
       order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
       order.invoiceNumber = order.invoiceNum;
@@ -610,9 +695,9 @@ async function adoptSelf() {
   if (_adoptSelf !== undefined) return _adoptSelf;
   try {
     const r = window.hubAPI && typeof window.hubAPI.linkedComputer === 'function' ? await window.hubAPI.linkedComputer() : null;
-    _adoptSelf = r && typeof r.id === 'string' && r.id ? r.id : null;
-  } catch (_) { _adoptSelf = null; }
-  return _adoptSelf;
+    if (r && typeof r.id === 'string' && r.id) _adoptSelf = r.id;
+  } catch (_) { /* asked again the next time: a failed look is not remembered (Fable M2) */ }
+  return _adoptSelf || null;
 }
 /** Why this operator may not number them here, in the Mac's words; null when they may. */
 function adoptRefusal() {
@@ -2204,7 +2289,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     sweepUnnumbered,
     knownComputer,
     allocateForNewJob,
-    ensureNumberOnDisk, askClaimedNumbers,
+    ensureNumberOnDisk, askClaimedNumbers, numberSync,
     reprintCreditNote,
     sendCreditNote,
     ensureOrderInvoiceNumber, numberArrivedPhoneJobs, renderVoidedBlock,

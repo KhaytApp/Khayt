@@ -7526,7 +7526,7 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 
 ### Before you update
 
-- Orders from your online store that were already paid now arrive as paid, with the amount the store received. Orders you imported earlier aren't changed. If one was paid at the store and Khayt still shows it as unpaid, record its payment, so Khayt doesn't ask the customer for the money again.
+- Orders from your online store that were already paid now arrive as paid, with the amount the store received. Orders you imported earlier aren't changed. If one was paid at the store and Khayt still shows it as unpaid, record its payment, so Khayt doesn't ask the customer for the money again. If you use Khayt on several computers, update all of them before you record the next payment for a store order.
 
 ## [4.17.0] - 2026-12-23
 
