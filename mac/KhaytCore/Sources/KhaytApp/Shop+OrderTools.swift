@@ -303,7 +303,17 @@ extension Shop {
         // Credited in full (the note set `creditedAt`): the gift-card money goes back to its cards in
         // this write (#3211). A part credit leaves the job unreversed, and the rule gives nothing back.
         // `today`: the shop's day, from which a card that had expired is reopened (#3243).
-        let written = restoreGiftCards(&root, job: out.order, now: now, today: today ?? localDay(now),
+        // A stamp without `untaxed` is a ZATCA paper from then on, so an invoice that was a plain one, no VAT
+        // charged, says so in the desktop's word: its first credit note must not put the code on it.
+        var credited = out.order
+        if JSSemantics.truthy(live["enableZatca"]), ZatcaPaper.chargesNoTax(live), !ZatcaPaper.prints(order: target, settings: live),
+           case .object(let was) = target, was["invoiceTax"] == nil || was["invoiceTax"] == .null,
+           case .object(var job) = credited, case .object(var stamp)? = job["invoiceTax"] {
+            stamp["untaxed"] = .bool(true)
+            job["invoiceTax"] = .object(stamp)
+            credited = .object(job)
+        }
+        let written = restoreGiftCards(&root, job: credited, now: now, today: today ?? localDay(now),
                                        unreturned: unreturned, settings: live, into: &undo)
         write(&root, "printLog", changed: [written], before: orders, into: &undo)
         // The counter is written OUTSIDE the undo: Edit ▸ Undo takes the note
