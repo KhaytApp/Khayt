@@ -30,7 +30,7 @@ extension LibraryEditPerfTests {
             Self.paidJob("QUO-2026-0010", ["status": .string("cancelled"), "invoiceNumber": .string("INV-2026-0002")]),
         ])
         try await withPerfBook(root) { shop, _ in
-            func field(_ id: String, _ key: String) -> String {
+            @MainActor func field(_ id: String, _ key: String) -> String {
                 Shop.plainString(shop.orderRow(id).flatMap(Shop.asObject)?[key]) ?? ""
             }
             let accepted = try #require(await shop.orderForAccounts("QUO-2026-0007"))
