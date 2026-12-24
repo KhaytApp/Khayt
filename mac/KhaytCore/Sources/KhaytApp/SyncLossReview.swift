@@ -88,7 +88,7 @@ extension SyncLosses {
 extension SyncLossNotice {
     /// The records in it that have not been put back.
     func outstanding(putBack: Set<String>) -> [SyncLoss] {
-        losses.filter { !putBack.contains($0.id) }
+        losses.filter { $0.kind != .overTheirs && !putBack.contains($0.id) }
     }
 }
 

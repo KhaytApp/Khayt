@@ -78,17 +78,6 @@ extension Shop {
 
     // MARK: - What a merge took
 
-    /// What a merge took from `before`, kept in `sync-conflicts/` FIRST — called
-    /// inside the write, before the merged book replaces this one, by both the
-    /// button and automatic sync. Throws, and the merge does not go ahead, when
-    /// the copies cannot be written.
-    static func keepLosses(before: [String: JSONValue], merged: KhaytEngine.Merged,
-                           at file: URL) throws -> [SyncLoss] {
-        let losses = SyncLosses.compute(before: before, after: merged.store, conflicts: merged.conflicts)
-        try SyncLosses.keep(losses, at: file)
-        return losses
-    }
-
     /// Put the window's notice up, or add to the one already there.
     func announceSyncLosses(_ losses: [SyncLoss], file: URL) {
         guard !losses.isEmpty else { return }

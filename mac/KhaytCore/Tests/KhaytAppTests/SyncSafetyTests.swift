@@ -244,7 +244,8 @@ struct SyncSafetyTests {
                                      recordingDeletes: false) { root in
             let before = root
             let merged = try await engine.mergeFromCloud(local: root, server: try Self.object(Self.theirs))
-            losses = try Shop.keepLosses(before: before, merged: merged, at: file)
+            losses = SyncLosses.compute(before: before, after: merged.store, conflicts: merged.conflicts)
+            try SyncLosses.keep(losses, at: file)
             root = merged.store
         }
 

@@ -1,0 +1,264 @@
+import Foundation
+import KhaytCore
+
+/// THE CLOUD'S COPY COMES INTO THE BOOK BEFORE ANYTHING IS SENT (Dec 24 2026).
+///
+/// `sendToCloud` read the cloud, sent every record it held at a HIGHER rev, and never looked at what
+/// those records replaced. Two edits here (rev 7) went over a payment recorded once on another computer
+/// (rev 6): the payment left the cloud, then the computer that recorded it, with nothing said anywhere.
+/// The base revision could not catch it: it was the cloud's newest, read a moment before.
+///
+/// Now every round merges first, through the same write door as the whole-book road, and whichever copy
+/// loses is written to `sync-conflicts/` BEFORE the winner is saved or sent.
+extension Shop {
+
+    /// The cloud's store as this book last merged it. NOT `cloudSeen`, which moves on when the store is
+    /// read, whether or not the merge after it was saved.
+    struct CloudMerged {
+        let shopId: String
+        let rev: Int
+        let store: [String: JSONValue]
+    }
+
+    /// What a merge is asked about copies of other devices' records that this book replaces.
+    struct ReplacedAsk: Sendable {
+        var baseline: SyncBaseline
+        /// The cloud's store as last merged here, if this launch has one.
+        var before: [String: JSONValue]?
+        /// The keys already kept on disk: said once, however often the cloud sends the copy.
+        var kept: Set<String> = []
+    }
+
+    struct CloudMergeOut: Sendable {
+        let merged: KhaytEngine.Merged
+        let losses: [SyncLoss]
+        let giftSaid: [GiftCardHostRestore.Said]
+    }
+
+    func replacedAsk(build: StoreReader.Build, shopId: String) async -> ReplacedAsk {
+        let url = build.storeURL
+        let before = cloudMerged.flatMap { $0.shopId == shopId ? $0.store : nil }
+        return await Task.detached {
+            ReplacedAsk(baseline: SyncBaseline.load(for: url, shopId: shopId), before: before,
+                        kept: SyncLosses.keptKeys(for: url))
+        }.value
+    }
+
+    /// One merge of the cloud into the book, for every road. Run INSIDE the write: what it takes, and what
+    /// the book's own copies replace, is on disk before this returns. Throws, and nothing is written or
+    /// sent, when those copies cannot be kept.
+    nonisolated static func mergeFromCloud(into root: inout [String: JSONValue], server: [String: JSONValue],
+                                           ask: ReplacedAsk, engine: KhaytEngine, overridden: [SyncLoss] = [],
+                                           giftSweep: Bool, today: String, keepAt: URL) async throws -> CloudMergeOut {
+        let before = root
+        let merged = try await engine.mergeFromCloud(local: root, server: server)
+        let losses = overridden + SyncLosses.both(before: before, after: merged.store, server: server,
+                                                  conflicts: merged.conflicts, ask: ask)
+        try SyncLosses.keep(losses, at: keepAt)
+        var store = merged.store
+        // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): the merge kept every number the
+        // book held (write-once); a phone's job naming THIS Mac is numbered here, on arrival,
+        // and each kept or given number is stamped so it goes on up to the cloud.
+        // Only the jobs THIS merge applied (`touched`), owed to this Mac, as the desktop's
+        // afterMerge: a job this Mac held waiting while away may have been numbered meanwhile
+        // by a computer standing in for it (Dev Hub for Turki, Dec 21). Dated by this moment.
+        try await numberAfterMerge(&store, merged: merged, engine: engine)
+        // A job reversed elsewhere gives its gift-card money back here, in the merge's write (#3243).
+        let said = restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
+                                              now: Date(), today: today)
+        root = store
+        return CloudMergeOut(merged: merged, losses: losses, giftSaid: said)
+    }
+
+    /// Bring the cloud's copy into the book, before this round chooses what to send. Writes, backs up and
+    /// reloads only when the merge changes something, so a round with no news costs a read.
+    /// `restored`: a restore not yet carried up was just held over the cloud (`holdRestore`).
+    func takeInCloud(build: StoreReader.Build, connection: CloudReader.Connection, engine: KhaytEngine,
+                     server: [String: JSONValue], rev: Int, restored: Bool) async throws {
+        if !restored, let last = cloudMerged, last.shopId == connection.shopId, last.rev == rev { return }
+        // THE DOOR (Mac audit M3), as on the pull: quarantine, never a refusal.
+        let door = await LedgerDoor.quarantined(server)
+        await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
+        let ask = await replacedAsk(build: build, shopId: connection.shopId)
+        let keepAt = SyncLosses.fileURL(for: build.storeURL)
+        let mine = await Shop.readBookOffMain(build.storeURL)
+        let giftSweep = !giftSweepDone(settingsDict)
+        let today = Self.localDay()
+        // Worked out once on a copy. It keeps the losing copies too, which is all a round needs when the
+        // book itself does not change (every record here is newer).
+        var tried = mine
+        var out = try await Self.mergeFromCloud(into: &tried, server: door.book, ask: ask, engine: engine,
+                                                giftSweep: giftSweep, today: today, keepAt: keepAt)
+        var book = mine
+        let changed = await Task.detached { [tried] in tried != mine }.value
+        if changed {
+            // A backup first, exactly as a pull takes one: this writes to the book.
+            try await safetyBackup(build)
+            // lock: system — cloud sync: another device's changes, merged before this Mac's are sent.
+            try await StoreWriter.update(
+                storeURL: build.storeURL,
+                owns: { StoreLock.weOwnIt(build) },
+                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) },
+                recordingDeletes: false
+            ) { root in
+                // Worked out AGAIN on the book as it is now: an edit made since the copy was read is in it.
+                out = try await Self.mergeFromCloud(into: &root, server: door.book, ask: ask, engine: engine,
+                                                    giftSweep: giftSweep, today: today, keepAt: keepAt)
+                book = root
+            }
+            if giftSweep { markGiftSweepDone(settingsDict) }
+            cloudPulled = out.merged
+        }
+        // Before anything else can edit a record: an edit made on top of what was just merged is not a
+        // replacement of it.
+        await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
+                                book: book, cloud: door.book)
+        cloudMerged = CloudMerged(shopId: connection.shopId, rev: rev, store: server)
+        announceSyncLosses(out.losses, file: keepAt)
+        noteLedgerSkipped(door.refused, idRefused: out.merged.idRefused, shop: connection.shopId)
+        if changed {
+            await load(source)
+            sayGiftHostRestores(out.giftSaid, book: book)
+            announceVoidedNumbers(out.merged.settledNumberIds)
+        }
+    }
+
+    /// What is about to go up, noted BEFORE it goes: if the answer is lost on the way back, the copy found
+    /// in the cloud next time is known to be this Mac's own.
+    func noteSending(_ outbox: KhaytEngine.Outbox, build: StoreReader.Build, shopId: String) async {
+        let url = build.storeURL
+        await Task.detached {
+            var base = SyncBaseline.load(for: url, shopId: shopId)
+            base.noteSent(outbox.deltas)
+            base.save(for: url)
+        }.value
+    }
+}
+
+extension SyncLosses {
+
+    /// Collections a merge only ever adds to (`APPEND_ONLY`, lib/cloud-inbox.js).
+    static let ledgers: Set<String> = ["loyaltyLedger", "wasteLog", "machMaintLog", "envLogs", "shiftLogs",
+                                       "timeEntries", "auditLog", "_auditLog", "stockMoves", "stockSuperseded"]
+
+    /// Everything a merge cost EITHER side: `compute` (what it took from this book), and
+    /// - this book's newer copy replacing, or its delete refusing, another device's edit
+    ///   (`ReplacedByOurs`, the desktop's rule of lib/sync.js);
+    /// - another device's copy replacing one of this book's that held a payment or refund it lacks,
+    ///   whatever the versions say (R1, Dev Hub, Dec 24).
+    static func both(before: [String: JSONValue], after: [String: JSONValue], server: [String: JSONValue],
+                     conflicts: [JSONValue], ask: Shop.ReplacedAsk) -> [SyncLoss] {
+        var out = compute(before: before, after: after, conflicts: conflicts)
+        var at: [String: Int] = [:]
+        for (i, l) in out.enumerated() { at[l.collection + ":" + l.recordId] = i }
+        let was = BookRecords.index(before), now = BookRecords.index(after)
+        let last = ask.before.map(BookRecords.index)
+        let tombs = tombstoneRevs(before)
+
+        BookRecords.each(server) { c, id, sent in
+            guard !ledgers.contains(c) else { return }
+            let key = c + ":" + id
+            let base = ask.baseline.revs[key]
+            let held = ask.baseline.held(key, sent, last: last?[key])
+            if let mine = was[key] {
+                // Another job under the same id (`id_collision`) is filed beside this one, not lost.
+                if c == "printLog", differentJob(mine, sent) { return }
+                let theirs = ReplacedByOurs.unmasked(sent, with: mine)
+                guard theirs != mine, let result = now[key] else { return }
+                let took = BookRecords.rev(theirs) > BookRecords.rev(mine)
+                    || (BookRecords.rev(theirs) == BookRecords.rev(mine)
+                        && !ReplacedByOurs.winsTie(ours: mine, theirs: theirs, collection: c))
+                if took {
+                    // Theirs won. `compute` has it when the last agreed version is known.
+                    if let i = at[key] {
+                        guard out[i].kind == .replaced else { return }
+                        out[i].money = ReplacedByOurs.lost(ours: result, theirs: mine, collection: c,
+                                                           base: nil, held: nil)?.money
+                    } else if let lost = ReplacedByOurs.lost(ours: result, theirs: mine, collection: c,
+                                                                          base: nil, held: nil) {
+                        out.append(SyncLoss(kind: .replaced, collection: c, recordId: id, record: .object(mine),
+                                            replacedBy: .object(result), money: lost.money))
+                    }
+                } else if let lost = ReplacedByOurs.lost(ours: mine, theirs: theirs, collection: c,
+                                                         base: base, held: held),
+                          !ask.kept.contains(lost.key) {
+                    out.append(SyncLoss(kind: .overTheirs, collection: c, recordId: id, record: .object(sent),
+                                        replacedBy: .object(mine), money: lost.money, key: lost.key))
+                }
+            } else if let deletedAt = tombs[key] {
+                guard let lost = ReplacedByOurs.refused(
+                    byDeleteAt: deletedAt, theirs: sent, collection: c, base: base, held: held,
+                    had: last?[key].map { ReplacedByOurs.rows($0) }) else { return }
+                if ask.kept.contains(lost.key) {
+                    if let i = at[key], out[i].kind == .keptDeleted { out.remove(at: i); at = [:]
+                        for (j, l) in out.enumerated() { at[l.collection + ":" + l.recordId] = j } }
+                } else if let i = at[key] {
+                    out[i].money = lost.money
+                    out[i].key = lost.key
+                } else {
+                    out.append(SyncLoss(kind: .keptDeleted, collection: c, recordId: id, record: .object(sent),
+                                        replacedBy: nil, money: lost.money, key: lost.key))
+                }
+            }
+        }
+        return out
+    }
+
+    /// `differentOrigin` in lib/sync.js: two creation moments that name different instants.
+    static func differentJob(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
+        guard case .string(let x)? = a["timestamp"], case .string(let y)? = b["timestamp"], x != y,
+              let p = JSDate.parse(x), let q = JSDate.parse(y) else { return false }
+        return p != q
+    }
+
+    static func tombstoneRevs(_ book: [String: JSONValue]) -> [String: Double] {
+        guard case .array(let tombs)? = book["tombstones"] else { return [:] }
+        var out: [String: Double] = [:]
+        for case .object(let t) in tombs {
+            guard case .string(let c)? = t["collection"], case .string(let i)? = t["id"] else { continue }
+            out[c + ":" + i] = max(out[c + ":" + i] ?? 0, BookRecords.rev(t))
+        }
+        return out
+    }
+
+    /// A phone's payment or refund over the shop's Wi-Fi that this book's newer copy replaced.
+    static func overWifi(book: [String: JSONValue], payload: [String: JSONValue], kept: Set<String>) -> [SyncLoss] {
+        ReplacedByOurs.overWifi(book: book, payload: payload).filter { !kept.contains($0.lost.key) }.map {
+            SyncLoss(kind: .overTheirs, collection: "printLog", recordId: $0.id, record: .object($0.theirs),
+                     replacedBy: .object($0.ours), money: $0.lost.money, key: $0.lost.key)
+        }
+    }
+
+    /// The edits whose copies are already on disk. The files ARE the record of what was said.
+    static func keptKeys(for storeURL: URL) -> Set<String> {
+        var out = Set<String>()
+        for file in keptFiles(for: storeURL) { for l in read(file)?.losses ?? [] { if let k = l.key { out.insert(k) } } }
+        return out
+    }
+}
+
+extension SyncBaseline {
+
+    /// Did this book once hold exactly this copy? True when this Mac sent it, or merged it last time;
+    /// false when it held ANOTHER copy at that rev; nil when nobody knows.
+    func held(_ key: String, _ theirs: [String: JSONValue], last: [String: JSONValue]?) -> Bool? {
+        let rev = BookRecords.rev(theirs)
+        if let mark = sent?[key] {
+            let c = String(key[..<(key.firstIndex(of: ":") ?? key.endIndex)])
+            if mark == ReplacedByOurs.mark(theirs, c) { return true }
+            if mark.hasPrefix(JSSemantics.string(rev) + ":") { return false }
+        }
+        if let last, BookRecords.rev(last) == rev { return last == theirs }
+        return nil
+    }
+
+    mutating func noteSent(_ deltas: [JSONValue]) {
+        var marks = sent ?? [:]
+        for case .object(let d) in deltas {
+            guard case .string(let c)? = d["collection"], case .object(let r)? = d["record"],
+                  case .string(let id)? = r["id"] else { continue }
+            marks[c + ":" + id] = ReplacedByOurs.mark(r, c)
+        }
+        sent = marks
+    }
+}

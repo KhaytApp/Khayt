@@ -4981,6 +4981,8 @@ extension Shop {
                 .filter { $0.kind == .replaced }
             losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
+            // And the other way: the phone's payment on a job this book holds a newer copy of.
+            losses += SyncLosses.overWifi(book: folded.store, payload: guarded, kept: SyncLosses.keptKeys(for: build.storeURL))
             var after = folded.store
             // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): a number the book held is never
             // dropped by the phone's stale copy, and a job a phone made offline naming THIS Mac is

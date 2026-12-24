@@ -327,6 +327,8 @@ enum RestoreGuard {
 struct SyncBaseline: Codable, Equatable {
     var shopId: String
     var revs: [String: Double]
+    /// `rev:content` of the copy of each record this Mac last sent (`held`). Absent before Dec 2026.
+    var sent: [String: String]? = nil
 
     static func url(for storeURL: URL) -> URL {
         storeURL.deletingLastPathComponent().appending(path: "sync-baseline.json")
@@ -353,13 +355,19 @@ struct SyncBaseline: Codable, Equatable {
         BookRecords.each(book) { c, id, o in
             let key = c + ":" + id
             let rev = BookRecords.rev(o)
-            if let them = theirs[key], BookRecords.rev(them) == rev {
+            // A copy that won a tie here was never sent: at the same rev, not agreed (R2, Dec 24).
+            if let them = theirs[key], BookRecords.rev(them) == rev, ReplacedByOurs.same(o, them, collection: c) {
                 next[key] = rev
             } else if let was = revs[key] {
                 next[key] = was
             }
         }
-        return SyncBaseline(shopId: shopId, revs: next)
+        // Deleted here, still in the cloud: the delete has not gone up yet, and an edit from another device
+        // is told from the old copy by the version both last agreed on.
+        for key in BookRecords.tombstoneKeys(book) where next[key] == nil && theirs[key] != nil {
+            if let was = revs[key] { next[key] = was }
+        }
+        return SyncBaseline(shopId: shopId, revs: next, sent: sent?.filter { next[$0.key] != nil })
     }
 }
 
@@ -377,6 +385,9 @@ struct SyncLoss: Codable, Identifiable, Hashable {
         /// Never put back from here: taking it is the import sheet's, through
         /// the Mac's own rules, not a whole record written over the book's.
         case notImported
+        /// Another device's edit that this book's newer copy replaced. Never put back from here: it would
+        /// take this book's own edit out, and money is a question for the shop, not a record to restore.
+        case overTheirs
     }
     let kind: Kind
     let collection: String
@@ -385,8 +396,12 @@ struct SyncLoss: Codable, Identifiable, Hashable {
     let record: JSONValue
     /// What took its place, for `.replaced`.
     let replacedBy: JSONValue?
+    /// Payments and refunds the lost copy held and the winner lacks.
+    var money: [ReplacedByOurs.Money]? = nil
+    /// Names the lost edit, so it is kept and said once however often the cloud sends it.
+    var key: String? = nil
 
-    var id: String { kind.rawValue + ":" + collection + ":" + recordId }
+    var id: String { kind.rawValue + ":" + collection + ":" + recordId + (key.map { "#" + $0 } ?? "") }
 
     /// What a person would call it.
     var title: String {
@@ -581,6 +596,7 @@ struct SyncLossNotice: Equatable {
     var files: [URL]
     var losses: [SyncLoss]
     var replaced: Int { losses.filter { $0.kind == .replaced }.count }
+    var overTheirs: [SyncLoss] { losses.filter { $0.kind == .overTheirs } }
     var removed: Int { losses.filter { $0.kind == .removed }.count }
     var keptDeleted: Int { losses.filter { $0.kind == .keptDeleted }.count }
     var notImported: Int { losses.filter { $0.kind == .notImported }.count }

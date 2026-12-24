@@ -19,7 +19,7 @@ struct SyncLossBanner: View {
     @State private var asking: Int?
 
     var body: some View {
-        Banner(text: Self.said(lost, shop.words),
+        Banner(text: Self.said(lost, shop.words, currency: shop.currency),
                symbol: "arrow.triangle.2.circlepath", tint: Khayt.attention) {
             Button(shop.words.callIt("mac.review") + "\u{2026}") {
                 shop.reviewingSyncLosses = true
@@ -39,13 +39,58 @@ struct SyncLossBanner: View {
     }
 
     /// One clause for each count that is not zero, each with its own plural.
-    static func said(_ lost: SyncLossNotice, _ words: Words) -> String {
+    /// Money first, each with its job: another device's payment or refund that this Mac's copy replaced or
+    /// deleted is a sentence of its own.
+    static func said(_ lost: SyncLossNotice, _ words: Words, currency: String = "SAR") -> String {
+        var sentences = SyncLossWords.money(lost.overTheirs, "replaced", words, currency)
+            + SyncLossWords.money(lost.losses.filter { $0.kind == .keptDeleted }, "deleted", words, currency)
+        let quiet = lost.overTheirs.filter { ($0.money ?? []).isEmpty }
+        if quiet.count == 1 {
+            sentences.append(words.callIt("mac.sync_replaced_change", ["job": .string(quiet[0].title)]))
+        } else if quiet.count > 1 {
+            sentences.append(words.callIt("mac.sync_replaced_changes", ["n": .number(Double(quiet.count))]))
+        }
+        let ours = clauses(lost, words)
+        if !ours.isEmpty { sentences.append(ours) }
+        return sentences.joined(separator: " ")
+    }
+
+    private static func clauses(_ lost: SyncLossNotice, _ words: Words) -> String {
         var clauses: [String] = []
-        let replaced = lost.replaced + lost.keptDeleted
+        let replaced = lost.replaced + lost.losses.filter { $0.kind == .keptDeleted && ($0.money ?? []).isEmpty }.count
         if replaced > 0 { clauses.append(words.counting(replaced, "mac.losses_replaced_n")) }
         if lost.removed > 0 { clauses.append(words.counting(lost.removed, "mac.losses_removed_n")) }
+        guard !clauses.isEmpty else { return "" }
         return words.callIt("mac.losses_banner",
                             ["what": .string(clauses.formatted(.list(type: .and).locale(words.locale)))])
+    }
+}
+
+/// The money another device recorded and this Mac's copy does not hold, in the desktop's sentences.
+enum SyncLossWords {
+    /// One sentence for one payment or refund; one naming the jobs for several.
+    @MainActor static func money(_ losses: [SyncLoss], _ how: String, _ words: Words, _ currency: String) -> [String] {
+        let rows = losses.flatMap { loss in (loss.money ?? []).map { (loss, $0) } }
+        guard rows.count > 1 else { return rows.map { one($0.0, $0.1, how, words, currency) } }
+        var names: [String] = []
+        for (loss, _) in rows {
+            let name = words.callIt("mac.sync_quoted", ["name": .string(loss.title)])
+            if !names.contains(name) { names.append(name) }
+        }
+        var list = names.prefix(3).formatted(.list(type: .and).locale(words.locale))
+        if names.count > 3 {
+            list = words.callIt("mac.sync_and_more", ["list": .string(names.prefix(3).joined(separator: ", ")),
+                                                      "n": .number(Double(names.count - 3))])
+        }
+        return [words.callIt("mac.sync_\(how)_many_money", ["n": .number(Double(rows.count)), "jobs": .string(list)])]
+    }
+
+    @MainActor static func one(_ loss: SyncLoss, _ m: ReplacedByOurs.Money, _ how: String, _ words: Words,
+                               _ currency: String) -> String {
+        var code = currency
+        if case .object(let o) = loss.record, case .string(let c)? = o["currency"], !c.isEmpty { code = c }
+        return words.callIt("mac.sync_\(how)_\(m.type == "refund" ? "refund" : "payment")",
+                            ["amount": .string(Money.text(m.amount, code)), "job": .string(loss.title)])
     }
 }
 

@@ -43,11 +43,14 @@ struct SyncLossesSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(loss.title).font(TypeScale.body()).lineLimit(1)
-                Text(shop.words.callIt(Self.kindKey(loss.collection)) + " · " + describe(loss.kind))
+                Text(shop.words.callIt(Self.kindKey(loss.collection)) + " · " + describe(loss))
                     .font(TypeScale.caption()).foregroundStyle(.secondary)
+                ForEach(Array(moneyLines(loss).enumerated()), id: \.offset) { _, line in
+                    Text(line).font(TypeScale.caption()).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if loss.kind == .notImported {
+            if loss.kind == .notImported || loss.kind == .overTheirs {
                 EmptyView()
             } else if shop.syncLossesPutBack.contains(loss.id) {
                 Label(shop.words.callIt("mac.losses_put_back_done"), systemImage: "checkmark.circle")
@@ -91,12 +94,19 @@ struct SyncLossesSheet: View {
         kindKeys[collection] ?? "mac.losses_kind_record"
     }
 
-    private func describe(_ kind: SyncLoss.Kind) -> String {
-        switch kind {
+    private func moneyLines(_ loss: SyncLoss) -> [String] {
+        let how = loss.kind == .overTheirs ? "replaced" : loss.kind == .keptDeleted ? "deleted" : ""
+        guard !how.isEmpty else { return [] }
+        return (loss.money ?? []).map { SyncLossWords.one(loss, $0, how, shop.words, shop.currency) }
+    }
+
+    private func describe(_ loss: SyncLoss) -> String {
+        switch loss.kind {
         case .removed: return shop.words.callIt("mac.losses_removed")
         case .replaced: return shop.words.callIt("mac.losses_replaced")
         case .keptDeleted: return shop.words.callIt("mac.losses_kept_deleted")
         case .notImported: return shop.words.callIt("mac.losses_not_imported")
+        case .overTheirs: return shop.words.callIt("mac.sync_replaced_change", ["job": .string(loss.title)])
         }
     }
 }

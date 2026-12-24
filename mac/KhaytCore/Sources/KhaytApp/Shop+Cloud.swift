@@ -921,6 +921,17 @@ extension Shop {
         return made ?? engine
     }
 
+    /// How often one sync merges and tries again when other devices keep sending; then the backoff.
+    static let sendRounds = 3
+
+    /// What talks to Khayt Cloud: the session that never follows a redirect elsewhere, or a test's stand-in.
+    var cloudFetch: (URLRequest) async throws -> (Data, URLResponse) {
+        #if DEBUG
+        if let cloudFetchForTests { return cloudFetchForTests }
+        #endif
+        return { try await CloudReader.session.data(for: $0) }
+    }
+
     func sendToCloud(byPerson: Bool = true) async {
         if byPerson { guard permitted("cloud", "edit") else { cloudProblem = moveProblem; return } }
         cloudProblem = nil
@@ -957,15 +968,22 @@ extension Shop {
             // means the shop is told the truth without a request at all.
             guard cloudRoleCanWrite else { throw CloudWriter.Failure.readOnly }
 
-            let session = CloudReader.session
+            let fetch = cloudFetch
+            // A 409 GOES ROUND AGAIN FROM THE TOP, merge included. It used to be the backoff's: a fresh
+            // read, then the same copies sent over whatever had just arrived.
+            for round in 1...Self.sendRounds {
             // ASKS ONLY FOR WHAT IT HAS NOT SEEN. This runs before every push,
             // and every push used to re-download the base and the whole chain.
             let (reply, folded) = try await pullCloudStore(
                 connection, token: token, dek: dek, engine: engine) { request in
-                try await session.data(for: request)
+                try await fetch(request)
             }
             // A restore wins before anything is measured. See `RestoreGuard`.
             let restorePending = try await holdRestore(build: build, cloud: folded.store)
+            // THE CLOUD COMES IN FIRST (Shop+CloudTakeIn.swift). What is sent below is every record newer
+            // here, so it must be a book that already holds what the other devices wrote.
+            try await takeInCloud(build: build, connection: connection, engine: engine,
+                                  server: folded.store, rev: reply.rev, restored: restorePending)
             // From disk, for the same reason the comparison reads from disk:
             // the screens hold two collections out of thirty-three, and a
             // payload built from those would claim the other thirty-one are
@@ -986,6 +1004,7 @@ extension Shop {
             guard !outbox.isEmpty else {
                 noteCloudReadAccepted()
                 let cloudBook = await LedgerDoor.quarantined(folded.store).book
+                // The merge above noted what both hold; a restore the cloud already carries is done.
                 await cloudAgrees(build: build, shopId: connection.shopId, engine: engine,
                                   book: mine, cloud: cloudBook, restored: restorePending)
                 // Nothing to do is not a failure. Show the fresh comparison so
@@ -996,11 +1015,13 @@ extension Shop {
                 return
             }
 
+            await noteSending(outbox, build: build, shopId: connection.shopId)
+            do {
             do {
                 cloudSent = try await CloudWriter.send(connection, token: token, payload: outbox,
                                                        dek: dek, baseRev: reply.rev,
                                                        memory: cloudRevisions) { request in
-                    try await session.data(for: request)
+                    try await fetch(request)
                 }
             } catch CloudWriter.Failure.notAccepted {
                 // THE SHOP'S CHAIN IS CLOSED, and this is not rare: khayt-cloud
@@ -1027,7 +1048,7 @@ extension Shop {
                 // back as a 409 from `baseRev`.
                 cloudSent = try await sendWholeBookAfterMerging(
                     connection: connection, token: token, dek: dek, engine: engine,
-                    build: build, server: folded.store, baseRev: reply.rev, session: session)
+                    build: build, server: folded.store, baseRev: reply.rev, fetch: fetch)
             } catch CloudWriter.Failure.chainFull(let head) {
                 // ── THE CHAIN IS FULL, WHICH IS NOT A RACE ────────────────
                 //
@@ -1044,7 +1065,11 @@ extension Shop {
                 _ = head
                 cloudSent = try await sendWholeBookAfterMerging(
                     connection: connection, token: token, dek: dek, engine: engine,
-                    build: build, server: folded.store, baseRev: reply.rev, session: session)
+                    build: build, server: folded.store, baseRev: reply.rev, fetch: fetch)
+            }
+            } catch CloudWriter.Failure.moved where round < Self.sendRounds {
+                // Another device sent in between: read it, merge it, and choose again.
+                continue
             }
             // Say what is true NOW, not what was true before the send: fold the
             // payload onto the store that was just pulled, which is exactly
@@ -1063,6 +1088,7 @@ extension Shop {
             let afterBook = await LedgerDoor.quarantined(after.store).book
             if let sent = cloudSent, !sent.wholeStore {
                 rememberCloud(shopId: connection.shopId, rev: sent.rev, store: after.store)
+                cloudMerged = CloudMerged(shopId: connection.shopId, rev: sent.rev, store: after.store)
                 await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
                                         book: mine, cloud: afterBook)
             }
@@ -1075,6 +1101,8 @@ extension Shop {
                                               cloudRev: cloudSent?.rev ?? reply.rev,
                                               chain: folded.chain + 1,
                                               applied: folded.applied + after.applied)
+            return
+            }
         } catch let failure as CloudWriter.Failure {
             if case .shopDeleting(let deleteAfter) = failure {
                 await noteShopDeleting(deleteAfter: deleteAfter)
@@ -1150,10 +1178,10 @@ extension Shop {
             let token = try await Secrets.open(connection.storedToken, for: build)
             guard !token.isEmpty else { throw CloudReader.Failure.unauthorised }
 
-            let session = CloudReader.session
+            let fetch = cloudFetch
             let (reply, folded) = try await pullCloudStore(
                 connection, token: token, dek: dek, engine: engine) { request in
-                try await session.data(for: request)
+                try await fetch(request)
             }
 
             // Before anything is written. A shop that does not like what came
@@ -1169,6 +1197,7 @@ extension Shop {
             // merged: an invalid or oversized row is left out and named, the round never refused.
             let pulledDoor = await LedgerDoor.quarantined(folded.store)
             await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
+            let ask = await replacedAsk(build: build, shopId: connection.shopId)
             let keepAt = SyncLosses.fileURL(for: build.storeURL)
             var report: KhaytEngine.Merged?
             var losses: [SyncLoss] = []
@@ -1194,24 +1223,13 @@ extension Shop {
                     overridden = out.overridden
                     marker = held
                 }
-                let before = root
-                let merged = try await engine.mergeFromCloud(local: root, server: pulledDoor.book)
-                let taken = SyncLosses.compute(before: before, after: merged.store, conflicts: merged.conflicts)
-                losses = overridden + taken
-                try SyncLosses.keep(losses, at: keepAt)
-                var store = merged.store
-                // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): the merge kept every number the
-                // book held (write-once); a phone's job naming THIS Mac is numbered here, on arrival,
-                // and each kept or given number is stamped so it goes on up to the cloud.
-                // Only the jobs THIS merge applied (`touched`), owed to this Mac, as the desktop's
-                // afterMerge: a job this Mac held waiting while away may have been numbered meanwhile
-                // by a computer standing in for it (Dev Hub for Turki, Dec 21). Dated by this moment.
-                try await Self.numberAfterMerge(&store, merged: merged, engine: engine)
-                giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
-                                                           now: Date(), today: shopToday)
-                root = store
-                giftBook = store
-                report = merged
+                let out = try await Self.mergeFromCloud(into: &root, server: pulledDoor.book, ask: ask, engine: engine,
+                                                        overridden: overridden, giftSweep: giftSweep,
+                                                        today: shopToday, keepAt: keepAt)
+                losses = out.losses
+                giftSaid = out.giftSaid
+                giftBook = root
+                report = out.merged
             }
             if giftSweep { markGiftSweepDone(settingsDict) }
             if let marker { try? RestoreGuard.save(marker, for: build.storeURL) }
@@ -1221,6 +1239,10 @@ extension Shop {
                 restoreHoldNote = words.callIt("mac.restore_hold_read_only")
             }
             cloudPulled = report
+            // Before the reload, which waits: an edit made on top of what was merged replaces nothing.
+            await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
+                                    book: giftBook, cloud: pulledDoor.book)
+            cloudMerged = CloudMerged(shopId: connection.shopId, rev: reply.rev, store: folded.store)
             noteCloudReadAccepted()
             announceSyncLosses(losses, file: keepAt)
             noteLedgerSkipped(pulledDoor.refused, idRefused: report?.idRefused, shop: connection.shopId)
@@ -1262,7 +1284,7 @@ extension Shop {
     private func sendWholeBookAfterMerging(
         connection: CloudReader.Connection, token: String, dek: Data, engine: KhaytEngine,
         build: StoreReader.Build, server: [String: JSONValue], baseRev: Int,
-        session: URLSession
+        fetch: (URLRequest) async throws -> (Data, URLResponse)
     ) async throws -> CloudWriter.Sent {
         // A backup first, exactly as a pull takes one: this writes to the book.
         try await safetyBackup(build)
@@ -1280,6 +1302,7 @@ extension Shop {
         // THE DOOR (Mac audit M3), as on the pull: quarantine, never a refusal.
         let door = await LedgerDoor.quarantined(server)
         await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
+        let ask = await replacedAsk(build: build, shopId: connection.shopId)
         let keepAt = SyncLosses.fileURL(for: build.storeURL)
         var merged: KhaytEngine.Merged?
         var losses: [SyncLoss] = []
@@ -1294,18 +1317,12 @@ extension Shop {
             whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) },
             recordingDeletes: false
         ) { root in
-            let before = root
-            let out = try await engine.mergeFromCloud(local: root, server: door.book)
-            losses = try Self.keepLosses(before: before, merged: out, at: keepAt)
-            // The gift-card money for a job reversed elsewhere goes back here too (#3243), and is sent.
-            var store = out.store
-            // Phone jobs naming this Mac numbered on arrival, as on a pull (`numberArrivals`).
-            try await Self.numberAfterMerge(&store, merged: out, engine: engine)
-            giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
-                                                       now: Date(), today: shopToday)
-            root = store
-            merged = out
-            book = store
+            let out = try await Self.mergeFromCloud(into: &root, server: door.book, ask: ask, engine: engine,
+                                                    giftSweep: giftSweep, today: shopToday, keepAt: keepAt)
+            losses = out.losses
+            giftSaid = out.giftSaid
+            merged = out.merged
+            book = root
         }
         if giftSweep { markGiftSweepDone(settingsDict) }
         guard let report = merged else {
@@ -1327,7 +1344,7 @@ extension Shop {
         let sent = try await CloudWriter.sendWholeStore(
             connection, token: token, store: forCloud, dek: dek, baseRev: baseRev,
             mergedFrom: report, memory: cloudRevisions) { request in
-            try await session.data(for: request)
+            try await fetch(request)
         }
         // The cloud now holds this book, record for record.
         await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
@@ -1410,6 +1427,7 @@ extension Shop {
 
     private func scheduleSync(after delay: Duration) {
         syncTask?.cancel()
+        syncIdleTask?.cancel()
         syncStatus = .waiting
         syncTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
@@ -1418,7 +1436,20 @@ extension Shop {
         }
     }
 
+    /// Nothing changed here, but another computer may have sent something: look again in a while, so its
+    /// changes come in without an edit on this Mac.
+    private func lookAgainLater() {
+        syncIdleTask?.cancel()
+        syncIdleTask = Task { [weak self] in
+            try? await Task.sleep(for: AutoSync.idle)
+            guard !Task.isCancelled else { return }
+            await self?.autoSyncNow()
+        }
+    }
+
     private func cancelPendingSync() {
+        syncIdleTask?.cancel()
+        syncIdleTask = nil
         syncTask?.cancel()
         syncTask = nil
         syncAgainAfter = false
@@ -1519,7 +1550,7 @@ extension Shop {
         if syncAgainAfter {
             syncAgainAfter = false
             scheduleSync(after: AutoSync.debounce)
-        }
+        } else { lookAgainLater() }
     }
 
     /// The only trace this leaves, for the same reason `note` exists beside the
