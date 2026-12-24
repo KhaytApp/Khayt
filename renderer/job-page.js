@@ -210,6 +210,11 @@
       </div>`).concat((BC && BC.askedShortLinks ? BC.askedShortLinks(o, bcCtx) : []).map((x) => html`<div class="jp-pav" role="alert">
         <b>${t('bnpl.asked_short', { service: svcOf(x.link), amount: paidText(x.link), owed: money(o, x.owed), project })}</b>
       </div>`));
+    // Something left to do at Tabby or Tamara: a part captured by hand, only a part booked, never finished.
+    const bnplNotes = (BC && BC.linkNotices && global.bnplNoticeText ? BC.linkNotices(o, bcCtx) : []).map((n) => html`<div class="jp-pav" role="alert">
+        <b>${global.bnplNoticeText({ ...n, provider: n.link.provider }, project)}</b>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-noted" data-link="${String(n.link.id)}" data-kind="${n.kind}">${t('bnpl.handled')}</button></div>
+      </div>`);
     const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
         <b>${l.heldFor ? t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: svcOf(l), amount: paidText(l), project }) : t('bnpl.unapplied_line', { service: svcOf(l), amount: paidText(l) })}</b>
         <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>
@@ -262,7 +267,7 @@
       owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : ''];
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
-      mismatch, bnplOld, bnplHeld, pav,
+      mismatch, bnplOld, bnplNotes, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
@@ -858,6 +863,11 @@
     if (b.dataset.jp === 'bnpl-checked') {
       const o = byId(openId);
       if (o && mayEditInvoicing() && global.KhaytBnplConfirm.reviewBooked(o, b.dataset.link, new Date().toISOString()).ok) { global.saveAll(); render(); }
+      return;
+    }
+    if (b.dataset.jp === 'bnpl-noted') {
+      const o = byId(openId);
+      if (o && mayEditInvoicing() && global.KhaytBnplConfirm.takenCare(o, b.dataset.link, b.dataset.kind).ok) { global.saveAll(); render(); }
       return;
     }
     if (b.dataset.jp === 'bnpl-apply' || b.dataset.jp === 'bnpl-same') { settleUnapplied(openId, b.dataset.link, b.dataset.jp === 'bnpl-apply'); return; }

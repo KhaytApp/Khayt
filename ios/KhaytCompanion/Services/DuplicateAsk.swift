@@ -179,6 +179,11 @@ enum DuplicateAsk {
         case "gone", "Order not found": return L10n.tr("dup.gone")
         case "voided": return L10n.tr("dup.voided")
         case "no_parts": return L10n.tr("dup.no_parts")
+        case "parts_uncosted":
+            struct Uncosted: Decodable { let parts: [String]? }
+            let names = (try? JSONDecoder().decode(Uncosted.self, from: body))?.parts ?? []
+            guard !names.isEmpty else { return L10n.tr("dup.refused") }
+            return L10n.format("dup.parts_uncosted", QcFailPhone.list(names))
         case "bad_project": return Problem.badProject.message
         case "bad_due": return Problem.badDue.message
         case "quote_has_no_due": return Problem.quoteHasNoDue.message

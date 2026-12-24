@@ -28,13 +28,13 @@ import Testing
     static func record(_ root: inout [String: JSONValue], next: QcFailureBook.Next? = nil,
                        lastEnds: [String: QcFailureBook.LastEnd] = [:],
                        attempt: KhaytEngine.EnergyReading? = nil,
-                       offlineIdTag: [UInt8]? = nil) async throws -> QcFailureBook.Recorded {
+                       offlineIdTag: [UInt8]? = nil, engine: KhaytEngine? = nil) async throws -> QcFailureBook.Recorded {
         try await QcFailureBook.record(
             &root, jobId: "J-1",
             failure: .init(failureType: "layer_shift", severity: "minor", reason: "lid shifted",
                            weight: 0, inspector: "Sara"),
             then: next.map { .next($0) } ?? .toPending({ _ in }),
-            engine: try KhaytEngine(), now: now, today: "2026-12-16",
+            engine: try engine ?? KhaytEngine(), now: now, today: "2026-12-16",
             wasteId: "W-1", defaultReason: "Fail QC", lastEnds: lastEnds, attempt: attempt,
             tokens: (tracking: Array(repeating: 1, count: 16), quoteApproval: Array(repeating: 2, count: 16)),
             partIdBase: "PRT-x", offlineIdTag: offlineIdTag)
@@ -192,6 +192,27 @@ import Testing
 
         // And a scrapped job cannot fail again.
         await #expect(throws: QcFailureBook.Refusal.scrapped) { _ = try await Self.record(&root) }
+    }
+
+    @Test("a billable reprint nobody can price: the failure is saved whole, only the reprint waits, with the part named")
+    func reprintWaits() async throws {
+        let engine = try KhaytEngine()
+        _ = try await engine.madeUpReprintRefusal()
+        var root = Self.book()
+        let settings = root["settings"]
+        let made = try await Self.record(&root, next: .reprint(cost: "billable"), engine: engine)
+        #expect(made.reprintId == nil && made.reprintUncosted == ["Hook"])
+        let job = Self.job(root)
+        #expect(job["scrapped"] == .bool(true) && job["qcStatus"] == .string("fail") && job["reprintedInto"] == nil)
+        guard case .array(let waste)? = root["wasteLog"], case .array(let log)? = root["printLog"] else { Issue.record("no book"); return }
+        #expect(waste.count == 1 && log.count == 1 && root["settings"] == settings, "nothing made, linked or numbered")
+        let asked = try await engine.reprintUncosted(.object(job), settings: [:], inventory: [], consumables: [])
+        #expect(asked == ["Hook"])
+
+        // One the shop pays for is made, as ever.
+        var free = Self.book()
+        let given = try await Self.record(&free, next: .reprint(cost: "shop"), engine: engine)
+        #expect(given.reprintId != nil && given.reprintUncosted.isEmpty)
     }
 
     /// The iPhone's reprint (`offlineIdTag`): the phone's copy of the settings

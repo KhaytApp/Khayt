@@ -1,0 +1,710 @@
+{
+  "note": "Written by scripts/write-payment-captured-vectors.js. Do not edit by hand.",
+  "cases": [
+    {
+      "name": "Tabby: all captured",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "CLOSED",
+            "captures": [
+              {
+                "amount": "375.00"
+              }
+            ]
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "CLOSED",
+        "received": {
+          "amount": 375,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tabby: closed after a part was captured",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "CLOSED",
+            "captures": [
+              {
+                "amount": "100.10"
+              },
+              {
+                "amount": "49.90"
+              }
+            ],
+            "refunds": []
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "CLOSED",
+        "received": {
+          "amount": 150,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tabby: closed with nothing captured: cancelled, nothing came in",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "CLOSED",
+            "captures": [],
+            "refunds": []
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "closed",
+        "remoteStatus": "CLOSED"
+      }
+    },
+    {
+      "name": "Tabby: captured, then all of it refunded",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "CLOSED",
+            "captures": [
+              {
+                "amount": "375.00"
+              }
+            ],
+            "refunds": [
+              {
+                "amount": "375.00"
+              }
+            ]
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "closed",
+        "remoteStatus": "CLOSED",
+        "refunded": true
+      }
+    },
+    {
+      "name": "Tabby: captured, then a part refunded: what is left",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "CLOSED",
+            "captures": [
+              {
+                "amount": "375.00"
+              }
+            ],
+            "refunds": [
+              {
+                "amount": "75.00"
+              },
+              {
+                "amount": "0.50"
+              }
+            ]
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "CLOSED",
+        "received": {
+          "amount": 299.5,
+          "currency": "SAR"
+        },
+        "refunded": true
+      }
+    },
+    {
+      "name": "Tabby: closed, captures not listed: not known",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "CLOSED"
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "CLOSED",
+        "received": null
+      }
+    },
+    {
+      "name": "Tabby: closed, a capture without a readable amount: not known",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "CLOSED",
+            "captures": [
+              {
+                "amount": "100.00"
+              },
+              {}
+            ]
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "CLOSED",
+        "received": null
+      }
+    },
+    {
+      "name": "Tabby: no currency beside it: the one the link asked in",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "status": "CLOSED",
+            "captures": [
+              {
+                "amount": "375.00"
+              }
+            ]
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "CLOSED",
+        "received": {
+          "amount": 375,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tabby: authorised, and Khayt captures all of it",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "AUTHORIZED",
+            "captures": []
+          }
+        },
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "status": "CLOSED"
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "CLOSED",
+        "step": "captured",
+        "received": {
+          "amount": 375,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tabby: a part captured by hand, not closed yet: Khayt waits",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "AUTHORIZED",
+            "captures": [
+              {
+                "amount": "100.00"
+              }
+            ]
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "open",
+        "remoteStatus": "AUTHORIZED",
+        "takenSoFar": {
+          "amount": 100,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tabby: not paid yet",
+      "args": {
+        "provider": "tabby",
+        "id": "pay-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "amount": "375.00",
+            "currency": "SAR",
+            "status": "CREATED"
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "open",
+        "remoteStatus": "CREATED"
+      }
+    },
+    {
+      "name": "Tamara: all captured",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "fully_captured",
+            "captured_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "canceled_amount": {
+              "amount": 0,
+              "currency": "SAR"
+            },
+            "refunded_amount": {
+              "amount": 0,
+              "currency": "SAR"
+            }
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "fully_captured",
+        "received": {
+          "amount": 375,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tamara: all of what was left after a part was cancelled",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "fully_captured",
+            "captured_amount": {
+              "amount": 300,
+              "currency": "SAR"
+            },
+            "canceled_amount": {
+              "amount": 75,
+              "currency": "SAR"
+            }
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "fully_captured",
+        "received": {
+          "amount": 300,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tamara: all captured, the amount not given: the total less what was cancelled",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "fully_captured",
+            "canceled_amount": {
+              "amount": 75,
+              "currency": "SAR"
+            }
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "fully_captured",
+        "received": {
+          "amount": 300,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tamara: a part captured",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "partially_captured",
+            "captured_amount": {
+              "amount": 100,
+              "currency": "SAR"
+            }
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "partially_captured",
+        "received": {
+          "amount": 100,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tamara: a part captured, not how much: not known",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "partially_captured"
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "partially_captured",
+        "received": null
+      }
+    },
+    {
+      "name": "Tamara: a part refunded: not known",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "partially_refunded",
+            "captured_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "refunded_amount": {
+              "amount": 75,
+              "currency": "SAR"
+            }
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "partially_refunded",
+        "received": null
+      }
+    },
+    {
+      "name": "Tamara: all refunded",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "fully_refunded",
+            "captured_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "refunded_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            }
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "closed",
+        "remoteStatus": "fully_refunded"
+      }
+    },
+    {
+      "name": "Tamara: authorised already: the order's total",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "authorised",
+            "captured_amount": {
+              "amount": 0,
+              "currency": "SAR"
+            }
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "authorised",
+        "received": {
+          "amount": 375,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tamara: approved, and Khayt authorises it",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "approved",
+            "captured_amount": {
+              "amount": 0,
+              "currency": "SAR"
+            }
+          }
+        },
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "status": "authorised"
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "paid",
+        "remoteStatus": "authorised",
+        "step": "authorised",
+        "received": {
+          "amount": 375,
+          "currency": "SAR"
+        }
+      }
+    },
+    {
+      "name": "Tamara: cancelled",
+      "args": {
+        "provider": "tamara",
+        "id": "ord-12345678",
+        "currency": "SAR"
+      },
+      "replies": [
+        {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "total_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            },
+            "status": "canceled",
+            "canceled_amount": {
+              "amount": 375,
+              "currency": "SAR"
+            }
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "state": "closed",
+        "remoteStatus": "canceled"
+      }
+    }
+  ]
+}
