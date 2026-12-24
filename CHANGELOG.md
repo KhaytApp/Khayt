@@ -7524,10 +7524,18 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
   and questioned afterwards, which is what the Windows and Linux app has always
   done. A camera that redirects now reads as a camera that refused.
 
+## [4.17.2] - 2026-12-24
+
 ### Before you update
 
 - If you use Khayt with Bambu Studio or a Bambu Lab printer, check what you sliced with any earlier version of Khayt 4. Khayt could slice a file that has no settings of its own, such as an STL, without your printer's own start and end commands. Don't print those files again: delete them from the printer and slice the model in Bambu Studio. In a quote sliced with Bambu Studio, the time can be wrong by several minutes. Since version 4.13.0 the slicer could also give no weight. Khayt then kept the old weight and said the estimate was applied. Check the weight, time and price of those quotes. Projects you saved in Bambu Studio itself aren't affected.
 - Known issue, fixed in the next version: a file that Khayt converted for a printer from your slicer's own list can carry another maker's start code or speed limits. The start code is wrong for Voron, RatRig, Vzbot, Blocks, DeltaMaker, Peopoly, CoLiDo, SecKit, Vivedino, FlyingBear, InfiMech TX, Lulzbot, Orca Arena, MyKlipper and WonderMaker; speed limits can be wrong for other makers too. For the Kingroon KP3S PRO S1 the file says a bed and height larger than the printer has. For the WonderMaker ZR the blocked front-left corner is missing. Before you print such a file, choose your own printer's profile again in your slicer, and check the bed and the start code. The same can happen when Khayt slices for such a printer itself, with Slice & print or for a quote. Until the next version, slice those models in your slicer.
+
+### Fixed
+- **Khayt's own slicing for Bambu Lab printers is off until the next version, with every slicer.** It applies to a file that has no settings of its own, such as an STL. The sliced file could come out without the printer's own start and end commands. Khayt now asks you to slice it in Bambu Studio. You can send it from there, or save the sliced file and send that from Khayt. This goes for **Slice & print** and for a quote, and for any printer when your slicer is Bambu Studio. Projects you saved in Bambu Studio are sliced as before.
+- A project that another program saved isn't sliced with Bambu Studio any more, because Bambu Studio ignores its settings. A project for a Bambu Lab printer whose start code is empty isn't sliced either. Khayt says so before it slices.
+- **Slicing for a quote: when the slicer gives no weight, Khayt changes nothing and says so.** Before, it filled in the time, left the old weight in its field, and said the estimate was applied.
+- Known issue, fixed in the next version: a file converted for a printer from your slicer's own list can carry another maker's start code or speed limits, for example for a Voron or RatRig. "Before you update" lists the printers we know of. Before you print such a file, choose your own printer's profile again in your slicer, and check the bed and the start code. The same can happen when Khayt slices for such a printer itself. Until the next version, slice those models in your slicer.
 
 ## [4.17.1] - 2026-12-24
 
