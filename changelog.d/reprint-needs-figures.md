@@ -7,3 +7,5 @@
 - **If you change the cart after adding a product with its own price, the calculated price takes over**, and the calculator says so. Before, ten pieces or an extra part still cost the price of one product.
 - A price below 0 is refused. It used to be saved as 0, which reads as free.
 - A quote whose price isn't set yet can't be approved, and the customer's statement and messages say "price to be set" instead of 0.
+- **Mac: a reprint the customer pays for asks for a price when a part has no known cost.** The Reprint sheet names the part, and the reprint is made once you type a price; 0 counts. A failed inspection or a customer's report is always saved, and only its reprint waits. A reprint your shop pays for is never held back.
+- **iPhone: a reprint the customer pays for no longer gets a price that is too low.** If a part has no known cost, the Fail QC sheet names it before you save: let the shop pay, or save the failure and make the reprint on the shop's computer, where you can type a price.
