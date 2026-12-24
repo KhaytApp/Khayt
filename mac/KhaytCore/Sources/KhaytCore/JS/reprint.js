@@ -165,6 +165,20 @@
   }
 
   /**
+   * `made` (or inShopCurrency's answer) without its amounts in a currency nobody has a rate for: 10 pounds of
+   * shipping on a reprint kept in riyals read as 10 riyals. The old job keeps them (Fable T-L2, Dec 24).
+   */
+  function withoutUnrated(made) {
+    if (!made || !made.noRate) return made;
+    const P = sibling('KhaytPricing', './pricing.js');
+    return Object.assign({}, made, {
+      shippingCost: 0,
+      extraLines: arrayOf(made.extraLines).filter((l) => l && P.isPercentLine(l)),
+      parts: arrayOf(made.parts).map((p) => { if (!p || typeof p !== 'object') return p; const { agreedPrice: _, ...rest } = p; return rest; }),
+    });
+  }
+
+  /**
    * May the customer be CHARGED for a reprint made of `input`? null, or
    * `{ reason: 'parts_uncosted', parts: [names] }`: a price made of the other
    * parts, or of labour alone, would be too low, and the original's price is
@@ -211,9 +225,9 @@
     const original = log.find((o) => o && o.id === originalId);
     if (!original) return null;
     const settings = Object.assign({}, c.settings || {});
-    const { uncosted, noRate, ...from } = input(original, {
+    const { uncosted, noRate, ...from } = withoutUnrated(input(original, {
       settings, inventory: c.inventory, consumables: c.consumables, rates: c.rates,
-    }, c.partIdBase || `${originalId}-R`);
+    }, c.partIdBase || `${originalId}-R`));
     const refused = refusal({ uncosted, noRate }, c.cost, c.price);
     if (refused) return { refused };
     if (c.cost !== 'shop' && typedPrice(c.price) !== null) from.priceOverride = typedPrice(c.price);
@@ -275,7 +289,7 @@
     return { order, reprintCost: resolution === 'reprint' ? (within ? 'shop' : 'billable') : null };
   }
 
-  const api = { HISTORY_CAP, chainRoot, metaFor, apply, markScrapped, input, refusal, create,
+  const api = { HISTORY_CAP, chainRoot, metaFor, apply, markScrapped, input, refusal, withoutUnrated, create,
                 RMA_RESOLUTIONS, withinWarranty, openRma };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytReprint = api;

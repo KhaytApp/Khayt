@@ -667,7 +667,7 @@
       if (!dry.ok) { if (line) { line.textContent = reasonText(dry); line.hidden = false; } return; }
       const was = +order.price || 0;
       const now = +trial.price || 0;
-      if (Math.abs(now - was) < 0.005 && order.priceSource !== 'override') { toast(t('js.reprice_same'), 'info'); return; }
+      if (Math.abs(now - was) < 0.005 && order.priceSource !== 'override' && order.priceToSet !== true) { toast(t('js.reprice_same'), 'info'); return; }
       // At most three names, then "and 4 more" (Figma 416:231).
       const say = (key, names) => (names && names.length ? '\n\n' + t(key, { parts: names.slice(0, 3).join(', ') + (names.length > 3 ? ' ' + t('plib.lh_more', { n: String(names.length - 3) }) : '') }) : '');
       const rates = say('js.reprice_rates', dry.ratesFilled) + say('js.reprice_kept', dry.costKept);
