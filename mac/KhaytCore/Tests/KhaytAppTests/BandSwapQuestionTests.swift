@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import KhaytCore
@@ -10,6 +11,18 @@ import KhaytCore
 @Suite("A conversion that would leave out one of the file's own stops")
 @MainActor
 struct BandSwapQuestionTests {
+
+    /// The box is built and never shown.
+    @Test("Leave this out? Return and Escape both cancel; only a click drops the stop")
+    func cancelIsTheDefault() throws {
+        let box = Shop.leaveOutStopsBox("40.2 mm", Words())
+        box.layout()
+        try #require(box.buttons.count == 2)
+        #expect(box.buttons.map(\.keyEquivalent) == ["", "\r"])
+        let escape = try #require(box.accessoryView as? NSButton)
+        #expect(escape.keyEquivalent == "\u{1b}" && escape.target === box.buttons[1])
+        #expect(!box.window.isVisible)
+    }
 
     static let swap = 40.2
     static let band: [String: JSONValue] = ["targetId": .string("snapmaker-u1"), "bandSwap": .bool(true)]

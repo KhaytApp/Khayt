@@ -73,13 +73,25 @@ extension Shop {
 
     /// "Leave this out?", asked as the save panel before it was.
     static func leaveOutStopsAlert(_ question: String, _ words: Words) -> Bool {
+        leaveOutStopsBox(question, words).runModal() == .alertFirstButtonReturn
+    }
+
+    /// CANCEL IS THE DEFAULT (decided Dec 24): Return never drops a stop the file came with.
+    static func leaveOutStopsBox(_ question: String, _ words: Words) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = words.callIt("conv.stop_lost_title")
         alert.informativeText = question
-        alert.addButton(withTitle: words.callIt("conv.stop_lost_go"))
-        // Escape by hand: AppKit gives it only to a button called "Cancel" in English.
-        alert.addButton(withTitle: words.callIt("common.cancel")).keyEquivalent = "\u{1b}"
-        return alert.runModal() == .alertFirstButtonReturn
+        alert.addButton(withTitle: words.callIt("conv.stop_lost_go")).keyEquivalent = ""
+        let cancel = alert.addButton(withTitle: words.callIt("common.cancel"))
+        cancel.keyEquivalent = "\r"
+        // Escape cancels too. A button has one key, so an unseen one presses Cancel for it.
+        let escape = NSButton(title: "", target: cancel, action: #selector(NSButton.performClick(_:)))
+        escape.keyEquivalent = "\u{1b}"
+        escape.isBordered = false
+        escape.setAccessibilityElement(false)
+        escape.frame = .zero
+        alert.accessoryView = escape
+        return alert
     }
 
     /// Why files of a batch were not converted, each by name. The first few: every row of the
