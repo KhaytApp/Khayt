@@ -751,7 +751,9 @@ extension KhaytAPIClient {
         // one at its first print (`CreditNotes.ensure`, #3086).
         // One that could not be numbered is not drawn: a paper without its
         // number would leave the shop, and the next print would say another.
-        do { try await numberCarriedCreditNote(orderId: orderId, noteId: noteId) } catch { return .refused(.failed) }
+        do { try await numberCarriedCreditNote(orderId: orderId, noteId: noteId) } catch {
+            return .refused(.creditNotNumbered)
+        }
         return (try? await reader.creditNotePaper(orderId: orderId, noteId: noteId, language: L10n.contentLanguage))
             ?? .refused(.failed)
     }

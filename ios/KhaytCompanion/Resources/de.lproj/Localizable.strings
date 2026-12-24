@@ -2065,6 +2065,7 @@
 "reversal.busy" = "Das iPhone gleicht gerade mit dem Mac ab. Versuche es gleich noch einmal. Nichts wurde geändert.";
 "reversal.undo_failed" = "Der Mac hat es nicht übernommen, und dieses iPhone konnte den Auftrag nicht zurücksetzen. Teile noch nichts: Aktualisiere den Auftrag und prüfe ihn auf dem Mac.";
 "reversal.walk_in" = "Laufkunde";
+"reversal.credit.not_numbered" = "Diese Gutschrift hat noch keine Nummer, und das iPhone konnte ihr gerade keine geben. Deshalb wird sie nicht angezeigt. Schließe diese Seite und öffne sie erneut.";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Melde dich bei Khayt Cloud an, um den Vault der Werkstatt zu sehen.";

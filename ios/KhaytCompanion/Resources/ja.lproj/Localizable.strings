@@ -2065,6 +2065,7 @@
 "reversal.busy" = "iPhone が Mac と同期中です。しばらくしてからもう一度お試しください。何も変更されていません。";
 "reversal.undo_failed" = "Mac が受け付けず、この iPhone でもジョブを元に戻せませんでした。まだ何も共有しないでください。ジョブを更新し、Mac で確認してください。";
 "reversal.walk_in" = "飛び込み客";
+"reversal.credit.not_numbered" = "このクレジットノートにはまだ番号がなく、iPhone が今は番号を付けられなかったため、表示していません。このページを閉じて、もう一度開いてください。";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "工房の Vault を見るには Khayt Cloud にサインインしてください。";

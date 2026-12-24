@@ -2065,6 +2065,7 @@
 "reversal.busy" = "Le téléphone se synchronise avec le Mac. Réessayez dans un instant. Rien n’a été modifié.";
 "reversal.undo_failed" = "Le Mac ne l’a pas accepté, et ce téléphone n’a pas pu remettre la commande comme avant. Ne partagez rien pour l’instant : actualisez la commande et vérifiez-la sur le Mac.";
 "reversal.walk_in" = "Client sans rendez-vous";
+"reversal.credit.not_numbered" = "Cette note de crédit n’a pas encore de numéro et le téléphone n’a pas pu lui en donner un ; elle n’est donc pas affichée. Fermez cette page et rouvrez-la.";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Connectez-vous à Khayt Cloud pour voir le Vault de l’atelier.";
