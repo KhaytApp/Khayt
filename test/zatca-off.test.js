@@ -50,6 +50,11 @@ test('the notice: once, only for a shop that had sending on', () => {
   assert.equal(Z.zatcaOffNoticeDue(null), false);
 });
 
+test('the demo book, which the E2E runs and the screenshots open, does not get the notice', async () => {
+  const { buildScreenshotDemoStore } = await import('../scripts/screenshot-demo-store.mjs');
+  assert.equal(Z.zatcaOffNoticeDue(buildScreenshotDemoStore().settings), false);
+});
+
 test('the recorded results stay, newest first', () => {
   const rows = Z.zatcaResults([
     { id: 'A', zatcaSubmission: { status: 'rejected', at: '2026-10-01T00:00:00Z', invoiceNumber: 'INV-1' } }, { id: 'B' }, null,
