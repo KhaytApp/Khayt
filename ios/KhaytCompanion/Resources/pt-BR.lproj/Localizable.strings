@@ -983,6 +983,7 @@
 "status.cancelled" = "Cancelado";
 "stage.short.quote" = "Orçamento";
 "stage.short.cancelled" = "Cancelado";
+"stage.short.unknown" = "Etapa desconhecida";
 "quote.made_on" = "Feito em %@";
 "quote.valid_until" = "Válido até %@";
 "quote.expired" = "EXPIRADO";

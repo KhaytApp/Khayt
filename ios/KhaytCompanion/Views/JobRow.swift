@@ -111,7 +111,9 @@ struct JobStagePill: View {
         switch status {
         case "queued": return L10n.tr("stage.short.pending")   // waits like a pending one
         case OrderStatus.on_hold.rawValue: return L10n.tr("status.on_hold")
-        default: return L10n.tr("stage.short.\(status)")
+        case "pending", "printing", "post", "qc", "completed", "quote", "cancelled": return L10n.tr("stage.short.\(status)")
+        // Shown, so the job is not lost from sight; nothing moves it (`JobOrder`).
+        default: return OrderStatus(rawValue: status)?.localizedLabel ?? L10n.tr("stage.short.unknown")
         }
     }
 

@@ -983,6 +983,7 @@
 "status.cancelled" = "ملغى";
 "stage.short.quote" = "عرض سعر";
 "stage.short.cancelled" = "ملغى";
+"stage.short.unknown" = "مرحلة غير معروفة";
 "quote.made_on" = "أُعدّ في %@";
 "quote.valid_until" = "صالح حتى %@";
 "quote.expired" = "منتهي";

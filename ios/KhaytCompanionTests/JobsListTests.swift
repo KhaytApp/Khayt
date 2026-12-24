@@ -37,6 +37,15 @@ final class JobsListTests: XCTestCase {
         XCTAssertEqual(shop.jobs.map(\.id), ["late", "rush", "today", "next", "held"])
     }
 
+    /// A stage this version does not know, from a newer computer or a damaged book.
+    func testAJobWithAnUnknownStageIsSeenAndNothingMovesIt() {
+        let shop = open([record("odd", ["status": .string("archived"), "dueDate": .string("2026-12-22")])])
+        XCTAssertEqual(JobSection.make(shop.jobs, places: shop.places, sort: .due).map(\.ids), [["odd"]])
+        XCTAssertEqual(JobStagePill.word("archived"), "Unknown stage")
+        XCTAssertEqual(JobStagePill.word("shipped"), OrderStatus.shipped.localizedLabel)
+        XCTAssertNil(OrderStatus(rawValue: "archived")?.nextInQueue)
+    }
+
     func testByDueDateEachGroupIsACard() {
         let cards = JobSection.make(shop.jobs, places: shop.places, sort: .due)
         XCTAssertEqual(cards.map(\.title), ["Late", "Due today", "Next", "No date"])
