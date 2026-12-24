@@ -761,10 +761,13 @@ function wireEvents() {
 
   // Printer presets
   $('#printerPreset')?.addEventListener('change', (e) => {
-    if (e.target.value) applyPreset(e.target.value);
+    if (e.target.value) pickPreset(e.target.value);
     if ($('#newJobsStale')) $('#newJobsStale').hidden = true;
     updateDeletePresetBtn();
   });
+
+  // Typed by hand only: what the app fills in is not the user's to lose.
+  for (const k of RATE_FIELDS) $('#' + k)?.addEventListener('input', (e) => { if (e.isTrusted) noteTypedRate(k, e.target.value); });
 
   // Assigning a machine auto-fills the printer name + its known cost params, so a
   // printer you already defined in Machines is never re-typed in the calculator.

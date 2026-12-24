@@ -1217,6 +1217,7 @@
   "calc.new_jobs_gone": "„{name}“ wird nicht mehr für neue Aufträge verwendet. Für sie gelten wieder Khayts Standardsätze.",
   "calc.new_jobs_changed": "Neue Aufträge beginnen jetzt mit den Sätzen von „{name}“, nicht mehr mit „{old}“.",
   "calc.new_jobs_stale": "Die Sätze für neue Aufträge haben sich geändert, seit Sie begonnen haben. Wählen Sie das Preset erneut, um sie zu verwenden.",
+  "calc.typed_rates_replaced": "Die von Ihnen eingegebenen Sätze wurden durch die von „{name}“ ersetzt.",
   "calc.machine.time": "Druckzeit",
   "calc.machine.wear": "Verschleiß & Wartung",
   "calc.machine.power": "Leistungsaufnahme",
