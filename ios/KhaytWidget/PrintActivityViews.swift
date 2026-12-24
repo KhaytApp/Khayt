@@ -28,9 +28,9 @@ enum PrintActivityLook {
     static let attention = dynamic(light: 0x8A5A0B, dark: 0xE0A73C)
     static let late = dynamic(light: 0xBB2D44, dark: 0xF2564A)
     static let ink = dynamic(light: 0x101417, dark: 0xEAF2FB)
-    static let note = dynamic(light: 0x5A636D, dark: 0x8AA4C2)
+    static let note = dynamic(light: 0x5A636D, dark: 0xCDDBEB)
     static let surface = dynamic(light: 0xFFFFFF, dark: 0x0D2444)
-    static let track = dynamic(light: 0xE3E6E8, dark: 0x1F3A5E)
+    static let track = dynamic(light: 0xE3E6E8, dark: 0x3D5069)
     /// Progress only, never text (the redesign's rule): the amber thread.
     static let thread = dynamic(light: 0xF2A541, dark: 0xF2A541)
 

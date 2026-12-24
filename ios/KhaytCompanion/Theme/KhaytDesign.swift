@@ -18,7 +18,9 @@ enum KhaytDesign {
     static let ground = Color(light: 0xF6F8F8, dark: 0x06182F)
     static let surfaceV2 = Color(light: 0xFFFFFF, dark: 0x0D2444)
     static let sunk = Color(light: 0xEEF1F1, dark: 0x0A2140)
-    static let hairlineV2 = Color(light: 0xE3E6E8, dark: 0x1F3A5E)
+    /// Dark: white at 20% over the card, as in the job page Turki approved
+    /// (Dec 25 2026, Figma 647:2). It was #1F3A5E, 1.3:1 on the card.
+    static let hairlineV2 = Color(light: 0xE3E6E8, dark: 0x3D5069)
     /// Dark is the design's own brand/primary (#6FB0FF, the library's
     /// color/brand-2). The app had drifted to #4C97F0, which is 3.97:1 as
     /// toolbar text on the glass buttons (a11y audit, Dec 1 2026); #6FB0FF is
@@ -31,7 +33,11 @@ enum KhaytDesign {
     static let done = Color(light: 0x13803F, dark: 0x34D27A)
     static let attention = Color(light: 0x8A5A0B, dark: 0xE0A73C)
     static let late = Color(light: 0xBB2D44, dark: 0xF2564A)
-    static let note = Color(light: 0x5A636D, dark: 0x8AA4C2)
+    /// Dark: lighter since Dec 25 2026 (Turki, for every screen at once).
+    static let note = Color(light: 0x5A636D, dark: 0xCDDBEB)
+    /// Finishing. The stage colours are the same on every app, so this one
+    /// kept its shade when `note` became lighter in dark.
+    static let post = Color(light: 0x5A636D, dark: 0x8AA4C2)
     static let ink = Color(light: 0x101417, dark: 0xEAF2FB)
 
     // ── New in the redesign (the Mac's names and values) ───────────────
@@ -69,8 +75,8 @@ enum KhaytDesign {
     /// It was note at 75%, which measured 3.2–3.7:1 in light and 4.0–4.6:1 in
     /// dark (a11y audit, Dec 1 2026); this is 4.97:1 or better on every paper,
     /// 6.0:1 or better on navy. Approved by Turki; the library value moved
-    /// from #697079 to #606872 with it.
-    static let textMuted = Color(light: 0x606872, dark: 0x8AA4C2)
+    /// from #697079 to #606872 with it. Dark went lighter with `note`.
+    static let textMuted = Color(light: 0x606872, dark: 0xCDDBEB)
     static let textFaint = hairlineV2
 
     static let brand = brandV2
@@ -121,7 +127,7 @@ enum KhaytDesign {
         // Waiting to start: the shared steel, on every app (Dev Hub, Nov 13).
         case "pending": return pending
         case "printing": return attention
-        case "post": return note
+        case "post": return post
         case "qc", "on_hold": return hold
         case "completed", "delivered", "shipped": return done
         case "idle", "ready": return ok
