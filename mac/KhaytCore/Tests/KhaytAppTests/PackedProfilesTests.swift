@@ -8,7 +8,7 @@ import KhaytCore
 /// `code: 'packed-profiles'` (#2749). Slicing the bare model anyway would use
 /// the slicer's defaults: G-code that looks fine, for the wrong printer. The
 /// desktop stops there (main.js); so does the Mac, on Send and on a quote.
-struct PackedProfilesTests {
+@MainActor struct PackedProfilesTests {
 
     @Test("packed profiles stop the slice; other refusals still try the model as before")
     func stops() {
