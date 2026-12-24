@@ -163,9 +163,17 @@ actor BookReader {
 
     @discardableResult
     func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Set<String> {
+        try await adoptNamingMoney(upstream, scope: scope).lost
+    }
+
+    /// `adopt`, and the payments and refunds that waited here as the book was
+    /// swapped: the swap prunes the journal, so nobody can read them after it
+    /// (Fable, #3597 F1).
+    func adoptNamingMoney(_ upstream: [String: JSONValue],
+                          scope: BookScope.Taken?) async throws -> (lost: Set<String>, money: MoneyWaiting) {
         guard book.exists else {
             try book.replace(with: upstream, scope: scope)
-            return []
+            return ([], MoneyWaiting())
         }
         try await healSyncNotes()
         let baseline: [String: JSONValue]
@@ -213,9 +221,12 @@ actor BookReader {
             // The notes and the baseline FIRST, then the book (sync audit
             // P2-4), kill-safe: put back if the swap does not land, and at the
             // next sync if the process dies between (`swapWithBaseline`).
+            // The money is read just before: anything written after `local`
+            // was read fails the swap, so these are all of `local`'s.
+            let money = MoneyWaiting.read(book, baseline: baseline)
             if try book.swapWithBaseline(from: local, to: merged, baseline: upstream, notes: revs) {
                 book.writeScope(scope)
-                return lost
+                return (lost, money)
             }
         }
         throw CompanionBook.Failure.busy
