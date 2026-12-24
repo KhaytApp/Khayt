@@ -50,6 +50,22 @@ test('POST /api/orders: a price below 0 or impossibly high is refused with its r
   }
 });
 
+test('a phone\'s job whose discount takes the whole price is free on purpose, and its shipping is kept', () => {
+  const part = { name: 'Lamp', material: 'PLA', printWeight: 50, printTime: 3, spoolCost: 80, spoolWeight: 1000, qty: 1, wearRate: 1, laborRate: 20, prepTime: 1 };
+  const send = (more) => REST.orderImport({ settings: clone(settings), printLog: [], clients: [] },
+    { id: 'aaaa1111-2222-3333-4444-555555555555', project: 'Lamp', status: 'pending', parts: [part], ...more }, { nowMs: now, tokens: {} });
+  for (const [more, price] of [[{ discountPct: 100 }, 0], [{ discountPct: 100, shippingCost: 20 }, 20]]) {
+    const r = send(more), o = r.store.printLog[0];
+    assert.deepEqual([r.status, o.price, F.priceNeeded(o)], [201, price, null]);
+    assert.ok(o.priceBeforeDiscount > 0);
+    assert.ok(!('priceToSet' in o) && !('priceToSet' in r.body.order));
+  }
+  // Without a cost for every part there was no price to discount: still to be set, and the part is named.
+  const r = send({ discountPct: 100, parts: [part, { name: 'Lid', qty: 1 }] });
+  assert.deepEqual(r.body.order.uncosted, ['Lid']);
+  assert.ok(F.priceNeeded(r.store.printLog[0]));
+});
+
 test('money taken before there is a price never makes the job paid', () => {
   const c = { settings, clients: [], orders: [], today: '2026-12-24', now, refuseOverCap: true, askOverCap: true, overpaidWrites: true, opening: { paid: 0, kept: 0 } };
   const pay = { amount: 50, method: 'cash', paidAt: '2026-12-24', key: 'manual:1' };

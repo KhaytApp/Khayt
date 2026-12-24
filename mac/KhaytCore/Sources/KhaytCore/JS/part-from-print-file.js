@@ -448,7 +448,8 @@
      * HAS a price, else the names of the parts without a cost ([] when it simply has none). No price
      * given and nothing worth one in it is "still to be set", never a job for free: a phone without its
      * own book sends a new job with no parts and an empty price box (Dev Hub, Dec 24). Shipping alone is
-     * no price for the job. A typed 0, and a part agreed at 0, are.
+     * no price for the job. A typed 0, and a part agreed at 0, are; and so is what a discount took off
+     * on purpose: `priceBeforeDiscount` (no shipping in it) says a price could be worked out.
      */
     function leftUnpriced(given, order) {
       if (given !== null && given !== undefined) return null;
@@ -456,6 +457,7 @@
       const names = uncosted(o.parts);
       if (names.length) return names;
       if ((Array.isArray(o.parts) ? o.parts : []).some((p) => isObj(p) && agreed(p))) return null;
+      if (real(o.discountPct) > 0 && real(o.priceBeforeDiscount) > 0) return null;
       return (real(o.price) || 0) - (real(o.shippingCost) || 0) > 0 ? null : [];
     }
 

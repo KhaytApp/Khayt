@@ -1,5 +1,5 @@
 {
- "about": "prices: what is sent as a new job's price: given = givenPrice(sent) of lib/part-from-print-file.js, posted = POST /api/orders, imported = a phone's job. webhook: the order_created body of lib/webhook-bus.js. jobs: leftUnpriced(given, order) of lib/part-from-print-file.js, null when the job has a price, else the parts without a cost. connectors: payloadFor of lib/plugin-payload.js for each trigger, null when it goes out, else the reason. Written by scripts/write-new-job-price-vectors.js; do not edit by hand.",
+ "about": "prices: what is sent as a new job's price: given = givenPrice(sent) of lib/part-from-print-file.js, posted = POST /api/orders, imported = a phone's job. discounted: a phone's job without a price that has a discount. webhook: the order_created body of lib/webhook-bus.js. jobs: leftUnpriced(given, order) of lib/part-from-print-file.js, null when the job has a price, else the parts without a cost. connectors: payloadFor of lib/plugin-payload.js for each trigger, null when it goes out, else the reason. Written by scripts/write-new-job-price-vectors.js; do not edit by hand.",
  "prices": [
   {
    "sent": null,
@@ -323,6 +323,161 @@
    }
   }
  ],
+ "discounted": [
+  {
+   "why": "no discount",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "qty": 1,
+      "wearRate": 1,
+      "laborRate": 20,
+      "prepTime": 1
+     }
+    ]
+   },
+   "imported": {
+    "price": 53.03,
+    "priceToSet": false
+   }
+  },
+  {
+   "why": "50% off",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "qty": 1,
+      "wearRate": 1,
+      "laborRate": 20,
+      "prepTime": 1
+     }
+    ],
+    "discountPct": 50
+   },
+   "imported": {
+    "price": 26.51,
+    "priceToSet": false
+   }
+  },
+  {
+   "why": "100% off",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "qty": 1,
+      "wearRate": 1,
+      "laborRate": 20,
+      "prepTime": 1
+     }
+    ],
+    "discountPct": 100
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": false
+   }
+  },
+  {
+   "why": "100% off, shipping stays",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "qty": 1,
+      "wearRate": 1,
+      "laborRate": 20,
+      "prepTime": 1
+     }
+    ],
+    "discountPct": 100,
+    "shippingCost": 20
+   },
+   "imported": {
+    "price": 20,
+    "priceToSet": false
+   }
+  },
+  {
+   "why": "100% off, a part without a cost",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "qty": 1,
+      "wearRate": 1,
+      "laborRate": 20,
+      "prepTime": 1
+     },
+     {
+      "name": "Lid",
+      "material": "PLA",
+      "qty": 1
+     }
+    ],
+    "discountPct": 100
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "why": "100% off nothing",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "discountPct": 100
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  }
+ ],
  "webhook": [
   {
    "why": "still to be set",
@@ -476,6 +631,139 @@
      {
       "name": "Gift",
       "baseCost": 0
+     }
+    ]
+   },
+   "unpriced": []
+  },
+  {
+   "why": "nothing given, a 100% discount on a worked-out price: free on purpose",
+   "given": null,
+   "order": {
+    "price": 0,
+    "discountPct": 100,
+    "priceBeforeDiscount": 26,
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "unpriced": null
+  },
+  {
+   "why": "the same with shipping: only the shipping is paid",
+   "given": null,
+   "order": {
+    "price": 20,
+    "shippingCost": 20,
+    "discountPct": 100,
+    "priceBeforeDiscount": 26,
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "unpriced": null
+  },
+  {
+   "why": "a discount that rounds a small price to 0",
+   "given": null,
+   "order": {
+    "price": 0,
+    "discountPct": 99.9,
+    "priceBeforeDiscount": 1,
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "unpriced": null
+  },
+  {
+   "why": "a 100% discount, but a part without a cost: named",
+   "given": null,
+   "order": {
+    "price": 0,
+    "discountPct": 100,
+    "priceBeforeDiscount": 26,
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "name": "Lid",
+      "material": "PLA",
+      "qty": 1
+     }
+    ]
+   },
+   "unpriced": [
+    "Lid"
+   ]
+  },
+  {
+   "why": "a 100% discount on nothing",
+   "given": null,
+   "order": {
+    "price": 0,
+    "discountPct": 100,
+    "priceBeforeDiscount": 0,
+    "parts": []
+   },
+   "unpriced": []
+  },
+  {
+   "why": "a 100% discount, the price before it not kept",
+   "given": null,
+   "order": {
+    "price": 0,
+    "discountPct": 100,
+    "priceBeforeDiscount": null,
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "unpriced": []
+  },
+  {
+   "why": "a price before a discount that is gone says nothing",
+   "given": null,
+   "order": {
+    "price": 0,
+    "discountPct": 0,
+    "priceBeforeDiscount": 26,
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
      }
     ]
    },
