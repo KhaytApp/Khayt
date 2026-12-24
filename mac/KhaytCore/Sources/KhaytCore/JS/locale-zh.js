@@ -1071,7 +1071,7 @@
   "oe.just_approved": "客户刚刚批准了此报价。删除前请先查看。",
   "oe.just_paid": "客户刚刚付款。订单未删除。",
   "oe.kept_answered": "保留了 {n} 个订单：客户刚刚批准或付款。请先查看。",
-  "oe.kept_answered_one": "保留了 {n} 个订单：客户刚刚批准或付款。请先查看。",
+  "oe.kept_answered_one": "保留了 1 个订单：客户刚刚批准或付款。请先查看。",
   "env.deleted": "读数已删除",
   "oe.delete_refused_invoiced": "{id} 已有发票编号，无法删除——否则发票编号序列会出现空缺。改为取消该订单？",
   "oe.delete_refused_paid": "{id} 已记录付款，无法删除。改为取消该订单？",

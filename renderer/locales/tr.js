@@ -1071,7 +1071,7 @@
   "oe.just_approved": "Müşteri bu teklifi az önce onayladı. Silmeden önce inceleyin.",
   "oe.just_paid": "Müşteri az önce ödeme yaptı. İş silinmedi.",
   "oe.kept_answered": "{n} iş silinmedi: müşterileri az önce onayladı veya ödeme yaptı. Önce bunları inceleyin.",
-  "oe.kept_answered_one": "{n} iş silinmedi: müşterileri az önce onayladı veya ödeme yaptı. Önce bunları inceleyin.",
+  "oe.kept_answered_one": "1 iş silinmedi: müşterisi az önce onayladı veya ödeme yaptı. Önce onu inceleyin.",
   "env.deleted": "Ölçüm silindi",
   "oe.delete_refused_invoiced": "{id} bir fatura numarasına sahip, bu yüzden silinemez — fatura sıranızda boşluk bırakır. Bunun yerine sipariş iptal edilsin mi?",
   "oe.delete_refused_paid": "{id} için ödeme kaydedilmiş, bu yüzden silinemez. Bunun yerine sipariş iptal edilsin mi?",
