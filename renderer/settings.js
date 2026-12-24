@@ -5207,7 +5207,7 @@ function renderZatcaOff(el) {
   el.querySelectorAll('[data-zatca-job]').forEach((b) => b.addEventListener('click', () => window.openJobPage?.(b.dataset.zatcaJob)));
 }
 
-/** Once per shop: it had sending ticked, so it may believe its invoices were reported. */
+/** Once on each computer that had sending ticked (settings don't sync): its shop may believe its invoices were reported. */
 let _zatcaNoticeOpen = false;
 async function maybeShowZatcaOffNotice() {
   if (_zatcaNoticeOpen || !zatcaRules()?.zatcaOffNoticeDue(settings)) return;
