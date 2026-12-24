@@ -55,6 +55,26 @@
    "nameEn": "Gift",
    "priceOverride": 0,
    "parts": []
+  },
+  {
+   "id": "P6",
+   "nameEn": "Shade",
+   "parts": [
+    {
+     "id": "C",
+     "name": "Shade",
+     "qty": 1,
+     "printWeight": 50,
+     "printTime": 3,
+     "wearRate": 1,
+     "powerDraw": 0,
+     "elecRate": 0.1,
+     "prepTime": 0,
+     "postTime": 0,
+     "laborRate": 0,
+     "failureRate": 0
+    }
+   ]
   }
  ],
  "cases": [
@@ -259,6 +279,34 @@
     "price": null,
     "unpriced": [
      0
+    ]
+   }
+  },
+  {
+   "why": "a product with a weight and no price for its filament",
+   "lines": [
+    {
+     "name": "Dragon",
+     "qty": 1,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    },
+    {
+     "name": "Shade",
+     "qty": 1,
+     "productId": "P6",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": null,
+    "unpriced": [
+     1
     ]
    }
   },

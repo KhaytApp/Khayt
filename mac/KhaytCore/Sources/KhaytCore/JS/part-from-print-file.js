@@ -356,13 +356,21 @@
     }
 
     /**
+     * A PRODUCT's parts with a weight and no price saved for their filament (a saved 0 is one), by name:
+     * what they cost isn't known, for the catalogue to say. An agreed price needs none.
+     */
+    const noMaterialPrice = (p) => !agreed(p) && (above0(p.printWeight) || above0(p.supportWeight)) && real(p.spoolCost) === null;
+    const withoutMaterialPrice = (parts) => named(parts, noMaterialPrice);
+
+    /**
      * Parts just costed from a PRODUCT, for a cart: a printed part with neither
-     * figure was costed at labour alone, so it carries no cost and is marked
-     * `uncosted`. An agreed price needs neither.
+     * figure was costed at labour alone, and one with a weight and no price for its
+     * filament at everything but its material (Dev Hub, Dec 24), so it carries no
+     * cost and is marked `uncosted`. An agreed price needs neither.
      */
     function bareMarked(parts) {
       return (Array.isArray(parts) ? parts : []).map((p) => {
-        if (!isObj(p) || agreed(p) || figures(p) !== 'none') return p;
+        if (!isObj(p) || agreed(p) || (figures(p) !== 'none' && !noMaterialPrice(p))) return p;
         const { baseCost, unitCost, ...rest } = p;
         return Object.assign(rest, { uncosted: true });
       });
@@ -418,7 +426,7 @@
       return { parts: lines.length ? lines : uncosted(o.parts) };
     }
 
-    return { priceNeeded, materialUnknown, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
+    return { priceNeeded, materialUnknown, withoutMaterialPrice, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
   })();
 
   const api = { partPatch, describe, autoFill, severalFiles };

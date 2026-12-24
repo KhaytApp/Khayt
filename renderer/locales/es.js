@@ -1440,6 +1440,7 @@
   "cat.revenue": "ingresos",
   "cat.quote": "Cotizar",
   "cat.no_photo": "Sin foto",
+  "cat.no_material_price": "Coste desconocido: falta el precio del filamento de {parts}.",
   "pe.new_title": "Nuevo producto",
   "pe.edit_title": "Editar producto",
   "pe.photo": "Foto",

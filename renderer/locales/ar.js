@@ -1598,6 +1598,7 @@
   "cat.revenue": "إيرادات",
   "cat.quote": "اعرض هذا",
   "cat.no_photo": "بدون صورة",
+  "cat.no_material_price": "التكلفة غير معروفة: لا يوجد سعر للخيط لـ {parts}.",
   "pe.new_title": "منتج جديد",
   "pe.edit_title": "تعديل المنتج",
   "pe.photo": "الصورة",

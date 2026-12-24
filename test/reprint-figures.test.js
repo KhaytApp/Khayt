@@ -41,7 +41,7 @@ const slice = (file, name) => {
 };
 const inv = fs.readFileSync(path.join(ROOT, 'renderer/inventory.js'), 'utf8');
 const CODE = [slice('order-flows.js', 'copyCarryFor'), slice('order-flows.js', 'createLinkedReprint'), slice('order-flows.js', 'logPrintOnce'),
-  ...['syncFixedCosts', 'onceFixedCost', 'uncostedInForm', 'uncostedInCart', 'loadQuoteTemplate'].map((n) => slice('build.js', n)),
+  ...['syncFixedCosts', 'onceFixedCost', 'uncostedInForm', 'filamentPriceBlank', 'uncostedInCart', 'loadQuoteTemplate'].map((n) => slice('build.js', n)),
   inv.match(/\nconst cartBefore = [^\n]+\n/)[0], 'var cartCatalogPrice = null;', slice('order-flows.js', 'saidLabourOnly'), slice('order-flows.js', 'reprintInCart'), slice('order-flows.js', 'freeReprintInCart'),
   ...['appendProductParts', 'mergeProductAgain', 'catalogPriceText', 'catalogPriceActive', 'clearCatalogPrice', 'carryTypedPrices', 'quoteFromProduct', 'quoteFromBundle'].map((n) => slice('inventory.js', n))].join('\n')
   + '\nthis.api = { createLinkedReprint, logPrintOnce, uncostedInCart, quoteFromProduct, quoteFromBundle, catalogPriceActive, clearCatalogPrice };';

@@ -309,7 +309,7 @@ function calculatorContext(settings, form, extra = {}) {
   vm.createContext(ctx);
   vm.runInContext(fnSource('renderer/build.js', 'clearOverheadCache'), ctx);
   vm.runInContext(fnSource('renderer/build.js', 'shopOverheadPerHour'), ctx);
-  for (const f of ['uncostedInForm', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
+  for (const f of ['uncostedInForm', 'filamentPriceBlank', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
   vm.runInContext(fnSource('renderer/app-helpers.js', 'marginToneOf'), ctx);
   return { ctx, els };
 }

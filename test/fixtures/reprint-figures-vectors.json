@@ -579,11 +579,13 @@
    ]
   },
   {
-   "why": "weight only is enough",
+   "why": "weight only is enough, with the price of its filament",
    "parts": [
     {
      "name": "a",
      "printWeight": 5,
+     "spoolCost": 80,
+     "spoolWeight": 1000,
      "baseCost": 1
     }
    ],
@@ -591,7 +593,87 @@
     {
      "name": "a",
      "printWeight": 5,
+     "spoolCost": 80,
+     "spoolWeight": 1000,
      "baseCost": 1
+    }
+   ]
+  },
+  {
+   "why": "a weight and no price for its filament",
+   "parts": [
+    {
+     "name": "a",
+     "printWeight": 5,
+     "printTime": 1,
+     "laborRate": 90,
+     "baseCost": 1
+    }
+   ],
+   "want": [
+    {
+     "name": "a",
+     "printWeight": 5,
+     "printTime": 1,
+     "laborRate": 90,
+     "uncosted": true
+    }
+   ]
+  },
+  {
+   "why": "its filament priced at 0 is a price",
+   "parts": [
+    {
+     "name": "a",
+     "printWeight": 5,
+     "spoolCost": 0,
+     "baseCost": 1
+    }
+   ],
+   "want": [
+    {
+     "name": "a",
+     "printWeight": 5,
+     "spoolCost": 0,
+     "baseCost": 1
+    }
+   ]
+  },
+  {
+   "why": "no filament price, but agreed with the customer",
+   "parts": [
+    {
+     "name": "a",
+     "printWeight": 5,
+     "agreedPrice": 9,
+     "baseCost": 1
+    }
+   ],
+   "want": [
+    {
+     "name": "a",
+     "printWeight": 5,
+     "agreedPrice": 9,
+     "baseCost": 1
+    }
+   ]
+  },
+  {
+   "why": "a time only",
+   "parts": [
+    {
+     "name": "a",
+     "printTime": 2,
+     "wearRate": 1,
+     "baseCost": 2
+    }
+   ],
+   "want": [
+    {
+     "name": "a",
+     "printTime": 2,
+     "wearRate": 1,
+     "baseCost": 2
     }
    ]
   },

@@ -1440,6 +1440,7 @@
   "cat.revenue": "Umsatz",
   "cat.quote": "Anbieten",
   "cat.no_photo": "Kein Foto",
+  "cat.no_material_price": "Kosten unbekannt: Für {parts} fehlt der Filamentpreis.",
   "pe.new_title": "Neues Produkt",
   "pe.edit_title": "Produkt bearbeiten",
   "pe.photo": "Foto",

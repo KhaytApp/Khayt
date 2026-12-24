@@ -6,6 +6,7 @@
 // still read as written (escaped once, never twice), and the vouched icons and swatches stay markup.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+require('../lib/part-from-print-file.js');
 const { setupDom } = require('./helpers/dom.js');
 
 const H = `<img src=x onerror=alert(1)>"'&`;
@@ -96,6 +97,7 @@ test('catalogue: products and the filter chips escape names, groups and categori
   const prods = [
     { id: 'P1' + H, nameEn: 'Prod' + H, name: 'Prod' + H, price: 10, group: 'Grp' + H, category: 'Cat' + H, parts: [] },
     { id: 'P2', nameEn: 'Loose', name: 'Loose', price: 5, parts: [] },
+    { id: 'P3', nameEn: 'Shade', name: 'Shade', price: 5, parts: [{ name: 'Part' + H, printWeight: 5, laborRate: 90 }, { name: 'Free', printWeight: 5, spoolCost: 0 }] },
   ];
   const { dom, api, doc } = page({ products: prods });
   try {
@@ -103,6 +105,8 @@ test('catalogue: products and the filter chips escape names, groups and categori
     const grid = doc.getElementById('catalogGrid');
     clean(grid, 'catalogue');
     assert.ok(grid.textContent.includes('Prod' + H));
+    assert.ok(grid.textContent.includes('Part' + H), 'a part whose filament has no price is named');
+    assert.ok(!grid.textContent.includes('Free'), 'one priced at 0 is not');
     api.renderCatalogFilters();
     const bar = doc.getElementById('catalogFilters');
     assert.ok(bar && bar.textContent.trim(), 'BAR'); {
