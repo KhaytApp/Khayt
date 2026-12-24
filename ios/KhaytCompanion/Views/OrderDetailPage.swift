@@ -1686,7 +1686,7 @@ struct OrderDetailContent: View {
                         .font(.khayt(15.5, .semibold, relativeTo: .headline))
                         .foregroundStyle(KhaytDesign.ink)
                     // Not twice: a job named after its part already says how many.
-                    if let quantity = facts?.quantity, !order.displayTitle.hasSuffix(" × \(quantity)") {
+                    if let quantity = facts?.quantity, !JobRow.says(order, quantity) {
                         Text("×\(quantity)")
                             .font(.khayt(15.5, .semibold, relativeTo: .headline).monospacedDigit())
                             .foregroundStyle(KhaytDesign.ink)

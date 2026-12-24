@@ -22,13 +22,16 @@ struct JobRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private var ax: Bool { typeSize.isAccessibilitySize }
 
+    /// A job named after its part already says how many: "Lantern × 5".
+    static func says(_ order: QueueOrder, _ quantity: Int) -> Bool { order.displayTitle.hasSuffix(" × \(quantity)") }
+
     /// "S-1041 · Acme Robotics · ×4"
     static func subtitle(_ order: QueueOrder, quantity: Int?, hidesClients: Bool) -> String {
         var parts = [order.reference]
         if !hidesClients, let client = order.client?.trimmingCharacters(in: .whitespacesAndNewlines), !client.isEmpty {
             parts.append(client)
         }
-        if let quantity, quantity > 1 { parts.append("×" + quantity.formatted(.number.locale(L10n.locale))) }
+        if let quantity, quantity > 1, !says(order, quantity) { parts.append("×" + quantity.formatted(.number.locale(L10n.locale))) }
         return parts.joinedLine()
     }
 

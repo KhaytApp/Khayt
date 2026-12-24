@@ -114,10 +114,24 @@ final class NewJobPartTests: XCTestCase {
         XCTAssertEqual(price("50.00", .init(name: "Lamp", qty: 5, source: .library("X"))), "")
         XCTAssertEqual(price("60", .init(name: "Lantern", qty: 4, source: .library("L"))), "60", "typed by the owner")
         XCTAssertEqual(NewOrderSheet.price("50", for: .init(qty: 4), cameFor: nil), "50")
+        // The catalogue's part has a name and no library model: another part is not at its price.
+        let catalogue = draft(.init(name: "Lantern", qty: 4), price: "50.00")
+        XCTAssertEqual(NewOrderSheet.price("50.00", for: .init(name: "Dragon", qty: 4, source: .library("D")), cameFor: catalogue), "")
+        XCTAssertEqual(NewOrderSheet.price("50.00", for: .init(name: "Lantern", qty: 4, material: "PLA"), cameFor: catalogue), "50.00")
+        XCTAssertEqual(NewOrderSheet.price("50.00", for: nil, cameFor: catalogue), "")
         // The calculator prices a count, and the part is named afterwards.
         let calculated = draft(.init(qty: 5, material: "PLA"), price: "50.00")
         XCTAssertEqual(NewOrderSheet.price("50.00", for: .init(name: "Lamp", qty: 5, source: .library("X")), cameFor: calculated), "50.00")
         XCTAssertEqual(NewOrderSheet.price("50.00", for: .init(qty: 6), cameFor: calculated), "")
+    }
+
+    func testHowManyIsSaidOnce() {
+        func order(_ project: String) -> QueueOrder {
+            QueueOrder(id: "a", project: project, client: nil, status: "pending", machine: nil, machineId: nil, dueDate: nil, priority: nil)
+        }
+        XCTAssertFalse(JobRow.subtitle(order("Lantern × 5"), quantity: 5, hidesClients: true).contains("×"))
+        XCTAssertTrue(JobRow.subtitle(order("Lantern"), quantity: 5, hidesClients: true).contains("×5"))
+        XCTAssertTrue(JobRow.subtitle(order("Lantern × 5"), quantity: 9, hidesClients: true).contains("×9"))
     }
 
     func testTheLineUnderThePriceCountsThePieces() {

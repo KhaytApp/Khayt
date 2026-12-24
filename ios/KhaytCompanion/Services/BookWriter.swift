@@ -2056,7 +2056,7 @@ struct BookWriter {
     }
 
     /// The part as the book keeps it: what it is and how many. No cost, weight or time: this phone
-    /// typed none, and a computer reads them from the library's model by its id.
+    /// typed none, and the part stays without a cost until somebody gives it one.
     static func partRecord(_ part: NewOrderDraft.Part, project: String) -> JSONValue {
         let name = String(part.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         let material = String(part.material.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))

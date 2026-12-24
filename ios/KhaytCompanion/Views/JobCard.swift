@@ -54,7 +54,7 @@ struct JobCard: View {
         var parts = hidesClients ? [] : [order.displayClient]
         if let facts {
             if let m = facts.material { parts.append(m) }
-            if let q = facts.quantity { parts.append("×" + q.formatted(.number.locale(L10n.locale))) }
+            if let q = facts.quantity, !JobRow.says(order, q) { parts.append("×" + q.formatted(.number.locale(L10n.locale))) }
         } else if let machine = order.machine, !machine.isEmpty {
             parts.append(machine)
         }

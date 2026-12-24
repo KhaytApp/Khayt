@@ -15,6 +15,7 @@ struct NewOrderSheet: View {
     /// Save again after a timeout is the same request, never a second one.
     @State private var form = UUID().uuidString
     @State private var draft = NewOrderDraft()
+    @State private var started = false
     @State private var hasDueDate = false
     @State private var dueDate = Date()
     /// Loaded: the customer list read (it may link the typed name). What
@@ -137,8 +138,10 @@ struct NewOrderSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .background(KhaytDesign.ground.ignoresSafeArea())
             .onAppear {
-                guard let initial, draft.project.isEmpty else { return }
-                draft = initial
+                // Once: a sheet closing over this one must not put the first draft back.
+                guard !started else { return }
+                started = true
+                if let initial { draft = initial }
             }
             .sheet(isPresented: $choosingModel) {
                 LibraryPicker { choose(.init(library: $0, qty: draft.part?.qty ?? 1)) }
@@ -347,7 +350,10 @@ struct NewOrderSheet: View {
     static func price(_ now: String, for part: NewOrderDraft.Part?, cameFor initial: NewOrderDraft?) -> String {
         guard let initial, !initial.price.isEmpty, now == initial.price, let was = initial.part else { return now }
         // The calculator's part is still to be named: choosing it does not change what was priced.
-        return part?.qty == was.qty && (was.source == .typed || part?.source == was.source) ? now : ""
+        let unnamed = was.source == .typed && was.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // A typed part has only its name to know it by; a model has its id, a file its name.
+        let same = part?.source == was.source && (was.source != .typed || part?.name == was.name)
+        return part?.qty == was.qty && (unnamed || same) ? now : ""
     }
 
     private func partBinding(_ key: WritableKeyPath<NewOrderDraft.Part, String>) -> Binding<String> {
