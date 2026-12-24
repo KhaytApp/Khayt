@@ -112,6 +112,8 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         let provider: String
         let id: String
         let amount: Double
+        /// What `amount` is in: the provider's, which need not be the job's. "" is not said.
+        var currency = ""
         var service: String { provider == "tamara" ? "Tamara" : "Tabby" }
     }
     var carryProblem: String? = nil
@@ -444,7 +446,8 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             heldBnpl = BnplHeld.links(.object(["bnplLinks": links])).map { l in
                 var amount = 0.0
                 if case .number(let n)? = l["amount"] { amount = n }
-                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: amount)
+                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: amount,
+                                 currency: Shop.plainString(l["currency"]) ?? "")
             }
         }
         if let seen = try? c.decodeIfPresent(JSONValue.self, forKey: .portalPayments) {

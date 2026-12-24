@@ -115,6 +115,13 @@ struct JobCurrencyAppTests {
         #expect(shop.followUpText(for: job).contains(Money.text(100, "USD")))
     }
 
+    @Test("a held Tabby payment is shown in the currency it was paid in")
+    func heldPayment() throws {
+        let job = try JSONDecoder().decode(Order.self, from: Data(#"{"id":"J","status":"pending","price":100,"currency":"USD","bnplLinks":[{"provider":"tabby","id":"p1","amount":375,"currency":"SAR","unapplied":true}]}"#.utf8))
+        let held = try #require(job.heldBnpl.first)
+        #expect(held.amount == 375 && held.currency == "SAR")
+    }
+
     @Test("a figure in a message keeps its currency's own places")
     func places() throws {
         #expect(Money.figure(10.345, in: "KWD") == "10.345")

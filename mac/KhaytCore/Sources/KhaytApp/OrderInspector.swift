@@ -427,7 +427,7 @@ struct JobDetail: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Label(shop.words.callIt("bnpl.unapplied_line", [
                         "service": .string(l.service),
-                        "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency))),
+                        "amount": .string(Money.text(l.amount, l.currency.isEmpty ? job.currency : l.currency, digits: CurrencyDigits.minor(l.currency.isEmpty ? job.currency : l.currency))),
                     ]), systemImage: "exclamationmark.triangle.fill")
                     .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
