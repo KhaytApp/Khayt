@@ -251,6 +251,16 @@ test('stale, from a phone that reads it: 409, signed, nothing written; from an o
   assert.equal(keptLosses[0][0].record.paid, 100, 'the Mac\'s copy, payment and all');
 });
 
+test('an older phone\'s copy with a payment, sent twice: named each time, its copy written to a file once (S4)', async () => {
+  reset();
+  const old = { ...job('J1'), rev: 6, paidAmount: 40, paidAt: '2026-12-09', updatedAt: '2026-12-09T10:00:00.000Z' };
+  for (let i = 0; i < 2; i++) assert.equal((await signed(owner, 'POST', '/api/store/deltas', { deltas: [{ collection: 'printLog', record: old }], tombstones: [] })).status, 200);
+  assert.equal(job('J1').paidAmount, undefined, 'the book\'s newer copy stands');
+  assert.deepEqual(keptLosses.flat().map((l) => [l.side, l.record.paidAmount]), [['incoming', 40]]);
+  const keys = told.map((x) => ((x.replaced || (x.payload && x.payload.replaced) || [])[0] || {}).key);
+  assert.equal(keys.length, 2); assert.ok(keys[0]); assert.equal(keys[0], keys[1]);
+});
+
 test('a loss that cannot be kept writes nothing: 500, signed', async () => {
   reset();
   keepFails = true;

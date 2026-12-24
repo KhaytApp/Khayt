@@ -294,7 +294,8 @@
         // A write the cloud took: no deletion stands (cancelled, maybe from the emailed link).
         try { noteAccepted(); } catch (e) { /* a note */ }
         if (!heldBack.size) retryAttempt = 0;
-        setStatus('synced', { rev: r.rev }); return { ok: true, rev: r.rev };
+        // Sent, but not everything: said as long as it lasts, with the job's name (heldRecords).
+        setStatus(heldBack.size ? 'held' : 'synced', { rev: r.rev }); return { ok: true, rev: r.rev };
       }
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }
       if (r && r.conflict) { setStatus('conflict'); return { ok: false, error: 'conflict' }; }
@@ -313,7 +314,7 @@
       // A fresh edit (pendingAfter) already re-scheduled a push; otherwise, if
       // this attempt left us offline/errored, queue an automatic backoff retry.
       // So is a record held back until the copy it replaces is kept.
-      else if (statusVal === 'offline' || (statusVal === 'error' && !refused) || (heldBack.size && statusVal === 'synced')) scheduleRetry();
+      else if (statusVal === 'offline' || (statusVal === 'error' && !refused) || statusVal === 'held') scheduleRetry();
     }
   }
 
@@ -337,6 +338,8 @@
    * the cloud's own copy goes in its place, which sends nothing for it, and the write is tried again before
    * every send until it lands. "collection:id" → { key, loss, theirs }. */
   const heldBack = new Map();
+  /** What is held back now, as the cloud has it: [{ collection, id, record }]. */
+  function heldRecords() { return [...heldBack.values()].map((h) => ({ collection: h.loss.collection, id: h.loss.recordId, record: h.theirs })); }
   function snapshotToSend() {
     const snap = deps.buildSnapshot();
     if (!heldBack.size) return snap;
@@ -506,7 +509,7 @@
   const api = {
     configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, pullMerge, flush,
+    scheduleSync, syncNow, pullMerge, flush, heldRecords,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 

@@ -2186,13 +2186,16 @@ function reportReplacedByOurs(conflicts) {
   const sep = lang === 'ar' ? '، ' : (lang === 'zh' || lang === 'ja') ? '、' : ', ';
   // A spool by its brand, material and colour, as everywhere else.
   for (const x of list) if (x.collection === 'inventory' && typeof _spoolLabel === 'function') x.name = _spoolLabel(x.record);
-  const money = list.flatMap((x) => x.money.map((m) => ({ x, m })));
-  if (money.length > REPLACED_MONEY_ONE_BY_ONE) {
-    const jobs = [...new Map(money.map(({ x }) => [x.collection + ':' + x.id, x.name])).values()];
-    const named = jobs.slice(0, 3).map((n) => t('sync.quoted', { name: n })).join(sep);
-    toast(t('sync.replaced_many_money', { n: money.length, jobs: jobs.length > 3 ? t('sync.and_more', { list: named, n: jobs.length - 3 }) : named }),
-      'warning', 20000, { sticky: true });
-  } else {
+  // A job deleted here can't be checked, so its payments are never counted with the others.
+  for (const deleted of [false, true]) {
+    const money = list.filter((x) => x.deleted === deleted).flatMap((x) => x.money.map((m) => ({ x, m })));
+    if (money.length > REPLACED_MONEY_ONE_BY_ONE) {
+      const jobs = [...new Map(money.map(({ x }) => [x.collection + ':' + x.id, x.name])).values()];
+      const named = jobs.slice(0, 3).map((n) => t('sync.quoted', { name: n })).join(sep);
+      toast(t(deleted ? 'sync.deleted_many_money' : 'sync.replaced_many_money', { n: money.length, jobs: jobs.length > 3 ? t('sync.and_more', { list: named, n: jobs.length - 3 }) : named }),
+        'warning', 20000, { sticky: true });
+      continue;
+    }
     for (const { x, m } of money) {
       const code = typeof orderCurrency === 'function' ? orderCurrency(x.record) : settings.currency;
       const key = (x.deleted ? 'sync.deleted_' : 'sync.replaced_') + (m.type === 'refund' ? 'refund' : 'payment');
@@ -2816,7 +2819,16 @@ async function pickCloudPlan(c, name, cat, billing) {
   showCloudPlan(c);
 }
 
+/** What this computer cannot send yet (renderer/cloud-sync.js heldBack), by name; `prefix`: the short or the long text. */
+function syncHeldText(prefix) {
+  const held = (window.KhaytCloudSync && KhaytCloudSync.heldRecords) ? KhaytCloudSync.heldRecords() : [];
+  if (held.length !== 1) return t(prefix + '_many', { n: held.length });
+  const { collection, id, record } = held[0];
+  return t(prefix, { job: collection === 'inventory' && typeof _spoolLabel === 'function' ? _spoolLabel(record) : KhaytSync.noticeName(record, id) });
+}
+
 function cloudSyncStatusLabel(s) {
+  if (s === 'held') return syncHeldText('cloud.status_held');
   const map = {
     syncing: t('cloud.status_syncing') || 'Syncing…',
     synced: t('cloud.status_synced') || 'Synced ✓',
@@ -2839,7 +2851,7 @@ function wireCloudSyncStatusOnce() {
     const badge = document.getElementById('cloudSyncStatus');
     if (!badge) return;
     badge.textContent = cloudSyncStatusLabel(s);
-    badge.style.color = (s === 'error' || s === 'offline') ? 'var(--danger)'
+    badge.style.color = (s === 'error' || s === 'offline' || s === 'held') ? 'var(--danger)'
       : (s === 'synced' ? 'var(--success)' : 'var(--text-muted)');
     // Say WHY it failed. The reason has always reached this callback and was
     // thrown away, so a shop that had outgrown its plan saw a red "Sync error"
@@ -8057,6 +8069,7 @@ function renderNtfySettings() {
     // silently never runs — which is the failure the four names above document.
     reportResurrectedRecords,
     reportReplacedOverWifi,
+    syncHeldText,
     reportDuplicateNumbers,
     openDuplicateNumbers,
     reportLegacyMoneyState,
