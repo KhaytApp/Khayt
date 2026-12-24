@@ -156,3 +156,21 @@ test('a new number undone leaves the withdrawn one voided and seen; a copy that 
     assert.equal(N.voidedToCheck(log).length, 0);
   }
 });
+
+test('two copies that each claim to be the other renumbered settle on one number, on both computers', () => {
+  require('../lib/sync.js');
+  const Inbox = require('../lib/cloud-inbox.js');
+  const mk = (n, from, rev, at) => ({ id: 'J', status: 'pending', jobNumber: n, invoiceNumber: n, invoiceNum: n, renumberedFrom: from, issuedAt: '2026-12-24T09:00:00.000Z', numberedBy: 'pc-a', rev, updatedAt: `2026-12-24T${at}:00.000Z` });
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  for (const [ra, rb] of [[4, 5], [5, 4], [4, 4]]) {
+    const a = { printLog: [mk('INV-2026-0012', 'INV-2026-0010', ra, '10:00')] }, b = { printLog: [mk('INV-2026-0010', 'INV-2026-0012', rb, '10:05')] };
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+      Inbox.merge(a, copy(b), {}); Inbox.merge(b, copy(a), {});
+      seen.push(a.printLog[0].invoiceNumber + b.printLog[0].invoiceNumber);
+    }
+    assert.equal(a.printLog[0].invoiceNumber, b.printLog[0].invoiceNumber, `${ra}/${rb}`);
+    assert.equal(new Set(seen).size, 1, `${ra}/${rb}: no swapping, ${seen}`);
+    assert.equal(a.printLog[0].invoiceNumber, ra > rb ? 'INV-2026-0012' : 'INV-2026-0010');
+  }
+});

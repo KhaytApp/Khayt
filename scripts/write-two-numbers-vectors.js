@@ -33,6 +33,7 @@ const rows = [
   ['the same without a time', job(N12, { renumberedFrom: N10 }), job(N10)],
   ['a new number twice, and the copy from before both won: the last one stands, the first written down', job(N12, { ...by('pc-a', '09:00'), renumberedFrom: N11 }), job(N10, by('pc-a', '09:00'))],
   ['a job whose number is its job number: both change together', job(N12, { ...by('pc-a', '09:00'), jobNumber: N12, renumberedFrom: N10 }), job(N10, { ...by('pc-a', '09:00'), jobNumber: N10 })],
+  ['each says it is the other one renumbered: the copy the merge kept stands', job(N12, { ...by('pc-a', '09:00'), renumberedFrom: N10 }), job(N10, { ...by('pc-a', '09:00'), renumberedFrom: N12 })],
   ['the new number was undone: the old one stands, and a copy with the new one doesn\'t bring it back', job(N10, { ...by('pc-a', '09:00'), voidedNumbers: [{ number: N12, reason: 'renumbered', ok: true }] }), job(N12, { ...by('pc-a', '09:00'), renumberedFrom: N10 })],
   ['given a new number here, and numbered on another computer too: the first given', job(N11, { ...by('pc-a', '09:00'), renumberedFrom: N10 }), job(N12, by('pc-b', '09:05'))],
   ['a new number on two computers from the same old one, no times: the edit stands, the other is told', job(N11, { renumberedFrom: N10 }), job(N12, { renumberedFrom: N10 })],
