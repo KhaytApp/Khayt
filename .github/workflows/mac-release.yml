@@ -375,12 +375,16 @@ jobs:
             echo "download link still resolves, but the version beside it is stale."
           }
           cd site
-          # ar/index.html is generated from index.html, so the version just written
-          # reaches the Arabic page too (the site's sync-release.yml does the same).
-          node scripts/make-ar.js || echo "::warning::could not regenerate ar/index.html"
+          # The other eight languages are generated from index.html, so the version just
+          # written reaches them too (the site's sync-release.yml does the same).
+          node scripts/make-ar.js || echo "::warning::could not regenerate the home page in the other languages"
           git config user.name  "khayt-release"
           git config user.email "release@khaytapp.com"
-          git add mac/appcast.xml index.html ar/index.html
+          git add mac/appcast.xml
+          # All nine home pages, checked one by one. One that can't be changed is named in a
+          # warning; the feed goes out all the same.
+          node ../scripts/mac-site-pages.js . "${{ needs.build.outputs.version }}" \
+            || echo "::warning::the home pages were not all changed: look at the Mac version on khaytapp.com in every language"
           git commit -m "Khayt for macOS ${{ needs.build.outputs.version }}: the Sparkle feed" || {
             echo "nothing to commit — the feed already names this build"; exit 0; }
           git push
