@@ -615,6 +615,111 @@
    "needed": {
     "parts": []
    }
+  },
+  {
+   "why": "Recalculate on desktop 4.17.1: somebody asked for this price",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "marginPct": 0,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "price": {
+        "from": 0,
+        "to": 40
+       },
+       "marginPct": {
+        "from": null,
+        "to": 0
+       }
+      }
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "the same, a part without a cost added after",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "marginPct": 0,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "price": {
+        "from": 0,
+        "to": 40
+       },
+       "marginPct": {
+        "from": null,
+        "to": 0
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "why": "a price changed alone, by neither parts nor markup",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
   }
  ]
 }

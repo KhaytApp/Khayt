@@ -405,8 +405,8 @@
 
     /**
      * A price an older version worked out from the job's parts, keeping the mark it doesn't know (Mac
-     * 4.0.0-beta.49). Its edit history shows it: the parts and a price above 0 in one entry, which this
-     * version never writes while the mark is on. An added charge or shipping raises the total too, and
+     * 4.0.0-beta.49, desktop 4.17.1). Its edit history shows it: a price above 0 in one entry with the
+     * parts, or with the markup (Recalculate), which this version never writes while the mark is on. An added charge or shipping raises the total too, and
      * leaves no such entry: that is still no price. The newest entry decides: worked out to 40 and then
      * back to 0, a charge added later is not a price. A history cut short loses its oldest entries, so
      * the job is asked about again.
@@ -416,7 +416,7 @@
       const priced = (Array.isArray(o.editHistory) ? o.editHistory : [])
         .map((e) => (isObj(e) && isObj(e.fields) ? e.fields : {})).filter((f) => isObj(f.price));
       const above = (f) => !!f && above0(f.price.to);
-      return above(priced[priced.length - 1]) && above(priced.filter((f) => isObj(f.parts)).pop());
+      return above(priced[priced.length - 1]) && above(priced.filter((f) => isObj(f.parts) || isObj(f.marginPct)).pop());
     }
 
     /**
