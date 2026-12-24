@@ -11,7 +11,9 @@ extension Converter {
 
     /// Everything the shared rule's report asks the shop to check: the coded
     /// `notices` first, in the shop's language, then the `warnings`, in the
-    /// English they are written in.
+    /// English they are written in. "The slicer may ask, you can continue"
+    /// (`gcode_expected`) asks for nothing, so it goes last: never above a
+    /// warning, and never in the place of one the banner has room for.
     ///
     /// A notice's `text` is the same sentence among the warnings, so that one
     /// is said once. Whatever cannot be matched or read is shown as it was
@@ -24,7 +26,7 @@ extension Converter {
             return (try? JSONEncoder().encode(row)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         }
         var english = rows("warnings").map(written)
-        var said: [String] = []
+        var said: [String] = [], calm: [String] = []
         for row in rows("notices") {
             guard case .object(let notice) = row, case .string(let code)? = notice["code"] else {
                 said.append(written(row)); continue
@@ -35,10 +37,11 @@ extension Converter {
             if case .string(let t)? = notice["text"] { text = t }
             let key = "conv." + code, sentence = words.callIt(key, vars)
             // A code this app has no words for: its English, never the key.
-            said.append(sentence == key ? text ?? written(row) : sentence)
+            let line = sentence == key ? text ?? written(row) : sentence
+            if code == "gcode_expected" { calm.append(line) } else { said.append(line) }
             if let text, let at = english.firstIndex(of: text) { english.remove(at: at) }
         }
-        return said + english
+        return said + english + calm
     }
 }
 

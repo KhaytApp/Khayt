@@ -1930,7 +1930,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   catch (e) { target = { ok: false, error: `Khayt could not prepare this model for the slicer (${String((e && e.message) || e).slice(0, 80)}).` }; }
   if (!target.ok) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    return { ok: false, error: target.error };
+    return { ok: false, error: target.error, ...(target.said ? { said: target.said } : {}) };
   }
   // Whatever route asked for this slice: never with no start code, or another printer's.
   const start = projectStartCode(target.path, slicerPath, args);
@@ -5748,7 +5748,7 @@ ipcMain.handle('hub:convert-mesh', async (_e, { path: srcPath } = {}) => {
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
 
-ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slotMap, outPath, intoVaultId, targetProfile, fullSpectrum, fsPhysical, fsPhysicalHex, filaments, process, bandSwap, mergeToSlots, spoolMerge, spoolStrict, growToSlots, slotSpools, colorMix, vlhGuard } = {}) => {
+ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slotMap, outPath, intoVaultId, targetProfile, fullSpectrum, fsPhysical, fsPhysicalHex, filaments, process, bandSwap, mergeToSlots, spoolMerge, spoolStrict, growToSlots, slotSpools, colorMix, vlhGuard, leaveOutStops } = {}) => {
   try {
     if (!srcPath || !mfReadAllowed(srcPath)) return { ok: false, error: 'Source file is outside an allowed folder.' };
     // The converted file lands in temp first. The save dialog can only be answered after
@@ -5765,7 +5765,8 @@ ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slo
         colorMix: !!colorMix,
         // Variable layer height on a Snapmaker-Orca target (lib/mf-convert.js applyVlhGuard):
         // 'keep-layers' (the default) or 'keep-prime-tower'. Anything else is the default.
-        vlhGuard: mfVlhGuard(vlhGuard) },
+        vlhGuard: mfVlhGuard(vlhGuard),
+        leaveOutStops: leaveOutStops === true },
     });
     if (!r.ok) { await mfDiscard(tmp); return r; }
 
@@ -6934,6 +6935,8 @@ async function diagnoseMovedPrinters(machineList) {
  * start may set the interval, and only one poll runs at a time across all. */
 let printerPollGeneration = 0;
 let printerPollInFlight = false;
+// The round being run now, for a new start to wait out: it stops at its next printer.
+let printerPollRound = null;
 
 ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
   const generation = ++printerPollGeneration;
@@ -6975,14 +6978,18 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
     if (printerPollInFlight || generation !== printerPollGeneration) return;
     printerPollInFlight = true;
     try {
-      await pollOnce();
+      printerPollRound = pollOnce();
+      await printerPollRound;
     } finally {
       printerPollInFlight = false;
     }
   };
   const pollOnce = async () => {
     let captured = false;
+    // A later start has its own list: an answer read for this one may be another printer's by now.
+    const superseded = () => generation !== printerPollGeneration;
     for (const machine of machineList) {
+      if (superseded()) break;
       if (!machine.printerApi?.type || machine.printerApi.type === 'none') continue;
       // A person's command is on its way to this printer: its reply says
       // what happened, not a poll that may have been read before it landed.
@@ -6997,6 +7004,7 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
       try {
         const status = await fetchPrinterStatus(machine);
         if (pollYield.seq(machine.id) !== sentBefore || pollYield.yielding(machine.id, Date.now())) continue;
+        if (superseded()) break;
         const before = printerMemory.before(machine);
         printerStatusCache[machine.id] = mergePollSuccess(before, status, Date.now(), printerHolds.of(machine.id, Date.now()));
         // A job just ended. This is the only moment its figures are true, and
@@ -7004,6 +7012,7 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
         if (completionIsNew(before, printerStatusCache[machine.id])) captured = true;
         noteHeadActuals(machine, before, printerStatusCache[machine.id]);
       } catch(e) {
+        if (superseded()) break;
         printerStatusCache[machine.id] = mergePollFailure(
           printerMemory.before(machine), e.message, Date.now(), e && e.status, failureCode(e),
         );
@@ -7015,6 +7024,7 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
     // every thirty seconds for the life of the app, to save a figure that had
     // not changed.
     if (captured) persistCompletions().catch(() => { /* never break polling */ });
+    if (superseded()) return;
     // Deliberately not awaited: a LAN scan takes seconds and polling must not
     // stall behind it. It pushes its own update when it finds something.
     diagnoseMovedPrinters(machineList).catch(() => { /* never break polling */ });
@@ -7022,6 +7032,8 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
     // never awaited: a slow cloud must not hold the next poll).
     livePrinterPublisher.tick();
   };
+  // The round of the start before this one: its first poll was skipped while that ran.
+  if (printerPollInFlight) await Promise.resolve(printerPollRound).catch(() => {});
   await poll();
   // A later start took over while this one's first poll ran: it owns the interval.
   if (generation !== printerPollGeneration) return printerStatusCache;

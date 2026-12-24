@@ -579,15 +579,15 @@ struct ConverterTests {
         let after = try Zip.data(of: entry, in: out, limit: .max)
         let text = String(decoding: after, as: UTF8.self)
 
-        // Orca's own plate grid (lib/mf-convert.js retilePlatesForBed;
+        // Orca's own plate grid (lib/mf-convert.js centrePlates;
         // bedready.io #146): plate k's origin is column x bed x 1.2, so on
-        // 256 -> 270 plate 1 stays where it is and plate 2 (column 1) moves by
-        // 1.2 x 14 = 16.8 mm, keeping its item's place on the plate exactly.
+        // 256 -> 270 plate 2 (column 1) moves by 1.2 x 14 = 16.8 mm. Both
+        // plates also go to the middle of the bigger bed: 7.5 and 8 mm.
         // A file copied through unchanged passes nothing here.
-        #expect(text.contains("<item objectid=\"4\" transform=\"1 0 0 0 1 0 0 0 1 451.8 128 0\""),
-                "plate 2 did not move by its origin's shift")
-        #expect(text.contains("<item objectid=\"2\" transform=\"1 0 0 0 1 0 0 0 1 128 128 0\""),
-                "plate 1 moved, and its origin does not")
+        #expect(text.contains("<item objectid=\"4\" transform=\"1 0 0 0 1 0 0 0 1 459.3 136 0\""),
+                "plate 2 did not move by its origin's shift and the bed's centre")
+        #expect(text.contains("<item objectid=\"2\" transform=\"1 0 0 0 1 0 0 0 1 135.5 136 0\""),
+                "plate 1 did not go to the middle of the bigger bed")
         #expect(text.contains("<item objectid=\"2\""), "an item went missing from the build")
         #expect(text.contains("<item objectid=\"4\""), "an item went missing from the build")
 

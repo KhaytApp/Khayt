@@ -177,6 +177,123 @@ final class LibraryShelfTests: XCTestCase {
         XCTAssertEqual(now, LibraryCopy.slimAll(whole.store["printFiles"]))
         XCTAssertEqual(now.count, 59, "one added, one deleted, one archived")
     }
+
+    // MARK: - A new version of the copy
+
+    /// The copy the last version wrote, under its own name.
+    private func leaveLastVersionsCopy(_ rows: [JSONValue]) throws -> URL {
+        let old = dir.appending(path: "library-2.json")
+        try JSONEncoder().encode(rows).write(to: old, options: .atomic)
+        return old
+    }
+
+    /// Updated, and the whole book not here yet: the last copy is shown and
+    /// priced from, asks for the whole book, takes no change, and goes only
+    /// when the new one is written.
+    func testTheLastVersionsCopyIsUsedUntilTheNewOneIsWritten() async throws {
+        let old = try leaveLastVersionsCopy(Self.rows(10))
+        XCTAssertFalse(book.hasLibrary, "so the next pull is whole")
+        XCTAssertTrue(book.showsLibrary)
+        let page = try await client().fetchLibrary(query: "", folder: "Group 1")
+        XCTAssertEqual(page.matchedTotal, 1, "the library is not empty meanwhile")
+        let kept = try await LibraryShelf.shared.rows(["PF-1"], of: book)
+        XCTAssertEqual(kept, [Self.row(1)])
+
+        try await CloudSync.foldLibrary([try payload(#"{"deltas":[{"collection":"printFiles","record":{"id":"PF-1","rev":9,"name":"Changed"}}]}"#)],
+                                        into: book, engine: try KhaytEngine())
+        XCTAssertFalse(book.hasLibrary, "the last copy never passes for this version's")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
+
+        try book.replaceLibrary([Self.row(1, name: "From the new one")])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        let now = try await LibraryShelf.shared.rows(["PF-1"], of: book)
+        XCTAssertEqual(now, [Self.row(1, name: "From the new one")], "and the new one is read at once")
+    }
+
+    func testAFailedWriteKeepsTheLastVersionsCopy() throws {
+        let old = try leaveLastVersionsCopy(Self.rows(10))
+        // A folder where the file goes: the write fails.
+        try FileManager.default.createDirectory(at: book.libraryURL.appending(path: "x"), withIntermediateDirectories: true)
+        XCTAssertThrowsError(try book.replaceLibrary([Self.row(1)]))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
+    }
+
+    func testSignOutClearsEveryVersionOfTheCopy() throws {
+        let old = try leaveLastVersionsCopy(Self.rows(10))
+        book.forget()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        XCTAssertFalse(book.showsLibrary)
+    }
+
+    /// Away from the shop, a print of several files: refused with how many,
+    /// not priced from the first one.
+    func testAPrintOfSeveralFilesIsNotPricedAwayFromTheShop() async throws {
+        let rows = [#"{"id":"PF-kit","name":"Kit","parsed":{"printTimeMins":60,"filamentGrams":20,"plates":[{"index":1,"printTimeMins":60,"filamentGrams":20}]},"geometryKey":"12:8000:20x20x20","sourceFile":{"filename":"head.gcode","ext":"gcode"},"files":[{"filename":"head.gcode"},{"filename":"arm.gcode"},{"filename":"torso.gcode"}]}"#,
+                    #"{"id":"PF-one","name":"One","parsed":{"printTimeMins":60,"filamentGrams":20},"sourceFile":{"filename":"head.gcode","ext":"gcode"}}"#]
+            .compactMap { try? JSONDecoder().decode(JSONValue.self, from: Data($0.utf8)) }
+        try book.replaceLibrary(LibraryCopy.slimAll(.array(rows)))
+        let api = client()
+        for plate in [nil, 1] as [Int?] {
+            let answer = try await api.estimate(libraryId: "PF-kit", qty: 1, plate: plate)
+            XCTAssertFalse(answer.ok)
+            XCTAssertEqual(answer.reason, "several-files")
+            XCTAssertEqual(answer.files, 3)
+            XCTAssertNil(answer.price)
+            XCTAssertEqual(LibraryItemPage.reason(answer.reason, files: answer.files),
+                           L10n.format("library.reason.several-files", 3))
+        }
+        let one = try await api.estimate(libraryId: "PF-one", qty: 1, plate: nil)
+        XCTAssertNotEqual(one.reason, "several-files")
+    }
+
+    /// At the shop, a computer not updated yet prices the first file: the
+    /// phone refuses from its own copy without asking. A model the copy does
+    /// not know is the computer's to answer.
+    func testAnOlderComputerIsNotAskedForAPrintOfSeveralFiles() async throws {
+        let rows = [#"{"id":"PF-kit","name":"Kit","files":[{"filename":"head.gcode"},{"filename":"arm.gcode"}]}"#,
+                    #"{"id":"PF-one","name":"One","files":[{"filename":"head.gcode"}]}"#]
+            .compactMap { try? JSONDecoder().decode(JSONValue.self, from: Data($0.utf8)) }
+        try book.replaceLibrary(LibraryCopy.slimAll(.array(rows)))
+        settings.host = "khayt-older.invalid"
+        OlderMac.asked.reset()
+        let api = KhaytAPIClient(settings: settings, protocols: [OlderMac.self], book: book)
+
+        let kit = try await api.estimate(libraryId: "PF-kit", qty: 1, plate: nil)
+        XCTAssertEqual(kit.reason, "several-files")
+        XCTAssertEqual(kit.files, 2)
+        XCTAssertNil(kit.price)
+        XCTAssertEqual(OlderMac.asked.paths, [], "not asked")
+
+        for id in ["PF-one", "PF-new"] {
+            let answer = try await api.estimate(libraryId: id, qty: 1, plate: nil)
+            XCTAssertEqual(answer.price, 40, id)
+        }
+        XCTAssertEqual(OlderMac.asked.paths.count, 2)
+        XCTAssertEqual(seen.count(.read), 1, "the copy is read once for all of them")
+        XCTAssertEqual(seen.onMain, 0)
+    }
+}
+
+/// A computer from before the rule: any model has a price.
+final class OlderMac: URLProtocol {
+    final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [String] = []
+        func add(_ p: String) { lock.lock(); all.append(p); lock.unlock() }
+        func reset() { lock.lock(); all = []; lock.unlock() }
+        var paths: [String] { lock.lock(); defer { lock.unlock() }; return all }
+    }
+    static let asked = Asked()
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-older.invalid" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        if request.url!.path.hasSuffix("/estimate") { Self.asked.add(request.url!.path) }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+                                                              headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(#"{"ok":true,"price":40,"currency":"SAR","qty":1,"grams":20,"hours":1,"exact":true}"#.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
 }
 
 /// A Mac that is not there: every request fails at once.

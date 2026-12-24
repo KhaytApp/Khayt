@@ -234,7 +234,7 @@ struct CatalogueItemPage: View {
 
     private var draft: NewOrderDraft {
         var d = NewOrderDraft()
-        d.project = qty > 1 ? "\(item.row.name) × \(qty)" : item.row.name
+        d.project = NewOrderDraft.project(item.row.name, pieces: qty)
         d.isQuote = true
         d.material = item.row.material
         d.price = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), item.row.final * Double(qty))

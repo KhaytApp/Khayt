@@ -294,14 +294,35 @@ test('a plate whose geometry part is missing from the file is refused', () => {
   assert.equal(plates.extractPlate(src, 3).code, 'missing-part');
 });
 
-test('position-keyed settings with an ambiguous object order are refused', () => {
-  // model_settings lists objects in a different order from the build: which object is "position 2"?
+test('positions count the build, not the list in model_settings', () => {
+  // Bambu Studio writes that list in another order than the build in most real projects, and both it and
+  // OrcaSlicer number objects by the build. This was refused as ambiguous until Dec 2026.
   const src = edit('Metadata/model_settings.config', (s) => {
     const a = s.match(/  <object id="2">[\s\S]*?<\/object>\n/)[0];
     return s.replace(a, '').replace('  <plate>', a + '  <plate>');
   });
-  assert.equal(plates.extractPlate(src, 1).code, 'positional-order');
+  const of = (n, name) => text(openZip(plates.extractPlate(src, n).buffer), name);
+  assert.equal(of(1, 'Metadata/layer_heights_profile.txt').trim(), 'object_id=2|0;0.2;4;0.2;4;0.12;10;0.12');
+  assert.match(of(2, 'Metadata/cut_information.xml'), /<object id="1">/);
+  assert.equal(of(3, 'Metadata/layer_heights_profile.txt').trim(), 'object_id=1|0;0.2;10;0.28');
 });
+
+test('layer heights by object id (Snapmaker Orca, version 2) stay with their object', () => {
+  const src = edit('Metadata/layer_heights_profile.txt', () => 'layer_heights_profile_format_version=2\nobject_id=5|0;0.2;10;0.12\nobject_id=11|0;0.2;10;0.28\n');
+  const of = (n) => text(openZip(plates.extractPlate(src, n).buffer), 'Metadata/layer_heights_profile.txt');
+  assert.equal(of(1), 'object_id=2|0;0.2;10;0.12\n', 'by place, which every slicer reads');
+  assert.equal(of(2), null);
+  assert.equal(of(3), 'object_id=1|0;0.2;10;0.28\n');
+  const lost = edit('Metadata/layer_heights_profile.txt', () => 'layer_heights_profile_format_version=2\nobject_id=99|0;0.2\n');
+  assert.equal(text(openZip(plates.extractPlate(lost, 1).buffer), 'Metadata/layer_heights_profile.txt'), null, 'no object 99: nobody else gets its heights');
+});
+
+for (const v of require('./fixtures/plate-positions-vectors.json')) {
+  test(`plate positions: ${v.name}`, () => {
+    const keep = new Set(v.keep);
+    assert.equal(plates.linesForKept(v.text, plates.positionsOf(v.build, keep)), v.expect);
+  });
+}
 
 for (const v of require('./fixtures/plate-tower-vectors.json')) {
   test(`plate tower: ${v.name}`, () => assert.deepEqual(plates.towerOfPlate(v.text, v.index), { text: v.expect, unclear: v.unclear }));

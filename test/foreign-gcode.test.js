@@ -77,11 +77,11 @@ test('own code for another printer is dropped, no longer declared, and said once
   for (const opts of [{ targetId: 'bambu-p1s' }, { targetId: 'bambu-p1s', slotMap: [0, 2], growToSlots: 4 }, { targetId: 'snapmaker-u1' }]) {
     const r = M.convertMembers(members(cfg), opts);
     assert.ok(r.ok, r.error);
-    assert.deepEqual(r.report.notices.map((n) => n.code), ['own_gcode', 'flow_standard', ...(opts.targetId === 'snapmaker-u1' ? [] : ['filament_again'])], JSON.stringify(opts));
+    assert.deepEqual(r.report.notices.map((n) => n.code), ['own_gcode', 'flow_standard', ...(opts.targetId === 'snapmaker-u1' ? [] : ['filament_again']), 'gcode_expected'], JSON.stringify(opts));
     assert.doesNotMatch(cfgOf(r).different_settings_to_system.join(';'), /(?<!filament_start|filament_end)_gcode/);
     assert.match(cfgOf(r).different_settings_to_system.join(';'), /layer_height/);
   }
-  assert.deepEqual(M.convertMembers(members(source('Bambu Lab A1')), { targetId: 'bambu-p1s' }).report.notices.map((n) => n.code), ['filament_again'], 'the printer\'s stock code is no news');
+  assert.deepEqual(M.convertMembers(members(source('Bambu Lab A1')), { targetId: 'bambu-p1s' }).report.notices.map((n) => n.code), ['filament_again', 'gcode_expected'], 'the printer\'s stock code is no news');
 });
 
 test('the file\'s own printer keeps all of it, declared too', () => {
@@ -178,10 +178,10 @@ test('presets embedded in the project: the old printer\'s goes, the maker\'s kee
     assert.equal(get(r, 'machine_settings_1'), undefined, id);
     assert.deepEqual(get(r, 'filament_settings_1'), { name: 'my PLA', inherits: 'Bambu PLA Basic @BBL A1', nozzle_temperature: ['215'], filament_start_gcode: [''] });
     assert.deepEqual(get(r, 'process_settings_1'), { name: 'my 0.2', inherits: '', wall_loops: '4' });
-    assert.deepEqual(r.report.notices.map((n) => n.code), id === 'snapmaker-u1' ? ['own_gcode'] : ['own_gcode', 'filament_again']);
+    assert.deepEqual(r.report.notices.map((n) => n.code), id === 'snapmaker-u1' ? ['own_gcode', 'gcode_expected'] : ['own_gcode', 'filament_again', 'gcode_expected']);
     assert.deepEqual(printerMark(cfgOf(r)), []);
   }
-  assert.deepEqual(M.convertMembers(file(''), { targetId: 'bambu-p1s' }).report.notices.map((n) => n.code), ['filament_again'], 'a whole copy of a stock preset is no code of their own');
+  assert.deepEqual(M.convertMembers(file(''), { targetId: 'bambu-p1s' }).report.notices.map((n) => n.code), ['filament_again', 'gcode_expected'], 'a whole copy of a stock preset is no code of their own');
   const same = M.convertMembers(file('x'), { targetId: 'bambu-a1' });
   assert.equal(get(same, 'machine_settings_1').machine_start_gcode, MARK, 'the same printer keeps it all');
   assert.equal(get(same, 'filament_settings_1').filament_start_gcode[0], `; ${MARK}`);
