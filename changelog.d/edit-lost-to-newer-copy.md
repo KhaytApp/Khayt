@@ -1,0 +1,2 @@
+- A payment recorded on a phone could disappear without a word when a computer had saved the same job more than once before syncing: the computer's newer copy replaced the phone's. Khayt now says so, with the job and the amount, and keeps the other copy for 60 days. It doesn't add the payment by itself, because one you removed on purpose looks the same.
+- The same goes for a refund, and for any other change from another device that this computer's newer copy replaces.

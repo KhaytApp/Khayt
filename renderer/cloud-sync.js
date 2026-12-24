@@ -178,6 +178,7 @@
 
   /** Turn auto-sync off (called on lock / sign-out). */
   function stop() {
+    toldNow.clear();
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
     clearResume();
@@ -313,6 +314,19 @@
     }
   }
 
+  // Edits from another device already reported as replaced (lib/sync.js replacedByOurs `key`): in memory,
+  // and across launches where the host keeps them (deps.told: { has(key), add(keys) }).
+  const toldNow = new Set();
+  function alreadyTold(key) {
+    if (toldNow.has(key)) return true;
+    try { return !!(deps.told && deps.told.has(key)); } catch (e) { return false; }
+  }
+  function noteTold(list) {
+    for (const c of list) toldNow.add(c.key);
+    const lasting = list.filter((c) => c.kept === true).map((c) => c.key);
+    if (lasting.length && deps.told) { try { deps.told.add(lasting); } catch (e) { /* said again after a relaunch */ } }
+  }
+
   /**
    * Pull the server store and merge it into local state via the Phase-0 engine.
    * Used on unlock/launch and inside conflict resolution. Mutates local state +
@@ -355,6 +369,11 @@
         if (typeof deps.noteReplaced === 'function') { try { deps.noteReplaced(kept.replaced); } catch (e) { /* the envelope is a courtesy */ } }
       }
     }
+    // ONCE PER EDIT: the cloud goes on holding an edit this book's newer copy replaced until this book is
+    // sent, and every round pulls the whole book (a refused send, tried again, would say it each time).
+    // `deps.told` remembers the ones already said on this computer.
+    const oursWon = (merged.conflicts || []).filter((c) => c && c.kind === 'ours_over_incoming');
+    if (oursWon.length) merged.conflicts = merged.conflicts.filter((c) => !(c && c.kind === 'ours_over_incoming' && alreadyTold(c.key)));
     // What the merge took from this book, kept on disk as named losses (sync-conflicts/, the
     // Mac's shape) before anything else is said about it.
     if (merged.conflicts && merged.conflicts.length && typeof deps.keepLosses === 'function' && global.KhaytSync.lossesFromConflicts) {
@@ -362,6 +381,9 @@
       if (losses.length) {
         try {
           const kept = await deps.keepLosses(losses);
+          // The notice says "the other copy is kept" only when it is, and one that could not be kept is
+          // tried again after the next launch.
+          if (kept && kept.ok && !(kept.more > 0)) for (const c of merged.conflicts) if (c && c.kind === 'ours_over_incoming') c.kept = true;
           // More than one merge's file holds: counted, and said (#3071 review d).
           if (kept && kept.more > 0 && typeof deps.onLossesOverflow === 'function') deps.onLossesOverflow(kept.more);
         } catch (e) { /* kept best effort; the toast still says it */ }
@@ -373,6 +395,7 @@
     if (merged.conflicts && merged.conflicts.length && typeof deps.onConflicts === 'function') {
       try { deps.onConflicts(merged.conflicts); } catch (e) { /* surfacing must never break the sync */ }
     }
+    noteTold((merged.conflicts || []).filter((c) => c && c.kind === 'ours_over_incoming'));
     // NOTHING CHANGED, NOTHING WRITTEN (desktop hang plan C, Nov 30). A pull
     // that applied, removed and recorded nothing leaves `local` exactly as it
     // was built, and applying it, reseeding and saving it cost a full save

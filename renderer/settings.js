@@ -2173,6 +2173,40 @@ function reportOverwrittenEdits(conflicts) {
 }
 
 /**
+ * Tell the shop about another device's edit that this computer's newer copy replaced (lib/sync.js
+ * replacedByOurs). Money is named one payment at a time, in the job's own currency, and stays on screen
+ * until it is closed; it is never entered here, since a payment the shop took off looks the same.
+ */
+function reportReplacedByOurs(conflicts) {
+  const list = (typeof KhaytSync !== 'undefined' && KhaytSync.summarizeReplacedByOurs) ? KhaytSync.summarizeReplacedByOurs(conflicts) : [];
+  if (!list.length || typeof toast !== 'function') return;
+  const kept = new Set((conflicts || []).filter((c) => c && c.kept === true).map((c) => c.key));
+  const plain = [];
+  for (const x of list) {
+    if (!x.money.length) { plain.push(x); continue; }
+    const code = typeof orderCurrency === 'function' ? orderCurrency(x.record) : settings.currency;
+    for (const m of x.money) {
+      toast(t(m.type === 'refund' ? 'sync.replaced_refund' : 'sync.replaced_payment', { amount: fmtMoneyIn(m.amount, code), job: x.name }),
+        'warning', 20000, { sticky: true });
+    }
+  }
+  if (plain.length) {
+    const all = plain.every((x) => kept.has(x.key));
+    const msg = plain.length === 1 ? t('sync.replaced_change', { job: plain[0].name }) : t('sync.replaced_changes', { n: plain.length });
+    toast(all ? `${msg} ${t(plain.length === 1 ? 'sync.replaced_kept' : 'sync.replaced_kept_many')}` : msg, 'warning', 12000);
+  }
+  try { console.warn('[sync] another device’s edits replaced by this computer’s newer copy:', list.map((x) => `${x.collection}/${x.id}`).join(', ')); } catch (e) { /* noop */ }
+}
+
+/** The replaced edits already reported on this computer, the newest 1,000 (device only, never in the book). */
+const TOLD_REPLACED_KEY = 'khayt.replacedByOurs.v1';
+const toldReplaced = {
+  read() { try { const a = JSON.parse(localStorage.getItem(TOLD_REPLACED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+  has(key) { return this.read().includes(key); },
+  add(keys) { try { localStorage.setItem(TOLD_REPLACED_KEY, JSON.stringify([...new Set(this.read().concat(keys))].slice(-1000))); } catch (e) { /* private mode */ } },
+};
+
+/**
  * Tell the shop about records that came back after they deleted them.
  *
  * Until the tombstone fix, a pull that predated a local delete re-added the
@@ -2521,7 +2555,8 @@ function cloudSyncDeps() {
     // The book the pull was merged into is written NOW; only when that landed is the pulled view
     // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
     commitView: (pullId) => commitOrDiscardPull(pullId),
-    onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
+    onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportReplacedByOurs(conflicts); reportDuplicateNumbers(); },
+    told: toldReplaced,
     // Stock records from another device the ledger left out (Mac audit M3): said once per record per
     // session, as every round pulls the whole book and would name the same ones again.
     onLedgerRefused: (list) => {

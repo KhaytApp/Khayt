@@ -185,6 +185,27 @@
   }
 
   /**
+   * THE VERSIONS THIS BOOK HAS HELD, per record: 'rev|updatedAt', the newest HELD_MAX of them, kept on
+   * the index entry (in memory, never on the record). A copy that comes back from the cloud and was held
+   * here is an ordinary old copy: what replaced it was edited on top of it (see replacedByOurs).
+   */
+  const HELD_MAX = 40;
+  const heldKey = (rec) => (rec && typeof rec.updatedAt === 'string' && rec.updatedAt ? revOf(rec) + '|' + rec.updatedAt : null);
+  function noteHeld(e, was, rec) {
+    const list = (was && was.held) || null;
+    const k = heldKey(rec);
+    if (!k || (list && list[list.length - 1] === k)) { if (list) e.held = list; return; }
+    e.held = (list || []).concat([k]).slice(-HELD_MAX);
+  }
+
+  /** Whether this book once held exactly this copy (its version and time). */
+  function wasHeld(coll, rec, scope) {
+    const e = indexFor(scope).get(coll + ':' + rec.id);
+    const k = heldKey(rec);
+    return !!(k && e && e.held && e.held.includes(k));
+  }
+
+  /**
    * Seed the in-memory index from current state WITHOUT bumping anything.
    * Call after load so the next save doesn't see every record as "new".
    */
@@ -207,6 +228,7 @@
         // may overwrite updatedAt before stampChanges runs; see nextUpdatedAt).
         if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;
         if (was && typeof was.syncedRev === 'number') e.syncedRev = was.syncedRev;
+        noteHeld(e, was, rec);
         idx.set(key, e);
       }
     }
@@ -231,6 +253,7 @@
       const e = { fp: fingerprint(rec, coll), rev: revOf(rec) };
       if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;
       if (was && typeof was.syncedRev === 'number') e.syncedRev = was.syncedRev;
+      noteHeld(e, was, rec);
       idx.set(key, e);
       n++;
     }
@@ -304,6 +327,7 @@
     const e = idx.get(key) || { fp: fingerprint(rec, coll), rev: revOf(rec) };
     e.syncedRev = revOf(rec);
     if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;   // the copy now held: the next edit's parent
+    noteHeld(e, e, rec);
     idx.set(key, e);
   }
 
@@ -320,6 +344,7 @@
     if (!idx || !rec || typeof rec.id !== 'string') return;
     const e = { fp: fingerprint(rec, coll), rev: revOf(rec), syncedRev };
     if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;
+    noteHeld(e, idx.get(coll + ':' + rec.id), rec);
     idx.set(coll + ':' + rec.id, e);
   }
 
@@ -433,6 +458,7 @@
         else e.at = laterAt(prev && prev.at, rec.updatedAt);
         if (e.at === undefined) delete e.at;
         if (prev && typeof prev.syncedRev === 'number') e.syncedRev = prev.syncedRev;
+        noteHeld(e, prev, rec);
         next.set(key, e);
       }
     }
@@ -1007,6 +1033,132 @@
     return changed ? Object.assign({}, winner, { creditNotes: notes }) : winner;
   }
 
+  /* ── AN EDIT FROM ANOTHER DEVICE THAT THIS BOOK'S NEWER COPY REPLACED (Dec 2026) ─────────────────
+   *
+   * The shop saves a job twice before it syncs (version 9). A phone records a payment on version 7 and
+   * sends 8, and the cloud takes it. Then 9 beats 8, here and everywhere: the payment is gone. Which
+   * copy wins does not change; that it cost something is now said, and the losing copy is kept.
+   *
+   * ONE RULE for a pull and for a send (a host that reads the cloud and sends its higher versions asks it
+   * before it overwrites): replacedByOurs(ours, theirs, { collection, base, held }).
+   *   `base`: the version both sides last agreed on, null when nobody knows.
+   *   `held`: true when this book once held exactly `theirs` (noteHeld).
+   * → null when nothing was lost, else { key, money }.
+   *   - Same content, or a copy this book held: null.
+   *   - `theirs` at or below `base`: the ordinary old copy the cloud keeps until this book is sent. null.
+   *   - `base` not known: only said when `theirs` holds money ours lacks. An old copy looks the same.
+   *   `key` names the edit, so a host says it once however often the cloud sends it.
+   *   `money`: payments and refunds on a job that ours does not have (missingMoney). It is a QUESTION for
+   *   the shop, never added: a payment somebody took off here looks exactly the same.
+   */
+  const milliOf = (v) => Math.round((Number.isFinite(+v) ? +v : 0) * 1000);
+  /** A stored day, or a moment as the day it is where the shop is; null when there is none. */
+  function dayOf(v) {
+    if (v === undefined || v === null || v === '') return null;
+    const s = String(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s.slice(0, 10);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  /**
+   * Money a job says came in or went back, one row each, in thousandths: { type, amount, at, method, loose,
+   * extra }. A reversal is its own row in the log and leaves the payment's own row standing, so a payment
+   * the shop cleared is still here. `loose`: a row standing for money with no row of its own (an older
+   * record, a combined first entry), matched on amount and day, whatever its method.
+   */
+  function moneyRows(job) {
+    const j = job && typeof job === 'object' ? job : {};
+    const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+    const out = [];
+    const add = (type, amount, at, method, loose, extra) => {
+      if (amount > 0) out.push({ type, amount, at: dayOf(at), method: method || null, loose: !!loose, extra: !!extra });
+    };
+    const pav = j.paidAfterVoid && typeof j.paidAfterVoid === 'object' ? j.paidAfterVoid : {};
+    const op = j.overpaid && typeof j.overpaid === 'object' ? j.overpaid : {};
+    const log = list(j.paymentLog);
+    let logged = 0;
+    const lowered = [];
+    for (const e of log) {
+      const a = milliOf(e.amount);
+      logged += a;
+      if (a < 0) lowered.push({ amount: -a, at: dayOf(e.at) });
+      else add('payment', a, e.noDate === true ? null : e.at, e.method, e.combined === true);
+    }
+    // Paid and not in the log (an older app, or a job from before the log): one row for the rest.
+    add('payment', milliOf(j.paidAmount) - milliOf(pav.amount) - logged, j.paidAt, j.paymentMethod, true);
+    const after = list(pav.receipts);
+    if (after.length) for (const r of after) add('payment', milliOf(r.amount), r.at, r.method, !r.method);
+    else add('payment', milliOf(pav.amount), pav.at, null, true);
+    // Kept above the bill. Not when the log shows the same sum taken off the job that day: that is money
+    // already counted, moved here by a price cut or a credit note.
+    for (const r of list(op.receipts)) {
+      const a = milliOf(r.gross !== undefined && r.gross !== null ? r.gross : r.amount);
+      const at = dayOf(r.at);
+      const i = lowered.findIndex((x) => x.amount === a && x.at === at);
+      if (i !== -1) { lowered.splice(i, 1); continue; }
+      add('payment', a, r.at, r.method, !r.method, true);
+    }
+    // A carry onto another job is no refund.
+    for (const r of list(op.refunds).concat(list(pav.refunds))) if (r.kind !== 'carried') add('refund', milliOf(r.amount), r.at, r.method, !r.method);
+    return out;
+  }
+  /**
+   * What `theirs` holds and `ours` lacks: rows matched on type, amount, day and method, each used once, so
+   * two equal payments against one is one missing. → [{ type, amount, at, method }], the job's currency.
+   */
+  function missingMoney(ours, theirs) {
+    const have = moneyRows(ours);
+    const want = moneyRows(theirs);
+    const left = [];
+    const take = (w, loose) => {
+      const i = have.findIndex((h) => h.type === w.type && h.amount === w.amount
+        && (h.at === w.at || (loose && (h.at === null || w.at === null)))
+        && (h.method === w.method || (loose && (h.loose || w.loose))));
+      if (i === -1) return false;
+      have.splice(i, 1);
+      return true;
+    };
+    for (const w of want.filter((x) => !take(x, false))) if (!take(w, true)) left.push(w);
+    // One payment the bill split in two (what the job took, and what was kept above it) is one payment.
+    const out = left.filter((x) => !x.extra);
+    for (const x of left.filter((y) => y.extra)) {
+      const with_ = out.find((o) => o.type === 'payment' && !o.extra && !o.joined && o.at === x.at && o.method === x.method);
+      if (with_) { with_.amount += x.amount; with_.joined = true; } else out.push(x);
+    }
+    return out.map((x) => ({ type: x.type, amount: x.amount / 1000, at: x.at, method: x.method }));
+  }
+  /** FNV-1a, 32 bits, over the UTF-16 units: eight hex digits. A name for an edit, not a secret. */
+  function shortHash(text) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  }
+  function replacedByOurs(ours, theirs, info) {
+    const { collection, base, held } = info || {};
+    if (!ours || !theirs || held === true) return null;
+    const fp = fingerprint(theirs, collection);
+    if (fp === fingerprint(ours, collection)) return null;
+    const known = typeof base === 'number';
+    if (known && revOf(theirs) <= base) return null;
+    const money = collection === 'printLog' ? missingMoney(ours, theirs) : [];
+    if (!known && !money.length) return null;
+    return { key: `${collection}:${theirs.id}:${revOf(theirs)}:${shortHash(fp)}`, money };
+  }
+
+  /**
+   * The edits a merge refused because this book's copy is newer, for the host to say:
+   * [{ key, collection, id, name, record, money }]. `record` is the copy that lost.
+   */
+  function summarizeReplacedByOurs(conflicts) {
+    return (conflicts || []).filter((c) => c && c.kind === 'ours_over_incoming').map((c) => {
+      const r = c.discarded || {};
+      return { key: c.key, collection: c.collection, id: c.id, record: r, money: c.money || [],
+        name: String(r.project || r.name || r.title || c.id || '').slice(0, 40) };
+    });
+  }
+
   function applyDeltas(snapshot, payload, opts) {
     opts = opts || {};
     const appendOnly = new Set(opts.appendOnly || []);
@@ -1024,6 +1176,18 @@
     // baseline for (see remote_over_local_edit). Absent: as before.
     const baseRevs = opts && opts.baseRevs && typeof opts.baseRevs === 'object' ? opts.baseRevs : null;
     if (stampTies) result.stamped = [];
+    // Say what this book's newer copy cost another device (replacedByOurs). Only a merge into the shop's
+    // book asks (lib/cloud-inbox.js); folding the server's own chain never does. The host's record of what
+    // the server held comes first: it names only records changed there since, by somebody else.
+    const saysReplaced = opts.saysReplaced === true;
+    const replacedConflict = (coll, ours, theirs) => {
+      if (!saysReplaced) return null;
+      const k = coll + ':' + theirs.id;
+      const base = baseRevs && typeof baseRevs[k] === 'number' ? baseRevs[k] : syncedRevOf(coll, theirs.id, scope);
+      const lost = replacedByOurs(ours, theirs, { collection: coll, base, held: wasHeld(coll, theirs, scope) });
+      return lost ? { collection: coll, id: theirs.id, kind: 'ours_over_incoming', localRev: revOf(ours), incomingRev: revOf(theirs),
+        tookIncoming: false, discarded: theirs, discardedSide: 'incoming', key: lost.key, money: lost.money } : null;
+    };
 
     // Deletes this side already knows about. The tombstone rule below ("a delete
     // must not be undone by a stale delta re-adding the record") only ever
@@ -1158,7 +1322,11 @@
         arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming);
         noteSynced(coll, incoming, scope);
       }
-      else if (inRev < curRev) { result.skipped++; }
+      else if (inRev < curRev) {
+        result.skipped++;
+        const lost = replacedConflict(coll, arr[i], incoming);
+        if (lost) result.conflicts.push(lost);
+      }
       else {
         // Same rev, different content: two devices edited independently from the
         // same base. Skipping used to mean each device kept its own copy and
@@ -1177,6 +1345,8 @@
             ? inT > curT
             : fingerprint(incoming, coll) > fingerprint(arr[i], coll);
           const before = arr[i];   // this device's copy, kept for the report if the tie takes the other
+          // Read before anything is stamped below: a stamp moves the baseline it is judged by.
+          const tieLost = takeIncoming ? null : replacedConflict(coll, before, incoming);
           if (stampTies) {
             // SETTLING A TIE IS AN EDIT MADE ON TOP OF THE INCOMING COPY (opts.stampTies, Dec 2026).
             // Whichever copy wins, the content this device now holds differs from one side's at
@@ -1208,11 +1378,12 @@
           // A tie that TOOK the incoming copy cost this device its own edit: say so, with the copy
           // (kind tie_over_local_edit, `discarded`), like remote_over_local_edit. It used to carry
           // no kind, so the reporters, which go by kind, said nothing (audit item 1). A tie this
-          // device won costs nothing here: the other device reports it when it takes this copy.
+          // device won costs the OTHER device its edit: said here too (ours_over_incoming), as an older
+          // app there says nothing.
           result.conflicts.push(takeIncoming
             ? { collection: coll, id: incoming.id, rev: inRev, tookIncoming: true, kind: 'tie_over_local_edit',
                 localRev: inRev, incomingRev: inRev, discarded: before }
-            : { collection: coll, id: incoming.id, rev: inRev, tookIncoming: false });
+            : Object.assign({ collection: coll, id: incoming.id, rev: inRev, tookIncoming: false }, tieLost || {}));
         } else if (derivedWins(coll, incoming, arr[i])) {
           // The same content, read by a later reader (or, read alike, the one
           // every device picks): take it quietly. Not a conflict and not a
@@ -1386,6 +1557,9 @@
       if (seen.has(key)) continue;
       if (c.kind === 'remote_over_local_edit' || c.kind === 'tie_over_local_edit') {
         out.push({ kind: 'replaced', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: now.get(key) || null });
+      } else if (c.kind === 'ours_over_incoming') {
+        // Another device's edit this book's newer copy replaced: `record` is theirs, `replacedBy` ours.
+        out.push({ kind: 'replaced', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: now.get(key) || null });
       } else if (c.kind === 'delete_over_edit' && c.discardedSide === 'incoming' && !now.has(key)) {
         // Another device's edit, refused because the record was deleted here (#3071 review f).
         out.push({ kind: 'edit_refused', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: null });
@@ -1475,6 +1649,7 @@
     STAMPS_TIES: true,
     markSynced,
     summarizeOverwrittenEdits, lossesFromConflicts,
+    replacedByOurs, missingMoney, summarizeReplacedByOurs,
     syncedRevOf,
     summarizeDiscardedEdits,
     maxCursor,
