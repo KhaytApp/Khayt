@@ -35,10 +35,8 @@ extension Shop {
 
     nonisolated static func waitingJobs(_ rows: [JSONValue]) -> [JSONValue] { NumberWait.held(rows) }
 
-    /// What numbering writes on a job, and a save's own stamp.
-    nonisolated static let numberWrites: Set<String> = ["pendingNumber", "pendingNumberBy", "pendingNumberAt", "pendingNumberClaim",
-                                           "pendingNumberSeen", "numberOwed", "numberedOnArrival", "invoiceNumber",
-                                           "invoiceNum", "issueDate", "issuedAt", "numberedBy", "rev", "updatedAt"]
+    /// What numbering writes on a job, and a save's own stamp (`InvoiceNumberOwed.numberingWrites`).
+    nonisolated static let numberWrites = InvoiceNumberOwed.numberingWrites
 
     /// A job whose number or claim gave way: as this book had it, and as it went into the merge.
     struct Yielded { let mine, lowered: [String: JSONValue] }

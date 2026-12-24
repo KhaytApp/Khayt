@@ -166,6 +166,14 @@ public enum InvoiceNumberOwed {
     static let issueStampFields = ["invoiceBuyer", "invoiceTax", "invoiceType", "invoiceTaxHeld", "invoiceQr"]
     /// What a late number carries about its issue: the day, the moment, the computer (`ISSUE_DATE_FIELDS`).
     static let issueDateFields = ["issueDate", "issuedAt", "numberedBy"]
+    /// EVERYTHING numbering writes on a job: the number, its issue stamp and dates, the marks of a job that
+    /// waits, the accounts' own "no number yet", and a save's stamp. The one list: a field numbering writes
+    /// and this leaves out makes a number look like a person's edit (`numberWrites`), and a payment taken
+    /// on another computer then loses to it. `NumberWritesTests` runs the numbering and looks.
+    public static let numberingWrites = Set(["invoiceNumber", "invoiceNum", "numberOwed", "numberedOnArrival",
+                                             "pendingNumber", "accountingPushFailedAt", "accountingPushError",
+                                             "rev", "updatedAt"]
+                                            + issueStampFields + issueDateFields + NumberWait.fields)
 
     /// THE NUMBER IS WRITE-ONCE ACROSS SYNC (`keepNumbers`, lib/order-new.js). A copy of a job
     /// WITHOUT a number, taken in over one the book held WITH a number, keeps the book's number and
