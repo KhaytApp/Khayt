@@ -1,0 +1,11 @@
+[
+  {"name":"the layers it was made with","made":{"layerHeight":0.2,"firstLayer":0.2},"printed":{"layerHeight":0.2,"firstLayer":0.2},"expect":null},
+  {"name":"no first layer named, either side","made":{"layerHeight":0.2},"printed":{"layerHeight":0.2},"expect":null},
+  {"name":"another first layer","made":{"layerHeight":0.2,"firstLayer":0.2},"printed":{"layerHeight":0.2,"firstLayer":0.25},"expect":0.25},
+  {"name":"another layer height","made":{"layerHeight":0.28,"firstLayer":0.2},"printed":{"layerHeight":0.2,"firstLayer":0.2},"expect":0.2},
+  {"name":"first layer not named by the file","made":{"layerHeight":0.2},"printed":{"layerHeight":0.2,"firstLayer":0.25},"expect":0.25},
+  {"name":"heights of its own, all the print's","made":{"layerHeight":0.2,"firstLayer":0.2},"printed":{"layerHeight":0.2,"firstLayer":0.2},"span":[0.2,0.2],"expect":null},
+  {"name":"uneven, all lower","made":{"layerHeight":0.2,"firstLayer":0.2},"printed":{"layerHeight":0.2,"firstLayer":0.2},"span":[0.08,0.12],"expect":0.2},
+  {"name":"uneven, one higher","made":{"layerHeight":0.2,"firstLayer":0.2},"printed":{"layerHeight":0.2,"firstLayer":0.2},"span":[0.08,0.28],"expect":0.28},
+  {"name":"uneven, the first layer the tallest","made":{"layerHeight":0.12,"firstLayer":0.3},"printed":{"layerHeight":0.12,"firstLayer":0.3},"span":[0.08,0.2],"expect":0.3}
+]
