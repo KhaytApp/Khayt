@@ -105,6 +105,42 @@ import KhaytCore
     }
 
     /// Fable, Dec 24 (M2): a locked cloud, a sign-in that ran out: the job was never numbered and nothing said it.
+    static func quote() -> JSONValue {
+        guard case .object(let o) = accepted() else { return .null }
+        return .object(o.merging(["status": .string("quote"), "quoteAcceptedAt": .null]) { $1 })
+    }
+
+    @Test("approved on another computer first: approving it here takes that number and gives no second one")
+    func approvedElsewhereFirst() async throws {
+        try await Self.bench(Self.quote()) { b in
+            let a = try await b.other()
+            a.edit(Self.id, S.early) { o in
+                o["status"] = .string("printing"); o["quoteAcceptedAt"] = .string("2026-12-24")
+                o["invoiceNum"] = .string("INV-2026-0099"); o["invoiceNumber"] = .string("INV-2026-0099")
+            }
+            try await a.send()
+            await b.shop.moveJob(Self.id, to: .pending)
+            let job = S.job(await b.book, Self.id)
+            #expect(job["invoiceNumber"] == .string("INV-2026-0099"))
+            #expect(job["status"] == .string("printing"), "a job that is printing must not go back")
+            #expect(b.shop.moveNotices == [b.shop.words.callIt("mac.quote_moved_on")])
+        }
+    }
+
+    @Test("nothing new in the cloud, and a cloud that can't be reached: the approval goes through with a number",
+          arguments: [true, false])
+    func approvedHere(reachable: Bool) async throws {
+        try await Self.bench(Self.quote()) { b in
+            struct Offline: Error {}
+            if !reachable { b.shop.cloudFetchForTests = { _ in throw Offline() } }
+            await b.shop.moveJob(Self.id, to: .pending)
+            let job = S.job(await b.book, Self.id)
+            #expect(job["status"] == .string("pending"))
+            #expect(InvoiceNumberOwed.hasNumber(job))
+            b.shop.syncTask?.cancel()
+        }
+    }
+
     @Test("a job waits an hour while nothing syncs here: it is listed; a fresh sync, or no wait, lists nothing")
     func waitIsSaid() async throws {
         let old = StoreWriter.iso(Date().addingTimeInterval(-7200))

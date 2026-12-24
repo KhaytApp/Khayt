@@ -903,6 +903,8 @@ final class Words {
         "mac.undo_portal_deposit": ["en": "Undo portal deposit", "ar": "تراجع عن عربون البوابة"],
         "mac.portal_not_here": ["en": "This job's link is not on this Khayt Cloud server, or the server is older than this Khayt.",
                                 "ar": "رابط هذا الطلب غير موجود على خادم سحابة خيط هذا، أو أن الخادم أقدم من هذا الإصدار."],
+        "mac.quote_moved_on": ["en": "This quote has already moved on. Nothing was changed.",
+                 "ar": "انتقل عرض السعر هذا إلى مرحلة أخرى بالفعل. لم يتغيّر شيء."],
         "mac.move_gone":     ["en": "That job is no longer in the book.",
                               "ar": "لم يعد هذا الطلب في الدفتر."],
         "mac.qc_fail_not_in_qc": ["en": "This job is no longer waiting for inspection, so a failure can't be recorded on it. Nothing changed.",

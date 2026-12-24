@@ -209,7 +209,8 @@ extension Shop {
     func numberFirstSynced(_ id: Order.ID, wait: TimeInterval = 8) async {
         guard Self.numberSync(settingsDict).on, cloudDek != nil, !cloudNeedsSignIn, cloudRoleCanWrite,
               let build = source.build, case .object(let o)? = orderRow(id), InvoiceNumberOwed.owedTo(o) == nil else { return }
-        if o["pendingNumber"] != .bool(true) {
+        // A quote about to be approved is owed nothing yet: only looked for.
+        if o["pendingNumber"] != .bool(true), InvoiceNumberOwed.owed(.object(o), settings: settingsDict) {
             let at = StoreWriter.iso(Date()), me = Self.linkedComputerId()
             // lock: callers — issueInvoiceNumberIfOwed
             try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
@@ -218,12 +219,34 @@ extension Shop {
             await load(source)
         }
         let start = Date()
-        let run = Task { await self.autoSyncNow() }
+        let run = Task { await self.autoSyncNow(look: true) }
         while Date().timeIntervalSince(start) < wait {
             if case .object(let now)? = orderRow(id), InvoiceNumberOwed.hasNumber(now) { return }
             if !syncInFlight, !cloudBusy, Date().timeIntervalSince(start) > 0.3 { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
         _ = run   // left to finish: it is an ordinary send
+    }
+
+    /// A person approves a quote, or moves it on by hand: the same look at the other computers first (Dev
+    /// Hub, Dec 25), or two of them give one job two numbers. False when the quote has moved on meanwhile:
+    /// the person decided about a quote that is none any more, and a job in printing must not go back.
+    // lock: callers — moveJob
+    func quoteStillWaits(_ id: Order.ID, to stage: Stage) async -> Bool {
+        func isQuote() -> Bool {
+            guard case .object(let o)? = orderRow(id) else { return false }
+            return Self.plainString(o["status"]) == "quote"
+        }
+        guard stage != .quote, stage != .cancelled, isQuote(), Self.numberSync(settingsDict).on else { return true }
+        let slow = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let self else { return }
+            self.moveNotices = [self.words.callIt("cloud.syncing")]
+        }
+        await numberFirstSynced(id)
+        slow.cancel()
+        moveNotices = []
+        guard isQuote() else { moveNotices = [words.callIt("mac.quote_moved_on")]; return false }
+        return true
     }
 }

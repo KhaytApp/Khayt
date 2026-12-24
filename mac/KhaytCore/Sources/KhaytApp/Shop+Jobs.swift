@@ -2386,6 +2386,9 @@ extension Shop {
         // told about on WhatsApp (`lib/whatsapp-message.js wouldSend`).
         var wasOrder: JSONValue?
         let actor = byPersonHere ? actorHere : nil
+        if road == .accepted {
+            guard await quoteStillWaits(id, to: stage) else { return }
+        }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,

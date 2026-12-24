@@ -1811,6 +1811,7 @@
  "mac.send_pay_link": "附付款链接发送",
  "mac.move_do": "移动",
  "mac.move_folder": "移到…",
+ "mac.quote_moved_on": "此报价已进入后续阶段，未做任何更改。",
  "mac.move_gone": "该订单已不在账本中。",
  "mac.qc_fail_not_in_qc": "此任务已不在等待检验，无法记录不合格。未做任何更改。",
  "mac.qc_fail_scrapped": "此任务在检验不合格后已报废，无法再记录不合格。未做任何更改。",

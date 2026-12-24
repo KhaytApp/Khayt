@@ -1811,6 +1811,7 @@
  "mac.send_pay_link": "Mit Zahlungslink senden",
  "mac.move_do": "Verschieben",
  "mac.move_folder": "Verschieben nach …",
+ "mac.quote_moved_on": "Dieses Angebot ist schon weiter. Es wurde nichts geändert.",
  "mac.move_gone": "Dieser Auftrag ist nicht mehr im Geschäftsbuch.",
  "mac.qc_fail_not_in_qc": "Dieser Auftrag wartet nicht mehr auf die Prüfung, daher kann kein Fehler erfasst werden. Nichts wurde geändert.",
  "mac.qc_fail_scrapped": "Dieser Auftrag wurde nach einer nicht bestandenen Prüfung bereits verschrottet, daher kann kein weiterer Fehler erfasst werden. Nichts wurde geändert.",
