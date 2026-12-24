@@ -249,6 +249,7 @@ function buildAttentionBar(attn, machineCount) {
     }
     if (a.kind === 'zatca_currency') return t('dash.attn_zatca_currency', { name: a.name || a.id, currency: a.currency });
     if (a.kind === 'store_over') return storeOverText(a);
+    if (a.kind === 'approval_held') return `${a.name || a.id}: ${a.line}`;
     if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };
@@ -340,6 +341,7 @@ function renderDashboard() {
       bnplUnapplied: bnplUnappliedOf(dashOrders),
       zatcaForeign: zatcaForeignOf(dashOrders),
       storeOver: storeOverOf(dashOrders),
+      heldApprovals: typeof heldApprovalsOf === 'function' ? heldApprovalsOf(dashOrders) : [],
       // Customer pages the cloud refused (#3054 review): said where the owner looks, not only on the job.
       portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
         ? KhaytPortalRefresh.pagesNotUpdated(dashOrders) : [],
@@ -1214,6 +1216,7 @@ function renderMaterialUsageChart() {
         bnplUnapplied: bnplUnappliedOf(scopedOrders),
         zatcaForeign: zatcaForeignOf(scopedOrders),
         storeOver: storeOverOf(scopedOrders),
+        heldApprovals: typeof heldApprovalsOf === 'function' ? heldApprovalsOf(scopedOrders) : [],
         // As the full render passes it: without it a telemetry refresh dropped the item (#3054 re-check).
         portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
           ? KhaytPortalRefresh.pagesNotUpdated(scopedOrders) : [],

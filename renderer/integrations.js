@@ -1695,7 +1695,8 @@ async function publishOrderToCloudPortal(orderId) {
 function applyPortalResponse(order, items, pubToken, opts) {
   const o = opts || {};
   // `lib/portal-owner.js responseFor` reads the customer's answer.
-  const said = KhaytPortalOwner.responseFor(items, pubToken, order);
+  const said = KhaytPortalOwner.responseFor(items, pubToken, order, { settings, clients, orders: printLog, today: localDateStr() });
+  noteHeldApproval(order, said);
   if (said.paid) recordPortalDepositFrom(items, pubToken, order);
   let advanced = false;
   if (said.advance && o.mayMove !== false && typeof updateStatus === 'function') {
@@ -1707,6 +1708,28 @@ function applyPortalResponse(order, items, pubToken, opts) {
     }
   }
   return { ...said, advanced };
+}
+
+/**
+ * The approvals that wait on the shop (responseFor `held`), by job: the job's page and Today say them, not
+ * the link sheet alone. In memory only: every look at the portal works them out again (the first 20 seconds
+ * after launch), and a mark on the job would be an edit of it on every device.
+ */
+const _heldApprovals = new Map();
+function noteHeldApproval(order, said) {
+  const key = said.held ? KhaytPortalOwner.responseLine(said).key : '';
+  if ((_heldApprovals.get(order.id) || '') === key) return;
+  if (key) _heldApprovals.set(order.id, key); else _heldApprovals.delete(order.id);
+  if (typeof renderDashboard === 'function') renderDashboard();
+}
+/** The line for a job whose approval waits, or '' (gone once the job is no longer a quote). */
+function heldApprovalLine(order) {
+  const key = order && order.status === 'quote' && !order.voidedAt ? _heldApprovals.get(order.id) : '';
+  return key ? t(key) : '';
+}
+/** Those jobs in a list, for Today: [{ order, line }]. */
+function heldApprovalsOf(orders) {
+  return (Array.isArray(orders) ? orders : []).map((order) => ({ order, line: heldApprovalLine(order) })).filter((x) => x.line);
 }
 
 /**

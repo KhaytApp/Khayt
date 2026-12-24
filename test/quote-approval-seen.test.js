@@ -28,6 +28,7 @@ test('the sentence for a changed price is there in every language, and in the pa
   for (const lang of LANGS) {
     const html = Q.renderLanQuoteApprovalPage({ order: { id: 'Q', price: 100 }, shopName: 'S', approvePath: '/x', currencyLabel: 'USD', lang });
     assert.ok(html.includes(Q.PRICE_CHANGED[lang]), lang);
+    assert.ok(Q.notice('price_changed', { lang }).includes(`<p>${Q.PRICE_CHANGED[lang]}</p>`), lang);
     assert.match(html, /seenPrice: 100, seenCurrency: "USD"/);
   }
 });
@@ -96,4 +97,15 @@ test('a quote in dollars says dollars, and is approved at that', async () => {
   const r = await open('/order/Q/approve');
   assert.match(r.html, />100 USD</);
   assert.equal(r.status, 200);
+});
+
+test('the refusal page is in the customer\'s language, else the shop\'s', () => {
+  const store = { settings: { lang: 'de' }, clients: [{ id: 'C', messageLang: 'ar' }, { id: 'D' }] };
+  assert.equal(Q.pageLang({ clientId: 'C' }, store), 'ar');
+  assert.equal(Q.pageLang({ clientId: 'D' }, store), 'de');
+  assert.equal(Q.pageLang({}, {}), 'en');
+  assert.match(Q.notice('price_changed', { lang: 'ar' }), /<html lang="ar" dir="rtl">/);
+  assert.match(Q.notice('price_changed', { lang: '"><script>' }), /<html lang="en" dir="ltr">/);
+  const server = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'lib', 'lan-server.js'), 'utf8');
+  assert.equal((server.match(/notice\('price_changed', \{ lang: LanQuotePage\.pageLang\(/g) || []).length, 2);
 });

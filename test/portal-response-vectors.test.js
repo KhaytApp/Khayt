@@ -7,6 +7,7 @@ const path = require('node:path');
 const O = require('../lib/portal-owner.js');
 require('../lib/part-from-print-file.js');
 require('../lib/currencies.js');
+require('../lib/tax.js');
 require('../lib/order-money.js');
 const R = require('../lib/payment-reminder.js');
 const A = require('../lib/ai-reply.js');
@@ -15,7 +16,7 @@ const { token, cases } = require('./fixtures/portal-response-vectors.json');
 
 for (const c of cases) {
   test('portal answer: ' + c.name, () => {
-    const got = clone(O.responseFor([c.item], token, c.order));
+    const got = clone(O.responseFor([c.item], token, c.order, c.ctx));
     assert.deepEqual(got, c.want);
     assert.deepEqual(clone(O.responseLine(got)), c.line);
   });
@@ -53,16 +54,20 @@ async function look(job, { page, publish, times = 1 }) {
   const inte = read('renderer/integrations.js');
   const at = inte.indexOf('function applyPortalResponse(');
   const g = globalThis;
-  const names = ['window', 'settings', 'printLog', 'operatorCan', 'republishPortalIfPublished', 'applyPortalResponse', 'KhaytPortalRefresh', 'KhaytPortalOwner', 'updateStatus', 'saveAll', 'toast', 't'];
+  const names = ['window', 'settings', 'printLog', 'operatorCan', 'republishPortalIfPublished', 'applyPortalResponse', 'KhaytPortalRefresh', 'KhaytPortalOwner', 'updateStatus', 'saveAll', 'toast', 't', 'clients', 'localDateStr', 'noteHeldApproval', 'heldApprovalLine', 'heldApprovalsOf', 'renderDashboard'];
   const saved = names.map((n) => [n, Object.getOwnPropertyDescriptor(g, n)]);
   const order = { id: 'J', status: 'quote', price: 100, cloudPublished: true, trackingToken: 'T', ...job };
   const cloud = { price: page };
+  let drawn = 0;
   try {
     Object.assign(g, { settings: { cloud: { enabled: true, shopId: 's' } }, printLog: [order], operatorCan: () => true, saveAll() {}, toast() {}, t: (k) => k,
+      clients: [], localDateStr: () => '2030-01-01', renderDashboard() { drawn++; },
       KhaytPortalRefresh: PR, KhaytPortalOwner: O, updateStatus: (id, st) => { order.status = st; } });
     g.window = { hubAPI: { cloudPublishedList: async () => ({ ok: true,
-      items: [{ token: 'T', action: { type: 'approve' }, actionStale: cloud.price > job.approvedAt }] }) } };
+      items: [{ token: 'T', action: { type: 'approve', ...(job.priceSeen ? { priceSeen: job.priceSeen } : {}) }, actionStale: cloud.price > job.approvedAt }] }) } };
     g.applyPortalResponse = vm.runInThisContext('(' + inte.slice(at, inte.indexOf('\n}\n', at) + 2) + ')');
+    const from = inte.indexOf('const _heldApprovals');
+    vm.runInThisContext('(() => {' + inte.slice(from, inte.indexOf('/**\n * Record a deposit', from)) + ';Object.assign(globalThis, { noteHeldApproval, heldApprovalLine, heldApprovalsOf }); })()');
     g.republishPortalIfPublished = async () => {
       const ok = publish(order);
       const fields = ok ? PR.republishSettled() : PR.republishFailed(order, { status: undefined, now: g.lookNow });
@@ -76,7 +81,7 @@ async function look(job, { page, publish, times = 1 }) {
       await W.checkPortalNow({ force: true, now: g.lookNow });
       seen.push(order.status);
     }
-    return { order, seen };
+    return { order, seen, line: g.heldApprovalLine(order), listed: g.heldApprovalsOf([order]).length, drawn };
   } finally {
     delete g.lookNow;
     for (const [n, d] of saved) { if (d) Object.defineProperty(g, n, d); else delete g[n]; }
@@ -102,6 +107,25 @@ test('the page catches up at a higher price than was approved: the job stays a q
 test('a shop that was offline and changed nothing: the approval counts at the first look', async () => {
   const { seen } = await look({ approvedAt: 100 }, { page: 100, publish: () => assert.fail('nothing to publish') });
   assert.deepEqual(seen, ['pending']);
+});
+
+test('a held approval is said on the job and in Today, and gone once it moves on', async () => {
+  const seenAt = { amount: '100.00', currency: 'SAR', code: 'SAR' };
+  // The new price is on its way to the page: no mark on the job yet.
+  const held = await look({ price: 150, currency: 'SAR', approvedAt: 100, priceSeen: seenAt }, { page: 100, publish: () => assert.fail('nothing owed'), times: 2 });
+  assert.deepEqual(held.seen, ['quote', 'quote']);
+  assert.equal(held.line, 'cloud.portal_approved_behind');
+  assert.equal(held.listed, 1);
+  assert.equal(held.drawn, 1, 'redrawn when it changes, not on every look');
+  const moved = await look({ price: 100, currency: 'SAR', approvedAt: 100, priceSeen: seenAt }, { page: 100, publish: () => false });
+  assert.deepEqual([moved.seen, moved.line, moved.listed], [['pending'], '', 0]);
+  const { selectAttention } = require('../lib/attention.js');
+  const [it] = selectAttention({ heldApprovals: [{ order: { id: 'J', project: 'Sign' }, line: 'waits' }] }).items;
+  assert.deepEqual([it.kind, it.id, it.name, it.line], ['approval_held', 'J', 'Sign', 'waits']);
+  assert.equal((read('renderer/dashboard.js').match(/heldApprovals: /g) || []).length, 2);
+  assert.match(read('renderer/dashboard.js'), /a\.kind === 'approval_held'/);
+  assert.match(read('renderer/themes/workbench/screens.js'), /a\.kind === 'approval_held'/);
+  assert.match(read('renderer/job-page.js'), /heldApprovalLine\(o\)/);
 });
 
 test('a page the cloud refused for good holds the approval, and is said on the dashboard, in Today and on the job', async () => {
