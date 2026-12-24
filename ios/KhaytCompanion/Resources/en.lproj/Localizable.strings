@@ -451,7 +451,6 @@
 "pulse.title" = "Shop Pulse";
 "pulse.money" = "Money";
 "pulse.tap_to_filter" = "tap to filter";
-"pulse.jobs" = "%d jobs";
 "pulse.swipe_hint" = "Swipe a job forward to advance it. Tap to open.";
 "pulse.printing" = "Printing";
 "pulse.done_today" = "Done today";
@@ -464,7 +463,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "History";
-"orders.window.count" = "%1$@ / %2$@ jobs";
+"orders.window.count" = "%1$d / %2$d jobs";
 "orders.window.body" = "Every unfinished one, and the newest %@ finished. Older history stays on the Mac.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Quantity";
@@ -504,7 +503,7 @@
 "spool.detail.g_remaining" = "g remaining";
 "spool.detail.low_warn" = "Low stock — worth ordering a replacement";
 "inventory.search.v2" = "Search brand, material, colour…";
-"inventory.whole.count" = "%@ spools";
+"inventory.whole.count" = "%d spools";
 "inventory.whole.body" = "The phone holds every spool the shop has.";
 "po.amount" = "Amount";
 "po.ap_matched" = "AP matched";
@@ -575,7 +574,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ open";
 "clients.orders" = "jobs";
-"clients.window.count" = "%@ customers";
+"clients.window.count" = "%d customers";
 "clients.window.body" = "Every customer travels. Their job totals do not — those need history the phone does not hold.";
 "clients.call" = "Call";
 "clients.whatsapp" = "WhatsApp";
@@ -1190,12 +1189,12 @@
 "care.not_needed.help" = "Inspected and fine for now: pushes the task out by half its interval without marking it done.";
 "care.deferred" = "Inspected, not needed yet";
 "care.hours" = "%@ h";
-"care.days" = "%@ days";
+"care.days" = "%d days";
 "care.every" = "Every %@";
 "care.hours_left" = "%@ h left";
 "care.hours_over" = "%@ h over";
-"care.days_left" = "%@ days left";
-"care.days_over" = "%@ days over";
+"care.days_left" = "%d days left";
+"care.days_over" = "%d days over";
 "care.hours_unknown" = "This phone holds only the newest jobs, so it cannot count this printer’s hours. Update Khayt on the Mac to see them here; tasks counted by days still show.";
 "care.needs" = "Needs care · %d";
 "care.unnamed" = "Unnamed task";
@@ -2497,7 +2496,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Total (incl.)";
-"job.money.days_overdue" = "Overdue by %@d";
+"job.money.days_overdue" = "Overdue by %dd";
 "job.money.remind" = "Send reminder";
 "job.money.paid_so_far" = "Paid so far";
 "job.money.owed_after" = "Owed after this";

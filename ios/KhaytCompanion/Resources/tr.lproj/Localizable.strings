@@ -451,7 +451,6 @@
 "pulse.title" = "Dükkân Nabzı";
 "pulse.money" = "Para";
 "pulse.tap_to_filter" = "filtrelemek için dokunun";
-"pulse.jobs" = "%d iş";
 "pulse.swipe_hint" = "İlerletmek için bir işi kaydırın. Açmak için dokunun.";
 "pulse.printing" = "Yazdırılıyor";
 "pulse.done_today" = "Bugün biten";
@@ -464,7 +463,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Geçmiş";
-"orders.window.count" = "%1$@ / %2$@ iş";
+"orders.window.count" = "%1$d / %2$d iş";
 "orders.window.body" = "Bitmemiş olanların tümü ve bitenlerin en yeni %@ tanesi. Daha eski geçmiş Mac’te kalır.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Adet";
@@ -504,7 +503,7 @@
 "spool.detail.g_remaining" = "g kaldı";
 "spool.detail.low_warn" = "Az stok — yenisini sipariş etmeye değer";
 "inventory.search.v2" = "Marka, malzeme, renk ara…";
-"inventory.whole.count" = "%@ makara";
+"inventory.whole.count" = "%d makara";
 "inventory.whole.body" = "Telefon, dükkândaki tüm makaraları tutar.";
 "po.amount" = "Tutar";
 "po.ap_matched" = "Borç eşleşti";
@@ -575,7 +574,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ açık";
 "clients.orders" = "iş";
-"clients.window.count" = "%@ müşteri";
+"clients.window.count" = "%d müşteri";
 "clients.window.body" = "Tüm müşteriler telefona gelir. İş toplamları gelmez — bunlar telefonda olmayan geçmişi gerektirir.";
 "clients.call" = "Ara";
 "clients.whatsapp" = "WhatsApp";
@@ -1190,12 +1189,12 @@
 "care.not_needed.help" = "Kontrol edildi, şimdilik sorun yok: görevi yapıldı olarak işaretlemeden aralığının yarısı kadar erteler.";
 "care.deferred" = "Kontrol edildi, henüz gerekmiyor";
 "care.hours" = "%@ sa";
-"care.days" = "%@ gün";
+"care.days" = "%d gün";
 "care.every" = "Her %@";
 "care.hours_left" = "%@ sa kaldı";
 "care.hours_over" = "%@ sa gecikti";
-"care.days_left" = "%@ gün kaldı";
-"care.days_over" = "%@ gün gecikti";
+"care.days_left" = "%d gün kaldı";
+"care.days_over" = "%d gün gecikti";
 "care.hours_unknown" = "Bu telefonda yalnızca en yeni işler var, bu yüzden bu yazıcının saatlerini sayamıyor. Burada görmek için Mac’teki Khayt’ı güncelleyin; gün bazlı görevler görünmeye devam eder.";
 "care.needs" = "Bakım gerekiyor · %d";
 "care.unnamed" = "Adsız görev";
@@ -2497,7 +2496,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Toplam (dahil)";
-"job.money.days_overdue" = "%@g gecikti";
+"job.money.days_overdue" = "%dg gecikti";
 "job.money.remind" = "Hatırlatma gönder";
 "job.money.paid_so_far" = "Şimdiye kadar ödenen";
 "job.money.owed_after" = "Bundan sonra kalan";
