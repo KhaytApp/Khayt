@@ -129,7 +129,7 @@ extension Shop {
         case .unreachable(let said): return refuse(502, "printer-unreachable", ["message": .string(said)])
         }
         guard let row = rows.compactMap({ row -> [String: JSONValue]? in
-            if case .object(let o) = row, case .number(let n)? = o["head"], Int(n) == head { return o }; return nil
+            if case .object(let o) = row, case .number(let n)? = o["head"], Int(exactly: n) == head { return o }; return nil
         }).first else { return refuse(404, "no-head") }
         // The spool was taken out, or swapped, since the phone looked: it is
         // shown what is there now and asks again. Nothing is linked blind.

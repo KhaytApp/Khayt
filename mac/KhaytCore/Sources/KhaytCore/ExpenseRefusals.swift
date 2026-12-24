@@ -79,7 +79,7 @@ public enum ExpenseRefusals {
             case .object(let o):
                 switch o["period"] {
                 case .string(let s)?: period = s
-                case .number(let n)? where n != 0: period = n == n.rounded() ? String(Int64(n)) : String(n)
+                case .number(let n)? where n != 0: period = JSSemantics.string(n)
                 default: period = ""
                 }
             default: continue

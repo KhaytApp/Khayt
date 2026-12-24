@@ -523,7 +523,7 @@ private struct Goal: View {
                         Text(Money.text(goal, shop.currency))
                             .monospacedDigit().foregroundStyle(.secondary)
                         Spacer()
-                        Text(verbatim: shop.words.numeral(Int((done / goal * 100).rounded())) + "%")
+                        Text(verbatim: shop.words.numeral(Int(saturating: (done / goal * 100).rounded())) + "%")
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .foregroundStyle(done >= goal ? AnyShapeStyle(Khayt.done)
@@ -536,7 +536,7 @@ private struct Goal: View {
                         HStack(spacing: 8) {
                             if let delta = pace.deltaPct {
                                 Text(verbatim: (delta >= 0 ? "\u{25B2} " : "\u{25BC} ")
-                                     + shop.words.numeral(Int(abs(delta).rounded())) + "%")
+                                     + shop.words.numeral(Int(saturating: abs(delta).rounded())) + "%")
                                     .font(TypeScale.caption(weight: .semibold)).monospacedDigit()
                                     .foregroundStyle(delta >= 0 ? Khayt.done : Khayt.attention)
                                     .help(shop.words.callIt("mac.goal_vs_last_month"))

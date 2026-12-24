@@ -85,7 +85,7 @@ enum SendChecks {
         var hint: String?
     }
 
-    static func mm(_ v: Double?, _ words: Words) -> String { words.numeral(Int((v ?? 0).rounded())) }
+    static func mm(_ v: Double?, _ words: Words) -> String { words.numeral(Int(saturating: (v ?? 0).rounded())) }
 
     /// "PETG White": the material, and the colour as written (a hex).
     nonisolated static func loadedWord(_ have: KhaytEngine.SendFinding.Have) -> String {

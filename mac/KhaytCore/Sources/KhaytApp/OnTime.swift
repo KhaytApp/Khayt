@@ -66,7 +66,7 @@ struct OnTimeCard: View {
                                     .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                             }
                             Spacer(minLength: 8)
-                            Text(words.counting(Int(job.delayDays.rounded()), "mac.days_late"))
+                            Text(words.counting(Int(saturating: job.delayDays.rounded()), "mac.days_late"))
                                 .font(TypeScale.body()).monospacedDigit()
                                 .foregroundStyle(job.delayDays >= 7 ? Khayt.late : Khayt.attention)
                         }

@@ -442,7 +442,7 @@ struct MachineSheet: View {
                         Text(shop.words.callIt("mac.unit_watts")).foregroundStyle(.secondary)
                     }
                 }
-                if let measured = measuredPower, Int(measured.watts) != Int(powerDraw) {
+                if let measured = measuredPower, Int(saturating: measured.watts) != Int(saturating: powerDraw) {
                     GridRow {
                         Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                         HStack(spacing: 8) {

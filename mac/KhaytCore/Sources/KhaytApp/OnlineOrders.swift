@@ -713,7 +713,7 @@ extension Shop {
                   case .string("deduct")? = f["type"],
                   case .string(let productId)? = f["productId"],
                   case .number(let taken)? = f["taken"], taken > 0 else { return nil }
-            return (productId, Int(taken))
+            return (productId, Int(saturating: taken))
         }
     }
 

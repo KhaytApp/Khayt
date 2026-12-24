@@ -121,7 +121,7 @@ extension Shop {
             try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             var orders = 0
             if case .object(let o) = payload, case .object(let counts)? = o["counts"],
-               case .number(let n)? = counts["orders"] { orders = Int(n) }
+               case .number(let n)? = counts["orders"] { orders = Int(saturating: n) }
             moveNotices = [words.callIt("priv.exported", ["n": .number(Double(orders))])]
         } catch {
             moveProblem = words.callIt("mac.export_failed") + " " + ErrorText.plain(error)

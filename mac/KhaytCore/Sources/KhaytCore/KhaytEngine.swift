@@ -13045,7 +13045,7 @@ public actor KhaytEngine {
         public var layers: (current: Int, total: Int)? {
             guard let layer, let totalLayers, layer.isFinite, totalLayers.isFinite,
                   totalLayers > 0, layer >= 0 else { return nil }
-            return (Int(layer.rounded()), Int(totalLayers.rounded()))
+            return (Int(saturating: layer.rounded()), Int(saturating: totalLayers.rounded()))
         }
     }
 

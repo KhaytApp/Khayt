@@ -4961,5 +4961,6 @@
  "mac.relay_not_printing": "Yazıcı şu anda baskı yapmıyor. Az önce bir baskı gönderildiyse yazıcıya bakın.",
  "mac.relay_resume_replaced": "Devam ettirilmedi: bunun ardından bir Durdur veya Duraklat geldi, bu yüzden yazıcıya hiçbir şey gönderilmedi.",
  "mac.relay_resume_late": "Devam ettirilmedi: komut çok geç ulaştı ya da yazıcının durumu o zamandan beri değişti. Yazıcıyı kontrol edin, sonra yeniden deneyin.",
- "mac.cloud_recover_saved_not_here": "Khayt Cloud yeni eşitleme parolanızı kaydetti, ancak bu Mac oturum açmayı tamamlayamadı. Yeni eşitleme parolasıyla oturum açın."
+ "mac.cloud_recover_saved_not_here": "Khayt Cloud yeni eşitleme parolanızı kaydetti, ancak bu Mac oturum açmayı tamamlayamadı. Yeni eşitleme parolasıyla oturum açın.",
+ "mac.cn_counter_unreadable": "Alacak notu sayacında geçerli bir sayı yok. Numara verilmedi."
 }

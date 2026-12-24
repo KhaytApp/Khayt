@@ -103,7 +103,7 @@ struct VoidInvoiceSheet: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(shop.words.callIt("waste.voided_order"))
                         Text(shop.words.callIt("mac.void_waste_amount", [
-                            "grams": .string(String(Int(material.weight.rounded()))),
+                            "grams": .string(String(Int(saturating: material.weight.rounded()))),
                             "material": .string(material.material),
                         ]))
                         .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()

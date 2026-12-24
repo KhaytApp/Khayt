@@ -288,7 +288,7 @@ struct EditPartSheet: View {
     static func number(_ v: Double) -> String {
         let whole = v.rounded()
         return abs(v - whole) < 0.005
-            ? String(Int(whole))
+            ? JSSemantics.string(whole)
             : String(format: "%.2f", v).replacingOccurrences(of: "0$", with: "",
                                                              options: .regularExpression)
     }

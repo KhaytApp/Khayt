@@ -135,7 +135,7 @@ public enum MakerRun {
             return n > 0 && n <= 3600 ? n : 60
         }
         guard let at = httpDate(raw) else { return 60 }
-        let secs = Int((at.timeIntervalSince(now)).rounded())
+        let secs = Int(saturating: at.timeIntervalSince(now).rounded())
         return secs > 0 && secs <= 3600 ? secs : 60
     }
 
@@ -411,10 +411,10 @@ public enum MakerRun {
               let total = optNumber(pg["total"]) else { throw badResponse("a design list") }
         let designs = try rows.map { try design($0, materials: materials) }
         return DesignList(designs: designs, page: Page(
-            limit: Int(optNumber(pg["limit"]) ?? Double(designs.count)),
-            offset: Int(optNumber(pg["offset"]) ?? 0),
-            total: Int(total),
-            returned: Int(optNumber(pg["returned"]) ?? Double(designs.count))))
+            limit: Int(saturating: optNumber(pg["limit"]) ?? Double(designs.count)),
+            offset: Int(saturating: optNumber(pg["offset"]) ?? 0),
+            total: Int(saturating: total),
+            returned: Int(saturating: optNumber(pg["returned"]) ?? Double(designs.count))))
     }
 
     public struct File: Sendable, Hashable, Identifiable {

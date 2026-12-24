@@ -54,8 +54,7 @@ enum LibraryLocation {
         switch value {
         case .string(let s): return s.trimmingCharacters(in: .whitespacesAndNewlines)
         case .number(let n):
-            let whole = n.rounded() == n && n.magnitude < 1e15
-            return (whole ? String(Int64(n)) : String(n)).trimmingCharacters(in: .whitespacesAndNewlines)
+            return JSSemantics.string(n)
         case .bool(let b): return String(b)
         case .none, .null: return ""
         // An object or array stringifies to something no filesystem will match,
