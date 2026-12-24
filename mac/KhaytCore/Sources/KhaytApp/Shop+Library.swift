@@ -3918,7 +3918,7 @@ extension Shop {
     func modelThumbnail(for job: Order) -> ThumbnailSource? {
         for part in job.parts {
             guard let id = part.printFileId,
-                  let file = libraryFile(id: id) else { continue }
+                  let file = namedModel(id: id) else { continue }
             if let source = thumbnail(for: file) { return source }
         }
         return nil

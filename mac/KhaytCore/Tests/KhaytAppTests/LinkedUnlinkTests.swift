@@ -15,7 +15,7 @@ extension LibraryEditPerfTests {
     /// models and `library` laid into `settings.printLibrary`. `others` go
     /// first in the linked list: another computer's entries.
     static func withLinkedBook(_ linked: [URL], others: [JSONValue] = [], rows: [JSONValue] = [],
-                               library: [String: JSONValue] = [:], trust: LinkedTrust? = nil,
+                               library: [String: JSONValue] = [:], cloud: JSONValue? = nil, trust: LinkedTrust? = nil,
                                system: LinkedFolderGuard.Folders = .init(exact: ["/"], tree: [], around: []),
                                _ body: (Shop, URL) async throws -> Void) async throws {
         var root = PerfBook.synthesize(models: 0)
@@ -25,6 +25,7 @@ extension LibraryEditPerfTests {
         var lib = library
         lib["linked"] = .array(others + linked.map { .string($0.standardizedFileURL.path) })
         settings["printLibrary"] = .object(lib)
+        if let cloud { settings["cloud"] = cloud }
         root["settings"] = .object(settings)
         let support = try await PerfBook.install(root)
         let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
@@ -249,5 +250,90 @@ extension LibraryEditPerfTests {
         let five = try await writes(models: 5)
         #expect(one > 0)
         #expect(five == one, "one model asked the book \(one) time(s), five asked \(five)")
+    }
+
+    /// Signed out for now: what is written here is still sent later.
+    static let pausedShop: JSONValue = .object(["shopId": .string("s-1"), "enabled": .bool(false)])
+
+    static func tombstones(_ url: URL) throws -> [String] {
+        Shop.rows(try book(url), "tombstones").compactMap {
+            if case .object(let o) = $0, case .string(let id)? = o["id"] { id } else { nil }
+        }
+    }
+
+    /// Another computer may link the same place, and no book says so (settings never sync).
+    @Test("in a shop that syncs, an unlink keeps every model of the folder, sends no deletion and says how many stay")
+    func unlinkKeepsInAShopThatSyncs() async throws {
+        let drive = Self.tempDrive()
+        defer { try? FileManager.default.removeItem(at: drive.deletingLastPathComponent()) }
+        let a = drive.appending(path: "a.stl"), b = drive.appending(path: "b.stl")
+        try LinkedScanTests.model(a)
+        try LinkedScanTests.model(b)
+        try await Self.withLinkedBook([drive], rows: [Self.linkedRow("PF-a", a), Self.linkedRow("PF-b", b)],
+                                      cloud: Self.pausedShop) { shop, url in
+            await shop.unlinkFolder(drive.standardizedFileURL.path)
+            #expect(shop.libraryMoveProblem == nil, "\(shop.libraryMoveProblem ?? "")")
+            #expect(shop.linkedFolders.isEmpty)
+            #expect(Set(try diskIds(url)) == ["PF-a", "PF-b"])
+            #expect(Set(shop.files.map(\.id)) == ["PF-a", "PF-b"])
+            #expect(try Self.tombstones(url).isEmpty)
+            #expect(shop.libraryMoveNote == shop.words.callIt("mac.linked_unlinked_kept", ["n": .number(2)]))
+        }
+    }
+
+    @Test("in a shop that syncs, a deleted linked model only leaves this Mac, and is back when its folder is linked again")
+    func deleteForgetsInAShopThatSyncs() async throws {
+        let drive = Self.tempDrive()
+        defer { try? FileManager.default.removeItem(at: drive.deletingLastPathComponent()) }
+        let a = drive.appending(path: "a.stl"), b = drive.appending(path: "b.stl")
+        try LinkedScanTests.model(a, size: 10)
+        try LinkedScanTests.model(b, size: 12)
+        try await Self.withLinkedBook([drive], rows: [Self.linkedRow("PF-a", a), Self.linkedRow("PF-b", b)],
+                                      cloud: Self.pausedShop) { shop, url in
+            await shop.deleteLibraryFiles([try #require(shop.files.first { $0.id == "PF-a" })])
+            #expect(shop.files.map(\.id) == ["PF-b"])
+            #expect(Set(try diskIds(url)) == ["PF-a", "PF-b"], "the record stays for the other computers")
+            #expect(try Self.tombstones(url).isEmpty)
+            #expect(shop.importNote == shop.words.callIt("mac.lib_forgotten_here", ["n": .number(1)]))
+            // A part that names it still finds it; the library's own lookup does not.
+            #expect(shop.libraryFile(id: "PF-a") == nil)
+            #expect(shop.namedModel(id: "PF-a")?.id == "PF-a")
+            #expect(shop.namedModel(id: "PF-b")?.id == "PF-b")
+            #expect(shop.namedModel(id: "PF-none") == nil)
+
+            // Neither a reload nor a scan brings it back, nor adds it a second time.
+            await shop.load(.store(.shipped))
+            await shop.rescanLinkedFolders()
+            #expect(shop.files.map(\.id) == ["PF-b"])
+            #expect(shop.namedModel(id: "PF-a")?.id == "PF-a")
+            #expect(try diskIds(url).count == 2)
+
+            // An unlink doesn't show it again either; linking the folder does.
+            let path = drive.standardizedFileURL.path
+            await shop.unlinkFolder(path)
+            #expect(shop.files.map(\.id) == ["PF-b"])
+            #expect(shop.libraryMoveNote == shop.words.callIt("mac.linked_unlinked_kept", ["n": .number(1)]))
+            await shop.linkFolder(drive)
+            #expect(shop.libraryMoveProblem == nil, "\(shop.libraryMoveProblem ?? "")")
+            #expect(Set(shop.files.map(\.id)) == ["PF-a", "PF-b"])
+            #expect(try diskIds(url).count == 2, "the same records, not new ones")
+        }
+    }
+
+    @Test("a model in Khayt's own folder is still deleted in a shop that syncs, and a linked copy is not merged away")
+    func ownModelsStillGo() async throws {
+        let drive = Self.tempDrive()
+        defer { try? FileManager.default.removeItem(at: drive.deletingLastPathComponent()) }
+        let a = drive.appending(path: "a.stl")
+        try LinkedScanTests.model(a)
+        let own: JSONValue = .object(["id": .string("PF-own"), "name": .string("own"),
+                                      "sourceFile": .object(["filename": .string("own.stl"), "ext": .string("stl")])])
+        try await Self.withLinkedBook([drive], rows: [own, Self.linkedRow("PF-a", a)], cloud: Self.pausedShop) { shop, url in
+            let no = await shop.mergeDuplicates(keep: "PF-own", delete: ["PF-a"], confirmedOutside: true)
+            #expect(no?.code == "linked_shared")
+            await shop.deleteLibraryFiles(shop.files)
+            #expect(try diskIds(url) == ["PF-a"])
+            #expect(shop.files.isEmpty)
+        }
     }
 }
