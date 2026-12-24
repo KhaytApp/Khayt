@@ -1179,6 +1179,8 @@
   "doc.subtotal": "Zwischensumme",
   "doc.vat": "MwSt. ({rate} %)",
   "doc.total_due": "Fälliger Gesamtbetrag",
+  "doc.total_in": "Gesamtbetrag in {cur}",
+  "doc.total_in_before_tax": "Gesamtbetrag vor Steuern in {cur}",
   "doc.total": "Gesamt",
   "doc.paid": "Bezahlt",
   "doc.balance_due": "Offener Betrag",

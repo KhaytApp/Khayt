@@ -1179,6 +1179,8 @@
   "doc.subtotal": "Sous-total",
   "doc.vat": "TVA ({rate} %)",
   "doc.total_due": "Total à payer",
+  "doc.total_in": "Total en {cur}",
+  "doc.total_in_before_tax": "Total hors taxes en {cur}",
   "doc.total": "Total",
   "doc.paid": "Payé",
   "doc.balance_due": "Solde dû",

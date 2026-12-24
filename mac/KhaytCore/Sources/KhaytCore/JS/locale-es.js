@@ -1179,6 +1179,8 @@
   "doc.subtotal": "Subtotal",
   "doc.vat": "IVA ({rate} %)",
   "doc.total_due": "Total a pagar",
+  "doc.total_in": "Total en {cur}",
+  "doc.total_in_before_tax": "Total antes de impuestos en {cur}",
   "doc.total": "Total",
   "doc.paid": "Pagado",
   "doc.balance_due": "Saldo pendiente",

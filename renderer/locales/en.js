@@ -1179,6 +1179,8 @@
   "doc.subtotal": "Subtotal",
   "doc.vat": "VAT ({rate}%)",
   "doc.total_due": "Total due",
+  "doc.total_in": "Total in {cur}",
+  "doc.total_in_before_tax": "Total before tax in {cur}",
   "doc.total": "Total",
   "doc.paid": "Paid",
   "doc.balance_due": "Balance due",
