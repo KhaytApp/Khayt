@@ -55,6 +55,7 @@
   const QcFailure = () => { try { return req('KhaytQcFailure', './qc-failure.js'); } catch (_) { return null; } };
   const PrintedOutside = () => { try { return req('KhaytPrintedOutside', './printed-outside.js'); } catch (_) { return null; } };
   const OrderPayment = () => { try { return req('KhaytOrderPayment', './order-payment.js'); } catch (_) { return null; } };
+  const KhaytRates = () => req('KhaytPrintRates', './print-rates.js');
   const PartFigures = () => req('KhaytPartFromPrintFile', './part-from-print-file.js');
   const OrderEdit = () => { try { return req('KhaytOrderEdit', './order-edit.js'); } catch (_) { return null; } };
   const Shipment = () => { try { return req('KhaytShipment', './shipment.js'); } catch (_) { return null; } };
@@ -332,6 +333,8 @@
     order.machine = machineName;
     const material = str(parsed.material, 120);
     if (material) order.material = material;
+    // Sent without a price: 0 on it is not an offer (lib/part-from-print-file.js priceNeeded). A 0 sent is one.
+    if (price === null) order.priceToSet = true;
     if (dueDate && !asQuote) order.dueDate = dueDate;
     return {
       status: 201,
@@ -511,28 +514,24 @@
   }
 
   /**
-   * An imported part with its cost: the one the phone worked out (above 0), else from its figures at
-   * the rates it says and today's where it says none (lib/print-rates.js forCopy), with the spool's
-   * price from the book. Without a price for its filament, or a figure, it has none, and is named.
+   * An imported part with its cost. The phone's own (its copy's line total) is taken only when the price
+   * of the filament came with it: else it may hold nothing but hours and labour (Dev Hub, Dec 24). From a
+   * phone a filament price of 0 is "not known": nobody can type one there. Without the phone's, it is
+   * worked out from the figures at the rates it says and today's where it says none, with the spool's price
+   * from the book (lib/print-rates.js forCopy). What is left without its material has no cost, and is named.
    */
-  function costImported(part, cur, settings) {
-    const g = global;
-    try { req('KhaytPrintRates', './print-rates.js'); req('KhaytCalculatorCost', './calculator-cost.js'); } catch (_) { return part; }
+  function costImported(part, cur, settings, rates) {
+    const PR = KhaytRates(), CC = req('KhaytCalculatorCost', './calculator-cost.js');
     const has = (v) => typeof v === 'number' && v > 0;
     const qty = Math.max(1, part.qty || 1);
-    const p = g.KhaytPrintRates.forCopy(part, { settings });
-    if (!has(p.spoolCost) && p.filamentId) {
-      const spool = list(cur, 'inventory').find((s) => s && s.id === p.filamentId);
-      // The spool's price as the job sheet reads it: without the tax the shop gets back.
-      const T = req('KhaytTax', './tax.js'), profile = T && T.profileFromSettings ? T.profileFromSettings(settings) : null;
-      const price = spool ? SpoolEdit().netCost(spool, !!(profile && profile.rates && profile.rates.length)) : 0;
-      if (price > 0) Object.assign(p, { spoolCost: price, spoolWeight: Math.max(1, +spool.spoolWeight || 1000) });
-    }
-    if (has(p.baseCost)) { p.unitCost = +(p.baseCost / qty).toFixed(4); return p; }
+    const sent = Object.assign({}, part);
+    if (!has(sent.spoolCost)) delete sent.spoolCost;
+    if (!PR || !CC) { if (!has(sent.spoolCost)) delete sent.baseCost; return sent; }
+    const p = PR.forCopy(sent, { settings, preset: rates, inventory: list(cur, 'inventory') });
+    if (has(sent.spoolCost) && has(sent.baseCost)) { p.unitCost = +(p.baseCost / qty).toFixed(4); return p; }
     delete p.baseCost;
-    const grams = has(p.printWeight) || has(p.supportWeight);
-    if (!(has(p.printWeight) || has(p.printTime)) || (grams && !(has(p.spoolCost) || part.spoolCost === 0))) return p;
-    const cost = g.KhaytCalculatorCost.partTotalCost(p, { inventory: list(cur, 'inventory'), settings, consumables: list(cur, 'consumables') });
+    if (!PartFigures().measured(sent) || PartFigures().materialUnknown(sent, p)) return p;
+    const cost = CC.partTotalCost(p, { inventory: list(cur, 'inventory'), settings, consumables: list(cur, 'consumables') });
     p.baseCost = +cost.toFixed(4); p.unitCost = +(cost / qty).toFixed(4);
     return p;
   }
@@ -557,10 +556,14 @@
     // The parts, each through the part allowlist: one that cannot be read
     // refuses the job (the owner sees why), never half of it.
     const parts = [];
+    const filled = [];   // costed at today's rates, for the job's history
     for (const raw0 of Array.isArray(p.parts) ? p.parts : []) {
       const part = importPart(raw0);
       if (!part) return { status: 400, body: { error: 'A part of this job cannot be read.', code: 'bad_part' } };
-      parts.push(costImported(part, cur, settings));
+      const made = costImported(part, cur, settings, ctx && ctx.rates);
+      const own = part.spoolCost > 0 && part.baseCost > 0;
+      if (!own && made.baseCost > 0 && KhaytRates().missing(part)) filled.push(PartFigures().nameOf(part, parts.length));
+      parts.push(made);
     }
     const N = OrderNew();
     const E = OrderEdit();
@@ -590,7 +593,9 @@
     // No price given, and a part no cost can be made of: the price is still to be set, never a 0 that
     // reads as free, nor the price of the other parts (lib/part-from-print-file.js priceNeeded).
     const noCost = num(p.price) === null ? PartFigures().uncosted(order.parts) : [];
-    if (noCost.length) Object.assign(order, { price: 0, priceToSet: true });
+    const toSet = noCost.length > 0 || (num(p.price) === null && !parts.length);
+    if (toSet) Object.assign(order, { price: 0, priceToSet: true });
+    if (filled.length) order.editHistory = [...(order.editHistory || []), KhaytRates().filledEntry(filled, `${id}-rates`, new Date(nowOf(ctx)).toISOString())];
     order.id = id;
     order.client = client ? (ContentLanguages().read(client, 'name', settings.lang || 'en', settings) || null) : null;
     order.machine = machine ? machine.name : null;
@@ -615,7 +620,7 @@
     return {
       status: 201,
       body: { ok: true, order: Object.assign({ id: order.id, status: order.status, jobNumber: order.jobNumber },
-        noCost.length ? { priceToSet: true, uncosted: noCost } : {}) },
+        toSet ? { priceToSet: true, uncosted: noCost } : {}) },
       store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
       emit: { channel: 'lan-order-created', payload: { order, settingsChanged: changedKeys((cur && cur.settings) || {}, settings) } },
     };

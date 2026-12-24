@@ -149,7 +149,22 @@
     return list.length ? Math.round(sum / (num(fx) > 0 ? num(fx) : 1) * 100) / 100 : null;
   }
 
-  const api = { MODES, STEPS, DEFAULT_STEP, roundToStep, finalPrice, jobPrice, describe };
+  /**
+   * May a product's typed price still be the whole job's? Only while the cart
+   * holds exactly what the product put there: `taken` and `parts` are the parts
+   * then and now, `{ id, qty }`. A part added by hand, one taken out or another
+   * quantity ends it, and the calculated price takes over (a product at 50 made
+   * ten times, or with another part beside it, stayed at 50).
+   * Vectors: test/fixtures/product-price-kept-vectors.json.
+   */
+  function pieces(p) { const n = Math.floor(num(p && p.qty) ?? 1); return n >= 1 ? n : 1; }
+  function stillProducts(taken, parts) {
+    const was = Array.isArray(taken) ? taken : [], now = Array.isArray(parts) ? parts : [];
+    if (!was.length || was.length !== now.length) return false;
+    return was.every((w) => { const hit = now.filter((p) => p && w && p.id != null && p.id === w.id); return hit.length === 1 && pieces(hit[0]) === pieces(w); });
+  }
+
+  const api = { MODES, STEPS, DEFAULT_STEP, roundToStep, finalPrice, jobPrice, stillProducts, describe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytProductPrice = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

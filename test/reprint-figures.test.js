@@ -41,7 +41,7 @@ const slice = (file, name) => {
 };
 const inv = fs.readFileSync(path.join(ROOT, 'renderer/inventory.js'), 'utf8');
 const CODE = [slice('order-flows.js', 'copyCarryFor'), slice('order-flows.js', 'createLinkedReprint'), slice('order-flows.js', 'logPrintOnce'),
-  ...['syncFixedCosts', 'onceFixedCost', 'uncostedInForm', 'uncostedInCart', 'loadQuoteTemplate'].map((n) => slice('build.js', n)),
+  ...['syncFixedCosts', 'onceFixedCost', 'uncostedInForm', 'filamentPriceBlank', 'unknownFilamentInForm', 'noCostText', 'uncostedInCart', 'loadQuoteTemplate'].map((n) => slice('build.js', n)),
   inv.match(/\nconst cartBefore = [^\n]+\n/)[0], 'var cartCatalogPrice = null;', slice('order-flows.js', 'saidLabourOnly'), slice('order-flows.js', 'reprintInCart'), slice('order-flows.js', 'freeReprintInCart'),
   ...['appendProductParts', 'mergeProductAgain', 'catalogPriceText', 'catalogPriceActive', 'clearCatalogPrice', 'carryTypedPrices', 'quoteFromProduct', 'quoteFromBundle'].map((n) => slice('inventory.js', n))].join('\n')
   + '\nthis.api = { createLinkedReprint, logPrintOnce, uncostedInCart, quoteFromProduct, quoteFromBundle, catalogPriceActive, clearCatalogPrice };';
@@ -177,7 +177,7 @@ test('a reprint at labour alone, as its original was sold, is priced and says so
 test('wiring: the calculator says where the price came from, with a button to clear it', () => {
   const html = fs.readFileSync(path.join(ROOT, 'renderer/index.html'), 'utf8');
   assert.match(html, /id="calcFromProductLine"[^>]*role="status"[\s\S]{0,200}id="calcClearProductPrice"/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/build.js'), 'utf8'), /catalogPriceActive\(\)[\s\S]{0,500}clearCatalogPrice\(\); updateGrandTotal\(\);/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/build.js'), 'utf8'), /catalogPriceActive\(\)[\s\S]{0,1000}clearCatalogPrice\(\); updateGrandTotal\(\);/);
   assert.match(inv, /clearCatalogPrice\(\); \/\/ a level picked here/);
 });
 

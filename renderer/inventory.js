@@ -3089,6 +3089,11 @@ function renderCatalog() {
             <span>${printedLabel}</span>
             ${lastLabel ? html`<span class="sep">·</span><span>${lastLabel}</span>` : ''}
           </div>
+          ${(() => {
+            // Its cost would leave the filament out: a job from it waits for a price (bareMarked).
+            const names = KhaytPartFromPrintFile.typedPrice(p) ? [] : KhaytPartFromPrintFile.withoutMaterialPrice(p.parts);
+            return names.length ? html`<div class="product-meta"><span style="color: var(--warning);">${t('cat.no_material_price', { parts: names.join(', ') })}</span></div>` : '';
+          })()}
           ${stats.revenue > 0 ? html`<div class="product-meta"><span style="color: var(--success);">${fmtPrice(stats.revenue)} ${t('cat.revenue')}</span></div>` : ''}
           ${(() => {
             /* Where it is filed and what it is — as buttons that FILTER, the
@@ -3246,7 +3251,8 @@ function mergeProductAgain(p, PPr, book) {
  * this way (lib/product-price.js jobPrice adds them up). A price the shop typed
  * stays. `products` has one entry for each piece, `ids` their parts.
  */
-let cartCatalogPrice = null; // { text, products, ids }
+let cartCatalogPrice = null; // { text, products, ids, taken }
+let catalogPriceEnded = false; // the cart changed, so the calculated price took over: said until a price is typed or the cart is empty
 /** The cart's parts now, a part still in the form included (it has no id, so it is never one of ours). */
 const cartBefore = () => currentBuild.slice().concat(typeof formHasPendingPart === 'function' && formHasPendingPart() ? [{}] : []);
 
@@ -3261,8 +3267,9 @@ function catalogPriceText(list) {
 
 /**
  * Is the calculator's typed price still a product's? Asked at every redraw
- * (build.js updateGrandTotal): it follows the job's currency, and goes when the
- * product's parts have left the cart (one being edited has not).
+ * (build.js updateGrandTotal): it follows the job's currency, and ends when the
+ * cart is no longer just the product (lib/product-price.js stillProducts; a part
+ * being edited counts as it was). The line under the total then says so.
  */
 function catalogPriceActive() {
   const el = $('#priceOverride'), c = cartCatalogPrice;
@@ -3270,7 +3277,8 @@ function catalogPriceActive() {
   if (String(el.value ?? '').trim() !== c.text) { cartCatalogPrice = null; return false; }
   const btn = $('#btnAddPart');
   const editing = btn && btn.dataset && btn.dataset.editing ? btn.dataset.editingId : '';
-  if (!currentBuild.some((p) => p && c.ids.includes(p.id)) && !(editing && c.ids.includes(editing))) { clearCatalogPrice(); return false; }
+  const now = currentBuild.concat(editing ? c.taken.filter((w) => String(w.id) === editing) : []);
+  if (!KhaytProductPrice.stillProducts(c.taken, now)) { clearCatalogPrice(); catalogPriceEnded = currentBuild.length > 0; return false; }
   c.text = el.value = catalogPriceText(c.products);
   return true;
 }
@@ -3278,6 +3286,13 @@ function catalogPriceActive() {
 function clearCatalogPrice() {
   if (cartCatalogPrice && $('#priceOverride')) $('#priceOverride').value = '';
   cartCatalogPrice = null;
+  catalogPriceEnded = false;
+}
+
+/** The product's price ended because the cart changed, and nobody has typed one since. */
+function catalogPriceHasEnded() {
+  if (!currentBuild.length || String($('#priceOverride')?.value ?? '').trim() !== '') catalogPriceEnded = false;
+  return catalogPriceEnded;
 }
 
 function carryTypedPrices(added, before) {
@@ -3290,7 +3305,8 @@ function carryTypedPrices(added, before) {
   const text = catalogPriceText(list);
   if (text === null) { clearCatalogPrice(); return; }
   el.value = text;
-  cartCatalogPrice = { text, products: list, ids: currentBuild.map((p) => p && p.id) };
+  catalogPriceEnded = false;
+  cartCatalogPrice = { text, products: list, ids: currentBuild.map((p) => p && p.id), taken: currentBuild.map((p) => ({ id: p.id, qty: p.qty })) };
 }
 
 function quoteFromProduct(productId) {
@@ -3791,6 +3807,14 @@ function openProductEditor(productId = null) {
     ? KhaytPrintRates.ratesFor({ settings: typeof settings !== 'undefined' ? settings : {} })
     : {};
   const RATE_FIELDS = new Set(['prepTime', 'postTime']);
+  const spoolPriceOf = (id) => KhaytPrintRates.spoolPrice(inventory.find((i) => i.id === id) || {}, settings);
+  /** Why the price can't be worked out: parts whose filament has no price, and the spools. '' when it can, or one is typed. */
+  const noFilamentPrice = () => {
+    const parts = KhaytPartFromPrintFile.typedPrice(draft) ? [] : KhaytPartFromPrintFile.withoutMaterialPrice(draft.parts);
+    if (!parts.length) return '';
+    const spools = KhaytPrintRates.unpricedSpools(draft.parts, { inventory, settings });
+    return spools.length ? t('calc.spool_no_price', { spools: spools.join(', '), parts: parts.join(', ') }) : t('cat.no_material_price', { parts: parts.join(', ') });
+  };
   const rateValue = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? '' : String(v));
 
   function renderPartRow(part, i) {
@@ -4060,6 +4084,13 @@ function openProductEditor(productId = null) {
             ? '' : `(${t('pe.price_kept', { now: fmtPrice(r.price) })})`;
           return;
         }
+        const unknown = noFilamentPrice();
+        if (unknown) {
+          if (cEl) cEl.textContent = '—';
+          if (pEl) pEl.textContent = '—';
+          if (wEl) wEl.textContent = `(${unknown})`;
+          return;
+        }
         if (cEl) cEl.textContent = fmtPrice(r.cost);
         if (pEl) pEl.textContent = fmtPrice(r.price);
         // Say WHICH number this is. A rounded price that does not admit it looks
@@ -4152,6 +4183,8 @@ function openProductEditor(productId = null) {
         if (!draft.parts[pi]) return;
         if (RATE_FIELDS.has(f) && String(input.value).trim() === '') delete draft.parts[pi][f];
         else draft.parts[pi][f] = input.type === 'number' ? num(input.value, 0) : input.value;
+        // The chosen spool's price, or none when the book has none for it: it kept the price of the one before.
+        if (f === 'filamentId') { delete draft.parts[pi].spoolCost; Object.assign(draft.parts[pi], spoolPriceOf(input.value)); }
         refreshPricing();
       });
 
@@ -4169,8 +4202,7 @@ function openProductEditor(productId = null) {
         draft.parts.push({
           name: '',
           filamentId: inventory[0]?.id || '',
-          spoolCost:   num($('#spoolCost').value, 75),
-          spoolWeight: num($('#spoolWeight').value, 1000),
+          ...(inventory[0] ? spoolPriceOf(inventory[0].id) : { spoolCost: num($('#spoolCost').value, 75), spoolWeight: num($('#spoolWeight').value, 1000) }),
           printWeight: 0,
           printTime: 0,
           wearRate:    num($('#wearRate').value, 0.75),
@@ -4418,6 +4450,14 @@ function openProductEditor(productId = null) {
       const without = KhaytPartFromPrintFile.missing(draft.parts);
       if (KhaytPartFromPrintFile.labourOnly(draft) && !(existing && storedPrice != null && !pricingMoved(productDefaultPricing(draft)))) {
         toast(t('pe.no_figures', { parts: without.none.join(', ') }), 'error', 9000);
+        modal.querySelector('#prodPriceOverride')?.focus();
+        return false;
+      }
+
+      // Nor one that leaves the filament out: it would be published as the price.
+      const unknown = noFilamentPrice();
+      if (unknown && !(existing && storedPrice != null && !pricingMoved(productDefaultPricing(draft)))) {
+        toast(unknown, 'error', 9000);
         modal.querySelector('#prodPriceOverride')?.focus();
         return false;
       }
@@ -5269,7 +5309,7 @@ ${blocks}
     getProductStats,
     renderCatalog,
     quoteFromProduct,
-    catalogPriceActive,   // build.js updateGrandTotal
+    catalogPriceActive, catalogPriceHasEnded,   // build.js updateGrandTotal
     clearCatalogPrice,
     quoteFromBundle,
     openBundlesModal,

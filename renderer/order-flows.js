@@ -125,9 +125,14 @@ async function logPrintOnce(asQuote = false) {
   // edited (taken out of the cart while it is in the form) was dropped.
   if (currentBuild.length === 0 || formHasPendingPart() || uncostedInForm()) {
     const before = currentBuild.length;
+    const fromProduct = typeof catalogPriceActive === 'function' && catalogPriceActive();
     addPart();
     if (currentBuild.length === before) return;
+    // The part still in the form ended the product's price: the total on screen
+    // was the old one, so the shop sees the new one before the job is made.
+    if (fromProduct && !catalogPriceActive()) { toast(t('calc.price_product_ended'), 'warning', 9000); return; }
   }
+  if (+String($('#priceOverride')?.value ?? '').trim() < 0) { toast(t('oe.price_negative'), 'error', 7000); return; }
   // A copied part with no cost: no job at the price of the rest, or of labour
   // alone. A typed price is the shop's own, 0 included.
   // A reprint the shop pays for has no price to get wrong: its part is saved
@@ -135,7 +140,7 @@ async function logPrintOnce(asQuote = false) {
   const free = freeReprintInCart() && !asQuote;
   const noCost = free ? [] : uncostedInCart();
   if (noCost.length && String($('#priceOverride')?.value ?? '').trim() === '') {
-    toast(t('calc.no_part_cost', { parts: noCost.join(', ') }), 'error', 9000);
+    toast(noCostText(noCost), 'error', 9000);
     return;
   }
 
@@ -502,6 +507,8 @@ function reportStatusGate(decision, order) {
   } else if (b.code === 'assembly_not_assembled') {
     toast(t('asm.gate_not_assembled')
       || 'All parts passed QC — mark the assembly as assembled to complete this order.', 'warning', 5000);
+  } else if (b.code === 'price_to_set') {
+    toast(priceNeededText(order, { parts: b.params.count ? [b.params.parts] : [] }), 'warning', 9000);
   } else if (b.code === 'qc_fail_not_cancel') {
     toast(t('oe.qc_no_cancel', { id: (order && order.id) || '' }), 'warning', 8000);
   } else if (b.code === 'assembly_parts') {
@@ -2769,7 +2776,7 @@ function openOrderEditor(orderId) {
       {
         const typed = String(document.querySelector('[data-f="priceOverride"]')?.value ?? '').trim();
         const next = { discountPct: draft.discountPct, shippingCost: draft.shippingCost, extraLines: draft.extraLines };
-        if (typed !== '') next.price = Math.max(0, +typed || 0);
+        if (typed !== '') next.price = +typed || 0;
         const trial = JSON.parse(JSON.stringify(order));
         const verdict = EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings, clients: typeof clients !== 'undefined' ? clients : [] });
         if (!verdict.ok && verdict.reason === 'paid_exceeds_price') {
@@ -2777,6 +2784,7 @@ function openOrderEditor(orderId) {
           oeShowRefusal(t('oe.paid_exceeds_price', { paid: fmtMoneyIn(+order.paidAmount || 0, code) }));
           return false;
         }
+        if (!verdict.ok && verdict.reason === 'bad_price') { oeShowRefusal(t('oe.price_negative')); return false; }
         oeShowRefusal('');
       }
 
@@ -3247,7 +3255,7 @@ function createLinkedReprint(original, reason, costMode) {
     ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
     : { labourCost: 0, packagingCost: 0 };
   const costed = (shop.parts || []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => {
-    const copy = { ...KhaytPrintRates.forCopy(p, { settings }), id: uid('PRT') };   // as lib/reprint.js input
+    const copy = { ...KhaytPrintRates.forCopy(p, { settings, inventory }), id: uid('PRT') };   // as lib/reprint.js input
     // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
     // when the part is first added. Using the per-unit cost here re-quoted a duplicated
     // or reprinted order at 1/qty of its real cost while still printing every unit.
@@ -3727,8 +3735,9 @@ function openEditHistoryModal(orderId) {
         <tbody>${[...history].reverse().map(h => {
           const d = new Date(h.at);
           const dateStr = d.toLocaleDateString(localeTag(), { day:'2-digit', month:'short', year:'numeric' }) + ' ' + d.toTimeString().slice(0,5);
-          const fieldRows = Object.entries(h.fields).map(([k, v]) =>
-            `<div style="margin-bottom:2px;"><strong>${escapeHtml(k)}:</strong> <span style="color:var(--danger);">${escapeHtml(String(v.from ?? ''))}</span> → <span style="color:var(--success);">${escapeHtml(String(v.to ?? ''))}</span></div>`
+          const fieldRows = Object.entries(h.fields).map(([k, v]) => k === 'ratesFilled'
+            ? `<div style="margin-bottom:2px;">${escapeHtml(t('js.reprice_rates', { parts: String(v.to ?? '') }))}</div>`
+            : `<div style="margin-bottom:2px;"><strong>${escapeHtml(k)}:</strong> <span style="color:var(--danger);">${escapeHtml(String(v.from ?? ''))}</span> → <span style="color:var(--success);">${escapeHtml(String(v.to ?? ''))}</span></div>`
           ).join('');
           return `<tr>
             <td style="white-space:nowrap; color:var(--text-dim); vertical-align:top;">${escapeHtml(dateStr)}</td>
@@ -3748,6 +3757,8 @@ function openEditHistoryModal(orderId) {
 async function splitOrderAcrossMachines(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order || !order.parts || order.parts.length < 2) return;
+  // Each part gets an invoice number and a share of the price: there must be one.
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
 
   const machineOptions = `<option value="">${escapeHtml(t('mach.unassigned'))}</option>` +
     activeMachines().map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
