@@ -567,7 +567,7 @@ enum SyncLosses {
     static let keepFiles = 200
 
     /// Drop kept copies older than `keepDays`, then the oldest beyond
-    /// `keepFiles`. `keep` is never dropped — it was just written.
+    /// `keepFiles`, quiet ones first. `keep` is never dropped — it was just written.
     static func prune(for storeURL: URL, now: Date = Date()) {
         prune(folder: directory(for: storeURL), now: now, keep: nil)
     }
@@ -582,15 +582,16 @@ enum SyncLosses {
             return (url, at)
         }.sorted { $0.1 > $1.1 }
         let oldest = now.addingTimeInterval(-keepDays * 86_400)
-        var kept = 0
-        for (url, at) in files {
-            let isNew = keep.map { $0.standardizedFileURL == url.standardizedFileURL } ?? false
-            if !isNew && (at < oldest || kept >= keepFiles) {
-                try? fm.removeItem(at: url)
-                continue
-            }
-            kept += 1
-        }
+        func isNew(_ url: URL) -> Bool { keep.map { $0.standardizedFileURL == url.standardizedFileURL } ?? false }
+        let young = files.filter { isNew($0.0) || $0.1 >= oldest }.map(\.0)
+        for (url, _) in files where !young.contains(url) { try? fm.removeItem(at: url) }
+        guard young.count > keepFiles else { return }
+        // Plain deletes made elsewhere (`quiet`) go first: many of them must not push out a copy the shop
+        // has yet to look at.
+        func isQuiet(_ url: URL) -> Bool { read(url)?.losses.allSatisfy { $0.quiet == true } ?? false }
+        let order = young.reversed().filter { !isNew($0) }
+        let quiet = order.filter(isQuiet)
+        for url in (quiet + order.filter { !quiet.contains($0) }).prefix(young.count - keepFiles) { try? fm.removeItem(at: url) }
     }
 
     static func read(_ url: URL) -> File? {

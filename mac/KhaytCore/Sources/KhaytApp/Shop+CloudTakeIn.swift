@@ -188,14 +188,14 @@ extension SyncLosses {
 
         // A PLAIN DELETE MADE ELSEWHERE COMES IN QUIETLY (Dev Hub, Dec 24): the copy is kept like any other,
         // and told only when the record held a payment or refund, or a change made here that never went up.
-        // A record nobody can place counts as changed.
+        // Quiet needs proof by CONTENT, the copy last merged or the one last sent: a rev alone also fits a
+        // phone's change that won a tie here. A record nobody can place counts as changed.
         for (i, l) in out.enumerated() where l.kind == .removed {
             let key = l.collection + ":" + l.recordId
             guard let mine = was[key], l.collection != "printLog" || ReplacedByOurs.rows(mine).isEmpty else { continue }
-            if let sent = last?[key] {
-                out[i].quiet = ReplacedByOurs.same(mine, sent, collection: l.collection)
-            } else if let base = ask.baseline.revs[key] {
-                out[i].quiet = BookRecords.rev(mine) <= base
+            if last?[key].map({ ReplacedByOurs.same(mine, $0, collection: l.collection) }) == true
+                || ask.baseline.sent?[key] == ReplacedByOurs.mark(mine, l.collection) {
+                out[i].quiet = true
             }
         }
         for (i, l) in out.enumerated() { at[l.collection + ":" + l.recordId] = i }

@@ -424,6 +424,49 @@ import KhaytCore
         }
     }
 
+    @Test("a phone's change won a tie here, the app was opened again, then a delete elsewhere: told")
+    func tieThenRelaunchThenDelete() async throws {
+        try await Self.bench { b in
+            let a = try await b.other()
+            a.edit("INV-2026-0042", Self.early, Self.note("theirs"))
+            try await a.send()
+            #expect(await b.sync() == nil)
+            var phone = Self.job(await b.book)
+            phone["notes"] = .string("from the phone")
+            phone["updatedAt"] = .string(Self.late)
+            _ = try await b.shop.foldFromPhone(["deltas": .array([.object(["collection": .string("printLog"), "record": .object(phone)])]),
+                                                "tombstones": .array([])])
+            b.shop.forgetCloud()
+            a.delete("INV-2026-0042")
+            try await a.send()
+            #expect(await b.sync() == nil)
+            let gone = try #require(b.kept.last)
+            #expect(gone.kind == .removed && gone.quiet != true)
+        }
+    }
+
+    @Test("a payment taken off on purpose on another device is no loss: quiet", arguments: [true, false])
+    func clearedElsewhere(logged: Bool) async throws {
+        try await Self.bench { b in
+            let a = try await b.other()
+            a.edit("INV-2026-0042", Self.early) { Self.pay(&$0); if !logged { $0["paymentLog"] = nil } }
+            try await a.send()
+            #expect(await b.sync() == nil)
+            #expect(Self.job(await b.book)["paidAmount"] == Self.paid)
+            // The button's own rule, from the copy that has the payment.
+            let out = try await b.engine.clearPayment(order: .object(Self.job(a.book)), orders: Self.rows(a.book).map(JSONValue.object),
+                                                      today: "2026-12-24")
+            #expect(out.refused == nil)
+            guard case .object(let cleared) = out.order else { Issue.record("no job"); return }
+            a.edit("INV-2026-0042", Self.late) { $0 = cleared }
+            try await a.send()
+            #expect(await b.sync() == nil)
+            #expect(Self.job(await b.book)["paidAmount"] == .number(0))
+            #expect(b.kept.isEmpty, "\(b.kept.map(\.kind))")
+            #expect(b.shop.syncLossNotice == nil)
+        }
+    }
+
     // MARK: - What beta.48 left behind, and a cloud that went back (review Dec 24: M1, M2, L1, L3, L6)
 
     @Test("a tie beta.48 noted as agreed: the payment under it is still found")
@@ -526,7 +569,7 @@ import KhaytCore
     func backups() async throws {
         try await Self.bench { b in
             let folder = Backups.directory(for: .shipped)
-            func count() -> Int { Backups.all(in: folder).count }
+            @MainActor func count() -> Int { Backups.all(in: folder).count }
             let a = try await b.other()
             let start = count()
             for _ in 0..<3 {
@@ -563,7 +606,7 @@ import KhaytCore
             try await b.edit { Self.pay(&$0) }
             #expect(await b.sync() == nil)
             let notice = try #require(b.shop.syncLossNotice)
-            func said() -> String { SyncLossBanner.said(notice.asOf { b.shop.orderRow($0) }, b.shop.words) }
+            @MainActor func said() -> String { SyncLossBanner.said(notice.asOf { b.shop.orderRow($0) }, b.shop.words) }
             #expect(said().contains("100"), "\(said())")
             try await b.edit { Self.pay(&$0) }
             await b.shop.load(.store(.shipped))

@@ -398,6 +398,26 @@ struct SyncSafetyTests {
         #expect(try Self.mode(SyncLosses.directory(for: store)) == 0o700)
     }
 
+    @Test("over 200 kept copies, those nobody was told about go before an older one the shop has yet to see")
+    func quietCopiesGoFirst() throws {
+        let dir = try RestoreTests.tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = dir.appending(path: "khayt-store.json")
+        let now = Date()
+        for i in 0..<203 {
+            let f = SyncLosses.directory(for: store).appending(path: String(format: "sync-%03d.json", i))
+            let row = JSONValue.object(["id": .string("C\(i)")])
+            try SyncLosses.keep([SyncLoss(kind: .removed, collection: "clients", recordId: "C\(i)", record: row, replacedBy: nil,
+                                          quiet: i >= 10 ? true : nil)], at: f, now: now)
+            try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(Double(i - 300))], ofItemAtPath: f.path)
+        }
+        SyncLosses.prune(for: store, now: now)
+        let left = Set(try FileManager.default.contentsOfDirectory(atPath: SyncLosses.directory(for: store).path))
+        #expect(left.count == 200)
+        #expect((0..<10).allSatisfy { left.contains(String(format: "sync-%03d.json", $0)) })
+        #expect(!left.contains("sync-010.json") && left.contains("sync-202.json"))
+    }
+
     @Test("sync-conflicts is pruned: nothing older than 60 days, never more than 200 files")
     func conflictsArePruned() throws {
         let dir = try RestoreTests.tempDir()
