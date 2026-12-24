@@ -172,11 +172,17 @@ extension Shop {
         var jobs: [ErasedCustomer.Job] = []
         var takenDown: [String] = []
         var log = rows(root, "printLog")
+        // A job that names no currency is read in its CUSTOMER's: with the customer gone, a 100 USD
+        // job read as 100 of the shop's. Written on it here, as the desktop does.
+        let shopCode = JobCurrency.shopCode(settings(root))
+        let theirs = plainString(asObject(client)?["currency"])?.trimmingCharacters(in: .whitespaces) ?? ""
+        let pin = theirs.isEmpty || theirs == shopCode ? nil : theirs
         let erasedAt = JSONValue.string(ISO8601DateFormatter().string(from: Date()))
         for i in log.indices {
             guard case .object(var o) = log[i], case .string(let link)? = o["clientId"], link == clientId,
                   case .string(let id)? = o["id"] else { continue }
             o["clientId"] = .null
+            if let pin, (plainString(o["currency"]) ?? "").trimmingCharacters(in: .whitespaces).isEmpty { o["currency"] = .string(pin) }
             // Marked, so a job that keeps the name is never matched BY that
             // name to another customer who shares it (`Customer.swift`).
             o["clientErasedAt"] = erasedAt

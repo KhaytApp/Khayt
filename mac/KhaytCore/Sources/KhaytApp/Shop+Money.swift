@@ -1969,9 +1969,24 @@ extension Shop {
 
     // MARK: - Money an old defect took off the book
 
-    /// What the affected orders are understating by, in total.
-    var depositsUnaccounted: Double {
-        (erasedDeposits.reduce(0) { $0 + $1.lost } * 100).rounded() / 100
+    /// What the affected orders are understating by, one sum for each currency they are in:
+    /// 100 USD and 50 SAR are not 150 of either.
+    var depositsUnaccounted: String {
+        Self.eachCurrency(erasedDeposits.map { (depositCurrency($0), $0.lost) })
+    }
+
+    nonisolated static func eachCurrency(_ amounts: [(code: String, lost: Double)]) -> String {
+        var sums: [(code: String, lost: Double)] = []
+        for one in amounts {
+            if let at = sums.firstIndex(where: { $0.code == one.code }) { sums[at].lost += one.lost }
+            else { sums.append(one) }
+        }
+        return sums.map { Money.text(($0.lost * 100).rounded() / 100, $0.code) }.joined(separator: " + ")
+    }
+
+    /// The currency an affected order's figures are in: its own, else its customer's, else the shop's.
+    func depositCurrency(_ entry: KhaytEngine.ErasedDeposit) -> String {
+        PortalPaymentQuestion.jobCurrency(entry.order, settings: settingsDict, clients: clientRows)
     }
 
     /// Put one order's paid figure back.
