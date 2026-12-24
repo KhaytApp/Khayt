@@ -537,7 +537,10 @@ extension BookReader {
         // sheet showed when the amount was typed.
         var customers: [JSONValue] = []
         if case .array(let c)? = store["clients"] { customers = c }
-        let code = BookWriter.jobCurrency(order: order, settings: live, clients: customers) ?? ""
+        // Settings that are the shop's and name no currency are riyals, as the
+        // shared rule reads them; lost ones tell nothing.
+        let code = BookWriter.jobCurrency(order: order, settings: live, clients: customers)
+            ?? (settingsLoaded(live) ? "SAR" : "")
         let table = (try? await engine.currencies()) ?? [:]
         let symbol = table[code]?.symbol ?? code
         let legacyCode = text(order["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? text(live["currency"]) ?? ""
