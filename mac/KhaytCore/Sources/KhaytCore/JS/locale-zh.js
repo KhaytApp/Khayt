@@ -3718,6 +3718,7 @@
   "inv.twice_toast_many": "{n} 个订单在两台电脑上被编号。请在 设置 › {where} 中核对。",
   "inv.twice_sent_accounts": "{other} 已发送到您的会计系统。请在那里更正。",
   "inv.twice_sent_zatca": "{other} 已向 ZATCA 申报。请在那里更正。",
+  "inv.twice_paper": "{other} 可能已印在客户手中的单据上。请先核对，再按确定。",
   "inv.twice_title": "重复分配的发票号",
   "inv.twice_hint": "两台电脑为同一个订单分配了编号。已使用的编号有效，否则以先开出的为准；另一个作废且不会再次使用，因此显示为空号。请核对后按“确定”。",
   "inv.twice_row": "{kept} 有效 · {number} 作废",

@@ -3718,6 +3718,7 @@
   "inv.twice_toast_many": "{n} commandes ont été numérotées sur deux ordinateurs. Vérifiez-les dans Réglages › {where}.",
   "inv.twice_sent_accounts": "{other} a déjà été envoyé à votre comptabilité. Corrigez-le là-bas.",
   "inv.twice_sent_zatca": "{other} a déjà été déclaré à la ZATCA. Corrigez-le auprès d’elle.",
+  "inv.twice_paper": "{other} figure peut-être déjà sur un document que le client possède. Vérifiez-le avant d'appuyer sur « OK ».",
   "inv.twice_title": "Numéros de facture donnés deux fois",
   "inv.twice_hint": "Deux ordinateurs ont numéroté la même commande. Le numéro déjà utilisé est conservé, sinon celui émis en premier ; l’autre est annulé et jamais redonné, il apparaît donc comme un trou. Vérifiez-le, puis appuyez sur OK.",
   "inv.twice_row": "{kept} conservé · {number} annulé",

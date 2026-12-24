@@ -3719,6 +3719,7 @@
   "inv.twice_toast_many": "{n} jobs were numbered on two computers. Check them in Settings › {where}.",
   "inv.twice_sent_accounts": "{other} was already sent to your accounts. Correct it there.",
   "inv.twice_sent_zatca": "{other} was already reported to ZATCA. Correct it there.",
+  "inv.twice_paper": "{other} may already be on a paper the customer has. Check that before you press OK.",
   "inv.twice_title": "Invoice numbers given twice",
   "inv.twice_hint": "Two computers each numbered the same job. The number already used stands, or else the one issued first; the other is void and is never given again, so it shows as a gap. Check it, then press OK.",
   "inv.twice_row": "{kept} stands · {number} void",
