@@ -2199,8 +2199,9 @@ final class KhaytAPIClient: ObservableObject {
         var dropped: [BookReader.Dropped] = []
         if !staleOnly.isEmpty {
             let named = Dictionary(staleOnly.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-            dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
-            sayMoneyNotKept(Set(dropped.map(\.key)), before: money)
+            let judged = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+            dropped = judged.dropped
+            sayMoneyNotKept(judged.landed.union(dropped.map(\.key)), before: money)
             let said = try await keepWhole(in: book, reader: reader).said
             dropped.removeAll { said.contains($0.key) }
             noteNotKept(dropped)
@@ -2242,8 +2243,9 @@ final class KhaytAPIClient: ObservableObject {
         // The Mac's word on each: gone means its rev is null; a record left out
         // of the pull may still be there, newer (#3013 review).
         let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-        var dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
-        sayMoneyNotKept(Set(dropped.map(\.key)), before: money)
+        let judged = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+        var dropped = judged.dropped
+        sayMoneyNotKept(judged.landed.union(dropped.map(\.key)), before: money)
         taken()
         let said = try await keepWhole(in: book, reader: reader).said
         dropped.removeAll { said.contains($0.key) }
