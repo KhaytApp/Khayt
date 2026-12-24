@@ -6,6 +6,13 @@ import Foundation
 // Before anything else that could fail: an uncaught Objective-C exception
 // produces a crash report with a backtrace and NO REASON, and finding out why
 // the app died should not require reproducing it.
+#if DEBUG
+// NEVER MERGED (mac/kimi-pictures): the picture workflow's German run is the dark English one.
+if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_REVIEW"] == "1", ProcessInfo.processInfo.environment["KHAYT_LANG"] == "de" {
+    setenv("KHAYT_LANG", "en", 1)
+    setenv("KHAYT_SNAPSHOT_DARK", "1", 1)
+}
+#endif
 LastWords.listen()
 // Nothing unless `KHAYT_TEST_ABORT` is set, and the whole point of the line
 // above when it is.

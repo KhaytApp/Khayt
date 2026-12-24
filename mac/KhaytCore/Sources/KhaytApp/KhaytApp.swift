@@ -810,7 +810,7 @@ final class Activator: NSObject, NSApplicationDelegate {
             // (`SnapshotReview.swift`); same rules as the help pass.
             if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_REVIEW"] == "1" {
                 try? await Task.sleep(for: .seconds(2))
-                if let shop = subject { await captureReview(shop, into: dir) }
+                if let shop = subject { await captureKimi(shop, into: dir) }
                 NSApp.terminate(nil)
                 return
             }
