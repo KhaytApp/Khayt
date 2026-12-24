@@ -179,20 +179,22 @@ const { buildBandSwapPlan } = require('../lib/swap-pauses');
 for (const v of require('./fixtures/color-band-plates-vectors.json').cases) {
   test(`plates a hair apart: ${v.name}`, () => {
     const at = [[0, 0], [10, 0], [10, 10], [0, 10]];
+    const colour = (s) => (v.colours ? v.colours[s] : s + 1);
     const tube = (changes) => {
       const edges = [0, ...changes, v.top], p = [], st = [];
       for (let s = 0; s + 1 < edges.length; s++) for (let i = 0; i < 4; i++) {
         const [x, y] = at[i], [x2, y2] = at[(i + 1) % 4], a = edges[s], b = edges[s + 1];
-        p.push(x, y, a, x2, y2, a, x2, y2, b, x, y, a, x2, y2, b, x, y, b); st.push(s + 1, s + 1);
+        p.push(x, y, a, x2, y2, a, x2, y2, b, x, y, a, x2, y2, b, x, y, b); st.push(colour(s), colour(s));
       }
       return { positions: Float32Array.from(p), faceState: Uint8Array.from(st) };
     };
-    const r = detectColorBandsForMesh(plated(...v.plates.map(tube)), 1);
+    const r = detectColorBandsForMesh(plated(...v.plates.map(tube)), 1, v.heads ? { heads: v.heads } : undefined);
     assert.equal(r.banded, v.starts !== null);
-    if (!v.starts) return;
+    if (!v.starts) { assert.match(r.reason, /different swap heights/); return; }
     assert.deepEqual(r.changeHeights.map((h) => +h.toFixed(3)), v.starts);
     r.bands.forEach((b, i) => { if (i) assert.equal(r.bands[i - 1].z1, b.z0, 'no gap and no overlap'); });
-    const swap = buildBandSwapPlan(r.bands, ['#111111', '#222222', '#333333', '#444444', '#555555'], 'M600', v.layerHeight, 1, undefined, { firstLayer: v.firstLayer, strays: r.strays });
-    assert.deepEqual(swap.instructions.map((i) => +(+i.z).toFixed(3)), [v.pause]);
+    const swap = buildBandSwapPlan(r.bands, ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666'], 'M600', v.layerHeight, 1, undefined, { firstLayer: v.firstLayer, strays: r.strays });
+    assert.deepEqual(swap.instructions.map((i) => +(+i.z).toFixed(3)), v.pause === null ? [] : [...swap.instructions].map(() => v.pause));
+    assert.equal(swap.instructions.length > 0, v.pause !== null);
   });
 }

@@ -2,16 +2,26 @@
  "_about": [
   "Several plates with the same colours in the same order and nearly the same change heights (lib/color-bands.js detectColorBandsForMesh), and the pause that follows.",
   "plates: for each plate, the height every colour change is at. Each plate is a square tube in filaments 1, 2, 3... from 0 to `top`.",
-  "starts: one height per change, the LOWEST of all plates; null when the plates are too far apart to share swaps (0.1 mm or more).",
+  "colours: the filament of each band from the bottom up, on every plate; missing = 1, 2, 3...",
+  "heads: how many print heads the plan is for; missing = 4.",
+  "starts: one height per change, the LOWEST of all plates; null when the plates can't share swaps: more than 0.1 mm apart from the lowest, or more than 0.001 mm apart at a change where the head of the band below gets another colour at or above that change, whichever stop carries the swap.",
   "pause: the height of the one filament swap with these layers (first layer, layer height), four heads: the top of the first layer that has filament 5 on any plate."
  ],
  "cases": [
   {"name": "0.08 apart, 0.1 layers, the lower plate second", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.92]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
   {"name": "0.08 apart, 0.1 layers, the lower plate first", "plates": [[10, 20, 30, 39.92], [10, 20, 30, 40]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
   {"name": "0.08 apart, 0.08 layers", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.92]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.08, "pause": 39.96},
-  {"name": "each change from the plate that has it lowest", "plates": [[10, 19.94, 30, 40], [9.95, 20, 30, 39.95]], "top": 50, "starts": [9.95, 19.94, 30, 39.95], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
+  {"name": "each change from the plate that has it lowest", "plates": [[10, 19.94, 30, 40], [10, 20, 29.95, 39.95]], "top": 50, "starts": [10, 19.94, 29.95, 39.95], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
   {"name": "three plates, the lowest last", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.96], [10, 20, 30, 39.92]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
   {"name": "the same heights", "plates": [[10, 20, 30, 40], [10, 20, 30, 40]], "top": 50, "starts": [10, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1},
+  {"name": "the head prints right up to its own swap (1,2,3,4,1,5), plates 0.08 apart", "colours": [1, 2, 3, 4, 1, 5], "plates": [[10, 20, 30, 40, 50], [10, 20, 30, 40, 49.92]], "top": 60, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null},
+  {"name": "the same, plates alike to 0.0005", "colours": [1, 2, 3, 4, 1, 5], "plates": [[10, 20, 30, 40, 50], [10, 20, 30, 40, 49.9995]], "top": 60, "starts": [10, 20, 30, 40, 50], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 50.1},
+  {"name": "swapped on a shared stop right after it printed (1,2,3,4,2,5,6), plates 0.08 apart there", "colours": [1, 2, 3, 4, 2, 5, 6], "plates": [[10, 20, 30, 40, 50, 60], [10, 20, 30, 40, 49.92, 60]], "top": 70, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null},
+  {"name": "the same colours, equal plates", "colours": [1, 2, 3, 4, 2, 5, 6], "plates": [[10, 20, 30, 40, 50, 60], [10, 20, 30, 40, 50, 60]], "top": 70, "starts": [10, 20, 30, 40, 50, 60], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 50.1},
+  {"name": "apart where the head below gets another colour only later (1 below 2, 5 at the top)", "plates": [[10, 20, 30, 40], [9.95, 20, 30, 40]], "top": 50, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null},
+  {"name": "the unpainted filament 1 first printed third: it has head 1, and 5 replaces it there", "colours": [2, 3, 1, 4, 5], "plates": [[10, 20, 30, 40], [10, 20, 29.92, 40]], "top": 50, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null},
+  {"name": "one head: every change is a swap of the head that is printing", "heads": 1, "colours": [1, 2], "plates": [[10], [9.92]], "top": 20, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null},
+  {"name": "two colours, four heads: nothing is swapped, 0.08 apart is fine", "colours": [1, 2], "plates": [[10], [9.92]], "top": 20, "starts": [9.92], "firstLayer": 0.2, "layerHeight": 0.1, "pause": null},
   {"name": "one a hair above the first and one a hair below: 0.18 apart, no shared swaps", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.91], [10, 20, 30, 40.09]], "top": 50, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null},
   {"name": "0.5 apart: no shared swaps", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.5]], "top": 50, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null}
  ]
