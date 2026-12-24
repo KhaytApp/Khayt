@@ -1811,6 +1811,7 @@
  "mac.send_pay_link": "Enviar com link de pagamento",
  "mac.move_do": "Mover",
  "mac.move_folder": "Mover para…",
+ "mac.quotes_moved_on": "Estes orçamentos já avançaram: {list}. Não foram alterados.",
  "mac.quote_moved_on": "Este orçamento já avançou. Nada foi alterado.",
  "mac.move_gone": "Esse trabalho não está mais no livro.",
  "mac.qc_fail_not_in_qc": "Este trabalho não está mais aguardando inspeção, então não é possível registrar uma falha. Nada foi alterado.",

@@ -127,6 +127,40 @@ import KhaytCore
         }
     }
 
+    @Test("a slow cloud: a second press does nothing, and a quote deleted elsewhere meanwhile is said to be gone")
+    func slowCloud() async throws {
+        try await Self.bench(Self.quote()) { b in
+            let a = try await b.other(), cloud = b.cloud
+            a.delete(Self.id)
+            try await a.send()
+            b.shop.cloudFetchForTests = { request in
+                try await Task.sleep(for: .milliseconds(400))
+                return try await cloud.answer(request)
+            }
+            async let first: Void = b.shop.moveJob(Self.id, to: .pending)
+            while b.shop.quotesLooking.isEmpty { await Task.yield() }
+            await b.shop.moveJob(Self.id, to: .printing)
+            #expect(b.shop.quotesLooking == [Self.id], "the second press came back at once and the first still looks")
+            await first
+            #expect(b.shop.quotesLooking.isEmpty)
+            let job = S.job(await b.book, Self.id)
+            #expect(job.isEmpty)
+            #expect(b.shop.moveProblem == b.shop.words.callIt("mac.move_gone"))
+        }
+    }
+
+    @Test("several quotes that moved on: one notice names them all")
+    func severalMovedOn() async throws {
+        try await Self.bench(Self.quote()) { b in
+            b.shop.sayMovedOn("INV-2026-0042")
+            #expect(b.shop.moveNotices == [b.shop.words.callIt("mac.quote_moved_on")])
+            b.shop.sayMovedOn(Self.id)
+            #expect(b.shop.moveNotices.count == 1)
+            let said = b.shop.moveNotices.first ?? ""
+            #expect(said.contains("Desk sign") && said.contains("Lamp"), "\(said)")
+        }
+    }
+
     @Test("nothing new in the cloud, and a cloud that can't be reached: the approval goes through with a number",
           arguments: [true, false])
     func approvedHere(reachable: Bool) async throws {

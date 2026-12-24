@@ -377,6 +377,10 @@ final class Shop {
     /// Invoice numbers a fold or a pull voided as given twice, said until closed
     /// (`announceVoidedNumbers`).
     var numbersVoided: [InvoiceNumberOwed.VoidedToCheck] = []
+    /// The quotes a person is approving now, while the other computers are looked at (`quoteStillWaits`).
+    @ObservationIgnored var quotesLooking: Set<Order.ID> = []
+    /// Of the quotes pressed together, those that had already moved on: one notice for all (`sayMovedOn`).
+    @ObservationIgnored var quotesMovedOn: [Order.ID] = []
     /// A value from Khayt Cloud's network-switch route that waits for a
     /// person before it is applied (`Shop+NetworkSwitch`). Nil when none.
     var networkSwitchAsk: NetworkSwitchAsk?

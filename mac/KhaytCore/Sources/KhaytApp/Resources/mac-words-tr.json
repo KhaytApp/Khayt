@@ -1811,6 +1811,7 @@
  "mac.send_pay_link": "Ödeme bağlantısıyla gönder",
  "mac.move_do": "Taşı",
  "mac.move_folder": "Şuraya taşı…",
+ "mac.quotes_moved_on": "Bu teklifler zaten ilerlemiş: {list}. Değiştirilmediler.",
  "mac.quote_moved_on": "Bu teklif zaten ilerlemiş. Hiçbir şey değişmedi.",
  "mac.move_gone": "Bu iş artık defterde değil.",
  "mac.qc_fail_not_in_qc": "Bu iş artık muayene beklemiyor, bu yüzden hata kaydedilemez. Hiçbir şey değişmedi.",

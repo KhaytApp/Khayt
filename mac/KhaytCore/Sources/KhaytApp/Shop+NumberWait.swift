@@ -228,25 +228,44 @@ extension Shop {
         _ = run   // left to finish: it is an ordinary send
     }
 
+    /// Is this job a quote, as the book is loaded?
+    func isQuote(_ id: Order.ID) -> Bool {
+        guard case .object(let o)? = orderRow(id) else { return false }
+        return Self.plainString(o["status"]) == "quote"
+    }
+
     /// A person approves a quote, or moves it on by hand: the same look at the other computers first (Dev
-    /// Hub, Dec 25), or two of them give one job two numbers. False when the quote has moved on meanwhile:
-    /// the person decided about a quote that is none any more, and a job in printing must not go back.
+    /// Hub, Dec 25), or two of them give one job two numbers. False when the quote has moved on or gone
+    /// meanwhile: the person decided about a quote that is none any more, and a job in printing must not go back.
     // lock: callers — moveJob
-    func quoteStillWaits(_ id: Order.ID, to stage: Stage) async -> Bool {
-        func isQuote() -> Bool {
-            guard case .object(let o)? = orderRow(id) else { return false }
-            return Self.plainString(o["status"]) == "quote"
-        }
-        guard stage != .quote, stage != .cancelled, isQuote(), Self.numberSync(settingsDict).on else { return true }
+    func quoteStillWaits(_ id: Order.ID) async -> Bool {
+        guard Self.numberSync(settingsDict).on else { return true }
+        quotesLooking.insert(id)
+        defer { quotesLooking.remove(id) }
         let slow = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled, let self else { return }
-            self.moveNotices = [self.words.callIt("cloud.syncing")]
+            self.moveNotices = self.movedOnNotice + [self.words.callIt("cloud.syncing")]
         }
         await numberFirstSynced(id)
         slow.cancel()
-        moveNotices = []
-        guard isQuote() else { moveNotices = [words.callIt("mac.quote_moved_on")]; return false }
+        moveNotices = movedOnNotice
+        guard orderRow(id) != nil else { moveProblem = words.callIt("mac.move_gone"); return false }
+        guard isQuote(id) else { sayMovedOn(id); return false }
         return true
+    }
+
+    /// One notice for all the quotes pressed together that had moved on: each move clears the last one's notices.
+    func sayMovedOn(_ id: Order.ID) {
+        if !quotesMovedOn.contains(id) { quotesMovedOn.append(id) }
+        moveNotices = movedOnNotice
+    }
+
+    var movedOnNotice: [String] {
+        guard quotesMovedOn.count > 1 else { return quotesMovedOn.isEmpty ? [] : [words.callIt("mac.quote_moved_on")] }
+        let names = quotesMovedOn.map { id in
+            Figure.isolated(orders.first { $0.id == id }.flatMap { $0.project.isEmpty ? nil : $0.project } ?? id)
+        }
+        return [words.callIt("mac.quotes_moved_on", ["list": .string(names.joined(separator: " · "))])]
     }
 }

@@ -2359,6 +2359,10 @@ extension Shop {
                  byPersonHere: Bool = true,
                  // Who asks for the invoice number a quote is owed (`askForInvoiceNumber`).
                  numberFor road: NumberRoad = .accepted) async {
+        // A person's decision about a quote. Pressed again while the first press still looks: nothing.
+        let quote = road == .accepted && stage != .quote && stage != .cancelled && isQuote(id)
+        if quote, quotesLooking.contains(id) { return }
+        if quotesLooking.isEmpty { quotesMovedOn = [] }
         moveProblem = nil
         moveNotices = []
         guard permitted("orders", "edit") else { return }
@@ -2386,9 +2390,7 @@ extension Shop {
         // told about on WhatsApp (`lib/whatsapp-message.js wouldSend`).
         var wasOrder: JSONValue?
         let actor = byPersonHere ? actorHere : nil
-        if road == .accepted {
-            guard await quoteStillWaits(id, to: stage) else { return }
-        }
+        if quote, !(await quoteStillWaits(id)) { return }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -2396,6 +2398,9 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 wasOrder = Self.rows(root, "printLog").first(where: { Self.recordId($0) == id })
+                if quote, let found = wasOrder.flatMap(Self.asObject), Self.plainString(found["status"]) != "quote" {
+                    throw MoveRefused(sentence: self.words.callIt("mac.quote_moved_on"), code: "quote_moved_on")
+                }
                 let out = try await Self.applyMove(
                     to: &root, id: id, stage: stage, engine: engine, words: self.words,
                     holdReason: holdReason, qcNotes: qcNotes, qcInspector: qcInspector, actuals: actuals,
@@ -2412,7 +2417,7 @@ extension Shop {
             // the mutation, so a book that changed hands mid-move throws here —
             // and a shop told which spools were emptied by a move that was
             // refused would be worse than being told nothing.
-            moveNotices = said
+            moveNotices = movedOnNotice + said
             pending.keepUnlessEmpty(undoSnapshot)
             Telemetry.feature(.orderMoved, in: self)
             await load(source)
@@ -2426,6 +2431,9 @@ extension Shop {
             // clean `moveProblem`, so a failure the others report must come after.
             await deliverMove(telegram: telegram, email: mail, portal: portal, webhooks: owed,
                               before: wasOrder, jobId: id)
+        } catch let refusal as MoveRefused where refusal.code == "quote_moved_on" {
+            await load(source)
+            sayMovedOn(id)
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {
