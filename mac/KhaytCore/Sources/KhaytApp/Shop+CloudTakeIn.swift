@@ -65,6 +65,9 @@ extension Shop {
     nonisolated static func mergeFromCloud(into root: inout [String: JSONValue], server: [String: JSONValue],
                                            ask: ReplacedAsk, engine: KhaytEngine, overridden: [SyncLoss] = [],
                                            giftSweep: Bool, today: String, keepAt: URL) async throws -> CloudMergeOut {
+        // A number or a claim Khayt wrote by itself never goes over what another computer wrote on the job.
+        let original = root
+        let own = yieldNumberWrites(&root, server: server, agreed: ask.baseline)
         let before = root
         // AGAIN BEFORE EVERY PASS: a merge raises the shared rule's own note of what was agreed to what it just
         // took. Worked out a second time on the same book, an edit made here no longer counted as one, and
@@ -83,6 +86,8 @@ extension Shop {
         // afterMerge: a job this Mac held waiting while away may have been numbered meanwhile
         // by a computer standing in for it (Dev Hub for Turki, Dec 21). Dated by this moment.
         try await numberAfterMerge(&store, merged: merged, engine: engine)
+        // The marks and claims of the jobs still waiting for a number (`NumberWait`), on the merged book.
+        settleWaits(&store, held: NumberWait.held(rows(original, "printLog")), cloud: server, own: own)
         // A job reversed elsewhere gives its gift-card money back here, in the merge's write (#3243).
         let said = restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                               now: Date(), today: today)

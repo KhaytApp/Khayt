@@ -329,6 +329,16 @@ struct SyncBaseline: Codable, Equatable {
     var revs: [String: Double]
     /// `rev:content` of the copy of each record this Mac last sent (`held`). Absent before Dec 2026.
     var sent: [String: String]? = nil
+    /// The jobs without an invoice number, as last agreed on, by key: whether anything on one changed since
+    /// but its number and its claim (`yieldNumberWrites`). On disk, because the first sync after a launch is
+    /// when two computers differ most.
+    var unnumbered: [String: Agreed]? = nil
+
+    struct Agreed: Codable, Equatable {
+        var updatedAt: String?
+        /// Its content but for what numbering writes.
+        var mark: String
+    }
 
     static func url(for storeURL: URL) -> URL {
         storeURL.deletingLastPathComponent().appending(path: "sync-baseline.json")
@@ -368,16 +378,22 @@ struct SyncBaseline: Codable, Equatable {
     func agreeing(book: [String: JSONValue], cloud: [String: JSONValue]) -> SyncBaseline {
         let theirs = BookRecords.index(cloud)
         var next: [String: Double] = [:]
+        var bare: [String: Agreed] = [:]
         BookRecords.each(book) { c, id, o in
             let key = c + ":" + id
             let rev = BookRecords.rev(o)
             // A copy that won a tie here was never sent: at the same rev, not agreed (R2, Dec 24).
             if let them = theirs[key], BookRecords.rev(them) == rev, ReplacedByOurs.same(o, them, collection: c) {
                 next[key] = rev
+                if c == "printLog", !InvoiceNumberOwed.hasNumber(o) {
+                    bare[key] = Agreed(updatedAt: Shop.plainString(o["updatedAt"]),
+                                       mark: ReplacedByOurs.contentMark(o, c, leaving: Shop.numberWrites))
+                }
             } else if let was = revs[key], theirs[key].map({ BookRecords.rev($0) == rev && was >= rev }) != true {
                 // Not when the cloud holds ANOTHER copy at this very rev and the figure says "agreed" on it:
                 // beta.48 noted ties by the number alone. Unknown is the truth, and counts as changed.
                 next[key] = was
+                bare[key] = unnumbered?[key]
             }
         }
         // Deleted here, still in the cloud: the delete has not gone up yet, and an edit from another device
@@ -385,7 +401,8 @@ struct SyncBaseline: Codable, Equatable {
         for key in BookRecords.tombstoneKeys(book) where next[key] == nil && theirs[key] != nil {
             if let was = revs[key] { next[key] = was }
         }
-        return SyncBaseline(shopId: shopId, revs: next, sent: (sent ?? [:]).filter { next[$0.key] != nil })
+        return SyncBaseline(shopId: shopId, revs: next, sent: (sent ?? [:]).filter { next[$0.key] != nil },
+                            unnumbered: bare)
     }
 }
 

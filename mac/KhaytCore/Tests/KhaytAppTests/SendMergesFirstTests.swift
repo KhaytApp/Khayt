@@ -146,8 +146,10 @@ import KhaytCore
     }
 
     /// Both sides agreed on rev 5 first, as after any ordinary sync.
-    static func bench(_ shape: (inout Book) -> Void = { _ in }, _ body: (Bench) async throws -> Void) async throws {
+    static func bench(_ shape: (inout Book) -> Void = { _ in }, adding jobs: [JSONValue] = [],
+                      _ body: (Bench) async throws -> Void) async throws {
         var book = start("shop_" + UUID().uuidString)
+        if !jobs.isEmpty, case .array(let log)? = book["printLog"] { book["printLog"] = .array(log + jobs) }
         shape(&book)
         try await withPerfBook(book) { shop, url in
             let engine = try KhaytEngine()

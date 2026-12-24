@@ -638,7 +638,13 @@ extension Shop {
     /// that has not typed its passphrase since the app opened, and the data
     /// key deliberately lives no longer than that.
     var syncLine: (text: String, symbol: String, tone: SyncTone) {
-        switch syncStatus {
+        // A customer's yes that has waited an hour for its invoice number, because nothing here syncs.
+        // Signing in again comes first: that is what lets it go.
+        if syncStatus != .needsSignIn, syncStatus != .syncing,
+           let waits = numbersStuckText("workbench.status.no_number", numbersStuck) {
+            return (waits, "exclamationmark.icloud", .attention)
+        }
+        return switch syncStatus {
         case .off:
             (words.callIt("mac.sync_off"), "icloud.slash", .quiet)
         case .locked:

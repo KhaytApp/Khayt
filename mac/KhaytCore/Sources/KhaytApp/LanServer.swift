@@ -5263,8 +5263,8 @@ extension Shop {
     }
 
     /// The approval itself, inside the write: the job into Pending with its
-    /// trail, its INVOICE NUMBER from the shop's counter (`ensureInvoiceNumber`
-    /// in `lanQuoteApply`, never a second one), and its models off Print next.
+    /// trail, its INVOICE NUMBER from the shop's counter
+    /// (`askForInvoiceNumber`, never a second one), and its models off Print next.
     /// Used by the customer's page (`approveQuote`) and by the REST route
     /// (`POST /api/orders/:id/approve`, `applyLanRestWrite`), so both make the
     /// same approval. Nil, with the book untouched, when the rule refused.
@@ -5274,14 +5274,24 @@ extension Shop {
         guard result.found, result.error == nil, let printLog = result.printLog else { return nil }
         let before = Shop.rows(root, "printLog").first(where: { Shop.recordId($0) == jobId })
         root["printLog"] = printLog
+        // Its invoice number, and the counter that issued it, in this same write.
+        var yes = result.order
+        if let order = result.order {
+            let numbered = try await Shop.askForInvoiceNumber(
+                .customerAccepted, order: order, settings: Shop.settings(root), orders: Shop.rows(root, "printLog"),
+                clients: Shop.rows(root, "clients"), engine: engine,
+                computer: Shop.linkedComputerId(), now: CameraUpload.date(nowIso) ?? Date())
+            // Numbered, or marked and claimed to be numbered in its turn (`NumberWait`).
+            if numbered.order != order {
+                root["printLog"] = .array(Shop.rows(root, "printLog").map { Shop.recordId($0) == jobId ? numbered.order : $0 })
+                if numbered.number != nil { root["settings"] = numbered.settings }
+                yes = numbered.order
+            }
+        }
         // The customer said yes: the job's models come off Print next in
         // this same write, as they do for a quote accepted on the Mac.
         Shop.clearPrintNext(&root, acceptedFrom: before,
                             now: Shop.rows(root, "printLog").first(where: { Shop.recordId($0) == jobId }))
-        // The invoice counter, advanced when the approval gave the job its
-        // number. Same write as the job, so the number on the job and the
-        // counter that issued it cannot land apart.
-        if let settings = result.settings { root["settings"] = settings }
         // ── OWED BEFORE IT IS SENT ────────────────────────────────────────
         //
         // The `quote_approved` webhook, on the retry queue in this same
@@ -5289,7 +5299,7 @@ extension Shop {
         // customer's page has its answer, so a quit or a crash in between
         // would otherwise lose it. The next launch sends what this session
         // did not, with the same id.
-        if case .object(let job)? = result.order, case .object(var settings)? = root["settings"] {
+        if case .object(let job)? = yes, case .object(var settings)? = root["settings"] {
             let owed = await Shop.approvalWebhooks(job: job, settings: settings,
                                                    clients: Shop.rows(root, "clients"), engine: engine)
             if !owed.isEmpty, let pending = try? await engine.webhookOwedPending(
@@ -5299,7 +5309,7 @@ extension Shop {
                 root["settings"] = .object(settings)
             }
         }
-        return result.order
+        return yes
     }
 
     /// Price a customer's cleared upload by slicing it.

@@ -757,7 +757,7 @@ extension Shop {
         do {
             move = try await applyMove(to: &moved, id: id, stage: stage, engine: engine, words: words,
                                            // Over the LAN: nobody at this Mac did this.
-                                           actor: nil)
+                                           actor: nil, numberFor: .movedOverWifi)
         } catch let refused as MoveRefused {
             let body: JSONValue = .object(["error": .string("Move refused"),
                                            "code": .string(refused.code ?? "refused"),
@@ -800,7 +800,8 @@ extension Shop {
         var moved = root
         let move: MoveOutcome
         do {
-            move = try await applyMove(to: &moved, id: id, stage: .completed, engine: engine, words: words, actor: nil)
+            move = try await applyMove(to: &moved, id: id, stage: .completed, engine: engine, words: words, actor: nil,
+                                       numberFor: .movedOverWifi)
         } catch let refused as MoveRefused {
             let body: JSONValue = .object(["error": .string("Move refused"),
                                            "code": .string(refused.code ?? "refused"),

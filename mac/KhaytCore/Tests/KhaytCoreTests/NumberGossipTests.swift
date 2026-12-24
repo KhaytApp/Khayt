@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import KhaytCore
 
-/// ONE PHONE JOB, THREE COMPUTERS, ANY ORDER OF SYNC: test/number-gossip.test.js (Fable's gossip
+/// ONE JOB, THREE COMPUTERS, ANY ORDER OF SYNC: test/number-gossip.test.js (Fable's gossip
 /// check on #3520) replayed against the NATIVE merge, `InvoiceNumberOwed.keepNumbers`, which the
 /// Mac's LAN fold runs (Dev Hub, Dec 21).
 ///
@@ -46,26 +46,34 @@ struct NumberGossipTests {
         let voided: [String] = InvoiceNumberOwed.list(o["voidedNumbers"]).map { v in
             guard case .object(let r) = v else { return "" }
             return text(r["number"]) + (r["used"] == .bool(true) ? "u" : "")
+                + (r["accounts"] == .bool(true) ? "a" : "") + (r["zatca"] == .bool(true) ? "z" : "")
         }
-        return [text(o["invoiceNumber"]), text(o["renumberedFrom"]), voided.joined(separator: ",")].joined(separator: "|")
+        // Where it was sent, and under which number: alike everywhere too.
+        return [text(o["invoiceNumber"]), text(o["renumberedFrom"]), voided.joined(separator: ","),
+                text(o["accountingPushedAt"]), text(o["accountingPushedFor"]),
+                InvoiceNumberOwed.zatcaAccepted(o) ? "accepted" : "", text(o["zatcaSubmittedFor"])].joined(separator: "|")
     }
 
-    static func trial(_ rnd: inout Seeded, mix: String) -> (converged: Bool, lost: [String], start: [Job], fin: Job) {
+    /// `phone` false: any job, not only one a phone made (Dev Hub, Dec 24).
+    static func trial(_ rnd: inout Seeded, mix: String, phone: Bool = true)
+        -> (converged: Bool, unsent: Bool, lost: [String], start: [Job], fin: Job) {
         let ats: [String?] = ["2026-12-20T08:00:00.000Z", "2026-12-21T08:00:00.000Z", "2026-12-22T08:00:00.000Z",
                               nil, "2026-12-20T08:00:00.000Z"]
         func mk(_ i: Int) -> Job {
             let n = "INV-2026-00\(10 + i)"
             var o: Job = ["id": .string("X"), "invoiceNumber": .string(n), "invoiceNum": .string(n),
-                          "numberedOnArrival": .bool(true), "rev": .number(Double(1 + Int(rnd.next() * 3))),
-                          "updatedAt": .string("u\(i)")]
+                          "rev": .number(Double(1 + Int(rnd.next() * 3))), "updatedAt": .string("u\(i)")]
+            if phone { o["numberedOnArrival"] = .bool(true) }
             if let at = rnd.pick(ats) {
                 o["issuedAt"] = .string(at)
                 o["issueDate"] = .string(String(at.prefix(10)))
                 o["numberedBy"] = .string("comp\(i)")
             }
-            switch rnd.pick([nil, nil, "z", "cn"] as [String?]) {
+            switch rnd.pick([nil, nil, nil, "z", "cn", "qr", "acc"] as [String?]) {
             case "z"?: o["zatcaSubmission"] = .object(["status": .string("accepted")])
             case "cn"?: o["creditNotes"] = .array([.object(["id": .string("n\(i)"), "issuedAt": .string("2026-12-22")])])
+            case "qr"?: o["invoiceQr"] = .object(["text": .string("q\(i)")])
+            case "acc"?: o["accountingPushedAt"] = .string("2026-12-22T1\(i):00:00.000Z")
             default: break
             }
             if mix == "foreign", rnd.next() < 0.3 { o["renumberedFrom"] = .string("INV-2026-0099") }
@@ -103,20 +111,24 @@ struct NumberGossipTests {
             let n = text(o["invoiceNumber"])
             if !accounted.contains(n), !lost.contains(n) { lost.append(n) }
         }
-        return (Set(reps.map(key)).count == 1 && steps < 3000, lost, start, fin)
+        // What says the job was sent is never lost, whichever copy had it (Fable F1).
+        let unsent = (start.contains { $0["accountingPushedAt"] != nil } && fin["accountingPushedAt"] == nil)
+            || (start.contains(where: InvoiceNumberOwed.zatcaAccepted) && !InvoiceNumberOwed.zatcaAccepted(fin))
+        return (Set(reps.map(key)).count == 1 && steps < 3000, unsent, lost, start, fin)
     }
 
-    @Test(arguments: [("plain", UInt64(1)), ("foreign", 2), ("real", 3)])
-    func gossip(mix: String, seed: UInt64) {
+    @Test(arguments: [("plain", UInt64(1)), ("foreign", 2), ("real", 3)], [true, false])
+    func gossip(kind: (mix: String, seed: UInt64), phone: Bool) {
+        let (mix, seed) = kind
         var rnd = Seeded(s: seed)
         var failures = 0
         for t in 0..<Self.runs {
-            let r = Self.trial(&rnd, mix: mix)
-            if !r.converged || !r.lost.isEmpty {
+            let r = Self.trial(&rnd, mix: mix, phone: phone)
+            if !r.converged || r.unsent || !r.lost.isEmpty {
                 failures += 1
                 let at = r.start.map { [Self.text($0["invoiceNumber"]), Self.text($0["rev"]), Self.text($0["issuedAt"]),
                                         Self.text($0["renumberedFrom"])] }
-                Issue.record("\(mix) run \(t): converged \(r.converged), lost \(r.lost), \(at) -> \(Self.key(r.fin))")
+                Issue.record("\(mix) run \(t): converged \(r.converged), a send forgotten \(r.unsent), lost \(r.lost), \(at) -> \(Self.key(r.fin))")
                 if failures >= 5 { return }
             }
         }

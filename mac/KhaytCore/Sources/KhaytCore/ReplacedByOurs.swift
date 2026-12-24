@@ -195,6 +195,11 @@ public enum ReplacedByOurs {
         }))
     }
 
+    /// A copy's content, `leaving` some fields aside, to tell later whether anything else on it changed.
+    public static func contentMark(_ r: Record, _ collection: String, leaving: Set<String>) -> String {
+        shortHash(fingerprint(r.filter { !leaving.contains($0.key) }, collection))
+    }
+
     /// The equal-rev rule of `applyDeltas`: the later `updatedAt`, then the greater content. The same answer
     /// on every device.
     public static func winsTie(ours: Record, theirs: Record, collection: String) -> Bool {

@@ -951,6 +951,8 @@ extension Shop {
         guard !restoreInProgress else { cloudProblem = words.callIt("mac.restore_wait_sync"); return }
         cloudBusy = true
         defer { cloudBusy = false }
+        // What is in the book now is in the cloud once this goes through (`numbersSynced`).
+        let startedAt = Date()
         // Sync's own engine (`engineForSync`): its whole-book merges must not
         // hold the engine the window draws with.
         guard let build = source.build, let dek = cloudDek, let engine = await engineForSync() else {
@@ -994,6 +996,7 @@ extension Shop {
             let restorePending = try await holdRestore(build: build, cloud: folded.store)
             if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev {
                 noteCloudReadAccepted()
+                await numbersSynced(startedAt: startedAt, cloud: last.store)
                 return
             }
             // THE CLOUD COMES IN FIRST (Shop+CloudTakeIn.swift). What is sent below is every record newer
@@ -1028,6 +1031,7 @@ extension Shop {
                 cloudCheck = CloudCompare.compare(here: mine, there: cloudBook,
                                                   collections: collections, cloudRev: reply.rev,
                                                   chain: folded.chain, applied: folded.applied)
+                await numbersSynced(startedAt: startedAt, cloud: cloudBook)
                 return
             }
 
@@ -1117,6 +1121,7 @@ extension Shop {
                                               cloudRev: cloudSent?.rev ?? reply.rev,
                                               chain: folded.chain + 1,
                                               applied: folded.applied + after.applied)
+            if cloudSent != nil { await numbersSynced(startedAt: startedAt, cloud: afterBook) }
             return
             }
         } catch let failure as CloudWriter.Failure {

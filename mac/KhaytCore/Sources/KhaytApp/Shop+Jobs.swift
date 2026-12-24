@@ -2007,10 +2007,14 @@ extension Shop {
     ///
     /// Asked on the book as loaded, then done again inside the write on the
     /// book as it is on disk: the counter is a read-modify-write.
-    func issueInvoiceNumberIfOwed(_ id: Order.ID) async {
+    func issueInvoiceNumberIfOwed(_ id: Order.ID, for road: NumberRoad = .drawn) async {
         guard canMoveJobs, permitted("orders", "edit"),
               let build = source.build, let engine, let row = orderRow(id) else { return }
         guard InvoiceNumberOwed.owed(row, settings: settingsDict) else { return }
+        if !road.byItself {
+            await numberFirstSynced(id)
+            guard let now = orderRow(id), InvoiceNumberOwed.owed(now, settings: settingsDict) else { return }
+        }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -2020,15 +2024,15 @@ extension Shop {
                 var orders = Self.rows(root, "printLog")
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let now = Date()
-                let numbered = try await engine.ensureInvoiceNumber(
-                    order: orders[at], settings: Self.settings(root),
-                    year: Calendar.book.component(.year, from: now), orders: orders,
-                    clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
-                guard numbered.number != nil, case .object(var o) = numbered.order else { return }
+                let numbered = try await Self.askForInvoiceNumber(
+                    road, order: orders[at], settings: Self.settings(root), orders: orders,
+                    clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
+                // Marked or claimed instead of numbered: written too (`NumberWait`).
+                guard numbered.order != orders[at], case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
                 root["printLog"] = .array(orders)
-                root["settings"] = numbered.settings
+                if numbered.number != nil { root["settings"] = numbered.settings }
             }
             await load(source)
         } catch {
@@ -2349,7 +2353,13 @@ extension Shop {
                  actuals: Actuals? = nil,
                  // False for a move nobody at this Mac made (the portal watch
                  // acting on a customer's answer): the log credits nobody.
-                 byPersonHere: Bool = true) async {
+                 byPersonHere: Bool = true,
+                 // Who asks for the invoice number a quote is owed (`askForInvoiceNumber`).
+                 numberFor road: NumberRoad = .accepted) async {
+        // Pressed again while the first press still looks (`quoteStillWaits`): nothing.
+        let quote = road == .accepted && stage != .quote && stage != .cancelled && isQuote(id)
+        if quote, quotesLooking.contains(id) { return }
+        if quotesLooking.isEmpty { quotesMovedOn = [] }
         moveProblem = nil
         moveNotices = []
         guard permitted("orders", "edit") else { return }
@@ -2377,6 +2387,7 @@ extension Shop {
         // told about on WhatsApp (`lib/whatsapp-message.js wouldSend`).
         var wasOrder: JSONValue?
         let actor = byPersonHere ? actorHere : nil
+        if quote, !(await quoteStillWaits(id)) { return }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -2384,10 +2395,11 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 wasOrder = Self.rows(root, "printLog").first(where: { Self.recordId($0) == id })
+                if quote { try Self.stillAQuote(wasOrder) }
                 let out = try await Self.applyMove(
                     to: &root, id: id, stage: stage, engine: engine, words: self.words,
                     holdReason: holdReason, qcNotes: qcNotes, qcInspector: qcInspector, actuals: actuals,
-                    actor: actor)
+                    actor: actor, numberFor: road)
                 undoSnapshot = out.undo; said = out.notices
                 // A quote accepted into a job takes its models off Print
                 // next, in this same write (`clearPrintNext(acceptedFrom:)`).
@@ -2400,7 +2412,7 @@ extension Shop {
             // the mutation, so a book that changed hands mid-move throws here —
             // and a shop told which spools were emptied by a move that was
             // refused would be worse than being told nothing.
-            moveNotices = said
+            moveNotices = movedOnNotice + said
             pending.keepUnlessEmpty(undoSnapshot)
             Telemetry.feature(.orderMoved, in: self)
             await load(source)
@@ -2414,6 +2426,9 @@ extension Shop {
             // clean `moveProblem`, so a failure the others report must come after.
             await deliverMove(telegram: telegram, email: mail, portal: portal, webhooks: owed,
                               before: wasOrder, jobId: id)
+        } catch let refusal as MoveRefused where refusal.code == "quote_moved_on" {
+            await load(source)
+            sayMovedOn(id)
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {
@@ -2444,6 +2459,7 @@ extension Shop {
             if let portal { await refresh(portal) }
         }
         if !webhooks.isEmpty { await fire(webhooks) }
+        await sendHeldInvoice(jobId)
     }
 
     /// Whether WhatsApp Cloud is the shop's provider, from the settings alone
@@ -2763,7 +2779,8 @@ extension Shop {
                                   actuals: Actuals? = nil,
                                   // Nil is nobody this Mac can name, the safe
                                   // answer; a person's move here passes `actorHere`.
-                                  actor: (id: String, name: String)? = nil)
+                                  actor: (id: String, name: String)? = nil,
+                                  numberFor road: NumberRoad = .accepted)
     async throws -> MoveOutcome {
 
         var orders = rows(root, "printLog")
@@ -2893,11 +2910,12 @@ extension Shop {
         if case .object(let was) = target, plainString(was["status"]) == "quote",
            stage != .quote, stage != .cancelled {
             let now = Date()
-            let numbered = try await engine.ensureInvoiceNumber(
-                order: .object(changedOrder), settings: settings,
-                year: Calendar.book.component(.year, from: now), orders: Self.rows(root, "printLog"),
-                clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
-            if numbered.number != nil, case .object(let o) = numbered.order,
+            let numbered = try await askForInvoiceNumber(
+                road, order: .object(changedOrder), settings: settings, orders: Self.rows(root, "printLog"),
+                clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
+            if numbered.number == nil, case .object(let o) = numbered.order {
+                changedOrder = o   // marked or claimed, to be numbered in its turn (`NumberWait`)
+            } else if case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o
                 root["settings"] = .object(s)

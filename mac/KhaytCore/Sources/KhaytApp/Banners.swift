@@ -13,6 +13,14 @@ import SwiftUI
 struct MoveBanners: View {
     let shop: Shop
 
+    /// Where a voided number had been sent (`inv.twice_sent_*`), three at most: said in the notice above.
+    func sentElsewhere(_ rows: [InvoiceNumberOwed.VoidedToCheck]) -> String {
+        rows.flatMap { v in
+            [v.accounts ? "inv.twice_sent_accounts" : nil, v.zatca ? "inv.twice_sent_zatca" : nil].compactMap { $0 }
+                .map { " " + shop.words.callIt($0, ["other": .string(v.number)]) }
+        }.prefix(3).joined()
+    }
+
     var body: some View {
         // NO UPDATE CHECK FOR 30 DAYS under "make no internet calls" (page
         // 27, frame C). Not closable: no security fix can reach this Mac, and
@@ -30,12 +38,13 @@ struct MoveBanners: View {
         }
         // ONE JOB, TWO NUMBERS (Dev Hub for Turki, Dec 21): two computers each numbered the same
         // phone job; the number issued first stands and the other is void, never given again,
-        // so it shows as a gap. Said in the shared catalogue's words (`inv.twice_*`).
+        // so it shows as a gap. Said in the shared catalogue's words (`inv.twice_*`), with where
+        // the void one had already gone, because that is put right there and not here.
         if !shop.numbersVoided.isEmpty {
             Banner(text: shop.words.callIt("inv.twice_title") + ": "
                        + shop.numbersVoided.map {
                            shop.words.callIt("inv.twice_row", ["kept": .string($0.kept), "number": .string($0.number)])
-                       }.joined(separator: "; "),
+                       }.joined(separator: "; ") + sentElsewhere(shop.numbersVoided),
                    symbol: "number", tint: Khayt.attention) {
                 BannerClose(words: shop.words) { shop.numbersVoided = [] }
             }
