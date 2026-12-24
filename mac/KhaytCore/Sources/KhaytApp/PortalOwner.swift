@@ -166,17 +166,25 @@ extension Shop {
     }
 
     /// Take down the customer links of jobs that no longer exist. Best effort:
-    /// the job is gone either way, and a link left up is said, not swallowed.
-    func takeDownLinks(_ tokens: [String], engine: KhaytEngine) async {
-        guard !tokens.isEmpty else { return }
-        guard cloudRoleCanWrite, let creds = try? await portalCredentials() else {
-            moveProblem = words.callIt("mac.delete_portal_kept"); return
+    /// the job is gone either way, and a link left up is said and kept for later (`takeDownDeletedPages`).
+    /// `looked`: the pages were read for an answer just now. Not looked at, none comes down.
+    func takeDownLinks(_ pages: [PagesToTakeDown.Entry], looked: Bool, engine: KhaytEngine) async {
+        // Another job's page now, published: it stays up.
+        let pages = pages.filter { !pageIsWanted($0.token) }
+        guard !pages.isEmpty, let build = source.build else { return }
+        // A viewer's cloud never lets this computer take a page down: that is the owner's to do.
+        guard cloudRoleCanWrite else { moveProblem = words.callIt("mac.delete_portal_kept"); return }
+        guard looked, portalReachable, let creds = try? await portalCredentials() else {
+            keepPagesToTakeDown(pages); return
         }
-        let down = await Self.takeDown(tokens) { tok in
-            try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
-                                             token: creds.token, engine: engine)
+        var held: [String: JSONValue] = [:]
+        let down = await Self.takeDown(pages.map(\.token)) { tok in
+            held[tok] = try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
+                                                         token: creds.token, engine: engine)
         }
-        if down != Set(tokens) { moveProblem = words.callIt("mac.delete_portal_kept") }
+        keepPagesToTakeDown(pages.filter { !down.contains($0.token) })
+        // Given between the look and the take-down.
+        for page in pages { if let h = held[page.token] { await heldAsItWentDown(page, held: h, engine: engine, build: build) } }
     }
 
     /// Each link in turn, a failure not stopping the rest. The tokens that
@@ -241,9 +249,14 @@ extension Shop {
             return
         }
         // lock: system — background: finishing a full erase a person confirmed; the pages must come down.
+        var held: [String: JSONValue] = [:]
         let down = await Self.takeDown(pending.map(\.token)) { tok in
-            try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
-                                             token: creds.token, engine: engine)
+            held[tok] = try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
+                                                         token: creds.token, engine: engine)
+        }
+        // Money the customer paid there belongs on the job, erased or not. An approval moves nothing any more.
+        for one in pending {
+            if let h = held[one.token] { _ = await recordPortalDepositDetailed(one.id, items: .array([h]), token: one.token, quiet: true) }
         }
         if !down.isEmpty {
             do {
@@ -267,8 +280,9 @@ extension Shop {
         guard cloudRoleCanWrite else { moveProblem = words.callIt("mac.portal_viewer"); return }
         do {
             let creds = try await portalCredentials()
-            try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
-                                             token: creds.token, engine: engine)
+            let page = pageToTakeDown(id)
+            let held = try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
+                                                        token: creds.token, engine: engine)
             // Forced: the page IS down now (see changeRecord).
             try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id, forceStamp: true) { r in
                 r["cloudPublished"] = .bool(false)
@@ -278,6 +292,7 @@ extension Shop {
             }
             await load(source)
             moveNotices = [words.callIt("cloud.portal_unpublished")]
+            if let held, let page { await heldAsItWentDown(page, held: held, engine: engine, build: build) }
         } catch {
             moveProblem = portalSentence(error)
         }

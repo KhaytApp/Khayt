@@ -93,11 +93,17 @@ enum PortalClient {
     }
 
     /// Take a job's link down.
+    /// What was on the page as it went (`held`): an answer or a payment, shaped as `listPublished` gives it.
+    /// Said this once; nil when there was neither.
+    @discardableResult
     static func unpublish(pubToken: String, baseUrl: String, shopId: String, token: String,
-                          engine: KhaytEngine, session: URLSession? = nil) async throws {
+                          engine: KhaytEngine, session: URLSession? = nil) async throws -> JSONValue? {
         let path = try await engine.portalOwnerPath("item", shopId: shopId, pubToken: pubToken)
-        _ = try await send("DELETE", path, body: nil, baseUrl: baseUrl, token: token,
-                           engine: engine, session: session)
+        let reply = try await send("DELETE", path, body: nil, baseUrl: baseUrl, token: token,
+                                   engine: engine, session: session)
+        guard case .object(let o) = reply, case .object(var held)? = o["held"] else { return nil }
+        held["token"] = .string(pubToken)
+        return .object(held)
     }
 
     /// Every published item with what its customer did: `{ items: [...] }`.
@@ -106,8 +112,11 @@ enum PortalClient {
         let path = try await engine.portalOwnerPath("list", shopId: shopId)
         let reply = try await send("GET", path, body: nil, baseUrl: baseUrl, token: token,
                                    engine: engine, session: session)
-        if case .object(let o) = reply, let items = o["items"] { return items }
-        return .array([])
+        // Without a list nobody knows what the customers did: a look that failed, never "nothing new".
+        guard case .object(let o) = reply, case .array(let items)? = o["items"] else {
+            throw Failure.unreachable("The cloud's answer has no list of pages")
+        }
+        return .array(items)
     }
 
     /// The conversation behind a link — the OWNER's route, never the

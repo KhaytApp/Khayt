@@ -167,6 +167,7 @@ extension Shop {
                 await self?.publishCustomerRecords()
                 // An erased customer's pages that did not come down at the time.
                 await self?.takeDownPendingLinks(say: false)
+                await self?.takeDownDeletedPages()
                 try? await Task.sleep(for: CustomerRecordsPublisher.every)
             }
         }

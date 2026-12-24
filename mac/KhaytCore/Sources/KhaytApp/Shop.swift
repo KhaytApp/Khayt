@@ -3738,6 +3738,10 @@ final class Shop {
     var portalWatchedAt: Date?
     /// After a 429: nothing is asked before this.
     var portalWatchNotBefore: Date?
+    /// Approvals a delete was already held up for (Shop+DeleteLook.swift).
+    var deleteAnswersSaid: Set<String> = []
+    /// The pages of deleted jobs are being taken down (`takeDownDeletedPages`).
+    @ObservationIgnored var takingPagesDown = false
     // Tabby / Tamara links finished on their own (Shop+Bnpl.swift).
     var bnplWatchTask: Task<Void, Never>?
     var bnplWatchObserver: NSObjectProtocol?

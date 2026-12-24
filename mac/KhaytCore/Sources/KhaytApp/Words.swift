@@ -6958,6 +6958,14 @@ final class Words {
             "ar": "يُفوتَر هذا العميل بعملة أخرى. يحتفظ الطلب بسعره وعملته."],
         "mac.delete_portal_kept": ["en": "The customer link could not be taken down; remove it from Khayt Cloud.",
                                    "ar": "تعذّر إيقاف رابط العميل؛ احذفه من سحابة خيط."],
+        "mac.pages_list_damaged": ["en": "Khayt couldn't read its list of customer pages still to take down. It kept the file as {file}. Pages of deleted jobs may still be online.",
+                                   "ar": "تعذّر على خيط قراءة قائمة صفحات العملاء التي لم تُوقَف بعد. احتفظ بالملف باسم {file}. قد تكون صفحات طلبات محذوفة ما زالت منشورة."],
+        "mac.delete_page_later": ["en": "The customer's page is still up. Khayt takes it down when Khayt Cloud can be reached.",
+                                   "ar": "ما زالت صفحة العميل منشورة. سيوقفها خيط عند الاتصال بسحابة خيط."],
+        "mac.deleted_was_paid": ["en": "{name} was deleted, but the customer had paid on its page. Check the payment with your payment provider.",
+                                   "ar": "حُذف {name}، لكن العميل كان قد دفع من صفحته. راجع الدفعة لدى مزوّد الدفع."],
+        "mac.deleted_was_approved": ["en": "{name} was deleted, but the customer had approved it on its page.",
+                                   "ar": "حُذف {name}، لكن العميل كان قد وافق عليه من صفحته."],
         "mac.customer_has_jobs": ["en": "Has {n} jobs", "ar": "له {n} عملًا"],
         "mac.customer_has_jobs_one": ["en": "Has {n} job", "ar": "له طلب واحد"],
         "mac.customer_has_jobs_two": ["en": "Has {n} jobs", "ar": "له طلبان"],
@@ -7943,6 +7951,9 @@ final class Words {
         // the order editor, void and credit note, RMA and reprint, the
         // timeline and edit history, and the job intake waiting list.
         "oe.title", "oe.notes", "oe.internal_notes", "oe.internal_notes_ph", "oe.invoice_notes",
+        // Before a published job is deleted (`Shop+DeleteLook.swift`).
+        "oe.just_approved", "oe.just_paid", "oe.kept_answered", "oe.kept_answered_one", "oe.not_checked",
+        "oe.kept_unchecked", "cloud.portal_checking",
         "oe.invoice_notes_hint", "oe.discount_pct", "oe.shipping", "oe.delivery_address",
         "oe.select_address", "oe.courier", "oe.tracking_number", "op.assigned", "op.unassigned",
         "tag.label", "tag.ph", "tag.hint", "calc.extra_lines", "calc.add_extra_line", "calc.extra_label_ph",
