@@ -2065,6 +2065,7 @@
 "reversal.busy" = "The phone is syncing with the Mac. Try again in a moment. Nothing was changed.";
 "reversal.undo_failed" = "The Mac did not take it, and this phone could not put the job back. Share nothing yet: refresh the job, and check it on the Mac.";
 "reversal.walk_in" = "Walk-in customer";
+"reversal.credit.not_numbered" = "This credit note has no number yet, and the phone couldn’t give it one just now, so it isn’t shown. Close this page and open it again.";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Sign in to Khayt Cloud to see the shop’s Vault.";

@@ -4,7 +4,8 @@
   "invoiceBuyer",
   "invoiceTax",
   "invoiceType",
-  "invoiceTaxHeld"
+  "invoiceTaxHeld",
+  "invoiceQr"
  ],
  "vectors": [
   {
@@ -86,6 +87,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -158,6 +160,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -241,6 +244,7 @@
     },
     "invoiceType": null,
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -301,6 +305,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -385,6 +390,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": true
    }
   },
@@ -466,6 +472,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -548,6 +555,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -632,6 +640,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": true
    }
   },
@@ -714,6 +723,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": true
    }
   },
@@ -797,6 +807,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": true
    }
   },
@@ -879,6 +890,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -963,6 +975,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -1050,6 +1063,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -1146,6 +1160,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": true
    }
   },
@@ -1235,6 +1250,7 @@
     },
     "invoiceType": null,
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   },
@@ -1322,6 +1338,7 @@
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
+    "invoiceQr": null,
     "issued": false
    }
   }

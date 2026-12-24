@@ -42,6 +42,8 @@ enum InvoiceRefusal: Equatable {
     case failed
     /// A proforma is for priced work accepted and not yet finished.
     case noProforma
+    /// A carried credit note that could not be given its number just now.
+    case creditNotNumbered
 
     var message: String {
         switch self {
@@ -51,6 +53,7 @@ enum InvoiceRefusal: Equatable {
         case .notNumbered: return L10n.tr("invoice.refused.not_numbered")
         case .failed: return L10n.tr("invoice.refused.failed")
         case .noProforma: return L10n.tr("proforma.refused")
+        case .creditNotNumbered: return L10n.tr("reversal.credit.not_numbered")
         }
     }
 }
