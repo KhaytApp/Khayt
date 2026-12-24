@@ -397,6 +397,15 @@ test('review 2: an entry in the book with this computer\'s id grants nothing unt
     assert.equal(w.lf.forget(secrets), true);
     assert.equal(w.lf.readable(cred), false);
     assert.deepEqual(w.lf.confirmed(), []);
+    // Another computer's records a scan found in a folder aren't "here" once it is unlinked; a folder inside it keeps its own.
+    const inner = path.join(secrets, 'x');
+    fs.mkdirSync(inner, { recursive: true });
+    w.lf.confirm(secrets); w.lf.confirm(inner);
+    fs.writeFileSync(path.join(w.userData, 'linked-located.json'), JSON.stringify({ version: 1, located: { A: path.join(secrets, 'a.stl'), B: path.join(inner, 'b.stl'), C: '/elsewhere/c.stl' } }));
+    w.lf.forget(secrets);
+    assert.deepEqual(Object.keys(w.lf.located()), ['B', 'C']);
+    w.lf.forget(inner);
+    assert.deepEqual(Object.keys(w.lf.located()), ['C']);
     // A refused folder is never confirmed.
     assert.equal(w.lf.confirm(w.vault), false);
     assert.equal(w.lf.confirm('relative'), false);
