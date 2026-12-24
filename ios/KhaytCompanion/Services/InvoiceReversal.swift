@@ -490,7 +490,11 @@ extension BookReader {
            let n = try? await engine.documentNumber(order: row, settings: live) {
             invoiceNumber = n
         }
-        let code = text(order["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? text(live["currency"]) ?? ""
+        // The job's own, its customer's, else the shop's: the currency the
+        // sheet showed when the amount was typed.
+        var customers: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { customers = c }
+        let code = BookWriter.jobCurrency(order: order, settings: live, clients: customers) ?? ""
         let symbol = ((try? await engine.currencies()) ?? [:])[code]?.symbol ?? code
         // The customer, as the invoice names them and as the desktop and the
         // Mac freeze it (`Shop.creditNoteClientName`): the linked client's

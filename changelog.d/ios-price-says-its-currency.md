@@ -1,0 +1,3 @@
+- **iPhone: WhatsApp updates write a job's price in the job's own currency.** In a riyal shop, the message for a 100 USD job said "100.00 SAR". A payment reminder sent from the Owed list now also names the amount in the job's currency.
+- **iPhone: a price typed on a team member's phone is sent together with its currency.** This lets the computer read 100 SAR as riyals, also for a customer kept in dollars.
+- iPhone: a credit note without a currency on its job uses the customer's currency, as the credit note sheet shows. The Fail QC sheet shows the job's price in the job's currency, and a quote follow-up in dinars keeps its three decimals.

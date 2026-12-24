@@ -46,6 +46,68 @@ final class WhatsAppUpdateTests: XCTestCase {
         XCTAssertTrue(update.isDefault)
     }
 
+    /// A job in dollars told its customer "100.00 SAR" in a riyal shop.
+    @MainActor
+    func testAMessageWritesThePriceInTheJobsOwnCurrency() throws {
+        func said(_ job: [String: JSONValue], customer: String?) throws -> String {
+            var order: [String: JSONValue] = ["id": .string("J-1"), "status": .string("completed"),
+                                              "clientId": .string("C-1"), "price": .number(100)]
+            for (k, v) in job { order[k] = v }
+            var c: [String: JSONValue] = ["id": .string("C-1"), "name": .string("Sara")]
+            if let customer { c["currency"] = .string(customer) }
+            try book.replace(with: ["settings": .object(["currency": .string("SAR")]),
+                                    "printLog": .array([.object(order)]), "clients": .array([.object(c)])], scope: nil)
+            let api = KhaytAPIClient(settings: ConnectionSettings(), protocols: [KeyedMac.self], book: book)
+            let v = try XCTUnwrap(api.values("J-1"))
+            return (v["price"] ?? "") + " " + (v["currency"] ?? "")
+        }
+        XCTAssertEqual(try said([:], customer: nil), "100.00 SAR")
+        XCTAssertEqual(try said(["currency": .string("USD")], customer: "USD"), "100.00 USD")
+        XCTAssertEqual(try said([:], customer: "USD"), "100.00 USD")
+        XCTAssertEqual(try said(["currency": .string("SAR")], customer: "USD"), "100.00 SAR")
+        XCTAssertEqual(try said(["currency": .string("KWD"), "price": .number(10.345)], customer: nil), "10.345 KWD")
+    }
+
+    /// The Owed list is in riyals; a reminder about a dollar job is not.
+    @MainActor
+    func testAReminderSaysWhatIsOwedInTheJobsCurrency() async throws {
+        func job(_ id: String, _ more: [String: JSONValue]) -> JSONValue {
+            var o: [String: JSONValue] = ["id": .string(id), "status": .string("completed"), "date": .string("2026-12-01"),
+                                          "clientId": .string("C-1"), "price": .number(100)]
+            for (k, v) in more { o[k] = v }
+            return .object(o)
+        }
+        try book.replace(with: [
+            "settings": .object(["currency": .string("SAR"), "exchangeRates": .object(["USD": .number(3.75)])]),
+            "printLog": .array([job("J-USD", ["currency": .string("USD"), "fxRate": .number(3.75), "paidAmount": .number(40)]),
+                                job("J-SAR", [:])]),
+            "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara")])]),
+        ], scope: nil)
+        let api = KhaytAPIClient(settings: ConnectionSettings(), protocols: [KeyedMac.self], book: book)
+        let dollars = await api.reminderAmount(orderId: "J-USD", listed: 225, shopCurrency: "SAR")
+        XCTAssertEqual(dollars, Money.text(60, "USD"))
+        let riyals = await api.reminderAmount(orderId: "J-SAR", listed: 100, shopCurrency: "SAR")
+        XCTAssertEqual(riyals, Money.text(100, "SAR"))
+    }
+
+    /// The credit note names the currency its amount was typed in.
+    func testACreditNoteIsInTheJobsCurrency() async throws {
+        let engine = try await reader.sharedEngine()
+        func code(_ job: [String: JSONValue]) async throws -> String? {
+            var o: [String: JSONValue] = ["id": .string("J-1"), "clientId": .string("C-1"), "price": .number(100)]
+            for (k, v) in job { o[k] = v }
+            let store: [String: JSONValue] = [
+                "settings": .object(["currency": .string("SAR")]), "printLog": .array([.object(o)]),
+                "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara"), "currency": .string("USD")])])]
+            return await BookReader.creditNoteContext(store: store, row: .object(o), engine: engine, language: "en")?.symbol
+        }
+        let all = try await engine.currencies()
+        let usd = try XCTUnwrap(all["USD"]?.symbol), sar = try XCTUnwrap(all["SAR"]?.symbol)
+        let unmarked = try await code([:]), marked = try await code(["currency": .string("SAR")])
+        XCTAssertEqual(unmarked, usd, "no currency of its own: its customer's")
+        XCTAssertEqual(marked, sar)
+    }
+
     func testOpeningItLogsToTheCustomerAndTheJobKnowsItWent() async throws {
         let engine = try await reader.sharedEngine()
         let at = Date(timeIntervalSince1970: 1_791_000_000)
