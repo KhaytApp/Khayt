@@ -1031,7 +1031,7 @@
   "pay.overpaid": "{amount} est arrivé au-delà de la facture. C'est un avoir client : remboursez-le ou reportez-le sur une autre commande.",
   "pay.undo_refunded": "Impossible d'annuler : l'argent payé en trop a déjà été remboursé ou reporté. Annulez cela d'abord.",
   "pay.currency_mismatch": "Un paiement est arrivé en {paid}, mais ce travail est en {job}. Rien n'a été enregistré : vérifiez le paiement auprès de votre prestataire, puis enregistrez-le à la main.",
-  "pay.cleared": "Paiement enregistré",
+  "pay.cleared": "Paiement effacé",
   "pay.clear_q": "Effacer les {amount} enregistrés comme payés sur {job} ? La tâche redevient impayée.",
   "pay.clear_q_plain": "Marquer {job} comme impayé ?",
   "pay.clear_ok": "Effacer le paiement",

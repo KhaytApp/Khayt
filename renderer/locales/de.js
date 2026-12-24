@@ -1031,7 +1031,7 @@
   "pay.overpaid": "{amount} kam über den Rechnungsbetrag hinaus. Es ist Kundenguthaben: erstatte es oder übertrage es auf einen anderen Auftrag.",
   "pay.undo_refunded": "Das lässt sich nicht rückgängig machen: Der zu viel gezahlte Betrag wurde bereits erstattet oder übertragen. Mache das zuerst rückgängig.",
   "pay.currency_mismatch": "Eine Zahlung kam in {paid}, dieser Auftrag ist aber in {job}. Es wurde nichts erfasst: Prüfe die Zahlung bei deinem Anbieter und erfasse sie dann von Hand.",
-  "pay.cleared": "Zahlung eingegangen",
+  "pay.cleared": "Zahlung gelöscht",
   "pay.clear_q": "Die als bezahlt erfassten {amount} bei {job} löschen? Der Auftrag ist dann wieder unbezahlt.",
   "pay.clear_q_plain": "{job} als unbezahlt markieren?",
   "pay.clear_ok": "Zahlung löschen",

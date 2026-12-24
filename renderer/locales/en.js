@@ -1031,7 +1031,7 @@
   "pay.overpaid": "{amount} came in above the bill. It's customer credit: refund it, or carry it to another job.",
   "pay.undo_refunded": "This can't be undone: the money paid above the bill has already been refunded or carried. Undo that first.",
   "pay.currency_mismatch": "A payment came in {paid}, but this job is in {job}. Nothing was recorded: check the payment with your provider, then record it by hand.",
-  "pay.cleared": "Payment cleared",
+  "pay.cleared": "Payment removed",
   "pay.clear_q": "Clear the {amount} recorded as paid on {job}? The job goes back to unpaid.",
   "pay.clear_q_plain": "Mark {job} as unpaid?",
   "pay.clear_ok": "Clear payment",

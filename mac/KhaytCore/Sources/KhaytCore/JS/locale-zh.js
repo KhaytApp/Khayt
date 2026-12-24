@@ -1031,7 +1031,7 @@
   "pay.overpaid": "收到的 {amount} 超出账单金额，计为客户余额：请退款，或转到另一个订单。",
   "pay.undo_refunded": "无法撤销：超额支付的款项已退还或转移。请先撤销那一步。",
   "pay.currency_mismatch": "收到一笔 {paid} 付款，但此任务的货币是 {job}。未记录任何内容：请先在支付服务商处核对该付款，再手动记录。",
-  "pay.cleared": "付款已结清",
+  "pay.cleared": "付款记录已清除",
   "pay.clear_q": "清除 {job} 上记录为已付的 {amount}？该任务将恢复为未付。",
   "pay.clear_q_plain": "将 {job} 标记为未付？",
   "pay.clear_ok": "清除付款",

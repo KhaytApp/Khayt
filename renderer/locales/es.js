@@ -1031,7 +1031,7 @@
   "pay.overpaid": "Llegaron {amount} por encima de la factura. Queda como saldo a favor del cliente: reembólsalo o trasládalo a otro trabajo.",
   "pay.undo_refunded": "No se puede deshacer: el dinero pagado de más ya se reembolsó o se trasladó. Deshaz eso primero.",
   "pay.currency_mismatch": "Llegó un pago en {paid}, pero este trabajo está en {job}. No se registró nada: revisa el pago con tu proveedor y regístralo a mano.",
-  "pay.cleared": "Pago recibido",
+  "pay.cleared": "Pago borrado",
   "pay.clear_q": "¿Borrar los {amount} registrados como pagados en {job}? El trabajo vuelve a quedar sin pagar.",
   "pay.clear_q_plain": "¿Marcar {job} como no pagado?",
   "pay.clear_ok": "Borrar pago",
