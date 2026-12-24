@@ -17,6 +17,8 @@ const V = require('../scripts/write-replaced-by-ours-vectors.js');
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const StoreDeltas = require('../lib/lan-store-deltas.js');
+const Losses = require('../lib/sync-losses.js');
 const T1 = '2026-12-24T08:00:00.000Z', T2 = '2026-12-24T09:00:00.000Z', T3 = '2026-12-24T10:00:00.000Z';
 const job = (rev, at, x) => ({ id: 'J1', project: 'Desk sign', rev, updatedAt: at, status: 'pending', price: 100, paidAmount: 0, timestamp: 1, ...x });
 const PAID = { paidAmount: 40, paidAt: '2026-12-24', paymentMethod: 'cash', paymentLog: [{ at: '2026-12-24', amount: 40, method: 'cash' }] };
@@ -48,6 +50,101 @@ test('stated by hand: what is asked about, and what is not', () => {
   assert.deepEqual(amounts('one payment above the bill is one payment'), ['payment 150']);
   assert.deepEqual(amounts('a price cut there moved money it already held: no new payment'), []);
   assert.deepEqual(amounts('a refund after a void'), ['refund 60']);
+  assert.deepEqual(amounts('another copy held under the very version agreed on: theirs is somebody else\'s edit'), ['payment 40']);
+  assert.equal(amounts('the version agreed on, and nobody knows what was held under it: the ordinary old copy'), null);
+});
+
+test('stated by hand: a job deleted here, and a phone on the shop\'s Wi-Fi', () => {
+  const v = JSON.parse(fs.readFileSync(V.OUT, 'utf8'));
+  const said = (rows) => rows.map((c) => (Array.isArray(c.expect) ? c.expect.flatMap((x) => x.money) : c.expect && c.expect.money)).map((m) => m && m.map((x) => x.amount));
+  assert.deepEqual(said(v.deleted), [[40], [40], null, null, [40], null, [], []]);
+  assert.deepEqual(said(v.wifi), [[40], [], [], [], []]);
+});
+
+test('8 saved and sent, 9 not sent yet, and a phone still on 7 sent its own 8: named (M1)', () => {
+  const b = book(job(7, T1));
+  S.seedIndex(b); S.markSynced(b);
+  b.printLog[0].status = 'printing'; S.stampChanges(b); S.markSynced(b);
+  b.printLog[0].status = 'done'; S.stampChanges(b);
+  assert.equal(b.printLog[0].rev, 9);
+  const [c] = lost(Inbox.merge(b, book(job(8, T2, PAID)), {}));
+  assert.equal(c.money[0].amount, 40);
+  assert.equal(b.printLog[0].paidAmount, 0);
+});
+
+test('the same content saved at two times is one copy: an edit on top of it loses nothing', () => {
+  const b = book(job(1, T1));
+  S.seedIndex(b); S.markSynced(b);
+  const theirs = book(job(1, T2));   // two computers gave an old record its first version themselves
+  Inbox.merge(b, theirs, {});
+  b.printLog[0].status = 'printing'; S.stampChanges(b);
+  assert.deepEqual(lost(Inbox.merge(b, theirs, {})), []);
+});
+
+test('after Restore the index knows nothing of the replaced book (M2)', () => {
+  const taken = book(job(6, T2, PAID));
+  S.seedIndex(taken); S.markSynced(taken);
+  const b = book(job(5, T1));
+  S.seedIndex(b, undefined, { fresh: true });
+  for (const status of ['printing', 'done']) { b.printLog[0].status = status; S.stampChanges(b); }
+  assert.equal(b.printLog[0].rev, 7);
+  assert.equal(lost(Inbox.merge(b, book(job(6, T2, PAID)), {}))[0].money[0].amount, 40);
+  assert.match(read('renderer/app-state.js'), /seedIndex\(collectStoreCollections\(\), undefined, \{ fresh: true \}\)/);
+});
+
+test('deleted here after two saves: said as deleted here, with the payment, and the cloud\'s own old copy is not (L1)', () => {
+  const del = () => {
+    S._resetIndex();
+    const b = book(job(7, T1));
+    S.seedIndex(b); S.markSynced(b);
+    for (const status of ['printing', 'done']) { b.printLog[0].status = status; S.stampChanges(b); }
+    b.printLog = []; S.stampChanges(b);
+    assert.equal(b.tombstones[0].rev, 9);
+    return b;
+  };
+  let b = del();
+  const r = Inbox.merge(b, book(job(8, T2, PAID)), {});
+  const [c] = r.conflicts;
+  assert.equal(c.kind, 'delete_over_edit');
+  assert.equal(c.deletedHere, true);
+  assert.equal(c.money[0].amount, 40);
+  assert.deepEqual(b.printLog, []);
+  assert.equal(S.summarizeDiscardedEdits(r.conflicts).count, 0, 'not also "deleted on another device"');
+  b = del();
+  assert.deepEqual(Inbox.merge(b, book(job(7, T1)), {}).conflicts, []);
+  // The cloud knows of the delete and this process did not make it: the old text stands.
+  S._resetIndex();
+  const away = { printLog: [], settings: {}, tombstones: [{ id: 'J1', collection: 'printLog', rev: 7, deletedAt: T1 }] };
+  const r2 = Inbox.merge(clone(away), { ...clone(away), printLog: [job(8, T2, PAID)] }, {});
+  assert.equal(r2.conflicts[0].deletedHere, undefined);
+  assert.equal(S.summarizeDiscardedEdits(r2.conflicts).count, 1);
+});
+
+test('the kept file says whose copy it holds (L4)', () => {
+  const mine = job(9, T3, { status: 'printing' });
+  agreedAt7(mine);
+  const local = book(mine);
+  const r = Inbox.merge(local, book(job(8, T2, PAID)), {});
+  assert.equal(Losses.cleanLosses(S.lossesFromConflicts(r.conflicts, local))[0].side, 'incoming');
+  assert.equal('side' in Losses.cleanLosses([{ kind: 'replaced', side: 'x', collection: 'printLog', recordId: 'J1', record: { id: 'J1' } }])[0], false);
+});
+
+test('a phone on the Wi-Fi with an older copy: the payment is kept and handed to the window (L3)', () => {
+  const b = book(job(9, T3, { status: 'printing' }));
+  const push = { deltas: [{ collection: 'printLog', baseRev: 7, record: job(8, T2, PAID) }], tombstones: [] };
+  const f = StoreDeltas.fold(b, clone(push), { now: T3 });
+  assert.equal(f.store.printLog[0].paidAmount, 0);
+  assert.equal(f.replaced[0].money[0].amount, 40);
+  const [l] = f.losses.filter((x) => x.side === 'incoming');
+  assert.equal(l.record.paidAmount, 40);
+  assert.equal(l.replacedBy.rev, 9);
+  // Taken, then sent again after this computer edited the job: nothing was lost.
+  const b2 = book(job(7, T1));
+  StoreDeltas.fold(b2, clone(push), { now: T3 });
+  Object.assign(b2.printLog[0], { status: 'printing', rev: 9, updatedAt: T3 });
+  assert.deepEqual(StoreDeltas.fold(b2, clone(push), { now: T3 }).replaced, []);
+  assert.match(read('lib/lan-server.js'), /replaced: folded\.replaced\.map/);
+  assert.match(read('renderer/app-boot.js'), /reportReplacedOverWifi\(payload && payload\.replaced\)/);
 });
 
 test('9 beats the phone\'s 8: the job is unchanged, the payment is not added, and it is named', () => {
@@ -64,15 +161,17 @@ test('9 beats the phone\'s 8: the job is unchanged, the payment is not added, an
   assert.equal(l.replacedBy.rev, 9);
 });
 
-test('a tie: said by the side whose copy won, whether or not ties are stamped, and only once when they are', () => {
+test('a tie: said by the side whose copy won, whether or not ties are stamped, and under one key until this book is sent', () => {
   for (const stampTies of [false, true]) {
     S._resetIndex();
     const mine = job(8, T3, { status: 'printing' });
     agreedAt7(mine);
     const local = book(mine);
-    assert.equal(lost(Inbox.merge(local, book(job(8, T2, PAID)), { stampTies })).length, 1, `stampTies ${stampTies}`);
+    const [first] = lost(Inbox.merge(local, book(job(8, T2, PAID)), { stampTies }));
+    assert.equal(first.money[0].amount, 40, `stampTies ${stampTies}`);
     assert.equal(local.printLog[0].paidAmount, 0);
-    if (stampTies) assert.equal(lost(Inbox.merge(local, book(job(8, T2, PAID)), { stampTies })).length, 0);
+    // The cloud still holds it: found again, so a copy that could not be kept stays held back; the host says a key once.
+    if (stampTies) assert.deepEqual(lost(Inbox.merge(local, book(job(8, T2, PAID)), { stampTies })).map((c) => c.key), [first.key]);
   }
   // Theirs saved later wins, as before: this book's own edit is the one reported.
   S._resetIndex();
@@ -82,11 +181,11 @@ test('a tie: said by the side whose copy won, whether or not ties are stamped, a
   assert.deepEqual(r.conflicts.map((c) => c.kind), ['tie_over_local_edit']);
 });
 
-test('the version the cloud held before is believed over this computer\'s own note', () => {
-  // A send notes the book as it is AFTER the send, so an edit made meanwhile reads as agreed.
+test('an edit made during a send reads as agreed: the cloud\'s different copy under that version is still named', () => {
+  // A send notes the book as it is AFTER the send.
   const mine = job(9, T3, { status: 'printing' });
   S.seedIndex(book(mine)); S.markSynced(book(mine));
-  assert.equal(lost(Inbox.merge(book(mine), book(job(9, T2, PAID)), {})).length, 0);
+  assert.equal(lost(Inbox.merge(book(mine), book(job(9, T2, PAID)), {})).length, 1);
   assert.equal(lost(Inbox.merge(book(mine), book(job(9, T2, PAID)), { baseRevs: { 'printLog:J1': 7 } })).length, 1);
 });
 
@@ -107,15 +206,15 @@ test('folding the server\'s own chain says nothing', () => {
 });
 
 /** The controller with a send that is refused `refusals` times after the pull. */
-function shop({ refusals = 0, keep = async (l) => ({ ok: true, kept: l.length, more: 0 }), told } = {}) {
+function shop({ gone = false, refusals = 0, keep = async (l) => ({ ok: true, kept: l.length, more: 0 }), told } = {}) {
   const mine = job(9, T3, { status: 'printing' });
   agreedAt7(mine);
-  let state = book(mine), first = true, left = refusals;
-  const seen = { kept: [], said: [] };
+  let state = gone ? { printLog: [], settings: {}, tombstones: [{ id: 'J1', collection: 'printLog', rev: 9, deletedAt: T3 }] } : book(mine), first = true, left = refusals;
+  const seen = { kept: [], said: [], sent: [] };
   const deps = {
     debounceMs: 5, buildSnapshot: () => clone(state), applySnapshot: (s) => { state = clone(s); }, save() {},
     pull: async () => ({ ok: true, rev: 8, store: book(job(8, T2, PAID)), baseRevs: { 'printLog:J1': 7 } }),
-    push: async () => { if (first) { first = false; return { ok: true, conflict: true }; } if (left-- > 0) { first = true; return { ok: false, error: 'refused', status: 413 }; } return { ok: true, rev: 9 }; },
+    push: async (snap) => { seen.sent.push(clone(snap)); if (first) { first = false; return { ok: true, conflict: true }; } if (left-- > 0) { first = true; return { ok: false, error: 'refused', status: 413 }; } return { ok: true, rev: 9 }; },
     keepLosses: async (l) => { seen.kept.push(...clone(l)); return keep(l); },
     onConflicts: (c) => seen.said.push(...clone(c)),
     told,
@@ -133,16 +232,40 @@ test('said and kept once, though the send is refused and tried again', async () 
   assert.equal(s.state().printLog[0].paidAmount, 0, 'never added');
 });
 
-test('remembered across a launch only when the other copy was kept', async () => {
-  for (const ok of [true, false]) {
+test('a copy that cannot be kept is not replaced in the cloud: said once, tried again, then sent (L2)', async () => {
+  for (const refuses of [async () => { throw new Error('disk full'); }, async () => ({ ok: false }), async (l) => ({ ok: true, kept: 0, more: l.length, rows: [] })]) {
     const keys = [];
     const told = { has: (k) => keys.includes(k), add: (k) => keys.push(...k) };
-    const s = shop({ told, keep: async () => { if (!ok) throw new Error('disk full'); return { ok: true, kept: 1, more: 0 }; } });
+    let ok = false;
+    const s = shop({ told, keep: async (l) => (ok ? { ok: true, kept: l.length, more: 0, rows: l.map((x) => x.collection + ':' + x.recordId) } : refuses(l)) });
+    assert.equal((await sync.syncNow()).ok, true);
+    assert.equal(s.seen.sent.at(-1).printLog[0].rev, 8, 'the cloud keeps the phone\'s copy');
+    assert.equal(s.seen.sent.at(-1).printLog[0].paidAmount, 40);
+    assert.equal(s.state().printLog[0].rev, 9, 'this book is untouched');
+    assert.equal(s.seen.said[0].heldBack, true);
+    assert.deepEqual(keys, []);
     await sync.syncNow();
-    assert.equal(s.seen.said.length, 1);
-    assert.equal(keys.length, ok ? 1 : 0);
+    assert.equal(s.seen.sent.at(-1).printLog[0].rev, 8, 'still waiting');
+    ok = true;
+    await sync.syncNow();
+    assert.equal(s.seen.sent.at(-1).printLog[0].rev, 9);
+    assert.equal(s.seen.said.length, 1, 'said once');
+    assert.equal(keys.length, 1);
     sync.stop(); S._resetIndex();
   }
+});
+
+test('a deletion waits the same way: the cloud keeps the job until the payment\'s copy is here', async () => {
+  let ok = false;
+  const s = shop({ keep: async (l) => { if (!ok) throw new Error('disk full'); return { ok: true, kept: l.length, more: 0 }; }, gone: true });
+  await sync.syncNow();
+  assert.equal(s.seen.sent.at(-1).printLog[0].paidAmount, 40);
+  assert.deepEqual(s.seen.sent.at(-1).tombstones, []);
+  assert.equal(s.state().tombstones.length, 1);
+  ok = true;
+  await sync.syncNow();
+  assert.deepEqual(s.seen.sent.at(-1).printLog, []);
+  assert.equal(s.seen.sent.at(-1).tombstones.length, 1);
 });
 
 /** renderer/settings.js reportReplacedByOurs, on its own. */
@@ -150,24 +273,45 @@ function notices(conflicts, extra = {}) {
   const src = read('renderer/settings.js');
   const from = src.indexOf('function reportReplacedByOurs(');
   const out = [];
-  const words = Object.fromEntries([...read('renderer/locales/en.js').matchAll(/^\s*("sync\.replaced_[a-z_]+"): (".*"),$/gm)].map((m) => [JSON.parse(m[1]), JSON.parse(m[2])]));
+  const words = Object.fromEntries([...read('renderer/locales/en.js').matchAll(/^\s*("sync\.[a-z_]+"): (".*"),$/gm)].map((m) => [JSON.parse(m[1]), JSON.parse(m[2])]));
   const ctx = { KhaytSync: S, settings: { currency: 'SAR' }, console: { warn() {} }, toast: (m, k, ms, o) => out.push({ m, o }),
     t: (k, v) => String(words[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]),
     orderCurrency: (o) => Money.orderCurrency(o, { settings: { currency: 'SAR' }, clients: [] }),
     fmtMoneyIn: (n, c) => `${c} ${n}`, ...extra };
-  vm.runInNewContext(src.slice(from, src.indexOf('\n}\n', from) + 2) + '\nreportReplacedByOurs(C)', Object.assign(ctx, { C: conflicts }));
+  vm.runInNewContext('const REPLACED_MONEY_ONE_BY_ONE = 3;' + src.slice(from, src.indexOf('\n}\n', from) + 2) + '\nreportReplacedByOurs(C)', Object.assign(ctx, { C: conflicts }));
   return out;
 }
 
+const c = (id, x, money, more) => ({ kind: 'ours_over_incoming', collection: 'printLog', id, key: id, money, discarded: job(8, T2, { id, ...x }), ...more });
+const pay = (amount) => ({ type: 'payment', amount });
+
 test('the notice: one a payment, in the job\'s own currency, on screen until closed', () => {
-  const c = (id, x, money, kept) => ({ kind: 'ours_over_incoming', collection: 'printLog', id, key: id, kept, money, discarded: job(8, T2, { id, ...x }) });
-  const out = notices([c('A', { currency: 'USD' }, [{ type: 'payment', amount: 40 }, { type: 'refund', amount: 5 }], true)]);
-  assert.equal(out[0].m, 'A payment of USD 40 on Desk sign was recorded on another device, but this computer\'s newer copy replaced it. Check the job, and enter the payment again if it\'s missing.');
-  assert.match(out[1].m, /^A refund of USD 5 on Desk sign/);
+  const out = notices([c('A', { currency: 'USD' }, [pay(40), { type: 'refund', amount: 5 }])]);
+  assert.equal(out[0].m, 'A payment of USD 40 on “Desk sign” was recorded on another device, but this computer\'s newer copy replaced it. Check the job, and enter the payment again if it\'s missing.');
+  assert.match(out[1].m, /^A refund of USD 5 on “Desk sign”/);
   assert.equal(out[0].o.sticky, true);
-  assert.equal(notices([c('A', {}, [], true)])[0].m, 'A change to Desk sign from another device was replaced by this computer\'s newer copy. The other copy is kept.');
-  assert.equal(notices([c('A', {}, [], false)])[0].m, 'A change to Desk sign from another device was replaced by this computer\'s newer copy.');
-  assert.equal(notices([c('A', {}, [], true), c('B', {}, [], true)])[0].m, '2 changes from another device were replaced by this computer\'s newer copies. The other copies are kept.');
+  assert.deepEqual(notices([c('A', {}, [])]).map((x) => x.m), ['A change to “Desk sign” from another device was replaced by this computer\'s newer copy.']);
+  assert.deepEqual(notices([c('A', {}, []), c('B', {}, [])]).map((x) => x.m), ['2 changes from another device were replaced by this computer\'s newer copies.']);
+});
+
+test('three payments get a notice each; more are one, with the number and the first three jobs (L5)', () => {
+  assert.equal(notices(['A', 'B', 'C'].map((n) => c(n, { project: n }, [pay(1)]))).length, 3);
+  const four = notices(['A', 'B', 'C', 'D'].map((n) => c(n, { project: n }, [pay(1)])));
+  assert.equal(four.length, 1);
+  assert.match(four[0].m, /^4 payments or refunds .*: “A”, “B”, “C” and 1 more\. Check these jobs/);
+  assert.equal(four[0].o.sticky, true);
+  assert.match(notices([c('A', {}, [1, 2, 3, 4].map(pay))])[0].m, /^4 payments .*: “Desk sign”\. Check/);
+});
+
+test('deleted here, a spool\'s name, and a copy that is still waiting to be kept', () => {
+  const gone = { kind: 'delete_over_edit', deletedHere: true };
+  assert.match(notices([c('A', {}, [pay(40)], gone)])[0].m, /^“Desk sign” was deleted on this computer, and a payment of SAR 40 recorded on another device went with it\./);
+  assert.equal(notices([c('A', {}, [], gone)])[0].m, 'A change to “Desk sign” from another device was dropped, because “Desk sign” was deleted on this computer.');
+  const spool = { ...c('SP1', {}, []), collection: 'inventory', discarded: { id: 'SP1', brand: 'Acme', material: 'PLA', rev: 8 } };
+  assert.match(notices([spool])[0].m, /“Acme PLA”/);
+  assert.match(notices([spool], { _spoolLabel: () => 'Acme PLA red' })[0].m, /“Acme PLA red”/);
+  const held = notices([c('A', {}, [], { heldBack: true })]);
+  assert.match(held[1].m, /hasn't sent this computer's copy yet\. It will try again\.$/);
 });
 
 test('the window wires it: said with the other conflicts, remembered on this device', () => {

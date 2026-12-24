@@ -713,7 +713,9 @@ function replaceStoreFromSnapshot(store) {
    * older state — not because anyone deleted them — so the index has to start
    * again from what is now in front of it. */
   try {
-    if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections());
+    // `fresh`: what the index knew of the replaced book (the versions it held, the version agreed with the
+    // cloud) would call a newer copy in the cloud an old one, and its loss would go unsaid.
+    if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections(), undefined, { fresh: true });
   } catch (e) { console.error('reseed after restore failed:', e); }
   return true;
 }

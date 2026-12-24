@@ -2173,29 +2173,42 @@ function reportOverwrittenEdits(conflicts) {
 }
 
 /**
- * Tell the shop about another device's edit that this computer's newer copy replaced (lib/sync.js
- * replacedByOurs). Money is named one payment at a time, in the job's own currency, and stays on screen
- * until it is closed; it is never entered here, since a payment the shop took off looks the same.
+ * Tell the shop about another device's edit that this computer's newer copy replaced, or that a deletion
+ * here took along (lib/sync.js replacedByOurs, refusedByDelete). Money is named one payment at a time, in
+ * the job's own currency, and stays on screen until it is closed; more than three are one notice with the
+ * jobs' names. It is never entered here, since a payment the shop took off looks the same.
  */
+const REPLACED_MONEY_ONE_BY_ONE = 3;
 function reportReplacedByOurs(conflicts) {
   const list = (typeof KhaytSync !== 'undefined' && KhaytSync.summarizeReplacedByOurs) ? KhaytSync.summarizeReplacedByOurs(conflicts) : [];
   if (!list.length || typeof toast !== 'function') return;
-  const kept = new Set((conflicts || []).filter((c) => c && c.kept === true).map((c) => c.key));
-  const plain = [];
-  for (const x of list) {
-    if (!x.money.length) { plain.push(x); continue; }
-    const code = typeof orderCurrency === 'function' ? orderCurrency(x.record) : settings.currency;
-    for (const m of x.money) {
-      toast(t(m.type === 'refund' ? 'sync.replaced_refund' : 'sync.replaced_payment', { amount: fmtMoneyIn(m.amount, code), job: x.name }),
-        'warning', 20000, { sticky: true });
+  const lang = (typeof i18n !== 'undefined' && i18n.current) || 'en';
+  const sep = lang === 'ar' ? '، ' : (lang === 'zh' || lang === 'ja') ? '、' : ', ';
+  // A spool by its brand, material and colour, as everywhere else.
+  for (const x of list) if (x.collection === 'inventory' && typeof _spoolLabel === 'function') x.name = _spoolLabel(x.record);
+  const money = list.flatMap((x) => x.money.map((m) => ({ x, m })));
+  if (money.length > REPLACED_MONEY_ONE_BY_ONE) {
+    const jobs = [...new Map(money.map(({ x }) => [x.collection + ':' + x.id, x.name])).values()];
+    const named = jobs.slice(0, 3).map((n) => t('sync.quoted', { name: n })).join(sep);
+    toast(t('sync.replaced_many_money', { n: money.length, jobs: jobs.length > 3 ? t('sync.and_more', { list: named, n: jobs.length - 3 }) : named }),
+      'warning', 20000, { sticky: true });
+  } else {
+    for (const { x, m } of money) {
+      const code = typeof orderCurrency === 'function' ? orderCurrency(x.record) : settings.currency;
+      const key = (x.deleted ? 'sync.deleted_' : 'sync.replaced_') + (m.type === 'refund' ? 'refund' : 'payment');
+      toast(t(key, { amount: fmtMoneyIn(m.amount, code), job: x.name }), 'warning', 20000, { sticky: true });
     }
   }
-  if (plain.length) {
-    const all = plain.every((x) => kept.has(x.key));
-    const msg = plain.length === 1 ? t('sync.replaced_change', { job: plain[0].name }) : t('sync.replaced_changes', { n: plain.length });
-    toast(all ? `${msg} ${t(plain.length === 1 ? 'sync.replaced_kept' : 'sync.replaced_kept_many')}` : msg, 'warning', 12000);
+  for (const gone of [false, true]) {
+    const plain = list.filter((x) => !x.money.length && x.deleted === gone);
+    const key = gone ? 'sync.deleted_change' : 'sync.replaced_change';
+    if (plain.length) toast(plain.length === 1 ? t(key, { job: plain[0].name }) : t(key + 's', { n: plain.length }), 'warning', 12000);
   }
-  try { console.warn('[sync] another device’s edits replaced by this computer’s newer copy:', list.map((x) => `${x.collection}/${x.id}`).join(', ')); } catch (e) { /* noop */ }
+  // Not sent until the other device's copy is on this disk (renderer/cloud-sync.js heldBack).
+  const waiting = new Set((conflicts || []).filter((c) => c && c.heldBack === true).map((c) => c.key));
+  const held = list.filter((x) => waiting.has(x.key));
+  if (held.length) toast(held.length === 1 ? t('sync.replaced_held', { job: held[0].name }) : t('sync.replaced_held_many', { n: held.length }), 'error', 15000);
+  try { console.warn('[sync] another device’s edits replaced or deleted by this computer’s copy:', list.map((x) => `${x.collection}/${x.id}`).join(', ')); } catch (e) { /* noop */ }
 }
 
 /** The replaced edits already reported on this computer, the newest 1,000 (device only, never in the book). */
@@ -2205,6 +2218,14 @@ const toldReplaced = {
   has(key) { return this.read().includes(key); },
   add(keys) { try { localStorage.setItem(TOLD_REPLACED_KEY, JSON.stringify([...new Set(this.read().concat(keys))].slice(-1000))); } catch (e) { /* private mode */ } },
 };
+
+/** The same for a phone's copy main refused over the shop's Wi-Fi, each edit once on this computer. */
+function reportReplacedOverWifi(list) {
+  const fresh = (Array.isArray(list) ? list : []).filter((c) => c && typeof c.key === 'string' && !toldReplaced.has(c.key));
+  if (!fresh.length) return;
+  reportReplacedByOurs(fresh);
+  toldReplaced.add(fresh.map((c) => c.key));
+}
 
 /**
  * Tell the shop about records that came back after they deleted them.
@@ -8035,6 +8056,7 @@ function renderNtfySettings() {
     // this line the typeof check there just sees undefined and the whole thing
     // silently never runs — which is the failure the four names above document.
     reportResurrectedRecords,
+    reportReplacedOverWifi,
     reportDuplicateNumbers,
     openDuplicateNumbers,
     reportLegacyMoneyState,
