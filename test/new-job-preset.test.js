@@ -38,7 +38,7 @@ function desk(printers, stored) {
     toast: (m) => said.push(m), confirmModal: async (m) => { said.push(m); return true; }, saveAll: () => { saves++; }, Date,
     localStorage: { getItem: (k) => (k in box ? box[k] : null), setItem: (k, v) => { box[k] = v; }, removeItem: (k) => { delete box[k]; } } });
   vm.runInContext(['newJobPresetRow', 'newJobRates', 'followNewJobPreset', 'renderPrinterPresets', 'rememberNewJobPreset', 'newJobPresetNews', 'newJobPresetsMerged', 'toggleNewJobPreset', 'updateDeletePresetBtn', 'applyPreset', 'deleteCurrentPreset'].map(fn).join('\n')
-    + `\nconst NEW_JOBS_KEY = 'khayt.newJobPreset'; let calcFollows = null; const RATE_FIELDS = ${JSON.stringify(FIELDS)};`, ctx);
+    + `\nconst NEW_JOBS_KEY = 'khayt.newJobPreset'; let calcFollows = null, shownPreset = ''; const typedRates = new Map(); const RATE_FIELDS = ${JSON.stringify(FIELDS)};`, ctx);
   return { ctx, el, box, said, saves: () => saves };
 }
 const rows = () => [{ id: 'A', name: 'Workshop', laborRate: 40 }, { id: 'B', name: 'Resin', laborRate: 60 }];
@@ -206,7 +206,7 @@ function calculator(printers) {
      const updateDeletePresetBtn = () => { shownPreset = $('#printerPreset').value; };
      ${build.slice(from, to)}
      return { pick: (id) => { $('#printerPreset').value = id; pickPreset(id); updateDeletePresetBtn(); }, type: (k, v) => { $('#' + k).value = v; noteTypedRate(k, v); }, set: (k, v) => { $('#' + k).value = v; }, get: (k) => String($('#' + k).value), RATE_FIELDS };`);
-  const c = run($, printers, { currency: 'SAR' }, R, (m, k, ms, o) => said.push(o), (k) => k, said);
+  const c = run($, printers, { currency: 'SAR' }, PR, (m, k, ms, o) => said.push(o), (k) => k, said);
   return Object.assign(c, { said, all: () => [...c.RATE_FIELDS, 'printerModel', 'printerPreset'].map(c.get) });
 }
 
