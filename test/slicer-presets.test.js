@@ -272,7 +272,7 @@ test('the desktop stops before the slicer runs when the presets are packed (main
   const run = src.slice(src.indexOf('async function runSlice('), src.indexOf('const argv = sliceArgv(', src.indexOf('async function runSlice(')));
   assert.match(run, /bare && \(bare\.code === 'packed-profiles' \|\| bare\.stop\)[\s\S]*?return \{ ok: false, error: bare\.error, said: \[/,
     'a packed-profile printer is never sliced with the slicer\'s defaults');
-  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, stop: !!heads \};/, 'bareModelPresets passes the code and the key on');
+  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, params: r\.params, stop: !!heads \|\| r\.code === 'template-missing' \};/, 'bareModelPresets passes the code and the key on');
 });
 
 // GOLDEN, on a real install: this Mac's OrcaSlicer 2.5 (packed only). Skipped
@@ -392,4 +392,16 @@ test('main.js asks printerFor with the job\'s machine and the project\'s setting
   const forSend = src.slice(src.indexOf("ipcMain.handle('hub:slice-for-send'"), src.indexOf("ipcMain.handle('hub:printer-send-sliced'"));
   assert.match(forSend, /runSlice\(\{ send: true, modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf\(own\), heads: await headsFor\(machine, material, \{ chosen, substitutes \}\) \}\)/, 'the send slices for its machine and its heads, read now, with the choice sheet\'s choices');
   assert.equal((src.match(/runSlice\(\{[^}]*\}\)/g) || []).filter((c) => !/jobPrinter/.test(c) && !/modelPath, slicerPath, args, densityGPerCm3/.test(c)).length, 0, 'no send-side slice without the machine');
+});
+
+test('a Bambu\'s project says which filament each value belongs to; another maker\'s doesn\'t', () => {
+  const { projectSettingsJson } = require('../lib/slicer-presets.js');
+  const kinds = ['Direct Drive Standard', 'Direct Drive High Flow'];
+  const f = (name) => ({ name, filament_type: ['PLA'], filament_extruder_variant: kinds, nozzle_temperature: ['220', '225'] });
+  const of = (model, fil) => JSON.parse(projectSettingsJson({ name: 'M', printer_model: model }, { name: 'P' }, fil));
+  assert.deepEqual(of('Bambu Lab P1S', f('A')).filament_self_index, ['1', '1']);
+  const two = of('Bambu Lab P1S', [f('A'), f('B')]);
+  assert.deepEqual([two.filament_extruder_variant, two.filament_self_index], [[kinds[0], kinds[0]], ['1', '2']]);
+  assert.equal(of('Snapmaker U1', f('A')).filament_self_index, undefined);
+  assert.equal(of('Bambu Lab P1S', { name: 'A', filament_type: ['PLA'] }).filament_self_index, undefined);
 });

@@ -90,23 +90,62 @@
     } catch (_) { return null; }
   }
 
-  /** A preset by name, flattened along `inherits`; null when it or a parent is missing. */
-  function resolve(io, roots, kind, name, seen) {
-    seen = seen || new Set();
-    if (!isSafeName(name) || seen.has(name) || seen.size >= MAX_INHERITS) return null;
-    seen.add(name);
-    let own = null;
-    for (const dir of presetDirs(io, roots, kind)) {
+  /**
+   * The file a preset name stands for: { own, dir }, or null. `near` is the folder of the preset that
+   * asks for it, looked in first: nearly every maker ships its own "fdm_machine_common", and the first
+   * one on the disk gave a Creality another maker's speed limits (Dec 24 2026).
+   */
+  function find(io, roots, kind, name, near) {
+    if (!isSafeName(name)) return null;
+    for (const dir of (near ? [near] : []).concat(presetDirs(io, roots, kind))) {
       const f = io.join(dir, name + '.json');
-      if (io.isFile(f)) { own = readPreset(io, f); if (own) break; }
+      if (!io.isFile(f)) continue;
+      const own = readPreset(io, f);
+      if (own) return { own, dir };
     }
-    if (!own) return null;
-    const parent = own.inherits ? resolve(io, roots, kind, String(own.inherits), seen) : {};
-    if (parent === null) return null;
-    const out = Object.assign({}, parent);
-    for (const k of Object.keys(own)) if (!PROTO.has(k)) out[k] = own[k];
-    delete out.inherits;
-    out.name = name;
+    return null;
+  }
+
+  /**
+   * A preset by name, flattened; null when it, a parent or a template it needs is missing.
+   *
+   * In the slicer's own order (Bambu Studio, PresetBundle.cpp): the parent, then each template named in
+   * `include`, one after another, then the preset's own values. Bambu Studio 2.9 keeps a printer's start,
+   * end and filament-change code there, and Khayt, which read `inherits` alone, wrote one bare start code
+   * for every Bambu. The slicer passes over a template it can't find; Khayt says no.
+   */
+  function resolve(io, roots, kind, name, seen, near) {
+    const path = seen || new Set();
+    if (path.has(name) || path.size >= MAX_INHERITS) return null;
+    const at = find(io, roots, kind, name, near);
+    if (!at) return null;
+    const memo = io.flat && kind + '\n' + at.dir + '\n' + name;
+    if (memo && io.flat.has(memo)) return io.flat.get(memo);
+    const own = at.own;
+    const on = new Set(path).add(name);
+    const listed = own.include == null || own.include === '' ? [] : [].concat(own.include);
+    let out = own.inherits ? resolve(io, roots, kind, String(own.inherits), on, at.dir) : {};
+    if (out) out = Object.assign({}, out);
+    for (const t of listed) {
+      const inc = out && typeof t === 'string' ? resolve(io, roots, kind, t, on, at.dir) : null;
+      if (out && !inc && io.gaps) io.gaps.add(name);
+      out = inc ? Object.assign(out, withoutLabels(inc)) : null;
+    }
+    if (out) {
+      for (const k of Object.keys(own)) if (!PROTO.has(k)) out[k] = own[k];
+      delete out.inherits;
+      delete out.include;
+      out.name = name;
+    } else if (io.gaps && own.inherits && io.gaps.has(String(own.inherits))) io.gaps.add(name);
+    if (memo) io.flat.set(memo, out);
+    return out;
+  }
+
+  /** What a template says about itself is not the preset's. */
+  const LABELS = ['name', 'type', 'from', 'instantiation', 'setting_id', 'filament_id', 'description', 'version'];
+  function withoutLabels(preset) {
+    const out = Object.assign({}, preset);
+    for (const k of LABELS) delete out[k];
     return out;
   }
 
@@ -138,15 +177,12 @@
    */
   function machineLineage(io, roots, name) {
     const out = [];
-    let n = name;
+    let n = name, near;
     while (n && isSafeName(n) && out.indexOf(n) < 0 && out.length < MAX_INHERITS) {
       out.push(n);
-      let own = null;
-      for (const dir of presetDirs(io, roots, 'machine')) {
-        const f = io.join(dir, n + '.json');
-        if (io.isFile(f)) { own = readPreset(io, f); if (own) break; }
-      }
-      n = own && own.inherits ? String(own.inherits) : '';
+      const at = find(io, roots, 'machine', n, near);
+      near = at && at.dir;
+      n = at && at.own.inherits ? String(at.own.inherits) : '';
     }
     return out;
   }
@@ -219,6 +255,7 @@
     let loose = null;
     for (const n of order) {
       const p = resolve(io, roots, kind, n);
+      if (!p && io.gaps.has(n) && wanted.indexOf(n) >= 0) io.broken = n;
       if (!p || (p.instantiation === 'false' && wanted.indexOf(n) < 0)) continue;
       const f = fit(p, names);
       if (f === 2) return p;
@@ -288,6 +325,7 @@
       return { ok: false, code: 'no-printer', error: 'This slicer has no printer chosen yet. Open it once and pick your printer.' };
     }
     const machine = resolve(io, roots, 'machine', machineName);
+    if (!machine && io.gaps.has(machineName)) return templateMissing(machineName);
     const packed = packs(io, roots);
     if (!machine) {
       // The printer, or a printer it inherits from, is in a pack: say so.
@@ -304,6 +342,7 @@
     const lineage = machineLineage(io, roots, machineName);
     const process = pick(io, roots, 'process', machineName, [w.process, used.process, dp], tag,
       (n) => (/\b0\.20\s*mm?\b|0\.20mm/i.test(n) ? 2 : 0) + (/standard/i.test(n) ? 1 : 0), lineage);
+    if (io.broken) return templateMissing(io.broken);
     if (!process) {
       if (packed.length) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'process-missing', error: `No print profile in the slicer fits "${machineName}".` };
@@ -311,6 +350,7 @@
     const df = asList(machine.default_filament_profile);
     const filament = pick(io, roots, 'filament', machineName, [w.filament].concat(used.filaments, df), tag,
       (n) => (/\bpla\b/i.test(n) ? 2 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage);
+    if (io.broken) return templateMissing(io.broken);
     if (!filament) {
       if (packed.length) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'filament-missing', error: `No filament profile in the slicer fits "${machineName}".` };
@@ -327,16 +367,29 @@
       return pick(io, roots, 'filament', machineName, [slot.preset].concat(used.filaments, df), tag,
         (n) => (fam && famOf(n) === fam ? 4 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage) || filament;
     });
+    if (io.broken) return templateMissing(io.broken);
     const first = filaments.find(Boolean) || filament;
     return { ok: true, machine, process, filament: first, filaments: filaments.map((f) => f || first) };
   }
 
-  /** `io` with listDir and isFile remembered (a throw is remembered too). */
+  /** A preset that names a template which isn't there, or can't be read: part of its values is unknown. */
+  function templateMissing(name) {
+    return { ok: false, code: 'template-missing', key: 'slicer.template_missing', params: { name },
+      error: `The slicer's profile "${name}" is incomplete: a part it needs is missing or can't be read. Update or reinstall the slicer, or slice this file there.` };
+  }
+
+  /**
+   * `io` with listDir and isFile remembered (a throw is remembered too), and each preset flattened once
+   * (`flat`). `gaps`: presets a template was missing for; `broken`: one of them that was asked for by name.
+   */
   function cachedIo(io) {
     const lists = new Map();
     const files = new Map();
     const sets = new Map();
     const cached = {
+      flat: new Map(),
+      gaps: new Set(),
+      broken: '',
       readText: (p) => io.readText(p),
       join: io.join,
       listDir: (p) => {
@@ -426,6 +479,12 @@
     if (colours && colours.length === (list ? list.length : 1)) {
       const was = Array.isArray(out.filament_colour) ? out.filament_colour : [];
       out.filament_colour = colours.map((c, i) => String(c || was[i] || '#FFFFFF'));
+    }
+    // Whose each value is. A preset doesn't say, and Bambu Studio refuses a project that names several
+    // kinds of nozzle (extruder_variant_list) without it (2.9's command line, Dec 24 2026).
+    const kinds = out.filament_extruder_variant, slots = list ? list.length : 1;
+    if (/^Bambu ?Lab\b/i.test(String(out.printer_model || '')) && Array.isArray(kinds) && kinds.length && kinds.length % slots === 0 && !Array.isArray(out.filament_self_index)) {
+      out.filament_self_index = kinds.map((_, i) => String(Math.floor(i / (kinds.length / slots)) + 1));
     }
     out.printer_settings_id = String(machine.name || '');
     out.print_settings_id = String(print.name || '');

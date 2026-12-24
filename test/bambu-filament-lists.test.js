@@ -11,31 +11,38 @@ const { encodeSolidPaint } = require('../lib/mf-mesh');
 const FILE = path.join(__dirname, 'fixtures/bambu-filament-lists-vectors.json');
 const V = JSON.parse(fs.readFileSync(FILE, 'utf8')).cases;
 
-const model = (app, colours) => `<?xml version="1.0"?><model unit="millimeter">${app ? `<metadata name="Application">${app}</metadata>` : ''}${/^BambuStudio-02\.04\.09/.test(app) ? '<metadata name="OrcaSlicer">2.3.2</metadata>' : ''}<resources><object id="1" type="model"><mesh><vertices>`
+const model = (app, colours, tag) => `<?xml version="1.0"?><model unit="millimeter">${app ? `<metadata name="Application">${app}</metadata>` : ''}${tag ? `<metadata name="OrcaSlicer">${tag}</metadata>` : ''}<resources><object id="1" type="model"><mesh><vertices>`
   + colours.map((_, i) => `<vertex x="${i * 9}" y="0" z="0"/><vertex x="${i * 9 + 8 - i}" y="0" z="0"/><vertex x="${i * 9}" y="8" z="0"/>`).join('')
   + '</vertices><triangles>' + colours.map((_, i) => `<triangle v1="${i * 3}" v2="${i * 3 + 1}" v3="${i * 3 + 2}" paint_color="${encodeSolidPaint(i + 1)}"/>`).join('')
   + '</triangles></mesh></object></resources><build><item objectid="1" transform="1 0 0 0 1 0 0 0 1 100 100 0"/></build></model>';
-function to(app, config, targetId, opts, more = []) {
-  const r = convertMembers([{ name: '3D/3dmodel.model', data: Buffer.from(model(app, config.filament_colour)) },
+function to(app, config, targetId, opts, more = [], tag = null) {
+  const r = convertMembers([{ name: '3D/3dmodel.model', data: Buffer.from(model(app, config.filament_colour || ['#111111', '#222222'], tag)) },
     { name: 'Metadata/project_settings.config', data: Buffer.from(JSON.stringify(config)) }, ...more], { targetId, ...opts });
   const text = (re) => String((r.members.find((m) => re.test(m.name)) || {}).data);
   return r.ok ? { ...r, text, cfg: JSON.parse(text(/project_settings/)) } : r;
 }
 /** bedready.io's slots and assignment as Khayt's own options. */
-const own = (o) => (!o ? {} : o.assign.length > o.slots.length ? { mergeToSlots: true } : { slotMap: o.assign });
+const own = (o) => (!o ? {} : o.assign.length > o.slots.length
+  ? { mergeToSlots: true, spoolStrict: true, spoolMerge: { map: o.assign, reps: o.slots.map((_, t) => o.assign.indexOf(t)) } } : { slotMap: o.assign });
 
 test('the shared file is bedready.io\'s, byte for byte', () => {
-  assert.equal(createHash('sha256').update(fs.readFileSync(FILE)).digest('hex'), '145ef11609aa794c50ac4a86e471ea5d2302ba55c12e18311f7564c7b4da1fde');
+  assert.equal(createHash('sha256').update(fs.readFileSync(FILE)).digest('hex'), '4aa30c92cc2127360ece54d46d2bfd4f77ebf181027ef05df63f680e28c8eea8');
 });
 
-for (const c of V) {
+// Khayt merges filaments only when a file has more than the printer takes, so four never become one.
+const NOT_HERE = 'everything merged into one slot';
+test('the one shared case Khayt cannot be asked for is still there', () => assert.equal(V.filter((c) => c.name === NOT_HERE).length, 1));
+
+for (const c of V.filter((x) => x.name !== NOT_HERE)) {
   test(`shared: ${c.name}`, () => {
-    const r = to(c.application, c.config, c.target, own(c.opts));
+    const meta = c.object && `<config><object id="1">${Object.entries(c.object).map(([k, v]) => `<metadata key="${k}" value="${v}"/>`).join('')}</object></config>`;
+    const r = to(c.application, c.config, c.target, own(c.opts), meta ? [{ name: 'Metadata/model_settings.config', data: Buffer.from(meta) }] : [], c.orcaTag);
     if (c.expect.error) { assert.deepEqual([r.ok, r.code], [false, c.expect.error]); return; }
-    // Which colours a merge keeps is Khayt's own choice (by printed area); how many entries there are is not.
-    const keys = Object.keys(c.expect).filter((k) => !(own(c.opts).mergeToSlots && /colour|temperature/.test(k)));
+    const keys = Object.keys(c.expect).filter((k) => k !== 'object');
+    // A file that names no nozzle gets the text "0.4" here, a list of one there; slicers read both the same.
+    if (r.cfg.nozzle_diameter != null) r.cfg.nozzle_diameter = [].concat(r.cfg.nozzle_diameter);
     assert.deepEqual(Object.fromEntries(keys.map((k) => [k, r.cfg[k] ?? null])), Object.fromEntries(keys.map((k) => [k, c.expect[k]])));
-    assert.equal(r.cfg.filament_colour.length, c.expect.filament_colour.length);
+    assert.equal((r.cfg.filament_colour || []).length, (c.expect.filament_colour || []).length);
     if (/^bambu/.test(c.target)) assert.ok(filamentListsCover(r.cfg));
   });
 }
@@ -65,7 +72,7 @@ test('a filament chosen in Bambu Studio for a Bambu stays, also filament 1', () 
 });
 
 test('OrcaSlicer signs as Bambu Studio and adds its own tag: 1 still means "its own"', () => {
-  const r = to('BambuStudio-02.04.09.51', { ...U1, printer_model: 'Bambu Lab P1S' }, 'bambu-a1');
+  const r = to('BambuStudio-02.04.09.51', { ...U1, printer_model: 'Bambu Lab P1S' }, 'bambu-a1', {}, [], '2.3.2');
   assert.deepEqual(FEATURES.map((k) => r.cfg[k]), ['0', '0', '0', '0']);
 });
 

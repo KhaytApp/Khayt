@@ -88,7 +88,7 @@ const HELD = [
   ['an H2S has one nozzle', P1S, { ...X2D, name: 'Shop H2S', printerModel: 'Bambu Lab H2S' }, null],
   ['a U1\u2019s four heads are not held', P1S, 'snapmaker-u1', null],
 ];
-const held = HELD.map(([name, input, t, want]) => ({ name, from: input.printer_model, target: typeof t === 'string' ? { id: t } : t, custom: typeof t !== 'string', code: want }));
+const held = HELD.map(([name, input, t, want]) => ({ name, from: input.printer_model, target: typeof t === 'string' ? { id: t } : { bed: { x: 250, y: 250, z: 250 }, ...t }, custom: typeof t !== 'string', code: want }));
 // Real: every Bambu model and its nozzle count, read from Bambu Studio 02.09's own machine presets (Dec 22 2026).
 const STOCK = {"Bambu Lab A1":1,"Bambu Lab A1 mini":1,"Bambu Lab A2L":1,"Bambu Lab H2C":2,"Bambu Lab H2D":2,"Bambu Lab H2D Pro":2,"Bambu Lab H2S":1,"Bambu Lab H3C":1,"Bambu Lab P1P":1,"Bambu Lab P1S":1,"Bambu Lab P2S":1,"Bambu Lab P3C":1,"Bambu Lab X1":1,"Bambu Lab X1 Carbon":1,"Bambu Lab X1E":1,"Bambu Lab X2D":2};
 const out = {

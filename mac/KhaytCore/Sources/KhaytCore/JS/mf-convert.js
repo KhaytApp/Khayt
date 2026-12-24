@@ -1592,8 +1592,9 @@
   /** The two lists as Bambu Studio 2.x saves them, for settings that hold one entry per filament. */
   function nameFilamentEntries(o) {
     if (filamentListsCover(o)) return false;
-    o.filament_extruder_variant = o.filament_colour.map(() => DIRECT_STANDARD);
-    o.filament_self_index = o.filament_colour.map((_, i) => String(i + 1));
+    const n = filamentCount(o);   // some projects name no colours
+    o.filament_extruder_variant = new Array(n).fill(DIRECT_STANDARD);
+    o.filament_self_index = Array.from({ length: n }, (_, i) => String(i + 1));
     return true;
   }
   /**
@@ -1936,6 +1937,26 @@
   }
 
   /**
+   * THE OLD PRINTER'S OWN PRESET IS NOT THE NEW ONE'S PARENT. A file saved with the maker's own copy of a
+   * printer names what it came from (`inherits`, the last entry of `inherits_group`) and what was changed
+   * in it (the last entry of `different_settings_to_system`). Left in, Bambu Studio takes the new
+   * printer's settings for a changed preset and keeps the file's, where the start code is a bare G28,
+   * instead of its own (read in its source, Dec 24 2026). The print and filament entries stay.
+   */
+  function dropPrinterParent(obj) {
+    const n = filamentCount(obj);
+    let changed = false;
+    if (obj.inherits) { obj.inherits = ''; changed = true; }
+    for (const [k, list] of [['inherits_group', obj.inherits_group], ['different_settings_to_system', obj.different_settings_to_system]]) {
+      if (!Array.isArray(list) || !list.length) continue;
+      const v = k === 'inherits_group' ? (list.length === n + 2 ? list.slice() : new Array(n + 2).fill('')) : changedSlots(list, n);
+      v[v.length - 1] = '';
+      if (JSON.stringify(v) !== JSON.stringify(list)) { obj[k] = v; changed = true; }
+    }
+    return changed;
+  }
+
+  /**
    * The same for everything else in the file that is another printer's, for a project going to
    * another model:
    *  - its finished slice (Metadata/plate_1.gcode, its md5 and the list naming them): left in, it
@@ -2204,6 +2225,12 @@
     return v > r ? r + 1 : r;
   }
 
+  /** Does a target say how wide, deep and high it prints? */
+  function knowsBed(t) {
+    const b = t.bed || {}, n = (v) => Number(v) > 0;
+    return (!!areaBox(t.printableArea) || (n(b.x) && n(b.y))) && (n(t.printableHeight) || n(b.z));
+  }
+
   /** A printable_area polygon's box and points, or null: a U1's bed runs from 0.5,1 to 270.5,271. */
   function areaBox(area) {
     const pts = (Array.isArray(area) ? area : []).map((s) => String(s).split('x').map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite));
@@ -2212,14 +2239,6 @@
     const b = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), pts };
     return b.x1 > b.x0 && b.y1 > b.y0 ? b : null;
   }
-
-  /** Parts of a target's bed it can't print on, as [x0, y0, x1, y1]: the slicers' own bed_exclude_area. */
-  const FRONT_LEFT = [[0, 0, 18, 28]], FRONT_RIGHT = [[246, 0, 256, 20]];
-  const EXCLUDED = {
-    'bambu-x1c': FRONT_LEFT, 'bambu-p1s': FRONT_LEFT, 'bambu-x1e': FRONT_LEFT,
-    'elegoo-centauri-carbon': FRONT_RIGHT, 'elegoo-centauri-carbon-canvas': FRONT_RIGHT,
-    'anycubic-kobra-3': [[0, 0, 255, 2], [0, 253, 255, 255], [0, 0, 2, 255], [253, 0, 255, 255]],
-  };
 
   /**
    * A preset's own bed_exclude_area for planCentring. Rectangles that don't meet are four points each, as
@@ -2567,7 +2586,7 @@
     const own = JSON.stringify(cfg.bed_exclude_area) !== JSON.stringify(srcCfg.bed_exclude_area) && [].concat(cfg.bed_exclude_area || []).length;
     const excluded = [];
     if (own) excluded.push(...excludedAreas(cfg.bed_exclude_area));
-    else if (Object.prototype.hasOwnProperty.call(EXCLUDED, target.id)) excluded.push(...EXCLUDED[target.id]);
+    else excluded.push(...excludedAreas(target.bedExclude));
 
     const ask = (boxes) => planCentring({ cfg, from: srcCfg.printable_area, excluded, bambu, boxes, parked });
     let plan = ask(Array.from({ length: count }, () => null));
@@ -3948,6 +3967,10 @@
     if (mode === 'retarget' && heldTarget(target) && (!from || foreign)) {
       return { ok: false, code: 'two_nozzles', error: 'Khayt can\u2019t convert to this printer yet. Open the file in Bambu Studio and choose your printer there.' };
     }
+    // The new printer's bed must be known: the old printer's would stay in the file (Dec 24 2026).
+    if (foreign && !knowsBed(target)) {
+      return { ok: false, code: 'bed_unknown', vars: { printer: target.name }, error: `Khayt doesn\u2019t know how large the bed of ${target.name} is, or how high it prints, so nothing was converted. Add the printer again under My printers with its bed size, or pick it in your slicer.` };
+    }
     if (foreign) {
       const rest = dropForeignMembers(members, from, target);
       members = rest.members;
@@ -3989,11 +4012,12 @@
         const nozzles = fitNozzles(proj, target);
         const gcode = dropForeignGcode(proj, target);
         if (gcode.own) say.add('own_gcode');
+        const linked = foreign && oneNozzle && dropPrinterParent(proj);
         if (nozzles.flow) say.add('flow_standard');
         if (purge.defaulted) say.add('purge_default');
         // The new printer's own filament code (its side fan, its air filter) isn't known here. The U1's is blank.
         if (foreign && !isU1Target(target)) say.add('filament_again');
-        if (words || nozzles.changed || gcode.changed || purge.changed) {
+        if (words || nozzles.changed || gcode.changed || purge.changed || linked) {
           members = members.slice();
           members[at] = { name: members[at].name, data: JSON.stringify(proj, null, 4) };
         }
@@ -4222,12 +4246,18 @@
               if (target.printableArea) {
                 obj.printable_area = target.printableArea.slice();
                 report.fieldsChanged.push('printable_area');
-                if (target.printableHeight) { obj.printable_height = String(target.printableHeight); report.fieldsChanged.push('printable_height'); }
+                const high = target.printableHeight || (target.bed && target.bed.z);
+                if (high) { obj.printable_height = String(high); report.fieldsChanged.push('printable_height'); }
               } else if (target.bed) {
                 const { x, y, z } = target.bed;
                 obj.printable_area = [`0x0`, `${x}x0`, `${x}x${y}`, `0x${y}`];
                 report.fieldsChanged.push('printable_area');
                 if (z) { obj.printable_height = String(z); report.fieldsChanged.push('printable_height'); }
+              }
+              // Where it can't print is the new printer's too: a P1S's front-left corner is none of an A1's.
+              if (foreign) {
+                const none = !target.bedExclude, had = [].concat(obj.bed_exclude_area || []).length > 0;
+                if (!none || had) obj.bed_exclude_area = none ? [] : target.bedExclude.slice();
               }
             }
             // Overlay the real machine + process settings (from the installed slicer) so the printer
@@ -4364,7 +4394,7 @@
         const cfg = at >= 0 && out[at].data != null ? tryJson(out[at].data.toString('utf8')) : null;
         if (cfg) {
           const was = JSON.stringify(cfg);
-          if (Array.isArray(cfg.filament_colour)) nameFilamentEntries(cfg);
+          nameFilamentEntries(cfg);
           orcaValuesInBambu(cfg, parseFloat([].concat(cfg.nozzle_diameter)[0]) || 0.4);
           if (JSON.stringify(cfg) !== was) out[at] = { name: out[at].name, data: JSON.stringify(cfg, null, 4) };
         }

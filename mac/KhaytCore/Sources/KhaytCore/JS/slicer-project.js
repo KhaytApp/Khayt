@@ -46,6 +46,23 @@
   const MODEL_TAIL = '</mesh>\n</object>\n</resources>\n<build>\n<item objectid="1"/>\n</build>\n</model>\n';
 
   /**
+   * The start of a model file as Bambu Studio must find it to use the settings beside it: from any file
+   * not signed "BambuStudio-…" it takes the shapes and drops the settings, without a word, on its command
+   * line too (2.9, Dec 24 2026). OrcaSlicer trusts that signature as well. `head`: the text up to and
+   * past the <model> tag. Unchanged when the settings are for another maker's printer.
+   */
+  function signedForBambu(head, settingsJson) {
+    let model = '';
+    try { model = String(JSON.parse(settingsJson).printer_model || ''); } catch (_) { return head; }
+    if (!/^Bambu ?Lab\b/i.test(model)) return head;
+    const said = /(<metadata\s+name="Application"[^>]*>)([^<]*)(?=<\/metadata>)/.exec(head);
+    if (said && /^BambuStudio-/.test(said[2].trim())) return head;
+    const by = 'BambuStudio-02.01.01.52';
+    return said ? head.slice(0, said.index) + said[1] + by + head.slice(said.index + said[0].length)
+      : head.replace(/<model\b[^>]*>/, (tag) => `${tag}<metadata name="Application">${by}</metadata>`);
+  }
+
+  /**
    * What to slice instead of `modelPath`: 'stl' (build a project), 'add-config'
    * (a 3MF with no project settings: add them), 'replace-config' (a project
    * whose settings this slicer refuses — `foreign`, from slicer-presets.js
@@ -476,7 +493,7 @@
     return { text: stripped.length ? out : raw, stripped };
   }
 
-  const api = { plan, startCodeProblem, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  const api = { plan, signedForBambu, startCodeProblem, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

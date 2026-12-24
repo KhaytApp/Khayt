@@ -54,11 +54,11 @@ test('runSlice says each failure as parts, keeps the English, and a timeout is "
   assert.match(run, /error: 'Slicer not found — set its path in Settings → Slicer\.', said: \[\{ key: 'slicer\.not_set_up' \}\]/);
   assert.match(run, /said: \[\{ key: 'slicer\.not_allowed', params: \{ name: path\.basename/);
   assert.match(run, /said: \[\{ key: 'slicer\.no_model' \}\]/);
-  assert.match(run, /said: \[bare\.key \? \{ key: bare\.key \} : \{ text: bare\.error \}\]/, 'the packed-profiles stop says its key');
+  assert.match(run, /said: \[bare\.key \? \{ key: bare\.key, params: bare\.params \|\| \{\} \} : \{ text: bare\.error \}\]/, 'the packed-profiles stop says its key');
   assert.match(run, /const timedOut = !!result\.signal && Date\.now\(\) - startedAt >= SLICE_TIMEOUT_MS - 1000;/);
   assert.match(run, /timeout: SLICE_TIMEOUT_MS/);
   assert.match(run, /\{ key: 'slicer\.no_gcode' \}, f\.key \? \{ key: f\.key, params: f\.params \|\| \{\} \} : \{ text: f\.text \}/);
-  assert.match(main, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, stop: !!heads \};/, 'bareModelPresets passes the key on');
+  assert.match(main, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, params: r\.params, stop: !!heads \|\| r\.code === 'template-missing' \};/, 'bareModelPresets passes the key on');
 });
 
 test('the three slice toasts say it through sliceFailureText', () => {

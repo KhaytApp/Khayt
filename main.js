@@ -1776,7 +1776,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
     const r = slicerPresets.choosePresets(io, presetRoots, pick.machine ? { machine: pick.machine } : undefined);
     return { planOnly: true, plan, proposal, painted: !!hf.painted,
       names: r.ok ? { machine: r.machine.name, process: r.process.name, printerFrom: pick.source } : null,
-      presetError: r.ok ? null : { error: r.error, key: r.key || null } };
+      presetError: r.ok ? null : { error: r.error, key: r.key || null, ...(r.params ? { params: r.params } : {}) } };
   }
   // EACH FILAMENT ON A HEAD THAT HOLDS IT (P0, Nov 29; the Mac's
   // SlicerRun.sliceInput). Where Khayt writes the settings, for a printer with
@@ -1798,7 +1798,8 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   const want = Object.assign({}, pick.machine ? { machine: pick.machine } : {}, heady ? { filaments: heady.want.filaments } : {});
   const r = slicerPresets.choosePresets(io, presetRoots, Object.keys(want).length ? want : undefined);
   // For a printer with heads, a slice without its presets would go to T0 blind: stop.
-  if (!r.ok) return { error: r.error, code: r.code, key: r.key, stop: !!heads };
+  // Nor from a profile that is only part of one (templateMissing).
+  if (!r.ok) return { error: r.error, code: r.code, key: r.key, params: r.params, stop: !!heads || r.code === 'template-missing' };
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
@@ -1921,7 +1922,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   // model anyway would use the slicer's defaults, not the shop's printer.
   if (bare && (bare.code === 'packed-profiles' || bare.stop)) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    return { ok: false, error: bare.error, said: [bare.key ? { key: bare.key } : { text: bare.error }] };
+    return { ok: false, error: bare.error, said: [bare.key ? { key: bare.key, params: bare.params || {} } : { text: bare.error }] };
   }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).
@@ -1976,7 +1977,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
     const timedOut = !!result.signal && Date.now() - startedAt >= SLICE_TIMEOUT_MS - 1000;
     const f = timedOut ? { key: 'slicer.too_long', params: { name: path.basename(String(slicerPath)) } } : sliceFailure(result);
     const said = [{ key: 'slicer.no_gcode' }, f.key ? { key: f.key, params: f.params || {} } : { text: f.text }];
-    if (bare.error) said.push(bare.key ? { key: bare.key } : { text: bare.error });
+    if (bare.error) said.push(bare.key ? { key: bare.key, params: bare.params || {} } : { text: bare.error });
     return { ok: false, error: 'No G-code produced. ' + (timedOut ? `${path.basename(String(slicerPath))} took too long.` : sliceFailureReason(result)) + why, said };
   }
   const buf = fs.readFileSync(gpath);
