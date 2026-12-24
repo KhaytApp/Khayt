@@ -354,6 +354,7 @@ extension Shop {
                         ],
                         orders: orderRows, today: Self.localDay(),
                         now: Date()) {
+                        await markPagePublisher(orderId, still: false)
                         went = await deliver(.portal(m))
                     }
                 default:

@@ -59,6 +59,8 @@ extension Shop {
     func stopWatchingPortal() {
         portalWatchTask?.cancel()
         portalWatchTask = nil
+        phonePageLook?.cancel()
+        phonePageLook = nil
         if let token = portalWatchObserver { NotificationCenter.default.removeObserver(token) }
         portalWatchObserver = nil
     }

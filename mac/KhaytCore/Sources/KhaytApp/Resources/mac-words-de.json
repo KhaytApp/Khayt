@@ -2519,6 +2519,7 @@
  "mac.portal_published": "Der Link des Kunden ist aktiv.",
  "mac.portal_published_copied": "Veröffentlicht, und der Link wurde kopiert.",
  "mac.portal_published_unlinked": "Der Link ist aktiv, aber die E-Mail-Adresse des Kunden wurde heute nicht verknüpft – der Shop hat sein Tageslimit für neue Kunden-E-Mails erreicht. Der Link funktioniert trotzdem.",
+ "mac.attn_page_old": "{name}: Die Seite des Kunden ist nicht aktuell. Tragen Sie den Namen Ihres Shops in den Einstellungen ein oder veröffentlichen Sie die Seite erneut.",
  "mac.portal_rate": "Khayt Cloud ist ausgelastet. Versuchen Sie es in einer Minute erneut.",
  "mac.send_reminder": "Erinnerung senden",
  "mac.reminder_sent": "Zahlungserinnerung für {id} gesendet.",

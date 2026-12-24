@@ -292,6 +292,13 @@ final class Shop {
             return DashboardFacts.Item(severity: "warn", kind: "portal", id: id,
                                        name: Self.plainString(o["project"]))
         }
+        // A phone's change that no computer put on the customer's page.
+        + (canWrite && cloudRoleCanWrite ? pagesLeft : []).sorted().compactMap { id -> DashboardFacts.Item? in
+            guard let job = orders.first(where: { $0.id == id }), PagePublisher.owedByPhone(portalRecord(id) ?? [:]) else { return nil }
+            var item = DashboardFacts.Item(severity: "warn", kind: "portal", id: id, name: job.project)
+            item.variant = words.callIt("mac.attn_page_old", ["name": .string(job.project.isEmpty ? job.reference : job.project)])
+            return item
+        }
         // Tabby/Tamara payments held off a job already paid (#3141, the
         // rule's `bnpl_unapplied`, placed before `portal` as selectAttention does).
         let held = orders.flatMap { job in
@@ -2887,6 +2894,16 @@ final class Shop {
     private(set) var lanRestBook: [String: JSONValue] = [:]
     /// The messages the last LAN write owes, being sent (`sendLanOutward`).
     @ObservationIgnored var lanOutward: Task<Void, Never>?
+    /// The customer pages a phone's changes owe (`PhonePages`), one write after another.
+    @ObservationIgnored var phonePages: Task<Void, Never>?
+    /// When this Mac first saw another computer's customer page owed, in ms (`PageTurns.swift`),
+    /// and the book it was read beside.
+    var pageWaits: [String: Double] = [:]
+    @ObservationIgnored var pageWaitsFor: URL?
+    /// The look at a page a phone's change moved, 5 minutes on (`lookAfterPhoneWait`).
+    @ObservationIgnored var phonePageLook: Task<Void, Never>?
+    /// Pages behind a phone's change that this Mac can't send (`pagesLeftBehind`).
+    var pagesLeft: Set<Order.ID> = []
     /// Owed customer messages being sent right now (`drainOwedMessages`), so
     /// two drains never send one twice.
     @ObservationIgnored var owedInFlight: Set<String> = []

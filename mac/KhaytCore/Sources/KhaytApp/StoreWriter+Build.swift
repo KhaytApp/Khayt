@@ -98,7 +98,10 @@ extension StoreWriter {
         let before = record
         let out = change(&record)
         guard forceStamp || record != before else { return out }
-        stamp(&record)
+        // Which computer published the customer's page is no edit: saved, never stamped.
+        var edited = record
+        edited[PagePublisher.key] = before[PagePublisher.key]
+        if forceStamp || edited != before { stamp(&record) }
         rows[index] = .object(record)
         root[collection] = .array(rows)
         return out

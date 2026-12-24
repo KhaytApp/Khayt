@@ -899,6 +899,8 @@ final class Words {
         "mac.portal_viewer": ["en": "Your role on Khayt Cloud is view-only, so this cannot be changed from here.",
                               "ar": "دورك في سحابة خيط للعرض فقط، فلا يمكن تغيير هذا من هنا."],
         "mac.portal_other_shop": ["en": "That link belongs to another shop.", "ar": "هذا الرابط يخص ورشة أخرى."],
+        "mac.attn_page_old": ["en": "{name}: the customer's page isn't up to date. Add your shop's name in Settings, or publish the page again.",
+                 "ar": "{name}: صفحة العميل ليست محدَّثة. أضف اسم ورشتك في الإعدادات، أو انشر الصفحة من جديد."],
         "mac.portal_rate": ["en": "Khayt Cloud is busy. Try again in a minute.", "ar": "سحابة خيط مشغولة. أعد المحاولة بعد دقيقة."],
         "mac.send_reminder": ["en": "Send reminder", "ar": "أرسل تذكيرًا"],
         "mac.reminder_sent": ["en": "Payment reminder sent for {id}.", "ar": "أُرسل تذكير بالدفع للطلب {id}."],

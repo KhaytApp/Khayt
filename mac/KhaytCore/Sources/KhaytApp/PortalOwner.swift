@@ -148,6 +148,7 @@ extension Shop {
             let creds = try await portalCredentials()
             let note = try await PortalClient.publish(request, baseUrl: creds.url, shopId: creds.shopId,
                                                       token: creds.token, engine: engine)
+            let me = Self.linkedComputerId(), publishedMs = Self.nowMs(Date())
             // Forced: the page IS up now, so this must win the next merge
             // even when the book already said true (see changeRecord).
             try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id, forceStamp: true) { r in
@@ -155,6 +156,7 @@ extension Shop {
                 // The page went up: whatever was owed or given up is settled,
                 // as the desktop's publish settles it (#3067 review 2).
                 PortalRepublish.settled.apply(to: &r)
+                r[PagePublisher.key] = PagePublisher.published(r, by: me, nowMs: publishedMs)
             }
             await load(source)
             moveNotices = [words.callIt(note == nil ? "mac.portal_published" : "mac.portal_published_unlinked")]
@@ -670,17 +672,13 @@ extension Shop {
     /// `order-flows.js` does after each. Nothing when the job owes nothing
     /// (`requestFor` decides: published, connected, trial allows).
     @discardableResult
-    func republishPortalIfPublished(_ id: Order.ID, quiet: Bool = false) async -> Bool {
-        guard let engine, let raw = portalRecord(id) else { return false }
-        let settings = settingsDict
+    func republishPortalIfPublished(_ id: Order.ID, quiet: Bool = false, still: Bool = false) async -> Bool {
+        guard engine != nil, let raw = portalRecord(id) else { return false }
         let token = Self.plainString(raw["trackingToken"])
         let built: PortalRefresh?
         do {
-            built = try await engine.portalRefresh(
-                order: .object(raw), settings: settings, clients: clientRows,
-                shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-                shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
-                stages: portalStages, orders: orderRows, today: Self.localDay(), now: Date())
+            built = try await portalPage(.object(raw), settings: settingsDict, clients: clientRows,
+                                         orders: orderRows, now: Date())
         } catch {
             // The engine THREW: not "nothing to publish". Kept owed, tried again
             // on the ladder, never cleared (#3067 review 5).
@@ -692,6 +690,7 @@ extension Shop {
             if let token { await keepRepublish(token, PortalRepublish.settled) }
             return false
         }
+        await markPagePublisher(id, still: still)
         return await refresh(portal, quiet: quiet)
     }
 
@@ -705,21 +704,37 @@ extension Shop {
     /// 3): a read-only Mac cannot keep the outcome, so it would PUT every owed
     /// job and expired quote again on every look, for ever.
     func drainPortalRepublish(now: Date = Date()) async {
-        guard let build = source.build, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
-        let nowMs = now.timeIntervalSince1970 * 1000
-        let owed = orderRows.compactMap { r -> String? in
-            if case .object(let o) = r, PortalRepublish.due(o, nowMs: nowMs) { return Self.recordId(r) }
-            return nil
+        guard let build = source.build, StoreLock.weOwnIt(build), cloudRoleCanWrite else {
+            if !pagesLeft.isEmpty { pagesLeft = [] }
+            return
         }
-        for id in owed { await republishPortalIfPublished(id, quiet: true) }
+        let nowMs = Self.nowMs(now)
+        readPageWaits(build)
+        let hadWaits = pageWaits
+        func due() -> [(id: String, others: Bool)] {
+            orderRows.compactMap { r in
+                guard case .object(let o) = r, PortalRepublish.due(o, nowMs: nowMs), let id = Self.recordId(r),
+                      pageTurn(o, key: Self.owedPageKey(id), nowMs: nowMs) else { return nil }
+                return (id, isOthersPage(o))
+            }
+        }
+        var owed = due()
+        if owed.contains(where: \.others) {
+            await pullBeforeTakingOver()
+            guard source.build?.storeURL == build.storeURL, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
+            owed = due()   // as the book is now: a page sent elsewhere meanwhile is owed no more
+        }
+        for (id, _) in owed { await republishPortalIfPublished(id, quiet: true, still: true) }
         let expired = PortalRepublish.expiredQuotes(orderRows, today: Self.localDay(now)).compactMap { r -> (String, String)? in
             guard case .object(let o) = r, let id = Self.recordId(r), let day = Self.plainString(o["quoteExpiresAt"]) else { return nil }
             // A quote already owed a retry waits for it, through the same backoff;
             // one the cloud refused (given up) is not asked again here (portal-watch.js).
             if o["portalRepublishOwed"] == .bool(true) || o["portalRepublishGaveUp"] == .bool(true) { return nil }
+            guard pageTurn(o, key: Self.expiredPageKey(id, day: day), nowMs: nowMs) else { return nil }
             return (id, day)
         }
-        for (id, day) in expired where await republishPortalIfPublished(id, quiet: true) {
+        defer { keepPageWaits(build, had: hadWaits, nowMs: nowMs) }
+        for (id, day) in expired where await republishPortalIfPublished(id, quiet: true, still: true) {
             // lock: system — the page went up without the deposit; owed once per expiry date.
             _ = try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
                 r["portalExpiryPublished"] = .string(day)
