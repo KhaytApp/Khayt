@@ -1,0 +1,1 @@
+- **The Bambu Lab X1 Carbon, X1E, P1S and P1P print 250 mm high, not 256 mm.** Khayt had the wrong height in its list of printers, and in a file it converted for the X1 Carbon, X1E or P1S. The new height is the one in Bambu Studio's own profiles. A printer you added before keeps the size saved in Khayt, and your jobs don't change: set its height to 250 mm in **Edit Printer**.
