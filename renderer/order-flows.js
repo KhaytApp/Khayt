@@ -3183,6 +3183,7 @@ function duplicateOrder(orderId) {
   // a weight or a print time, or a price is typed (build.js uncostedInCart).
   // A finished job cannot be edited, so its copy is the only place for them.
   const refused = KhaytRecordDuplicate.refusal(order, input);
+  if (refused && refused.reason === 'no_rate') { toast(t('calc.copy_no_rate', { currency: refused.currency }), 'error', 9000); return; }
   if (refused && !refused.parts) { toast(t('oe.dup_nothing'), 'error', 9000); return; }
   if (refused) {
     // With the shop's rates where the part names none, for the form to cost it by.
@@ -3244,8 +3245,11 @@ function createLinkedReprint(original, reason, costMode) {
   if (!original) return;
   // A job billed in another currency carries its figures in that currency;
   // the calculator reads the shop's (lib/order-new.js inShopCurrency).
-  const shop = NewOrderRules() ? NewOrderRules().inShopCurrency(original, settings)
+  const inShop = NewOrderRules() ? NewOrderRules().inShopCurrency(original, settings)
     : { shippingCost: original.shippingCost, extraLines: original.extraLines || [], parts: original.parts || [] };
+  // Its shipping, lines or agreed price are in a currency nobody has a rate for (lib/reprint.js refusal).
+  if (inShop.noRate && costMode !== 'shop') { toast(t('calc.copy_no_rate', { currency: inShop.noRate }), 'error', 9000); return; }
+  const shop = inShop.noRate ? KhaytReprint.withoutUnrated(inShop) : inShop;
   // A once-labour job (labourCost / packagingCost at the order level) keeps
   // them there: its parts are costed without labour and packaging, which would
   // otherwise come back in every part.
