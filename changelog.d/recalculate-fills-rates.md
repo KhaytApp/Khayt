@@ -4,3 +4,4 @@
 - Copying a job after Recalculate no longer charges the labour twice for the parts it had left alone.
 - Recalculate on an online order gives the same price whether or not pieces came off the shelf, and the order's discount counts.
 - A second colour from a partly used spool was priced too high, because Khayt divided the spool's price by what was left on it. This has been so in the calculator since 3.11.5, in the colour planner since 3.1.0, and in extra materials for longer. All now use the spool's full size and, where your shop gets tax back, its price without tax. Saved quotes and jobs don't change.
+- **A product with extra materials and no typed price can show a lower price after the update, in your online store too.** The lower price is the right one. A price you typed doesn't move.
