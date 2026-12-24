@@ -34,7 +34,7 @@ enum KhaytDesign {
     static let attention = Color(light: 0x8A5A0B, dark: 0xE0A73C)
     static let late = Color(light: 0xBB2D44, dark: 0xF2564A)
     /// Dark: lighter since Dec 25 2026 (Turki, for every screen at once).
-    static let note = Color(light: 0x5A636D, dark: 0xCDDBEB)
+    static let note = Color(light: 0x5A636D, dark: 0xA7BCD4)
     /// Finishing. The stage colours are the same on every app, so this one
     /// kept its shade when `note` became lighter in dark.
     static let post = Color(light: 0x5A636D, dark: 0x8AA4C2)
@@ -76,7 +76,7 @@ enum KhaytDesign {
     /// dark (a11y audit, Dec 1 2026); this is 4.97:1 or better on every paper,
     /// 6.0:1 or better on navy. Approved by Turki; the library value moved
     /// from #697079 to #606872 with it. Dark went lighter with `note`.
-    static let textMuted = Color(light: 0x606872, dark: 0xCDDBEB)
+    static let textMuted = Color(light: 0x606872, dark: 0xA7BCD4)
     static let textFaint = hairlineV2
 
     static let brand = brandV2

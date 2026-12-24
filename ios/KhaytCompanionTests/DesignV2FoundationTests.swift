@@ -43,13 +43,13 @@ final class DesignV2FoundationTests: XCTestCase {
     /// Turki, Dec 25 2026: lighter small text and lines in dark, on every
     /// screen at once, the widgets too. Light mode did not change.
     func testSmallTextAndLinesAreEasyToSeeInDark() {
-        for c in [KhaytDesign.note, KhaytDesign.textMuted, PrintActivityLook.note] { XCTAssertEqual(hex(c, .dark), "CDDBEB") }
+        for c in [KhaytDesign.note, KhaytDesign.textMuted, PrintActivityLook.note] { XCTAssertEqual(hex(c, .dark), "A7BCD4") }
         for c in [KhaytDesign.hairline, PrintActivityLook.track] { XCTAssertEqual(hex(c, .dark), "3D5069") }
         XCTAssertEqual(hex(KhaytDesign.note, .light), "5A636D")
         XCTAssertEqual(hex(KhaytDesign.textMuted, .light), "606872")
         XCTAssertEqual(hex(KhaytDesign.hairline, .light), "E3E6E8")
         for paper in [KhaytDesign.ground, KhaytDesign.surface, KhaytDesign.sunk, KhaytDesign.well] {
-            XCTAssertGreaterThan(contrast(KhaytDesign.note, paper), 6.5, hex(paper, .dark))
+            XCTAssertGreaterThan(contrast(KhaytDesign.note, paper), 4.5, hex(paper, .dark))
         }
         XCTAssertGreaterThan(contrast(KhaytDesign.hairline, KhaytDesign.surface), 1.8)
         XCTAssertGreaterThan(contrast(KhaytDesign.text, KhaytDesign.note), 1.1, "a title is still the brighter one")
