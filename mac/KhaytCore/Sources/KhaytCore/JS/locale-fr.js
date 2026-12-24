@@ -991,6 +991,7 @@
   "pay.method.other": "Autre",
   "pay.modal_title": "Enregistrer un paiement",
   "pay.saved": "Paiement enregistré",
+  "pay.saved_still_quote": "Paiement enregistré. C’est encore un devis : approuvez-le pour en faire une commande.",
   "pay.price_below_paid_head": "Le prix est maintenant inférieur à ce qui a été payé : {excess} de plus.",
   "pay.price_below_paid_sub": "Que faire des {excess} ? Rien ne change tant que vous n'avez pas choisi.",
   "pay.price_below_changed": "Les montants ont changé depuis la question. La différence est maintenant de {excess} : vérifiez-la et choisissez à nouveau.",

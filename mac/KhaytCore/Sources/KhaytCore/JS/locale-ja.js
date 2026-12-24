@@ -991,6 +991,7 @@
   "pay.method.other": "その他",
   "pay.modal_title": "支払いを記録",
   "pay.saved": "支払いを記録しました",
+  "pay.saved_still_quote": "支払いを保存しました。これはまだ見積もりです。ジョブにするには承認してください。",
   "pay.price_below_paid_head": "価格が支払済み額を下回りました：{excess} 多く支払われています。",
   "pay.price_below_paid_sub": "{excess} をどうしますか？選ぶまで何も変わりません。",
   "pay.price_below_changed": "確認後に金額が変わりました。差額は現在 {excess} です。確認して、もう一度選んでください。",

@@ -991,6 +991,7 @@
   "pay.method.other": "Sonstiges",
   "pay.modal_title": "Zahlung erfassen",
   "pay.saved": "Zahlung erfasst",
+  "pay.saved_still_quote": "Zahlung gespeichert. Das ist noch ein Angebot: Genehmigen Sie es, damit es ein Auftrag wird.",
   "pay.price_below_paid_head": "Der Preis liegt jetzt unter dem bereits Gezahlten: {excess} mehr.",
   "pay.price_below_paid_sub": "Was passiert mit den {excess}? Nichts ändert sich, bis Sie wählen.",
   "pay.price_below_changed": "Die Zahlen haben sich seit der Frage geändert. Der Unterschied beträgt jetzt {excess}: prüfen Sie ihn und wählen Sie erneut.",

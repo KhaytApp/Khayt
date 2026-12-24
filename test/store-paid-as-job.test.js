@@ -210,3 +210,17 @@ test('the numbers and held invoices are looked at again every five minutes', () 
   assert.match(src('renderer/app-boot.js'), /setInterval\(\(\) => \{\s*if \(typeof sweepUnnumbered[\s\S]{0,200}pushReleasedAccounting\(\);\s*\}, 5 \* 60 \* 1000\);/);
   assert.match(src('renderer/invoicing.js'), /N\.mayAskNumber\(o, self, Date\.now\(\)\) && await ensureNumberOnDisk/);
 });
+
+test('a payment on what is still a quote says that it has to be approved', () => {
+  const flows = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer/order-flows.js'), 'utf8');
+  const at = flows.indexOf('function runPaymentEffects(');
+  const code = flows.slice(at, flows.indexOf('\n}\n', at) + 2);
+  const say = (order) => {
+    const said = [];
+    new Function('KhaytOrderNew', 'toast', 't', 'order', `${code}; runPaymentEffects(order, [{ type: 'toast_saved' }]);`)(require('../lib/order-new.js'), (m) => said.push(m), (k) => k, order);
+    return said;
+  };
+  assert.deepEqual(say({ status: 'quote', paidAmount: 40 }), ['pay.saved_still_quote']);
+  assert.deepEqual(say({ status: 'quote', paidAmount: 0 }), ['pay.saved']);
+  assert.deepEqual(say({ status: 'pending', paidAmount: 40 }), ['pay.saved']);
+});

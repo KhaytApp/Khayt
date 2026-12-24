@@ -1956,7 +1956,11 @@ function runPaymentEffects(order, effects) {
           .then(() => runPaymentEffects(order, list.slice(i + 1)));
       case 'save': saveAll(); break;
       case 'render': renderLogs(); renderKanban(); renderAnalytics(); break;
-      case 'toast_saved': toast(t('pay.saved'), 'success'); break;
+      case 'toast_saved':
+        // A part payment doesn't make a store order a job (only the whole does): said here, or it waits unseen.
+        if (typeof KhaytOrderNew !== 'undefined' && KhaytOrderNew.awaitingApproval(order) && +order.paidAmount > 0) toast(t('pay.saved_still_quote'), 'info', 9000);
+        else toast(t('pay.saved'), 'success');
+        break;
       case 'toast_cleared': toast(t('pay.cleared'), 'success'); break;
       case 'toast_refused': toast(t(e.key), 'error'); break;
       case 'webhook':

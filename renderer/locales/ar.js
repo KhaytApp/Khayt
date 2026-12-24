@@ -1155,6 +1155,7 @@
   "pay.method.other": "أخرى",
   "pay.modal_title": "تسجيل دفعة",
   "pay.saved": "تم تسجيل الدفع",
+  "pay.saved_still_quote": "حُفظت الدفعة. لا يزال هذا عرض سعر: وافق عليه ليصبح طلبًا.",
   "pay.price_below_paid_head": "السعر الآن أقل مما دُفع: {excess} زيادة.",
   "pay.price_below_paid_sub": "ماذا يحدث لـ {excess}؟ لا يتغير شيء حتى تختار.",
   "pay.price_below_changed": "تغيّرت الأرقام منذ السؤال. الفرق الآن {excess}: راجعه واختر مجددًا.",
