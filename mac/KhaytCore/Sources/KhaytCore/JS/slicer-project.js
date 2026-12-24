@@ -246,7 +246,11 @@
     if (!c) return null;
     const model = String(c.printer_model || '').trim();
     if (nozzleListsWrong(c)) return 'lists';
-    const missing = c.machine_start_gcode == null && (!!model || String(c.printer_settings_id || '').trim() !== '') ? 'missing' : null;
+    // For a Bambu a blank one is missing too: Bambu Studio sliced such a project, named it for the printer,
+    // and nothing asked (Dec 24 2026). Another maker's may be empty on purpose.
+    const bambu = /^\s*Bambu ?Lab\b/i.test(model || String(c.printer_settings_id || ''));
+    const none = c.machine_start_gcode == null || (bambu && ![].concat(c.machine_start_gcode).some((v) => String(v == null ? '' : v).replace(/\\n/g, '').trim()));
+    const missing = none && (!!model || String(c.printer_settings_id || '').trim() !== '') ? 'missing' : null;
     if (!model) return missing; // a preset's name alone may be the shop's own word
     const code = Object.keys(c).filter((k) => /_gcode$/i.test(k) && c[k] != null).map((k) => [].concat(c[k]).join('\n')).join('\n').replace(/\\n/g, '\n');
     const named = [c.print_settings_id, c.default_print_profile, c.print_compatible_printers].map((v) => [].concat(v == null ? [] : v).join(' ')).join(' ');

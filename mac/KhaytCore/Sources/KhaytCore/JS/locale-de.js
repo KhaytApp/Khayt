@@ -5067,7 +5067,7 @@
   "slicer.not_set_up": "Es ist kein Slicer eingerichtet.",
   "slicer.no_model": "Diese Modelldatei ist nicht vorhanden.",
   "slicer.no_start_code": "Diesem Projekt fehlt der Start-Code für seinen Drucker, deshalb kann Khayt es nicht sicher slicen. Öffnen Sie es im Slicer, wählen Sie Ihren Drucker und slicen Sie es dort.",
-  "slicer.bambu_model": "Khayt kann dieses Modell nicht für einen Drucker von Bambu Lab slicen. Slicen Sie es in Bambu Studio. Sie können es von dort senden oder die geslicte Datei speichern und mit Khayt senden.",
+  "slicer.bambu_model": "Khayt kann dieses Modell nicht mit Bambu Studio oder für einen Drucker von Bambu Lab slicen. Slicen Sie es in Bambu Studio. Sie können es von dort senden oder die geslicte Datei speichern und mit Khayt senden.",
   "slicer.bambu_project": "Bambu Studio würde die Einstellungen dieses Projekts ignorieren, weil ein anderes Programm es gespeichert hat. Öffnen Sie es in Bambu Studio, wählen Sie Ihren Drucker und slicen Sie es dort. Sie können es von dort senden oder die geslicte Datei speichern und mit Khayt senden.",
   "slicer.no_weight": "Der Slicer hat kein Gewicht geliefert, deshalb hat Khayt hier nichts geändert. Slicen Sie die Datei in Ihrem Slicer und geben Sie Gewicht und Zeit ein.",
   "slicer.no_settings": "{slicer} hat hier keine Einstellungen für Ihren Drucker. Slicen Sie die Datei in {slicer} und senden Sie den fertigen G-Code. Oder ergänzen Sie Ihre exportierten Einstellungen beim „Slice-Befehl“ unter Einstellungen → Slicer: --load /path/to/profile.ini",

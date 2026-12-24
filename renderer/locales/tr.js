@@ -5067,7 +5067,7 @@
   "slicer.not_set_up": "Hiçbir dilimleyici ayarlanmadı.",
   "slicer.no_model": "Bu model dosyası yok.",
   "slicer.no_start_code": "Bu projede yazıcısının başlangıç kodu yok, bu yüzden Khayt onu güvenle dilimleyemez. Dilimleyicinizde açın, yazıcınızı seçin ve orada dilimleyin.",
-  "slicer.bambu_model": "Khayt bu modeli bir Bambu Lab yazıcısı için dilimleyemez. Bambu Studio’da dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
+  "slicer.bambu_model": "Khayt bu modeli Bambu Studio ile ya da bir Bambu Lab yazıcısı için dilimleyemez. Bambu Studio’da dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
   "slicer.bambu_project": "Bu projeyi başka bir program kaydettiği için Bambu Studio ayarlarını yok sayar. Bambu Studio’da açın, yazıcınızı seçin ve orada dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
   "slicer.no_weight": "Dilimleyici ağırlık vermedi, bu yüzden Khayt burada hiçbir şeyi değiştirmedi. Dosyayı dilimleyicinizde dilimleyin, sonra ağırlığı ve süreyi yazın.",
   "slicer.no_settings": "{slicer} için burada yazıcınızın ayarları yok. Dosyayı {slicer} içinde dilimleyin ve hazır G-code'u gönderin. Ya da dışa aktardığınız ayarları Ayarlar → Dilimleyici'deki “Dilimleme komutu”na ekleyin: --load /path/to/profile.ini",
