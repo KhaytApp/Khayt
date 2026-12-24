@@ -192,7 +192,8 @@ struct OnlineOrderReadingTests {
         // This Mac has not read the store.
         shop.webStoreHeld = nil
         let unread = try #require(await shop.onlinePricing(order))
-        #expect(unread.lines.first?.unit == 0)
+        #expect(unread.lines.first?.unit == nil, "nobody here knows what it showed: the job waits for a price")
+        #expect(await shop.onlineJob(order).unpriced == [order.lines[0].name])
         // It has, and the store still lists a price: that one.
         shop.webStoreHeld = CatalogPublisher.Held(live: true, prices: [stocked.0: "12"])
         let read = try #require(await shop.onlinePricing(order))
@@ -216,6 +217,43 @@ struct OnlineOrderReadingTests {
         #expect(made["priceToSet"] == .bool(true) && made["price"] == .number(0))
         #expect(made["priceSource"] == nil && made["priceOverride"] == nil)
         #expect(PartFigures.priceNeeded(.object(made)) == [order.lines[0].name])
+    }
+
+    @Test("a paid store order whose product is gone: no payment of 0, the price waits, and the job, the sheet and the banner say so")
+    func paidWithoutAnAmount() async throws {
+        let shop = await Self.shop()
+        let engine = try #require(shop.engine)
+        let payload = JSONValue.object([
+            "title": .string("Store order"), "source": .string("medusa"), "ref": .string("medusa:#77"),
+            "name": .string("Nora"), "paid": .bool(true),
+            "lines": .array([.object(["name": .string("A lamp no longer sold"), "qty": .number(2)])]),
+        ])
+        let order = try await Shop.onlineOrder(CloudIntake.Item(id: "77", payload: payload, createdAt: Date()),
+                                               products: shop.productRows, stock: Shop.stockCounts(shop.settingsDict),
+                                               engine: engine)
+        #expect(order.decision?.paid == true)
+        let job = await shop.onlineJob(order)
+        #expect(job.unpriced == ["A lamp no longer sold"])
+        let said = shop.words.callIt("mac.online_paid_unknown")
+        #expect(Shop.plainString(job.input["notes"])?.contains(said) == true)
+        var root: [String: JSONValue] = ["settings": .object(shop.settingsDict), "products": .array(shop.productRows),
+                                         "printLog": .array([]), "clients": .array([])]
+        let put = try await Shop.putOnlineOrder(order, input: job.input, paid: true, into: &root,
+                                                engine: engine, now: Date())
+        guard case .made(let id, _, _, let paid) = put.recorded else { Issue.record("not recorded"); return }
+        #expect(!paid && put.webhooks.isEmpty)
+        let row = try #require(Shop.rows(root, "printLog").first)
+        let made = try #require(Shop.asObject(row))
+        #expect(made["paymentStatus"] != .string("paid") && made["priceToSet"] == .bool(true))
+        let decoded = try JSONDecoder().decode(Order.self, from: JSONEncoder().encode(row))
+        #expect(decoded.needsPrice)
+        #expect(MoneyBlock.state(of: decoded) == .toSet, "never Paid in full at 0")
+        shop.orderRows = [row]
+        shop.orders = [decoded]
+        #expect(shop.webStoreJobs().first?.needsPrice == true)
+        let banner = shop.webStoreArrivedText([WebStoreArrival(intakeId: "77", reference: "medusa:#77", jobId: id,
+                                                               customer: "Nora", automatic: true)])
+        #expect(banner.contains(shop.words.callIt("mac.webstore_price_to_set", ["n": .number(1)])))
     }
 
     @Test("a line that carries the price the customer paid is priced at it")

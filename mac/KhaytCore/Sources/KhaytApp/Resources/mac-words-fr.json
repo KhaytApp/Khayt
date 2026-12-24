@@ -1990,6 +1990,8 @@
  "mac.not_connected": "Aucune connexion configurée",
  "mac.not_enough_on_shelf": "Il n’y en a pas autant en stock.",
  "mac.sell_set_price": "Pour le vendre depuis l’étagère, fixez d’abord un prix pour le produit.",
+ "mac.webstore_price_to_set": "prix à définir : {n}",
+ "mac.online_paid_unknown": "La boutique indique que cette commande est payée, mais pas le montant. Enregistrez le paiement une fois le prix défini.",
  "mac.online_no_price": "Aucun prix n’est connu pour {products}. Saisissez le prix de la commande.",
  "mac.not_finished_yet": "Une commande est remise une fois terminée.",
  "mac.not_found": "introuvable",

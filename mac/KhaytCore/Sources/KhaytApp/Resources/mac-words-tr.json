@@ -1990,6 +1990,8 @@
  "mac.not_connected": "Bağlantı kurulmamış",
  "mac.not_enough_on_shelf": "Rafta o kadar çok yok.",
  "mac.sell_set_price": "Raftan satmak için önce ürüne bir fiyat belirleyin.",
+ "mac.webstore_price_to_set": "fiyatı belirlenecek: {n}",
+ "mac.online_paid_unknown": "Mağaza bu siparişin ödendiğini bildiriyor ama tutarı belirtmiyor. Fiyat belirlenince ödemeyi kaydedin.",
  "mac.online_no_price": "{products} için bilinen bir fiyat yok. İşin fiyatını yazın.",
  "mac.not_finished_yet": "Bir iş, bittikten sonra teslim edilir.",
  "mac.not_found": "bulunamadı",

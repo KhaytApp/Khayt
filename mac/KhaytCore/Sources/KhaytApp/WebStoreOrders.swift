@@ -225,6 +225,7 @@ extension Shop {
                 shipped: Self.plainString(o["shippedAt"]) != nil,
                 delivered: Self.plainString(o["deliveredAt"]) != nil,
                 paid: paid,
+                needsPrice: PartFigures.priceNeeded(row) != nil,
                 at: Self.plainString(o["timestamp"]) ?? Self.plainString(o["date"]) ?? "")
         }
         return Array(rows.sorted { $0.at > $1.at }.prefix(limit))
@@ -239,6 +240,8 @@ extension Shop {
         let shipped: Bool
         let delivered: Bool
         let paid: Bool
+        /// Nobody has set its price (`Order.needsPrice`).
+        let needsPrice: Bool
         let at: String
         var id: String { jobId }
 
@@ -248,6 +251,15 @@ extension Shop {
             if shipped { return .shipped }
             return Stage(rawValue: status)
         }
+    }
+
+    /// The arrival banner: how many came in by themselves, and how many of those wait for a price.
+    func webStoreArrivedText(_ arrived: [WebStoreArrival]) -> String {
+        let ids = Set(arrived.map(\.jobId))
+        let waiting = orders.filter { ids.contains($0.id) && $0.needsPrice }.count
+        return [words.callIt("mac.webstore_arrived", ["n": .number(Double(arrived.count))]),
+                waiting == 0 ? "" : words.callIt("mac.webstore_price_to_set", ["n": .number(Double(waiting))])]
+            .filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
     }
 
     // MARK: - Out

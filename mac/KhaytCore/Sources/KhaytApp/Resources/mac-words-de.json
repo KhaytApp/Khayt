@@ -1990,6 +1990,8 @@
  "mac.not_connected": "Keine Verbindung eingerichtet",
  "mac.not_enough_on_shelf": "So viele sind nicht im Regal.",
  "mac.sell_set_price": "Um es aus dem Regal zu verkaufen, legen Sie zuerst einen Preis für das Produkt fest.",
+ "mac.webstore_price_to_set": "Preis noch offen: {n}",
+ "mac.online_paid_unknown": "Laut Shop ist diese Bestellung bezahlt, aber der Betrag fehlt. Erfassen Sie die Zahlung, sobald der Preis festgelegt ist.",
  "mac.online_no_price": "Für {products} ist kein Preis bekannt. Geben Sie den Preis des Auftrags ein.",
  "mac.not_finished_yet": "Ein Auftrag wird übergeben, nachdem er abgeschlossen ist.",
  "mac.not_found": "nicht gefunden",

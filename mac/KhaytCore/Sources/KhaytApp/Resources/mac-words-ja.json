@@ -1990,6 +1990,8 @@
  "mac.not_connected": "接続が設定されていません",
  "mac.not_enough_on_shelf": "棚にそれだけの数がありません。",
  "mac.sell_set_price": "棚から販売するには、先に製品の価格を設定してください。",
+ "mac.webstore_price_to_set": "価格未設定: {n}",
+ "mac.online_paid_unknown": "ストアではこの注文は支払い済みですが、金額が示されていません。価格を設定したら支払いを記録してください。",
  "mac.online_no_price": "{products} の価格がわかりません。ジョブの価格を入力してください。",
  "mac.not_finished_yet": "ジョブは、完了した後に引き渡されます。",
  "mac.not_found": "見つかりません",

@@ -1990,6 +1990,8 @@
  "mac.not_connected": "未设置连接",
  "mac.not_enough_on_shelf": "货架上没有那么多。",
  "mac.sell_set_price": "要从货架出售，请先为该产品设置价格。",
+ "mac.webstore_price_to_set": "待定价：{n}",
+ "mac.online_paid_unknown": "商店显示此订单已付款，但未说明金额。设定价格后，请记录付款。",
  "mac.online_no_price": "{products} 没有已知价格。请输入该任务的价格。",
  "mac.not_finished_yet": "订单在完成后才会交付。",
  "mac.not_found": "未找到",

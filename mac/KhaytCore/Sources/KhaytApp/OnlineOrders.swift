@@ -396,7 +396,11 @@ extension Shop {
         // After the write, like a payment's: a delivery that went out for a
         // payment the book then refused to keep would be a lie told outward.
         if !owed.isEmpty { await fire(owed) }
-        if !unpriced.isEmpty, outcome != .alreadyThere { moveNotices.append(onlineNoPrice(unpriced)) }
+        if !unpriced.isEmpty, outcome != .alreadyThere {
+            let said = onlineNoPrice(unpriced)
+            // On the sheet itself when it is open: a notice behind it goes by unread.
+            if showingOnlineOrders { onlineNotice = said } else { moveNotices.append(said) }
+        }
         return .success(outcome)
     }
 
@@ -744,15 +748,13 @@ extension Shop {
         // A price of 0 nobody typed has no published price any more, but the store that sent
         // this order showed 0 for it (#3581 review, S2), and the calculated price would
         // charge for what was shown as free. What the store lists comes first, so it is read
-        // when this Mac has not yet. If it can't be read, the 0 stands; if it was read and does
-        // not list the product, nobody was shown a price: none is made up, and the job says so.
+        // when this Mac has not yet. If it can't be read, or does not list the product, nobody here
+        // knows what was shown: no price is made up, a 0 included, and the job waits for one.
         let zero = Set((await webStoreReview())?.listings.filter { $0.issues.contains("zero_unconfirmed") }.map(\.id) ?? [])
             .intersection(order.lines.compactMap(\.productId))
         if !zero.isEmpty, webStoreHeld == nil { await refreshWebStore() }
-        var listed = webStoreListedPrices
-        for id in zero where listed[id] == nil {
-            if webStoreHeld == nil { listed[id] = 0 } else { computed[id] = nil }
-        }
+        let listed = webStoreListedPrices
+        for id in zero where listed[id] == nil { computed[id] = nil }
         return try? await engine.webStoreLinePrices(lines: lines, products: productRows,
                                                     settings: settingsValue, computed: computed,
                                                     listed: listed)
@@ -912,7 +914,11 @@ extension Shop {
             unpriced = asked.unpriced.filter(order.lines.indices.contains).map { order.lines[$0].name }
             rule = PriceRule(override: asked.price ?? 0)
         }
-        let noPrice = unpriced.isEmpty ? "" : onlineNoPrice(unpriced)
+        var noPrice = unpriced.isEmpty ? "" : onlineNoPrice(unpriced)
+        // Paid, and nobody said how much: no payment of 0 is recorded, and the job says why it is open.
+        if let asked, asked.price == nil, order.decision?.paid == true {
+            noPrice = [noPrice, words.callIt("mac.online_paid_unknown")].filter { !$0.isEmpty }.joined(separator: "\n")
+        }
 
         var input = newJobInput(
             parts: drafts, project: order.title, clientId: nil,
