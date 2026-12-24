@@ -375,7 +375,7 @@ struct RecordPaymentSheet: View {
                     .font(.khayt(16, .semibold, relativeTo: .body).monospacedDigit())
                     .foregroundStyle(KhaytDesign.ink)
                     .padding(.horizontal, 12)
-                    .frame(width: 130)
+                    .frame(minWidth: 130, maxWidth: typeSize.isAccessibilitySize ? .infinity : 180)
                     .frame(minHeight: 44)
                     .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityIdentifier("pay.cash_received")
@@ -400,11 +400,11 @@ struct RecordPaymentSheet: View {
     enum CashHelp: Equatable { case nothing, change(Double), short(Double), unreadable }
 
     /// What the cash lines say. Nothing until both figures are typed, and nothing while the payment
-    /// itself can't be saved for being above what is owed (that is said on its own).
+    /// itself can't be saved (above what is owed, which is said on its own, or too small to count).
     nonisolated static func cashHelp(received: String, payment: Double?, state: BookWriter.PaymentState,
                                      receivedNow: Bool) -> CashHelp {
         guard !received.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let payment,
-              receivedNow || state.owedAfter(payment) >= 0 else { return .nothing }
+              state.isPayment(payment), receivedNow || state.owedAfter(payment) >= 0 else { return .nothing }
         guard let cash = PhoneCalculator.parse(received),
               let count = CashChange.of(owed: state.owed, payment: payment, received: cash, places: state.places)
         else { return .unreadable }

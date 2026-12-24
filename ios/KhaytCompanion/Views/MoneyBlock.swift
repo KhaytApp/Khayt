@@ -2,9 +2,8 @@ import SwiftUI
 
 /// C1 (Figma 454:3, approved Dec 14): ONE money block. Total (incl. VAT), the
 /// VAT inside it, Paid, then Owed as the large figure: amber when it is past
-/// its payment date, green at zero. The job page draws it, and the Record
-/// payment sheet draws the same block with "Owed after this" moving as the
-/// shop types. Words are the desktop's; no money is worked out here.
+/// its payment date, green at zero. The job page draws it; the Record
+/// payment sheet leads with Owed instead (Figma 631:230) and uses its rows. Words are the desktop's; no money is worked out here.
 enum MoneyBlock {
     /// Owed's colour: green once nothing is owed, amber past the payment
     /// date (late red is kept for refusals), else ink.

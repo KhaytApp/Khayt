@@ -47,8 +47,17 @@ final class CashHelpTests: XCTestCase {
         XCTAssertEqual(help("5000", 2000, state(owed: 2151, paid: 0, places: 0)), .change(3000))
     }
 
-    /// The sheet says what is left on Save's own grid (`owedAfter`). In whole minor units it is the
-    /// shared rule's figure, whatever was typed.
+    func testAPaymentTooSmallToSaveHasNoChange() {
+        XCTAssertEqual(help("50", 0.0004), .nothing)
+        XCTAssertEqual(help("50", 0.0004, manager: true), .nothing)
+    }
+
+    func testADecimalCommaIsRead() {
+        XCTAssertEqual(help("50,5", 40), .change(10.5))
+    }
+
+    /// The sheet says what is left on Save's own grid (`owedAfter`). For payments in whole minor
+    /// units that is the shared rule's figure; `CashChange` counts coins, so below them it rounds.
     func testWhatIsLeftIsTheSharedRules() {
         for (places, unit) in [(0, 1.0), (2, 0.01), (3, 0.001)] {
             for owed in stride(from: 0, through: 2000, by: 137) {
@@ -75,6 +84,7 @@ final class CashHelpTests: XCTestCase {
         let writes = code[from..<to]
         XCTAssertNil(writes.range(of: #"\breceived\b"#, options: .regularExpression))
         XCTAssertFalse(writes.contains("cashHelp"))
-        XCTAssertFalse(code.contains("guardsUnsavedChanges([amount, method, refundMethod, received]"))
+        let guarded = try XCTUnwrap(code.split(separator: "\n").first { $0.contains(".guardsUnsavedChanges(") })
+        XCTAssertFalse(guarded.contains("received"))
     }
 }
