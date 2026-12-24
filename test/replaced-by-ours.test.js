@@ -205,6 +205,18 @@ test('folding the server\'s own chain says nothing', () => {
   assert.deepEqual(r.conflicts, []);
 });
 
+test('deleted here with a payment on it: only money it did not have here is named (S1)', () => {
+  const had = job(7, T1, PAID);
+  const drop = (rev) => { S.seedIndex(book(had), undefined, { fresh: true }); S.markSynced(book(had)); const b = { printLog: [], settings: {}, tombstones: [] }; S.stampChanges(b); assert.equal(b.tombstones[0].rev, rev); return b; };
+  // Another device changed its note: the shop had seen the 40 when it deleted the job.
+  let r = Inbox.merge(drop(7), book(job(8, T2, { ...PAID, notes: 'call' })), {});
+  assert.deepEqual(r.conflicts.map((c) => [c.deletedHere, c.money]), [[true, []]]);
+  // Another payment of 40 beside it is news.
+  const two = { paidAmount: 80, paymentLog: [...PAID.paymentLog, { at: '2026-12-25', amount: 40, method: 'cash' }] };
+  r = Inbox.merge(drop(7), book(job(8, T2, { ...PAID, ...two })), {});
+  assert.equal(r.conflicts[0].money.reduce((s, m) => s + m.amount, 0), 40);
+});
+
 /** The controller with a send that is refused `refusals` times after the pull. */
 function shop({ gone = false, refusals = 0, keep = async (l) => ({ ok: true, kept: l.length, more: 0 }), told } = {}) {
   const mine = job(9, T3, { status: 'printing' });
@@ -243,6 +255,8 @@ test('a copy that cannot be kept is not replaced in the cloud: said once, tried 
     assert.equal(s.seen.sent.at(-1).printLog[0].paidAmount, 40);
     assert.equal(s.state().printLog[0].rev, 9, 'this book is untouched');
     assert.equal(s.seen.said[0].heldBack, true);
+    assert.equal(sync.status(), 'held', 'not "synced" while something could not be sent (S2)');
+    assert.deepEqual(sync.heldRecords().map((h) => [h.collection, h.id, h.record.paidAmount]), [['printLog', 'J1', 40]]);
     assert.deepEqual(keys, []);
     await sync.syncNow();
     assert.equal(s.seen.sent.at(-1).printLog[0].rev, 8, 'still waiting');
@@ -251,6 +265,8 @@ test('a copy that cannot be kept is not replaced in the cloud: said once, tried 
     assert.equal(s.seen.sent.at(-1).printLog[0].rev, 9);
     assert.equal(s.seen.said.length, 1, 'said once');
     assert.equal(keys.length, 1);
+    assert.equal(sync.status(), 'synced');
+    assert.deepEqual(sync.heldRecords(), []);
     sync.stop(); S._resetIndex();
   }
 });
@@ -303,6 +319,18 @@ test('three payments get a notice each; more are one, with the number and the fi
   assert.match(notices([c('A', {}, [1, 2, 3, 4].map(pay))])[0].m, /^4 payments .*: “Desk sign”\. Check/);
 });
 
+test('payments on jobs deleted here are counted apart from those on jobs still here', () => {
+  const gone = { kind: 'delete_over_edit', deletedHere: true };
+  const names = ['A', 'B', 'C', 'D'];
+  const both = notices(names.map((n) => c(n, { project: n }, [pay(1)])).concat(names.map((n) => c('x' + n, { project: 'x' + n }, [pay(1)], gone))));
+  assert.equal(both.length, 2);
+  assert.match(both[0].m, /^4 payments .*“A”, “B”, “C” and 1 more\. Check these jobs/);
+  assert.equal(both[1].m, '4 payments or refunds recorded on another device were on jobs you deleted here: “xA”, “xB”, “xC” and 1 more. Check whether you still owe these customers anything.');
+  assert.equal(both[1].o.sticky, true);
+  // Three of each: a notice each, never "more than three".
+  assert.equal(notices(names.slice(1).map((n) => c(n, { project: n }, [pay(1)])).concat(names.slice(1).map((n) => c('x' + n, { project: 'x' + n }, [pay(1)], gone)))).length, 6);
+});
+
 test('deleted here, a spool\'s name, and a copy that is still waiting to be kept', () => {
   const gone = { kind: 'delete_over_edit', deletedHere: true };
   assert.match(notices([c('A', {}, [pay(40)], gone)])[0].m, /^“Desk sign” was deleted on this computer, and a payment of SAR 40 recorded on another device went with it\./);
@@ -318,4 +346,17 @@ test('the window wires it: said with the other conflicts, remembered on this dev
   const src = read('renderer/settings.js');
   assert.match(src, /reportOverwrittenEdits\(conflicts\); reportReplacedByOurs\(conflicts\);/);
   assert.match(src, /told: toldReplaced,/);
+});
+
+test('the sync status names what could not be sent, in both places it shows (S2)', () => {
+  const src = read('renderer/settings.js');
+  const from = src.indexOf('function syncHeldText(');
+  const text = (held, prefix, extra = {}) => vm.runInNewContext(src.slice(from, src.indexOf('\n}\n', from) + 2) + `\nsyncHeldText(${JSON.stringify(prefix)})`, {
+    KhaytSync: S, t: (k, v) => k + JSON.stringify(v), window: { KhaytCloudSync: 1 }, KhaytCloudSync: { heldRecords: () => held }, ...extra });
+  const one = { collection: 'printLog', id: 'J1', record: job(8, T2) };
+  assert.equal(text([one], 'cloud.status_held'), 'cloud.status_held{"job":"Desk sign"}');
+  assert.equal(text([one, one], 'workbench.status.held'), 'workbench.status.held_many{"n":2}');
+  assert.equal(text([{ collection: 'inventory', id: 'S1', record: {} }], 'cloud.status_held', { _spoolLabel: () => 'PLA red' }), 'cloud.status_held{"job":"PLA red"}');
+  assert.match(src, /if \(s === 'held'\) return syncHeldText\('cloud\.status_held'\)/);
+  assert.match(read('renderer/themes/workbench/shell.js'), /case 'held':.*syncHeldText\('workbench\.status\.held'\)/);
 });
