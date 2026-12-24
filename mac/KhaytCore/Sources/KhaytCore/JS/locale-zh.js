@@ -3383,6 +3383,8 @@
   "inst.add": "+ 添加分期",
   "inst.generate": "生成计划",
   "inst.need_price": "请先设置订单价格",
+  "inst.remind_msg": "{name}，您好！订单 {job} 有一笔 {amount} 的款项将于 {date} 到期。如有疑问，请联系我们。",
+  "inst.remind_msg_undated": "{name}，您好！订单 {job} 有一笔 {amount} 的款项已到期。如有疑问，请联系我们。",
   "inst.nothing_owed": "此订单已全额付清",
   "inst.replace_q": "是否替换当前的分期付款？",
   "inst.generated": "已生成 3 期付款计划 — 可按需修改金额/日期",

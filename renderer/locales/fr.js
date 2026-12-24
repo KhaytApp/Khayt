@@ -3383,6 +3383,8 @@
   "inst.add": "+ Ajouter versement",
   "inst.generate": "Générer un échéancier",
   "inst.need_price": "Définissez d'abord le prix de la commande",
+  "inst.remind_msg": "Bonjour {name} ! Un paiement de {amount} pour la commande {job} est dû le {date}. N’hésitez pas à nous écrire si vous avez des questions.",
+  "inst.remind_msg_undated": "Bonjour {name} ! Un paiement de {amount} pour la commande {job} est dû. N’hésitez pas à nous écrire si vous avez des questions.",
   "inst.nothing_owed": "Cette commande est déjà intégralement payée",
   "inst.replace_q": "Remplacer les échéances actuelles ?",
   "inst.generated": "Échéancier de 3 paiements généré — modifiez les montants/dates au besoin",

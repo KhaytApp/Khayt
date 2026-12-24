@@ -3383,6 +3383,8 @@
   "inst.add": "+ Añadir cuota",
   "inst.generate": "Generar plan",
   "inst.need_price": "Define primero un precio de trabajo",
+  "inst.remind_msg": "¡Hola, {name}! El {date} vence un pago de {amount} del pedido {job}. Escríbenos si tienes alguna pregunta.",
+  "inst.remind_msg_undated": "¡Hola, {name}! Hay un pago pendiente de {amount} del pedido {job}. Escríbenos si tienes alguna pregunta.",
   "inst.nothing_owed": "Este trabajo ya está pagado por completo",
   "inst.replace_q": "¿Reemplazar las cuotas actuales?",
   "inst.generated": "Se generó un plan de 3 pagos — edita los importes/fechas según necesites",

@@ -1,0 +1,7 @@
+- A price sent from a phone without a currency is read in your shop's currency and converted for the customer. 100 SAR for a customer you bill in dollars used to become 100 USD.
+- A job made on a phone and sent to the computer keeps its own currency and exchange rate.
+- An online order keeps the currency the buyer paid in, even when the customer is billed in another one.
+- Payment reminders, quote follow-ups, quote pages, AI replies, order webhooks and the storefront's copy of an order name the job's own currency, not always the shop's.
+- The instalment reminder is written in your app's language and uses the job number your customer knows.
+- Deleting a customer, or linking a request to one, no longer changes the currency of their jobs.
+- A credit note keeps the currency and decimals it was issued with, even if the customer's currency changes later.

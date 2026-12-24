@@ -259,7 +259,9 @@ function fireOrderWebhook(type, order, opts) {
       at: new Date().toISOString(),
       shopName: shopField('biz') || 'Khayt',
       clientName: client ? (typeof localName === 'function' ? localName(client) : client.name) : '',
-      currency: (typeof currencySymbol === 'function') ? currencySymbol() : '',
+      // The mark the job's price is in (its own, else its customer's), not the shop's beside it.
+      currency: (typeof orderCurrencySymbol === 'function') ? orderCurrencySymbol(order)
+        : ((typeof currencySymbol === 'function') ? currencySymbol() : ''),
     });
     if (opts && typeof opts.id === 'string' && opts.id) payload.id = opts.id;
     // Route through the durable delivery path when it is available: exponential backoff,

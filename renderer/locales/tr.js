@@ -3383,6 +3383,8 @@
   "inst.add": "+ Taksit ekle",
   "inst.generate": "Plan oluştur",
   "inst.need_price": "Önce bir iş fiyatı belirleyin",
+  "inst.remind_msg": "Merhaba {name}! {job} siparişinin {amount} tutarındaki ödemesinin son tarihi {date}. Sorunuz varsa bize yazın.",
+  "inst.remind_msg_undated": "Merhaba {name}! {job} siparişinin {amount} tutarındaki ödemesinin vakti geldi. Sorunuz varsa bize yazın.",
   "inst.nothing_owed": "Bu iş zaten tamamen ödendi",
   "inst.replace_q": "Mevcut taksitler değiştirilsin mi?",
   "inst.generated": "3 ödemelik plan oluşturuldu — tutarları/tarihleri gerektiği gibi düzenleyin",

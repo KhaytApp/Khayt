@@ -3383,6 +3383,8 @@
   "inst.add": "+ Rate hinzufügen",
   "inst.generate": "Plan erstellen",
   "inst.need_price": "Zuerst einen Auftragspreis festlegen",
+  "inst.remind_msg": "Guten Tag {name}! Für den Auftrag {job} ist am {date} eine Zahlung von {amount} fällig. Bei Fragen melden Sie sich gern.",
+  "inst.remind_msg_undated": "Guten Tag {name}! Für den Auftrag {job} ist eine Zahlung von {amount} fällig. Bei Fragen melden Sie sich gern.",
   "inst.nothing_owed": "Dieser Auftrag ist bereits vollständig bezahlt",
   "inst.replace_q": "Aktuelle Raten ersetzen?",
   "inst.generated": "3-Raten-Plan erstellt — Beträge/Daten bei Bedarf anpassen",

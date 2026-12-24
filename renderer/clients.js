@@ -617,6 +617,11 @@ async function deleteClient(clientId) {
 
   const idx = clients.findIndex(c => c.id === clientId);
   const removed = idx >= 0 ? clients[idx] : null;
+  // Their jobs that say no currency are read in THEIRS: gone, a 100 USD job read as 100 of the shop's.
+  // Written on each first, while the customer is still here to ask.
+  if (removed && typeof KhaytOrderMoney !== 'undefined' && clientCurrency(clientId) !== (settings.currency || 'SAR')) {
+    KhaytOrderMoney.pinCurrenciesOf(printLog, clientId, { clients, settings });
+  }
   clients = clients.filter(c => c.id !== clientId);
   // Null-out orders that reference the deleted client (tracked so undo can relink)
   const unlinked = [];

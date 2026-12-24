@@ -3383,6 +3383,8 @@
   "inst.add": "+ 分割払いを追加",
   "inst.generate": "プランを作成",
   "inst.need_price": "先にジョブ金額を設定してください",
+  "inst.remind_msg": "{name} 様、ご注文 {job} のお支払い {amount} の期日は {date} です。ご不明な点がございましたらお知らせください。",
+  "inst.remind_msg_undated": "{name} 様、ご注文 {job} のお支払い {amount} の期日になりました。ご不明な点がございましたらお知らせください。",
   "inst.nothing_owed": "このジョブはすでに全額支払われています",
   "inst.replace_q": "現在の分割払いを置き換えますか？",
   "inst.generated": "3回払いのプランを作成しました — 必要に応じて金額や日付を編集してください",

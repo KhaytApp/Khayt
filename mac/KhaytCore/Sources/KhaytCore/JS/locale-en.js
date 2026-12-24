@@ -3384,6 +3384,8 @@
   "inst.add": "+ Add instalment",
   "inst.generate": "Generate plan",
   "inst.need_price": "Set a job price first",
+  "inst.remind_msg": "Hi {name}! A payment of {amount} for order {job} is due on {date}. Please let us know if you have any questions.",
+  "inst.remind_msg_undated": "Hi {name}! A payment of {amount} for order {job} is due. Please let us know if you have any questions.",
   "inst.nothing_owed": "This job is already paid in full",
   "inst.replace_q": "Replace the current installments?",
   "inst.generated": "Generated a 3-payment plan — edit amounts/dates as needed",

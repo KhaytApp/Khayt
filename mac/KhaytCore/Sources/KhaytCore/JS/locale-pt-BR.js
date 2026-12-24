@@ -3384,6 +3384,8 @@
   "inst.add": "+ Adicionar parcela",
   "inst.generate": "Gerar plano",
   "inst.need_price": "Defina primeiro um preço para o trabalho",
+  "inst.remind_msg": "Olá, {name}! Um pagamento de {amount} do pedido {job} vence em {date}. Fale com a gente se tiver alguma dúvida.",
+  "inst.remind_msg_undated": "Olá, {name}! Um pagamento de {amount} do pedido {job} está pendente. Fale com a gente se tiver alguma dúvida.",
   "inst.nothing_owed": "Este trabalho já está totalmente pago",
   "inst.replace_q": "Substituir as parcelas atuais?",
   "inst.generated": "Plano de 3 pagamentos gerado — ajuste valores e datas conforme necessário",
