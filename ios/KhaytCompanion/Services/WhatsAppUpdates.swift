@@ -118,16 +118,15 @@ extension KhaytAPIClient {
             shopLang: L10n.contentLanguage, values: values(r))
     }
 
-    /// What a payment reminder from the Owed list says is owed. The list is in
-    /// the shop's currency, so its figure (`listed`) is written only for a job
-    /// that is billed in it; any other says what is owed in its own, as the
-    /// job page's reminder does. Nil when that cannot be told, or when nothing
-    /// is due on it now (a payment plan): the job page shows which.
+    /// What a payment reminder from the Owed list says is owed: in the job's
+    /// own currency and its decimals, as the job page's reminder. The list's
+    /// figure (`listed`) is in the shop's currency, so it stands in only for a
+    /// job billed in that. Nil when nothing can be told: the job page shows why.
     func reminderAmount(orderId: String, listed: Double, shopCurrency: String?) async -> String? {
         let own = await orderCurrency(orderId: orderId)
-        if (own ?? "") == (shopCurrency ?? "") { return Money.text(listed, shopCurrency) }
-        guard let own, let state = await paymentState(orderId: orderId), state.owed > 0 else { return nil }
-        return state.shown(state.owed, own)
+        if let state = await paymentState(orderId: orderId), state.owed > 0 { return state.shown(state.owed, own) }
+        guard (own ?? "") == (shopCurrency ?? "") else { return nil }
+        return Money.text(listed, shopCurrency, places: CurrencyDigits.minor(shopCurrency ?? ""))
     }
 
     /// The `wa.me` link for this text — built AGAIN from the text as it stands,

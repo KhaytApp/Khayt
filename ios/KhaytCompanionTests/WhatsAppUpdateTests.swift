@@ -88,6 +88,12 @@ final class WhatsAppUpdateTests: XCTestCase {
         XCTAssertEqual(dollars, Money.text(60, "USD"))
         let riyals = await api.reminderAmount(orderId: "J-SAR", listed: 100, shopCurrency: "SAR")
         XCTAssertEqual(riyals, Money.text(100, "SAR"))
+
+        try book.replace(with: ["settings": .object(["currency": .string("KWD")]),
+                                "printLog": .array([job("J-KWD", ["price": .number(10.345)])]),
+                                "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara")])])], scope: nil)
+        let dinars = await api.reminderAmount(orderId: "J-KWD", listed: 10.345, shopCurrency: "KWD")
+        XCTAssertEqual(dinars, "10.345 KWD")
     }
 
     /// The credit note names the currency its amount was typed in.
@@ -106,6 +112,30 @@ final class WhatsAppUpdateTests: XCTestCase {
         let unmarked = try await code([:]), marked = try await code(["currency": .string("SAR")])
         XCTAssertEqual(unmarked, usd, "no currency of its own: its customer's")
         XCTAssertEqual(marked, sar)
+    }
+
+    /// A note's decimals are those of the currency it is printed in.
+    func testACreditNoteIsWrittenInItsCurrencysDecimals() async throws {
+        let engine = try await reader.sharedEngine()
+        let kwd = try XCTUnwrap(try await engine.currencies()["KWD"]?.symbol)
+        func paper(_ issued: JSONValue?) async throws -> String {
+            var note: [String: JSONValue] = ["id": .string("CN-1"), "number": .string("CN-1"), "amount": .number(2.345),
+                                             "issuedAt": .string("2026-12-20")]
+            note["issued"] = issued
+            try book.replace(with: [
+                "settings": .object(["currency": .string("SAR")]),
+                "printLog": .array([.object(["id": .string("J-1"), "clientId": .string("C-1"), "price": .number(10),
+                                             "creditNotes": .array([.object(note)])])]),
+                "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara"), "currency": .string("KWD")])]),
+            ], scope: nil)
+            guard case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: "CN-1", language: "en")
+            else { XCTFail("no paper"); return "" }
+            return doc.html
+        }
+        let dinars = try await paper(.object(["currencySymbol": .string(kwd)]))
+        XCTAssertTrue(dinars.contains("2.345"))
+        let old = try await paper(nil)
+        XCTAssertFalse(old.contains("2.345"), "printed in riyals then, and still")
     }
 
     /// A note already given to a customer never changes its currency.

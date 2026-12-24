@@ -413,7 +413,8 @@ extension BookReader {
             order: row, note: note, settings: c.settings, language: language,
             shopName: c.shopName, currencySymbol: c.legacySymbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
             clientName: hasSnapshot ? c.clientName : c.legacyClientName, clientSub: c.clientSub, today: Self.noteDay(note),
-            tax: c.tax, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
+            tax: c.tax, digits: c.places(keptSymbol: Self.text(kept["currencySymbol"])),
+            vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
             return .refused(.failed)
         }
         if doc.html.contains(CreditNotePrint.qrMarker) {
@@ -467,6 +468,15 @@ extension BookReader {
         /// the job's own currency, else the shop's. The shared rule reads a
         /// kept one first, so this is only for a note without it.
         var legacySymbol: String
+        /// The decimals of each: a dinar's three, a yen's none.
+        var places = 2, legacyPlaces = 2
+
+        /// The decimals of the currency a note is printed in: the symbol it
+        /// kept, else the old one.
+        func places(keptSymbol: String?) -> Int {
+            let printed = keptSymbol.flatMap { $0.isEmpty ? nil : $0 } ?? legacySymbol
+            return printed == symbol ? places : printed == legacySymbol ? legacyPlaces : 2
+        }
 
         /// `note.issued` as the desktop writes it, less what the shared rule
         /// adds itself (title, second language, invoice date). Plain text:
@@ -533,7 +543,8 @@ extension BookReader {
             vatNumber: (text(issued["vat"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             shopAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
             settings: issued, tax: try? await engine.taxProfile(settings: issued),
-            fromStamp: stamp != nil, legacyClientName: legacy, legacySymbol: legacySymbol)
+            fromStamp: stamp != nil, legacyClientName: legacy, legacySymbol: legacySymbol,
+            places: CurrencyDigits.minor(code), legacyPlaces: CurrencyDigits.minor(legacyCode))
     }
 
     /// Settings that are the shop's (`lib/invoice-document.js invoiceTaxOf`'s
@@ -732,12 +743,33 @@ extension KhaytAPIClient {
             let out = CreditNotes.ensure(order: rows[at], noteId: noteId, counter: counter,
                                          year: BookWriter.bookYear(now), book: rows)
             guard out.ok, case .object(var job) = out.order, out.order != rows[at] else { return }
+            // Its first print: the currency it says is kept with its number,
+            // so every app's reprint says the same.
+            if let engine = try? await reader?.sharedEngine(),
+               let c = await BookReader.creditNoteContext(store: store, row: rows[at], engine: engine,
+                                                          language: L10n.contentLanguage) {
+                Self.keepSymbol(c.symbol, on: noteId, in: &job)
+            }
             StoreWriter.stamp(&job)
             rows[at] = .object(job)
             var next = store
             next["printLog"] = .array(rows)
             if try book.swap(from: store, to: next, as: BookEdit(.creditNoteNumber, orderId)) { return }
         }
+    }
+
+    /// `issued.currencySymbol` on a note that has none; the rest of what it kept stays.
+    nonisolated static func keepSymbol(_ symbol: String, on noteId: String, in job: inout [String: JSONValue]) {
+        guard !symbol.isEmpty, case .array(var notes)? = job["creditNotes"],
+              let at = notes.firstIndex(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false }),
+              case .object(var note) = notes[at] else { return }
+        var issued: [String: JSONValue] = [:]
+        if case .object(let had)? = note["issued"] { issued = had }
+        if case .string(let s)? = issued["currencySymbol"], !s.isEmpty { return }
+        issued["currencySymbol"] = .string(symbol)
+        note["issued"] = .object(issued)
+        notes[at] = .object(note)
+        job["creditNotes"] = .array(notes)
     }
 
     nonisolated static func creditNoteHasNoNumber(_ order: JSONValue, noteId: String) -> Bool {
