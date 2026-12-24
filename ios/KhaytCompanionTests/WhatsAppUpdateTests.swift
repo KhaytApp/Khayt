@@ -114,8 +114,9 @@ final class WhatsAppUpdateTests: XCTestCase {
         XCTAssertEqual(marked, sar)
     }
 
-    /// A note's decimals are those of the currency it is printed in.
-    func testACreditNoteIsWrittenInItsCurrencysDecimals() async throws {
+    /// A dinar note issued before decimals were kept was printed with two, and
+    /// its reprint is that same paper; one issued from now on has its three.
+    func testAnOldDinarCreditNoteReprintsWithItsTwoDecimals() async throws {
         let engine = try await reader.sharedEngine()
         let kwd = try XCTUnwrap(try await engine.currencies()["KWD"]?.symbol)
         func paper(_ issued: JSONValue?) async throws -> String {
@@ -132,10 +133,13 @@ final class WhatsAppUpdateTests: XCTestCase {
             else { XCTFail("no paper"); return "" }
             return doc.html
         }
-        let dinars = try await paper(.object(["currencySymbol": .string(kwd)]))
-        XCTAssertTrue(dinars.contains("2.345"))
-        let old = try await paper(nil)
-        XCTAssertFalse(old.contains("2.345"), "printed in riyals then, and still")
+        let old = try await paper(.object(["currencySymbol": .string(kwd)]))
+        XCTAssertFalse(old.contains("2.345"), "as given")
+        XCTAssertNotNil(old.range(of: #"\b2\.3[45]\b"#, options: .regularExpression), "two places")
+        let new = try await paper(.object(["currencySymbol": .string(kwd), "digits": .string("3")]))
+        XCTAssertTrue(new.contains("2.345"))
+        let bare = try await paper(nil)
+        XCTAssertFalse(bare.contains("2.345"), "kept nothing: as given too")
     }
 
     /// A note already given to a customer never changes its currency.

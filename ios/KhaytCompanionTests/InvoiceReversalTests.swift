@@ -316,6 +316,7 @@ final class InvoiceReversalTests: XCTestCase {
             return XCTFail("the currency is kept with the number")
         }
         XCTAssertFalse(symbol.isEmpty)
+        XCTAssertEqual(kept["digits"], .string("2"))
         // Printed again: the number it has is kept.
         try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now.addingTimeInterval(60))
         guard case .array(let again)? = try job("J-1")["creditNotes"], case .object(let m) = again[0] else { return XCTFail() }
