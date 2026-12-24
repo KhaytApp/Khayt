@@ -706,7 +706,7 @@ extension Shop {
             guard pageTurn(o, key: Self.expiredPageKey(id, day: day), nowMs: nowMs) else { return nil }
             return (id, day)
         }
-        defer { keepPageWaits(build, had: hadWaits) }
+        defer { keepPageWaits(build, had: hadWaits, nowMs: nowMs) }
         for (id, day) in expired where await republishPortalIfPublished(id, quiet: true, still: true) {
             // lock: system — the page went up without the deposit; owed once per expiry date.
             _ = try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in

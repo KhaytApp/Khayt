@@ -21,13 +21,18 @@ import Testing
     @Test("whose turn an owed page is, and when nobody here will send it")
     func turns() throws {
         #expect(try PortalRepublishVectorTests.file()["othersWaitMs"] == .number(PagePublisher.othersWaitMs))
-        for (block, atLeast) in [("turns", 9), ("left", 6)] {
+        #expect(try PortalRepublishVectorTests.file()["phoneWaitMs"] == .number(PagePublisher.phoneWaitMs))
+        for c in try Self.cases("owedByPhone", atLeast: 3) {
+            #expect(JSONValue.bool(PagePublisher.owedByPhone(Self.object(c["order"]))) == c["expect"], "\(Self.text(c["name"]) ?? "?")")
+        }
+        for (block, atLeast) in [("turns", 11), ("left", 7)] {
             for c in try Self.cases(block, atLeast: atLeast) {
                 let by = Self.text(c["by"]), me = Self.text(c["self"]), named = c["named"] == .bool(true)
+                let phone = c["phone"] == .bool(true)
                 let seen = Self.number(c["seenAt"]), now = Self.number(c["now"]) ?? 0
                 let got = block == "turns"
-                    ? PagePublisher.mayPublish(by: by, me: me, named: named, seenAt: seen, nowMs: now)
-                    : PagePublisher.left(by: by, me: me, named: named, seenAt: seen, nowMs: now)
+                    ? PagePublisher.mayPublish(by: by, me: me, named: named, seenAt: seen, nowMs: now, phone: phone)
+                    : PagePublisher.left(by: by, me: me, named: named, seenAt: seen, nowMs: now, phone: phone)
                 #expect(JSONValue.bool(got) == c["expect"], "\(block): \(Self.text(c["name"]) ?? "?")")
             }
         }

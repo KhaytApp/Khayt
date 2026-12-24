@@ -5,7 +5,7 @@ import KhaytCore
 /// renderer/portal-watch.js portalPageTurn, portalPageLeft, endPortalWaits).
 ///
 /// When this Mac first saw another computer's page owed is kept beside the book, not in it, so a
-/// restart doesn't start the 15 minutes again. The file names the Mac that wrote it, as
+/// restart doesn't start the wait again. The file names the Mac that wrote it, as
 /// `readOwedSeen` does.
 extension Shop {
     nonisolated static func pageWaitsURL(_ storeURL: URL) -> URL {
@@ -22,11 +22,42 @@ extension Shop {
     /// May this Mac send the job's page now? Another computer's page starts its wait here.
     func pageTurn(_ job: [String: JSONValue], key: String, nowMs: Double) -> Bool {
         let by = PagePublisher.mark(job)?.id, me = Self.linkedComputerId()
+        let phone = key == Self.owedPageKey(Self.plainString(job["id"]) ?? "") && PagePublisher.owedByPhone(job)
         if let by, by != me {
             // A start in the future is a clock that was put back.
             if let seen = pageWaits[key], seen <= nowMs {} else { pageWaits[key] = nowMs }
+            if phone, let seen = pageWaits[key] { lookAfterPhoneWait(ms: seen + PagePublisher.phoneWaitMs - nowMs) }
         }
-        return PagePublisher.mayPublish(by: by, me: me, named: pagesCanBeNamed, seenAt: pageWaits[key], nowMs: nowMs)
+        return PagePublisher.mayPublish(by: by, me: me, named: pagesCanBeNamed, seenAt: pageWaits[key], nowMs: nowMs, phone: phone)
+    }
+
+    /// The look that sends a phone's change once its shorter wait is over: the ordinary one comes every 15
+    /// minutes. A page seen later than the first starts another when this one has looked.
+    private func lookAfterPhoneWait(ms: Double) {
+        guard phonePageLook == nil, ms > 0, ms <= PagePublisher.phoneWaitMs else { return }
+        phonePageLook = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(Int(saturating: ms) + 2000))
+            guard !Task.isCancelled else { return }
+            // The ordinary look is at work: after it, never beside it.
+            while self?.portalWatchBusy == true, !Task.isCancelled { try? await Task.sleep(for: .seconds(2)) }
+            guard let self, !Task.isCancelled else { return }
+            self.phonePageLook = nil
+            self.portalWatchBusy = true
+            defer { self.portalWatchBusy = false }
+            await self.drainPortalRepublish()
+        }
+    }
+
+    /// The jobs whose customer's page still shows what it did before a phone's change, and that this Mac
+    /// can't send (`portalPageLeftToOther`): Today's rows. Worked out at each look (`keepPageWaits`).
+    func pagesLeftBehind(nowMs: Double) -> Set<Order.ID> {
+        Set(pageWaits.keys.compactMap { key in
+            guard key.hasPrefix("owed:") else { return nil }
+            let id = String(key.dropFirst(5))
+            guard let job = portalRecord(id), PagePublisher.owedByPhone(job),
+                  portalPageLeftToOther(id, now: Date(timeIntervalSince1970: nowMs / 1000)) else { return nil }
+            return id
+        })
     }
 
     func readPageWaits(_ build: StoreReader.Build) {
@@ -37,7 +68,7 @@ extension Shop {
 
     /// Drops the waits of pages no longer owed, so the next time one is its wait starts anew, and
     /// keeps the rest. A file that can't be written costs a restart its wait, nothing else.
-    func keepPageWaits(_ build: StoreReader.Build, had: [String: Double]) {
+    func keepPageWaits(_ build: StoreReader.Build, had: [String: Double], nowMs: Double) {
         var owed: Set<String> = []
         for case .object(let o) in orderRows {
             guard case .string(let id)? = o["id"] else { continue }
@@ -47,6 +78,8 @@ extension Shop {
         }
         let kept = pageWaits.filter { owed.contains($0.key) }
         if kept != pageWaits { pageWaits = kept }
+        let left = pagesLeftBehind(nowMs: nowMs)
+        if left != pagesLeft { pagesLeft = left }
         // lock: system — this Mac's own note beside the book.
         if kept != had { try? Self.writeOwedSeen(kept, to: Self.pageWaitsURL(build.storeURL)) }
     }
@@ -61,8 +94,10 @@ extension Shop {
         if job["status"] == .string("quote"), let day = Self.plainString(job["quoteExpiresAt"]),
            job["portalExpiryPublished"] != .string(day) { keys.append(Self.expiredPageKey(id, day: day)) }
         let by = PagePublisher.mark(job)?.id, me = Self.linkedComputerId(), named = pagesCanBeNamed
+        let phone = PagePublisher.owedByPhone(job)
         return keys.contains {
-            PagePublisher.left(by: by, me: me, named: named, seenAt: pageWaits[$0], nowMs: Self.nowMs(now))
+            PagePublisher.left(by: by, me: me, named: named, seenAt: pageWaits[$0], nowMs: Self.nowMs(now),
+                               phone: phone && $0 == Self.owedPageKey(id))
         }
     }
 

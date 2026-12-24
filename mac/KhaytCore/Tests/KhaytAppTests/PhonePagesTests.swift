@@ -104,7 +104,7 @@ extension LibraryEditPerfTests {
             #expect(shop.moveProblem == nil, "nobody at this Mac asked: the failure is kept on the job, not said")
         }
     }
-    @Test("a page another computer published is left to it for 15 minutes, then sent from here; its own goes at once")
+    @Test("a page another computer published is left to it for 5 minutes, then sent from here; its own goes at once")
     @MainActor func anotherComputersPage() async throws {
         let me = Shop.linkedComputerId()
         let jobs = [PhonePagesTests.job("THEIRS", PhonePagesTests.by("mac-another-one")), PhonePagesTests.job("MINE", PhonePagesTests.by(me))]
@@ -134,13 +134,33 @@ extension LibraryEditPerfTests {
             #expect(theirs["portalPageBy"] == PhonePagesTests.by("mac-another-one")["portalPageBy"], "the phone took nothing out")
 
             let start = Date()
-            await shop.drainPortalRepublish(now: start.addingTimeInterval(14 * 60))
+            await shop.drainPortalRepublish(now: start.addingTimeInterval(4 * 60))
             let early = try row("THEIRS")
             #expect(early["portalRepublishTries"] == nil)
-            await shop.drainPortalRepublish(now: start.addingTimeInterval(16 * 60))
+            await shop.drainPortalRepublish(now: start.addingTimeInterval(6 * 60))
             let late = try row("THEIRS")
             #expect(late["portalRepublishTries"] == .number(1))
             #expect(PagePublisher.mark(late)?.id == me)
+            #expect(shop.pagesLeft.isEmpty)
+            #expect(shop.phonePageLook != nil, "it doesn't wait for the look that comes every 15 minutes")
+            shop.stopWatchingPortal()
+            #expect(shop.phonePageLook == nil)
+        }
+    }
+
+    @Test("without a shop name this Mac can't send another computer's page: after 5 minutes Today says so")
+    @MainActor func pageStillShowsTheOldAmount() async throws {
+        let job = PhonePagesTests.job("THEIRS", PhonePagesTests.by("mac-another-one").merging(["portalRepublishOwed": .bool(true)]) { $1 })
+        try await withPerfBook(PhonePagesTests.book([job])) { shop, _ in
+            let start = Date()
+            await shop.drainPortalRepublish(now: start)
+            await shop.drainPortalRepublish(now: start.addingTimeInterval(4 * 60))
+            #expect(shop.pagesLeft.isEmpty)
+            await shop.drainPortalRepublish(now: start.addingTimeInterval(5 * 60 + 1))
+            #expect(shop.pagesLeft == ["THEIRS"])
+            let rows = shop.attention?.items.filter { $0.kind == "portal" } ?? []
+            #expect(rows.count == (shop.facts == nil ? 0 : 1))
+            shop.stopWatchingPortal()
         }
     }
 }

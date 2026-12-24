@@ -2482,6 +2482,7 @@
  "mac.portal_published": "O link do cliente está ativo.",
  "mac.portal_published_copied": "Publicado, e o link foi copiado.",
  "mac.portal_published_unlinked": "O link está ativo, mas o e-mail do cliente não foi vinculado hoje — a loja atingiu o limite diário de novos e-mails de clientes. O link continua funcionando.",
+ "mac.attn_page_old": "{name}: a página do cliente ainda mostra o valor antigo",
  "mac.portal_rate": "O Khayt Cloud está ocupado. Tente novamente em um minuto.",
  "mac.send_reminder": "Enviar lembrete",
  "mac.reminder_sent": "Lembrete de pagamento enviado para {id}.",

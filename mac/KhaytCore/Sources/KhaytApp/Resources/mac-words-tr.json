@@ -2482,6 +2482,7 @@
  "mac.portal_published": "Müşterinin bağlantısı yayında.",
  "mac.portal_published_copied": "Yayınlandı ve bağlantı kopyalandı.",
  "mac.portal_published_unlinked": "Bağlantı yayında, ancak müşterinin e-postası bugün bağlanmadı — dükkân günlük yeni müşteri e-postası sınırına ulaştı. Bağlantı yine de çalışıyor.",
+ "mac.attn_page_old": "{name}: müşterinin sayfası hâlâ eski tutarı gösteriyor",
  "mac.portal_rate": "Khayt Cloud meşgul. Bir dakika sonra yeniden deneyin.",
  "mac.send_reminder": "Hatırlatma gönder",
  "mac.reminder_sent": "{id} için ödeme hatırlatması gönderildi.",
