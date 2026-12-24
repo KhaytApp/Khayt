@@ -25,6 +25,10 @@ const job = (parts, x) => ({ id: 'O', project: 'Lantern', status: 'pending', pri
 const C = (why, order, price, costs, filled, x = {}) => ({ why, settings: { currency: 'SAR', defaultMargin: 30 }, shelf: { inventory: [], consumables: [] }, order, want: { price: money(price), costs, filled }, ...x });
 const full = line(bare);
 const lid = { ...bare, id: 'PB', name: 'Lid', printWeight: 10, printTime: 1 };
+const piece = { ...bare, ...own, id: 'O-L1-P1', baseCost: undefined };
+const one = line(piece);
+const products = [{ id: 'P1', nameEn: 'Lantern', defaultMargin: 30, parts: [{ ...piece, id: 'A' }] }];
+const store = (printed, x, qty = printed) => job([{ ...piece, qty: printed, baseCost: +(one * printed).toFixed(4) }], { price: 0, priceToSet: true, storeLines: [{ name: 'Lantern', qty, productId: 'P1', matchedBy: 'name' }], ...x });
 const cases = [
   C('no rates saved: 5.20 becomes 105.58', job([bare]), full * 1.3, [full], ['Lantern']),
   C('all rates saved: the saved cost, nothing filled', job([{ ...bare, ...own, baseCost: 30 }]), 39, [30], null),
@@ -41,10 +45,23 @@ const cases = [
   C('neither weight nor time, sold at a cost: that cost stays', job([{ id: 'PC', name: 'Base', printFileId: 'PF2', qty: 1, baseCost: 20 }]), 26, [20], null),
   C('a product\'s parts: the job holds the labour once', job([{ ...bare, orderLevelCosts: true }], { labourCost: 67.5, packagingCost: 0 }), (line(bare, false) + 67.5) * 1.3, [line(bare, false)], ['Lantern']),
   C('the same from before the mark', job([bare], { labourCost: 67.5, packagingCost: 0 }), (line(bare, false) + 67.5) * 1.3, [line(bare, false)], ['Lantern']),
+  C('labour once, no part marked, one without rates: every part is marked, or the next copy adds its labour twice', job([bare, { ...lid, ...own, baseCost: 8 }], { labourCost: 20, packagingCost: 5 }), (line(bare, false) + 8 + 25) * 1.3, [line(bare, false), 8], ['Lantern'], { marked: true }),
+  C('every rate saved, no price for the filament: the saved cost stays, and is named', job([{ ...bare, ...own, spoolCost: undefined, baseCost: 40 }]), 52, [40], null, { kept: ['Lantern'] }),
+  C('an online order printed whole: from its parts', store(1, {}), one * 1.3, [one], null, { products }),
+  C('three pieces, two off the shelf: all three are sold', store(1, { shelfTaken: 2 }, 3), one * 3 * 1.3, [one], null, { products }),
+  C('the same at the price typed on the product', store(1, { shelfTaken: 2 }, 3), 60, [one], null, { products: [{ ...products[0], priceOverride: 20 }] }),
+  C('the same with a part the shop added', { ...store(1, { shelfTaken: 2 }, 3), parts: [...store(1).parts, { ...bare, ...own, id: 'PRT-9', name: 'Stand', baseCost: 10 }] }, one * 3 * 1.3 + 13, [one, 10], null, { products }),
+  C('a sale from the shelf: its parts hold every piece', store(3, { shelfTaken: 3, fromStock: true }, 3), one * 3 * 1.3, [one * 3], null, { products }),
   C('a job in dollars at its own rate: the costs are the shop\'s money', job([bare], { currency: 'USD', fxRate: 3.75 }), full * 1.3 / 3.75, [full], ['Lantern'], { settings: { currency: 'SAR', defaultMargin: 30, exchangeRates: { USD: 4 } } }),
   C('a host that hands no shelf: as before, nothing filled', job([bare]), 5.2, [4], null, { shelf: null }),
 ];
 fs.writeFileSync(path.join(__dirname, '../test/fixtures/reprice-rates-vectors.json'), JSON.stringify({
-  about: 'applyJobEdit(order, { reprice: {} }, { settings, shelf, priceSeenOk: true }): the job\'s price, each part\'s baseCost after (a line total), and the answer\'s ratesFilled (null: absent). Written by scripts/write-reprice-rates-vectors.js; do not edit by hand.',
+  about: 'applyJobEdit(order, { reprice: {} }, { settings, shelf, priceSeenOk: true }): the job\'s price, each part\'s baseCost after (a line total), and the answer\'s ratesFilled (null: absent). `products`: ctx.products. `kept`: the answer\'s costKept. `marked`: every part carries orderLevelCosts after. refused: { ok: false, reason: lines_unpriced, parts: want }, nothing written. Written by scripts/write-reprice-rates-vectors.js; do not edit by hand.',
   cases,
+  refused: [
+    { why: 'a line that is no product', order: store(1, { storeLines: [{ name: 'Lantern', qty: 1, productId: 'P1' }, { name: 'Mystery', qty: 1, productId: null, unpriced: true }] }), products, want: ['Mystery'] },
+    { why: 'a line whose product has no price and no figures', order: store(1, { storeLines: [{ name: 'Bowl', qty: 1, productId: 'P4', unpriced: true }] }), products, want: ['Bowl'] },
+    { why: 'pieces off the shelf, and a host that hands no products', order: store(1, { shelfTaken: 2 }, 3), products: null, want: ['Lantern'] },
+    { why: 'pieces off the shelf, the product gone from the book', order: store(1, { shelfTaken: 2 }, 3), products: [], want: ['Lantern'] },
+  ],
 }, null, 1) + '\n');

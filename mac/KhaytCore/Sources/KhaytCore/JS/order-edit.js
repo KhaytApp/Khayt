@@ -822,6 +822,7 @@
    * The job's parts for a new price, those saved without the shop's rates costed again with today's
    * for the missing ones (lib/print-rates.js forCopy): saved bare, such a part cost its filament
    * alone, and Recalculate gave 5.20 for a job of 105.58 (Dev Hub, Dec 24). `names`: the parts it did.
+   * `kept`: the parts whose filament has no known price, left at their saved cost, for the question to say so.
    *
    * A part is left as saved when nothing is missing, its price is agreed, it has neither weight nor
    * print time, the price of its filament isn't known (materialUnknown), or its saved cost is already the higher one: that
@@ -834,16 +835,17 @@
     const PR = g.KhaytPrintRates || (typeof require === 'function' ? require('./print-rates.js') : null);
     const CC = g.KhaytCalculatorCost || (typeof require === 'function' ? require('./calculator-cost.js') : null);
     const F = g.KhaytPartFromPrintFile || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
-    const out = { parts: partsOf(order), names: [] };
+    const out = { parts: partsOf(order), names: [], kept: [] };
     if (!PR || !CC || !F || !isObj(ctx.shelf)) return out;
     const costCtx = { settings: ctx.settings || {}, inventory: Array.isArray(ctx.shelf.inventory) ? ctx.shelf.inventory : [],
       consumables: Array.isArray(ctx.shelf.consumables) ? ctx.shelf.consumables : [] };
     // As a copy reads it (lib/record-duplicate.js jobInput): the job holds the labour once, and no part is marked.
     const unmarked = (+order.labourCost > 0 || +order.packagingCost > 0) && !out.parts.some((p) => p.orderLevelCosts === true);
     out.parts = out.parts.map((p, i) => {
-      if (agreedPart(p) || !F.measured(p) || !PR.missing(p)) return p;
+      if (agreedPart(p) || !F.measured(p)) return p;
       const full = PR.forCopy(p, { settings: ctx.settings || {}, preset: ctx.rates, inventory: costCtx.inventory });
-      if (F.materialUnknown(p, full)) return p;
+      if (F.materialUnknown(p, full)) { out.kept.push(F.nameOf(p, i)); return p; }
+      if (!PR.missing(p)) return p;
       if (unmarked) full.orderLevelCosts = true;
       const cost = CC.partTotalCost(full, costCtx);
       if (!(cost > amountOf(p.baseCost) + 0.005)) return p;
@@ -852,7 +854,38 @@
       out.names.push(F.nameOf(p, i));
       return full;
     });
+    // Every part marked, not only those costed again: with one marked and one not, the next copy read the
+    // other as carrying labour of its own beside the job's (74.39 for 58.01, Dec 24).
+    if (unmarked && out.names.length) out.parts = out.parts.map((p) => (agreedPart(p) ? p : Object.assign({}, p, { orderLevelCosts: true })));
     return out;
+  }
+
+  /**
+   * An online order's own question before its price is worked out again. Its parts are the pieces to PRINT:
+   * a line nothing matched isn't in them, nor a piece that came off the shelf, so a price from the parts
+   * alone sold those for nothing (9.10, and the "price to be set" mark gone; Dev Hub, Dec 24).
+   * null: not such an order, or every piece is in its parts. { refused: [names] }: lines nothing prices.
+   * { price, own }: some came off the shelf: every line at its price (lib/store-order-job.js askingPrice,
+   * for a host that hands `ctx.products`, else refused), beside the parts the shop added by hand.
+   */
+  function storeGoods(order, margin, ctx) {
+    const lines = Array.isArray(order.storeLines) ? order.storeLines.filter(isObj) : [];
+    if (!lines.length) return null;
+    const g = typeof globalThis !== 'undefined' ? globalThis : {};
+    const F = g.KhaytPartFromPrintFile || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
+    const names = (list) => list.map((l) => String(l.name || '').trim() || '—');
+    const loose = lines.filter((l) => !l.productId || l.unpriced === true);
+    if (loose.length) return { refused: names(loose) };
+    const bare = F.bareMarked(partsOf(order)).map((p, i) => (p.uncosted ? F.nameOf(p, i) : null)).filter(Boolean);
+    if (bare.length) return { refused: bare };
+    if (!(+order.shelfTaken > 0) || order.fromStock === true) return null;
+    const J = g.KhaytStoreOrderJob || (typeof require === 'function' ? require('./store-order-job.js') : null);
+    if (!J || !Array.isArray(ctx.products)) return { refused: names(lines) };
+    const shelf = isObj(ctx.shelf) ? ctx.shelf : {};
+    const ask = J.askingPrice({ lines }, {}, { products: ctx.products, settings: ctx.settings || {}, inventory: shelf.inventory || [], consumables: shelf.consumables || [] },
+      (cost) => +(cost * (1 + margin / 100)).toFixed(2));
+    if (ask.price === null) return { refused: names(ask.unpriced.map((i) => lines[i])) };
+    return { price: ask.price, own: (p) => !/-L\d+-P\d+$/.test(String(p.id || '')) };
   }
 
   function repriceFromParts(order, req, ctx) {
@@ -880,18 +913,22 @@
     const margin = asked !== null ? asked : stored !== null ? stored : dm;
     if (!(margin >= 0)) return { ok: false, reason: 'bad_markup', changes: {} };
     const lines = Array.isArray(order.extraLines) ? order.extraLines : [];
+    const goods = storeGoods(order, margin, c);
+    if (goods && goods.refused) return { ok: false, reason: 'lines_unpriced', parts: goods.refused, changes: {} };
     const filled = refilled(order, c);
-    const parts = filled.parts.map((p) => (fx !== 1 && N.isAgreed && N.isAgreed(p) ? Object.assign({}, p, { agreedPrice: back(p.agreedPrice) }) : p));
+    const priced = goods ? filled.parts.filter(goods.own) : filled.parts;
+    const parts = priced.map((p) => (fx !== 1 && N.isAgreed && N.isAgreed(p) ? Object.assign({}, p, { agreedPrice: back(p.agreedPrice) }) : p));
     const hours = N.overheadHours ? N.overheadHours(parts, { productId: order.productId }) : 0;
     const ownRate = hours > 0 && +order.overheadCost > 0 ? +order.overheadCost / hours : 0;
     // Components are costed from the shop's shelf. A host without it (the Mac
     // and the phone pass none) keeps the cost the job froze when it was taken,
     // as one costed line: priced at 0 they turned a 180 job into 60.
     const shelf = Array.isArray(c.consumables) && c.consumables.length > 0;
-    const frozenComp = !shelf && +order.componentsCost > 0
+    const frozenComp = !goods && !shelf && +order.componentsCost > 0
       ? [{ kind: 'components', name: 'components', qty: 1, printTime: 0, printWeight: 0, baseCost: +order.componentsCost }] : [];
     const input = {
-      parts: parts.concat(frozenComp),
+      // The lines at their whole price: no margin, labour or components on top, they are in it.
+      parts: goods ? [{ kind: 'lines', name: 'lines', qty: 1, agreedPrice: goods.price }].concat(parts) : parts.concat(frozenComp),
       currency: fx !== 1 ? order.currency : undefined,
       margin,
       discountPct: +order.discountPct || 0,
@@ -901,14 +938,14 @@
       priceRound: order.priceRound || null,
       priceOverride: null,
       overheadPerHour: c.overheadPerHour !== undefined ? c.overheadPerHour : ownRate,
-      components: frozenComp.length ? [] : order.components,
+      components: frozenComp.length || goods ? [] : order.components,
       assemblyQty: order.assemblyQty,
       productId: order.productId,
       // A product's labour and packaging, carried once at the order level in the
       // shop's currency: priced again as newOrder priced them (costedShare), so
       // a reprice keeps them instead of dropping them from the price.
-      labourCost: +order.labourCost > 0 ? +order.labourCost : 0,
-      packagingCost: +order.packagingCost > 0 ? +order.packagingCost : 0,
+      labourCost: !goods && +order.labourCost > 0 ? +order.labourCost : 0,
+      packagingCost: !goods && +order.packagingCost > 0 ? +order.packagingCost : 0,
     };
     const q = N.previewTotal(input, { settings: st, clients: c.clients, consumables: c.consumables }).quote;
     if (filled.names.length) order.parts = filled.parts;   // the price and the costs it was made of stay together
@@ -935,7 +972,8 @@
     const changes = {};
     if (Math.abs(total - was) >= 0.005) changes.price = { from: was, to: total };
     if (stored !== (costed ? +margin.toFixed(2) : null)) changes.marginPct = { from: stored, to: costed ? +margin.toFixed(2) : null };
-    return Object.assign({ ok: true, reason: null, changes, marginPct: +margin.toFixed(2) }, filled.names.length ? { ratesFilled: filled.names } : {});
+    return Object.assign({ ok: true, reason: null, changes, marginPct: +margin.toFixed(2) },
+      filled.names.length ? { ratesFilled: filled.names } : {}, filled.kept.length ? { costKept: filled.kept } : {});
   }
 
   /**
@@ -1520,6 +1558,7 @@
     let changed = false;
     let repriced = null;  // the markup a reprice used, returned to the caller
     let ratesFilled = null;  // the parts it costed with today's rates, for the preview to say so
+    let costKept = null;     // and those left at their saved cost: no price for their filament
 
     if (has(n, 'clientId')) {
       const r = changeCustomer(work, n.clientId, c);
@@ -1569,6 +1608,7 @@
         .filter((m) => m && m.issuedAt).reduce((sum, m) => sum + (+m.amount || 0), 0);
       if (issued > (+work.price || 0) + 0.005 && c.milestonesOk !== true) return stop('milestones_issued', 'reprice');
       repriced = r.marginPct;
+      if (r.costKept) costKept = r.costKept;
       if (r.ratesFilled) { ratesFilled = r.ratesFilled; changed = true; }
       const billedAfter = billedOf(work, c);
       if (paidBefore > billedAfter + 0.005) return stop('paid_exceeds_price', 'reprice');
@@ -1623,7 +1663,7 @@
       }
       if (r.changed) changed = true;
     }
-    const extra = Object.assign({}, repriced !== null ? { marginPct: repriced } : {}, ratesFilled ? { ratesFilled } : {});
+    const extra = Object.assign({}, repriced !== null ? { marginPct: repriced } : {}, ratesFilled ? { ratesFilled } : {}, costKept ? { costKept } : {});
     if (!changed) return Object.assign({ ok: true, reason: null, step: null, changed: false }, extra);
     for (const k of Object.keys(order)) if (!has(work, k)) delete order[k];
     Object.assign(order, work);

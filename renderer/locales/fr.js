@@ -6543,6 +6543,8 @@
   "js.reprice_ok": "Recalculer",
   "js.reprice_same": "Les pièces donnent le même prix.",
   "js.reprice_rates": "Certains tarifs n’étaient pas enregistrés pour {parts} ; les tarifs du jour ont été utilisés.",
+  "js.reprice_kept": "Le prix du filament n’est pas connu pour {parts}, le coût enregistré a donc été utilisé.",
+  "js.reprice_lines": "Impossible de recalculer : rien ne donne de prix pour {parts} dans cette commande en ligne. Associez-le à un produit qui a un prix, ou saisissez un prix pour la commande. Le prix reste {price}.",
   "js.reprice_nothing": "Cette commande n’a aucune pièce, il n’y a donc rien à partir de quoi recalculer. Le prix reste {price}.",
   "js.reprice_uncosted": "Recalcul impossible : aucun coût pour {parts}. Modifiez chacune de ces pièces, vérifiez le poids et le temps d’impression, puis enregistrez la commande. Recalculez ensuite. Le prix reste {price}.",
   "js.labour_only": "Ni poids ni temps d’impression pour {parts} : ce prix ne couvre peut-être que la main-d’œuvre.",

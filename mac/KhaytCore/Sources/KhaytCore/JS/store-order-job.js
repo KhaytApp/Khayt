@@ -272,6 +272,7 @@
     const next = Object.assign({}, o);
     next.storeLines = lines.map((l, i) => (i === index
       ? Object.assign({}, l, { productId: str(product.id), matchedBy: 'shop' }) : l));
+    delete next.storeLines[index].unpriced;   // its parts say what is missing now, by their own names
     const placedLine = productLine(product, Math.max(1, count(line.qty)), book, `${str(o.id)}-L${index + 1}`);
     const added = placedLine.parts;
     // Its once-costs join the job's (lib/order-money.js jobFixedCost).

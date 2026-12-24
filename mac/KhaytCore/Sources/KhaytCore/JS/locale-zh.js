@@ -6543,6 +6543,8 @@
   "js.reprice_ok": "重新计算",
   "js.reprice_same": "零件得出的价格相同。",
   "js.reprice_rates": "{parts} 有部分费率未保存，因此使用了当前费率。",
+  "js.reprice_kept": "{parts} 的耗材价格未知，因此使用了已保存的成本。",
+  "js.reprice_lines": "无法重新计算：此在线订单中的 {parts} 没有价格依据。请将其匹配到有价格的产品，或为订单输入价格。价格保持为 {price}。",
   "js.reprice_nothing": "此订单没有零件，因此无法重新计算。价格仍为 {price}。",
   "js.reprice_uncosted": "无法重新计算：{parts} 没有成本。请逐一编辑这些零件，检查重量和打印时间，并保存订单，然后再重新计算。价格仍为 {price}。",
   "js.labour_only": "{parts} 没有重量和打印时间，因此该价格可能只包含人工。",

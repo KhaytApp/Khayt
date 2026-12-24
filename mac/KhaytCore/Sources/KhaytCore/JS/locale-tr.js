@@ -6543,6 +6543,8 @@
   "js.reprice_ok": "Yeniden hesapla",
   "js.reprice_same": "Parçalar aynı fiyatı veriyor.",
   "js.reprice_rates": "{parts} için bazı ücretler kaydedilmemişti; bugünkü ücretler kullanıldı.",
+  "js.reprice_kept": "{parts} için filament fiyatı bilinmediğinden kayıtlı maliyet kullanıldı.",
+  "js.reprice_lines": "Yeniden hesaplanamıyor: bu çevrimiçi siparişte {parts} için fiyat yok. Fiyatı olan bir ürünle eşleştirin ya da sipariş için bir fiyat yazın. Fiyat {price} olarak kalıyor.",
   "js.reprice_nothing": "Bu işte parça yok, bu yüzden yeniden hesaplanacak bir şey yok. Fiyat {price} olarak kalıyor.",
   "js.reprice_uncosted": "Yeniden hesaplanamıyor: maliyeti olmayan parçalar: {parts}. Her birini düzenleyin, ağırlığı ve baskı süresini kontrol edin ve işi kaydedin. Sonra yeniden hesaplayın. Fiyat {price} olarak kalıyor.",
   "js.labour_only": "Ağırlığı ve baskı süresi olmayan parçalar: {parts}. Bu fiyat yalnızca işçilik olabilir.",

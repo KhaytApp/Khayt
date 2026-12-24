@@ -37,7 +37,7 @@
   // The book's arrays are top-level `let`s in the renderer, not window properties.
   const list = (name) => {
     try {
-      const v = { inventory: () => inventory, consumables: () => consumables, machines: () => machines, clients: () => clients, printLog: () => printLog }[name]();
+      const v = { inventory: () => inventory, consumables: () => consumables, products: () => products, machines: () => machines, clients: () => clients, printLog: () => printLog }[name]();
       return Array.isArray(v) ? v : [];
     } catch (_) { return []; }
   };
@@ -397,6 +397,7 @@
       }
       if (v.reason === 'bad_price' && v.step === 'price') return t('oe.price_negative');
       if (v.reason === 'nothing_to_price') return t('js.reprice_nothing', { price: priceText(+order.price || 0) });
+      if (v.reason === 'lines_unpriced') return t('js.reprice_lines', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
       if (v.reason === 'parts_uncosted') return t('js.reprice_uncosted', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
       if (v.reason === 'no_filament_price') {
         return t('calc.spool_no_price', { spools: v.spools.join(', '), parts: v.parts.join(', ') });
@@ -642,7 +643,7 @@
      */
     async function reprice() {
       // The shelf: a part saved without the shop's rates is costed again with today's.
-      const ctx = ctxOf({ priceSeenOk: true, shelf: { inventory: list('inventory'), consumables: list('consumables') }, overheadPerHour: typeof shopOverheadPerHour === 'function' ? shopOverheadPerHour() : undefined });
+      const ctx = ctxOf({ priceSeenOk: true, shelf: { inventory: list('inventory'), consumables: list('consumables') }, products: list('products'), overheadPerHour: typeof shopOverheadPerHour === 'function' ? shopOverheadPerHour() : undefined });
       const mk = q('margin').value.trim();
       const req = mk !== '' && Number.isFinite(Number(mk)) ? { marginPct: Number(mk) } : {};
       const trial = JSON.parse(JSON.stringify(order));
@@ -662,8 +663,8 @@
       const now = +trial.price || 0;
       if (Math.abs(now - was) < 0.005 && order.priceSource !== 'override') { toast(t('js.reprice_same'), 'info'); return; }
       // At most three names, then "and 4 more" (Figma 416:231).
-      const names = dry.ratesFilled || [], some = names.slice(0, 3).join(', ');
-      const rates = names.length ? '\n\n' + t('js.reprice_rates', { parts: names.length > 3 ? some + ' ' + t('plib.lh_more', { n: String(names.length - 3) }) : some }) : '';
+      const say = (key, names) => (names && names.length ? '\n\n' + t(key, { parts: names.slice(0, 3).join(', ') + (names.length > 3 ? ' ' + t('plib.lh_more', { n: String(names.length - 3) }) : '') }) : '');
+      const rates = say('js.reprice_rates', dry.ratesFilled) + say('js.reprice_kept', dry.costKept);
       if (!(await confirmModal(t('js.reprice_q', { was: priceText(was), now: priceText(now), pct: String(dry.marginPct) }) + rates, { okText: t('js.reprice_ok') }))) return;
       const r = ED().applyJobEdit(order, { reprice: req }, ctx);
       if (!r.ok) { if (line) { line.textContent = reasonText(r); line.hidden = false; } return; }

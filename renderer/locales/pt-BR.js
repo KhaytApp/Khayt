@@ -6544,6 +6544,8 @@
   "js.reprice_ok": "Recalcular",
   "js.reprice_same": "As peças dão o mesmo preço.",
   "js.reprice_rates": "Algumas taxas não estavam salvas para {parts}, então foram usadas as taxas de hoje.",
+  "js.reprice_kept": "O preço do filamento de {parts} não é conhecido, por isso foi usado o custo salvo.",
+  "js.reprice_lines": "Não é possível recalcular: nada dá um preço para {parts} neste pedido online. Associe-o a um produto com preço, ou digite um preço para o pedido. O preço continua {price}.",
   "js.reprice_nothing": "Este trabalho não tem peças, então não há de onde recalcular. O preço continua {price}.",
   "js.reprice_uncosted": "Não é possível recalcular: não há custo para {parts}. Edite cada peça, confira o peso e o tempo de impressão e salve o trabalho. Depois recalcule. O preço continua {price}.",
   "js.labour_only": "Não há peso nem tempo de impressão para {parts}, então este preço pode ser só mão de obra.",
