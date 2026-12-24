@@ -1392,7 +1392,13 @@ final class PrinterWatch {
         }
         do {
             let list = try await get("/printer/objects/list")
-            let watch = try await engine.moonrakerDiscover(list)
+            var watch = try await engine.moonrakerDiscover(list)
+            // Which head each sensor watches, once with the list. A printer
+            // that does not say leaves it to the sensors' names.
+            if SensorHeads.worthAsking(sensors: watch.sensors.count, heads: watch.heads),
+               let config = try? await get(SensorHeads.path) {
+                watch.sensorHeads = SensorHeads.read(config, sensors: watch.sensors)
+            }
             discovered[key] = Discovery(watch: watch, ok: true, at: now,
                                         problemObjects: KhaytEngine.moonrakerProblemObjects(in: list))
             return watch

@@ -12366,6 +12366,9 @@ public actor KhaytEngine {
         /// How many toolheads the firmware lists (`extruder`, `extruder1`…),
         /// nil when it did not say. An AMS tray is not a head.
         public var heads: Int? = nil
+        /// Which head each sensor watches, in the printer's own words
+        /// (`SensorHeads`); nil when it was not asked or did not say.
+        public var sensorHeads: [String: String]? = nil
 
         public init(sensors: [String] = [], chamber: String? = nil, headFans: [String] = [], heads: Int? = nil) {
             self.sensors = sensors; self.chamber = chamber; self.headFans = headFans; self.heads = heads
@@ -12379,7 +12382,8 @@ public actor KhaytEngine {
             .object(["sensors": .array(sensors.map(JSONValue.string)),
                      "chamber": chamber.map(JSONValue.string) ?? .null,
                      "headFans": .array(headFans.map(JSONValue.string)),
-                     "heads": heads.map { JSONValue.number(Double($0)) } ?? .null])
+                     "heads": heads.map { JSONValue.number(Double($0)) } ?? .null,
+                     "sensorHeads": sensorHeads.map { .object($0.mapValues(JSONValue.string)) } ?? .null])
         }
     }
 
