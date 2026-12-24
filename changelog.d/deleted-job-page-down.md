@@ -1,0 +1,1 @@
+- **Deleting a job or a quote now takes its customer page down.** The page used to stay online, so a customer could still open a deleted quote and approve it. If the cloud can't be reached, Khayt keeps trying. The same goes for “Prune archived jobs…”. If you undo the delete, the job comes back without its page, and you can publish it again.

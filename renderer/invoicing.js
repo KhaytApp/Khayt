@@ -536,12 +536,15 @@ async function rejectQuote(orderId) {
   if (!out.deleted.length) return;
   ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book);
   saveAll();
+  takeDownDeletedPages(out.deleted.map((d) => d.order));
   renderKanban(); renderLogs();
   toast(t('quote.rejected'), 'success', 5000, {
     undo: () => {
+      const pages = unpublishRestored(out.deleted);
       const back = R.restoreOrders({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger }, out.deleted);
       ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back);
       saveAll(); renderKanban(); renderLogs();
+      saidUnpublished(pages);
     },
   });
 }

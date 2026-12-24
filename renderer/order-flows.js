@@ -1202,13 +1202,16 @@ async function deleteLog(id) {
   if (!out.deleted.length) return;
   ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book);
   saveAll();
+  takeDownDeletedPages(out.deleted.map((d) => d.order));   // a deleted quote must not be approvable
   renderKanban(); renderLogs(); renderAnalytics(); renderPortfolio();
   // Toast with Undo — the job back at the same position, and what went with it.
   toast(t('oe.deleted'), 'success', 5000, {
     undo: () => {
+      const pages = unpublishRestored(out.deleted);
       const back = R.restoreOrders({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger }, out.deleted);
       ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back);
       saveAll();
+      saidUnpublished(pages);
       renderKanban(); renderLogs(); renderAnalytics(); renderPortfolio();
     }
   });

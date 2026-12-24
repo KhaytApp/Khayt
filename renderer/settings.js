@@ -7556,8 +7556,10 @@ async function pruneArchivedOrders() {
   );
   if (!ok) return;
   const removed = new Set(archived.map((o) => o.id));
+  const gone = printLog.filter((o) => removed.has(o.id));
   printLog = printLog.filter((o) => !removed.has(o.id));
   saveAll();
+  if (typeof takeDownDeletedPages === 'function') takeDownDeletedPages(gone);   // Bed Ready has no customer pages
   if (typeof renderLogs === 'function') renderLogs();
   if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof renderStorageUsage === 'function') renderStorageUsage();

@@ -1499,6 +1499,7 @@ function republishPortalIfPublished(orderId, { still = false } = {}) {
       settle(KhaytPortalRefresh.republishSettled());
       return 'published';
     })
+    .then((said) => { if (typeof takeDownIfDeleted === 'function') takeDownIfDeleted(order); return said; })
     .catch((e) => {
       console.error('portal auto-refresh:', e);
       // Retried later with a growing wait; refused (4xx) five times running, it stops and the job
@@ -1661,6 +1662,7 @@ async function publishOrderToCloudPortal(orderId) {
 
   const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
+  if (typeof takeDownIfDeleted === 'function' && takeDownIfDeleted(order)) return;
   order.cloudPublished = true;
   // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
   for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
