@@ -2528,6 +2528,7 @@
 "job.price_to_set" = "No price is set for %1$@: there is no cost for %2$@. Type a price, or type 0 if it’s free.";
 "job.price_to_set_bare" = "No price is set for %@. Type one, or type 0 if it’s free.";
 "job.price_not_set" = "No price is set for this job yet. Edit the job and type one, or type 0 if it’s free.";
+"job.price_range" = "Type a price from 0 to %@.";
 "job.blocked.price_to_set" = "No price is set for this quote yet.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

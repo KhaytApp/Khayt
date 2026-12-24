@@ -2528,6 +2528,7 @@
 "job.price_to_set" = "%1$@ está sem preço: não há custo para %2$@. Digite um preço, ou 0 se for grátis.";
 "job.price_to_set_bare" = "%@ está sem preço. Digite um, ou 0 se for grátis.";
 "job.price_not_set" = "Este trabalho ainda não tem preço. Edite-o e digite um, ou 0 se for grátis.";
+"job.price_range" = "Digite um preço de 0 a %@.";
 "job.blocked.price_to_set" = "Este orçamento ainda não tem preço.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

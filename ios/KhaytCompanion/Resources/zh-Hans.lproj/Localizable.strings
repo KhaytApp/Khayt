@@ -2528,6 +2528,7 @@
 "job.price_to_set" = "%1$@ 尚未定价：%2$@ 没有成本。请输入价格；如果免费，请输入 0。";
 "job.price_to_set_bare" = "%@ 尚未定价。请输入价格；如果免费，请输入 0。";
 "job.price_not_set" = "此工作尚未定价。请编辑并输入价格；如果免费，请输入 0。";
+"job.price_range" = "请输入 0 到 %@ 之间的价格。";
 "job.blocked.price_to_set" = "此报价尚未设定价格。";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

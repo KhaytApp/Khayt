@@ -97,4 +97,25 @@ final class PriceToSetTests: XCTestCase {
         XCTAssertEqual(refused?.errorDescription, L10n.tr("job.blocked.price_to_set"))
         XCTAssertNotEqual(L10n.tr("job.blocked.price_to_set"), "job.blocked.price_to_set")
     }
+
+    /// The computer's limits (`bad_price`): said at the form, never saved here.
+    func testAFigureNoPriceCanBeIsSaid() async throws {
+        for fine in ["", "0", "12.5", "10000000000"] { XCTAssertNil(PriceToSet.rangeProblem(fine), fine) }
+        for wrong in ["-1", "10000000001", "100000000000000000000"] {
+            XCTAssertEqual(PriceToSet.rangeProblem(wrong), "Type a price from 0 to 10,000,000,000.", wrong)
+        }
+        let dir = FileManager.default.temporaryDirectory.appending(path: "price-range-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "printLog": .array([])], scope: nil)
+        var draft = NewOrderDraft()
+        draft.project = "Lantern"
+        draft.price = "20000000000"
+        do {
+            try await KhaytAPIClient(settings: ConnectionSettings(), book: book).createOrder(draft)
+            XCTFail("a price past the limit is refused")
+        } catch { XCTAssertEqual(ErrorWords.say(error), "Type a price from 0 to 10,000,000,000.") }
+        XCTAssertEqual(try book.read()["printLog"], .array([]))
+    }
 }

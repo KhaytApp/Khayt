@@ -32,6 +32,20 @@ enum PriceToSet {
         return v
     }
 
+    /// The largest price the shop's computer takes (`lib/part-from-print-file.js
+    /// PRICE_MAX`): it refuses one past it, or below 0, as `bad_price`.
+    static let largest = 1e10
+
+    /// What to say of a typed figure no price can be. Nil for a price and an
+    /// empty box; a figure below 0 must not pass for an empty one.
+    static func rangeProblem(_ text: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The keypad's reader knows no sign: "-5" is nothing to it.
+        let below = t.first.map { "-−".contains($0) } == true
+        guard let v = PhoneCalculator.parse(below ? String(t.dropFirst()) : t), below ? v > 0 : v > largest else { return nil }
+        return L10n.format("job.price_range", largest.formatted(.number.locale(L10n.locale)))
+    }
+
     /// Whether a connector sends or shows the job's amount. The whole
     /// manifest is looked at, not one button: refusing one too many is better
     /// than telling a payment service 0.

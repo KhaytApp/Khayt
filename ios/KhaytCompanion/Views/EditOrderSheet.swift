@@ -284,6 +284,11 @@ struct EditOrderSheet: View {
     }
 
     private func save(priceSeenOk: Bool = false) async {
+        if let why = PriceToSet.rangeProblem(price) {
+            problem = why
+            CompanionHaptics.warning()
+            return
+        }
         let typed = start.priceToSet ? PriceToSet.typed(price) : SpoolDraft.price(price)
         let day = hasDue ? Self.dayFormat.string(from: due) : nil
         var fields: [String: JSONValue]
