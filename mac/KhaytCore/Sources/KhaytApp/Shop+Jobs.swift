@@ -82,6 +82,7 @@ extension Shop {
             }
             guard let moved else {
                 if let reprintId { goToJob(reprintId) }
+                if !done.recorded.reprintUncosted.isEmpty { askReprintPrice(id, for: "qc_fail") }
                 return
             }
             // The move's own news, now that it is written with the failure.
@@ -345,6 +346,9 @@ extension Shop {
         /// For the refund sheet: the figure to start at (the price-cut card's Refund, exactly the
         /// difference), never above what is owed back. Nil starts at everything owed back.
         var refundAmount: Double? = nil
+        /// For the reprint sheet: what the reprint is for (`qc_fail`, `rma`) when that is
+        /// already saved and only the reprint waits, for a price. Nil: a manual one.
+        var reprintFor: String? = nil
     }
 
     /// Save a customer — a new one, or changes to one the shop already has.

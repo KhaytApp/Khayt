@@ -367,6 +367,8 @@ struct RmaSheet: View {
 
 /// The same work again, as a new job linked to this one — the desktop's
 /// Reprint. Billable by default: the shop changes the price on the new job.
+/// A part with no known cost: the customer's reprint needs a typed price, 0 included
+/// (Figma "Reprint · price field (Dec 24)").
 struct ReprintSheet: View {
     static let width: CGFloat = 420
 
@@ -374,31 +376,73 @@ struct ReprintSheet: View {
     let subject: Shop.PendingHold
 
     @State private var cost = "billable"
+    @State private var uncosted: [String] = []
+    @State private var typed = ""
+    /// The parts are being looked at: Reprint waits for that.
+    @State private var asked = false
+
+    private var job: Order? { shop.orders.first { $0.id == subject.id } }
+    private var needsPrice: Bool { cost != "shop" && !uncosted.isEmpty }
+    private var price: Double? { Self.price(typed) }
+    /// A typed price; 0 counts, a blank and a negative do not.
+    static func price(_ typed: String) -> Double? {
+        let s = typed.trimmingCharacters(in: .whitespaces)
+        guard !s.isEmpty, let n = TypedNumber.parse(s), n.isFinite, n >= 0 else { return nil }
+        return n
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(shop.words.callIt("oe.reprint")).font(TypeScale.title())
             Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
+            if subject.reprintFor != nil {
+                Text(shop.words.callIt("mac.reprint_waits")).font(TypeScale.body())
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(shop.words.callIt("mac.reprint_hint")).font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker(shop.words.callIt("qc.reprint_cost"), selection: $cost) {
                 Text(shop.words.callIt("qc.cost_billable")).tag("billable")
                 Text(shop.words.callIt("qc.cost_shop")).tag("shop")
             }
+            if needsPrice {
+                let code = (job?.currency.isEmpty ?? true) ? shop.currency : (job?.currency ?? shop.currency)
+                Text(shop.words.callIt("mac.reprint_no_cost", ["parts": .string(uncosted.joined(separator: ", "))]))
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+                LabeledContent(shop.words.callIt("pe.price_override") + " (\(code))") {
+                    HStack(spacing: 8) {
+                        TextField("", text: $typed)
+                            .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
+                        if let job {
+                            Text(shop.words.callIt("mac.reprint_was", ["price": .string(Money.text(job.price, code))]))
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if price == nil, !typed.trimmingCharacters(in: .whitespaces).isEmpty {
+                    SaveProblem(text: shop.words.callIt("mac.price_not_read"))
+                }
+            }
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.clearQuestion() }
                     .keyboardShortcut(.cancelAction)
                 Button(shop.words.callIt("oe.reprint")) {
-                    let id = subject.id, how = cost
+                    let id = subject.id, how = cost, own = needsPrice ? price : nil, why = subject.reprintFor
                     shop.clearQuestion()
-                    Task { await shop.reprintJob(id, cost: how) }
+                    Task { await shop.reprintJob(id, cost: how, price: own, why: why) }
                 }
                 .keyboardShortcut(.defaultAction)
+                .disabled(!asked || (needsPrice && price == nil))
             }
         }
         .padding(18)
         .frame(width: Self.width)
+        .task(id: subject.id) {
+            uncosted = await shop.reprintUncosted(subject.id)
+            asked = true
+        }
     }
 }
 
