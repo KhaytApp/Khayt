@@ -9,16 +9,66 @@ for (const f of ['tax', 'pricing', 'currencies', 'order-money', 'order-payment',
 const W = require('../lib/webstore-order.js');
 const J = require('../lib/store-order-job.js');
 const N = require('../lib/order-new.js');
-const { comes, files } = require('./fixtures/store-paid-job-vectors.json');
+const P = require('../lib/order-payment.js');
+const A = require('../lib/accounting-push.js');
+const Lan = require('../lib/lan-rest.js');
+const { numbersOp } = require('../lib/main/invoice-numbers.js');
+const { comes, files, days, button, pays, asks, holds } = require('./fixtures/store-paid-job-vectors.json');
 const { products } = require('./fixtures/store-payment-vectors.json');
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 for (const c of comes) test(`comes in as a job? ${c.why}`, () => assert.equal(W.comesInAsJob(c.payload, null, { settings: c.settings, clients: [] }), c.want));
 for (const c of files) test(`filed as a job? ${c.why}`, () => {
   const o = JSON.parse(JSON.stringify(c.order));
-  assert.equal(J.fileAsJob(o, c.at, c.today), c.want.filed);
+  assert.equal(J.fileAsJob(o, c.at, c.today, c.computer), c.want.filed);
   assert.deepEqual(o, c.want.order);
   if (c.want.filed) assert.equal(N.invoiceNumberOwed(o, { currency: 'SAR' }), c.want.owed);
+});
+
+const clone = (o) => JSON.parse(JSON.stringify(o));
+for (const c of days) test(`paid on: ${c.why}`, () => assert.equal(W.dayPaid(c.paidAt, c.filedAt, c), c.want));
+for (const c of button) test(`the button's day: ${c.why}`, () => assert.equal(P.storePaidDay(clone(c.order), c), c.want));
+for (const c of pays) test(`a payment recorded: ${c.why}`, () => {
+  const o = clone(c.order);
+  const r = P.recordPayment(o, { amount: c.amount, method: 'other', paidAt: c.today }, { ...c, clients: [], orders: [] });
+  assert.equal(!!r.filed, c.want.filed);
+  assert.equal(o.status, c.want.status);
+  const types = r.effects.map((e) => e.type), n = types.indexOf('number');
+  assert.equal(n >= 0, c.want.filed);
+  if (c.want.filed) for (const e of c.want.numberBefore) assert.ok(!types.includes(e) || types.indexOf(e) > n, e);
+  assert.equal(o.pendingNumber, c.want.filed && !o.invoiceNumber ? true : undefined);
+});
+for (const c of asks) test(`may ask for the number: ${c.why}`, () => assert.equal(N.mayAskNumber(clone(c.order), c.computer, c.now), c.want));
+for (const c of holds) test(`the accounts: ${c.why}`, () => {
+  const o = clone(c.order);
+  assert.equal(A.waitsForNumber(o, c.settings), c.want.waits);
+  assert.deepEqual(A.hold(o, c.at), c.want.mark);
+  assert.equal(A.released([o], c.settings).length === 1, c.want.released);
+});
+
+test('main numbers a filed job once, and the mark goes with it', () => {
+  const job = clone(files[0].want.order);
+  const r = numbersOp({ settings: { currency: 'SAR' }, printLog: [job], clients: [] }, { op: 'ensure', orderId: job.id });
+  const o = r.book.printLog[0];
+  assert.ok(o.invoiceNumber);
+  assert.deepEqual([o.pendingNumber, o.pendingNumberAt, o.pendingNumberBy], [undefined, undefined, undefined]);
+  assert.equal(numbersOp(r.book, { op: 'ensure', orderId: job.id }).result.number, o.invoiceNumber);
+});
+
+test('a phone\'s payment over the shop\'s network: filed and numbered in the one write', () => {
+  const order = clone(pays[0].order);
+  const cur = { settings: { currency: 'SAR' }, clients: [], printLog: [order] };
+  const r = Lan.orderPayment(cur, order.id, { amount: 100, method: 'cash' }, { today: '2026-12-24', nowMs: pays[0].now, actor: { device: 'd', role: 'owner' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const o = r.store.printLog[0];
+  assert.equal(o.status, 'pending');
+  assert.match(o.invoiceNumber, /2026/);
+  assert.equal(o.pendingNumber, undefined);
+  assert.equal(r.body.order.invoiceNumber, o.invoiceNumber);
+  assert.ok(r.emit.payload.removed.includes('storePaidUnknown'));
+  assert.ok(Object.keys(r.emit.payload.settingsChanged).length, 'the window\'s counter moves with it');
+  assert.ok(!r.emit.payload.effects.some((e) => e.type === 'number'));
+  assert.deepEqual(cur.printLog[0], order, 'the book it was given is not touched');
 });
 
 function shop(settings, ran, said) {
@@ -55,6 +105,26 @@ test('import: an amount nobody knows, or a refund, stays a quote with no number'
   }
 });
 
+test('import: the payment carries the day the store took it, the job its own', async () => {
+  await shop({}, [], [])(item({ state: 'paid', received: 100, currency: 'SAR', paidAt: '2026-12-20T10:00:00Z' }), CLOUD);
+  const o = global.printLog[0];
+  assert.deepEqual([o.paidAt, o.date, o.quoteAcceptedAt], ['2026-12-20', '2026-12-24', '2026-12-24']);
+});
+
+test('import: a save that fails, or a quit, never loses the number', async () => {
+  const ran = [];
+  const take = shop({}, ran, []);
+  global.flushSave = async () => false;
+  const it = item({ state: 'paid', received: 100, currency: 'SAR' });
+  await take(it, CLOUD);
+  const o = global.printLog[0];
+  assert.deepEqual([o.status, o.pendingNumber, o.invoiceNumber], ['pending', true, undefined]);   // the launch sweep takes it from here
+  global.flushSave = async () => true;
+  await take(it, CLOUD);
+  assert.equal(global.printLog.length, 1);
+  assert.equal(o.invoiceNumber, 'INV-2026-0001');
+});
+
 test('the button on a request says which it will be', () => {
   const ran = [], said = [];
   shop({}, ran, said);
@@ -63,15 +133,17 @@ test('the button on a request says which it will be', () => {
 });
 
 // ── the accounts ──────────────────────────────────────────────────────────
-const body = src('renderer/expenses.js').match(/function maybePushAccounting\([\s\S]*?\n}\n/)[0];
+const exp = src('renderer/expenses.js');
+const grab = (n) => exp.match(new RegExp(`function ${n}\\([\\s\\S]*?\\n}\\n`))[0];
+const body = ['maybePushAccounting', 'holdAccounting', 'pushReleased', 'pushReleasedAccounting'].map(grab).join('\n') + '\nconst _accountsSending = new Map(); let _releasedSeen = new Set();';
 function accounts(gives) {
   const sent = [];
-  const ctx = vm.createContext({ console, KhaytAccountingPush: { ...global.KhaytAccountingPush, payloadFor: (r) => r }, KhaytAccountingExport: {}, KhaytOrderNew: N,
-    settings: { accountingSync: { enabled: true, webhookUrl: 'https://books.test/x' } }, toast() {}, t: (k) => k, saveAll() {},
+  const ctx = vm.createContext({ console, KhaytAccountingPush: { ...global.KhaytAccountingPush, payloadFor: (r) => r }, said: [], KhaytAccountingExport: {}, KhaytOrderNew: N,
+    settings: { accountingSync: { enabled: true, webhookUrl: 'https://books.test/x' } }, toast(m) { ctx.said.push(m); }, t: (k) => k, saveAll() { ctx.saves++; }, saves: 0,
     hasMainNumbers: () => true, orderToInvoiceRow: (o) => ({ id: o.invoiceNumber || o.id }),
     window: { hubAPI: { accountingPush: async (r) => { sent.push(r.payload.id); return { ok: true }; } } } });
   ctx.ensureNumberOnDisk = async () => { if (gives) ctx.order.invoiceNumber = 'INV-2026-0001'; };
-  vm.runInContext(`${body}; this.push = maybePushAccounting;`, ctx);
+  vm.runInContext(`${body}; this.push = maybePushAccounting; this.look = pushReleasedAccounting;`, ctx);
   return { ctx, sent };
 }
 const paid = (over) => ({ id: 'QUO-2026-0001', status: 'pending', price: 100, paidAmount: 100, paymentStatus: 'paid', quoteAcceptedAt: '2026-12-24', ...over });
@@ -84,12 +156,33 @@ test('accounts: a job owed its number gets it first', async () => {
   assert.ok(ctx.order.accountingPushedAt);
 });
 
-test('accounts: no number, nothing sent, and the next launch tries again', async () => {
+test('accounts: no number, nothing sent; the shop hears once, and the job is marked once', async () => {
   const { ctx, sent } = accounts(false);
   ctx.order = paid();
   await ctx.push(ctx.order);
+  const at = ctx.order.accountingPushFailedAt;
+  assert.ok(at);
+  await ctx.push(ctx.order, 'again');
+  await ctx.push(ctx.order, 'again');
+  assert.deepEqual([sent, ctx.said, ctx.saves, ctx.order.accountingPushFailedAt], [[], ['acct.waits_number'], 1, at]);
+});
+
+test('accounts: paid but not accepted waits; accepted and numbered elsewhere, it goes on the second look, once', async () => {
+  const { ctx, sent } = accounts(true);
+  ctx.order = paid({ status: 'quote', quoteAcceptedAt: undefined });
+  ctx.printLog = [ctx.order];
+  await ctx.push(ctx.order);
+  assert.deepEqual([sent, ctx.said], [[], ['acct.waits_quote']]);
+  assert.equal(ctx.order.invoiceNumber, undefined, 'no number is spent on a quote');
+  ctx.look(); ctx.look();
+  Object.assign(ctx.order, { status: 'pending', quoteAcceptedAt: '2026-12-24', invoiceNumber: 'INV-2026-0002' });
+  ctx.look();
   assert.deepEqual(sent, []);
-  assert.equal(global.KhaytAccountingPush.retryable([ctx.order], ctx.settings).length, 1);
+  ctx.look(); ctx.look();
+  await new Promise((r) => setTimeout(r, 5));
+  ctx.look(); ctx.look();
+  assert.deepEqual(sent, ['INV-2026-0002']);
+  assert.equal(ctx.order.accountingPushError, undefined);
 });
 
 test('accounts: a numbered job goes at once', async () => {
@@ -99,7 +192,21 @@ test('accounts: a numbered job goes at once', async () => {
   assert.deepEqual(sent, ['INV-2026-0009']);
 });
 
-test('the job page files it before the accounts are told', () => {
-  const f = src('renderer/job-page.js').match(/async function answerStorePaid[\s\S]*?\n  }\n/)[0];
-  assert.ok(f.indexOf('fileAsJob') > f.indexOf('recordPayment') && f.indexOf('ensureNumberOnDisk') < f.indexOf('runPaymentEffects'));
+test('the window: what is saved first, then the number, then what goes out', async () => {
+  const ran = [];
+  const run = src('renderer/order-flows.js').match(/function runPaymentEffects\([\s\S]*?\n}\n/)[0];
+  const ctx = vm.createContext({ console, saveAll: () => ran.push('save'), renderLogs() {}, renderKanban() {}, renderAnalytics() {}, toast() {}, t: (k) => k,
+    holdAccounting: () => ran.push('hold'), knownComputer: () => 'PC-1', ensureNumberOnDisk: async () => { ran.push('number'); }, maybePushAccounting: () => ran.push('accounting'),
+    fireStatusWebhook: () => ran.push('webhook'), fireOrderWebhook: () => ran.push('webhook'), autoSendEmailNotification: () => ran.push('email'), republishPortalIfPublished: () => ran.push('portal') });
+  vm.runInContext(run + '; this.run = runPaymentEffects;', ctx);
+  const o = clone(pays[0].order);
+  await ctx.run(o, P.recordPayment(o, { amount: 100, method: 'other', paidAt: '2026-12-24' }, { settings: { currency: 'SAR' }, clients: [], orders: [], today: '2026-12-24' }).effects);
+  assert.deepEqual(ran.slice(0, 3), ['hold', 'save', 'number']);
+  assert.equal(o.pendingNumberBy, 'PC-1');
+  assert.ok(ran.includes('accounting'));
+});
+
+test('the numbers and held invoices are looked at again every five minutes', () => {
+  assert.match(src('renderer/app-boot.js'), /setInterval\(\(\) => \{\s*if \(typeof sweepUnnumbered[\s\S]{0,200}pushReleasedAccounting\(\);\s*\}, 5 \* 60 \* 1000\);/);
+  assert.match(src('renderer/invoicing.js'), /N\.mayAskNumber\(o, self, Date\.now\(\)\) && await ensureNumberOnDisk/);
 });

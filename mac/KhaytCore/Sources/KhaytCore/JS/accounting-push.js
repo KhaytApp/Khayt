@@ -63,6 +63,31 @@
       wouldPush(o, settings).push);
   }
 
+  /** What the job records while its invoice waits for a number. English in the book; shown translated. */
+  const NO_NUMBER = 'no invoice number yet';
+
+  /**
+   * NEVER UNDER A QUOTE'S NUMBER (Dev Hub Dec 24): does this paid job wait for its invoice number? 'quote': the
+   * quote isn't accepted yet; 'number': accepted, the number still to be given; '': it can go. What went out
+   * under a quote's number before this rule stays as it is.
+   */
+  function waitsForNumber(order, settings) {
+    const N = global.KhaytOrderNew || (typeof require === 'function' ? require('./order-new.js') : null);
+    if (!N || !order) return '';
+    if (N.awaitingApproval(order) && !N.hasInvoiceNumber(order)) return 'quote';
+    return N.invoiceNumberOwed(order, settings) ? 'number' : '';
+  }
+
+  /** The mark for one that waits, or null when it is there already: written once, or each look would sync the job. */
+  function hold(order, nowIso) {
+    return order && order.accountingPushFailedAt && order.accountingPushError === NO_NUMBER ? null : outcome(false, nowIso, NO_NUMBER).set;
+  }
+
+  /** The held ones that have their number now. */
+  function released(orders, settings) {
+    return retryable(orders, settings).filter((o) => o.accountingPushError === NO_NUMBER && !waitsForNumber(o, settings));
+  }
+
   /**
    * The JSON the system is sent for one invoice. `row` is the order as an
    * invoice row (`lib/accounting-rows.js`, or the desktop's
@@ -115,7 +140,7 @@
              clear: [] };
   }
 
-  const api = { configOf, wouldPush, retryable, payloadFor, testPayload, request, outcome };
+  const api = { NO_NUMBER, waitsForNumber, hold, released, configOf, wouldPush, retryable, payloadFor, testPayload, request, outcome };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytAccountingPush = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

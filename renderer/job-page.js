@@ -714,18 +714,13 @@
     const P = global.KhaytOrderPayment;
     if (!o || !P || !mayEditInvoicing()) return;
     const today = global.localDateStr();
-    const ctx = { settings: global.settings, clients: global.clients, orders: global.printLog || [], today };
+    const ctx = { settings: global.settings, clients: global.clients, orders: global.printLog || [], today, computer: typeof global.knownComputer === 'function' ? global.knownComputer() : undefined };
     const amount = wasPaid ? P.storePaidOffer(o, ctx) : null;
     if (wasPaid && amount === null) return;
-    const r = wasPaid ? P.recordPayment(o, { amount, method: 'other', paidAt: today }, ctx) : P.storeNotPaid(o);
+    const r = wasPaid ? P.recordPayment(o, { amount, method: 'other', paidAt: P.storePaidDay(o, ctx) }, ctx) : P.storeNotPaid(o);
     if (!r || r.refused || r.ask || r.ok === false) return;
-    // Paid, so bought: the quote is a job, numbered before the accounts are told.
-    if (wasPaid && global.KhaytStoreOrderJob && global.KhaytStoreOrderJob.fileAsJob(o, new Date().toISOString(), today)) {
-      global.saveAll();
-      render();
-      if (typeof global.ensureNumberOnDisk === 'function') await global.ensureNumberOnDisk(o.id);
-    }
-    global.runPaymentEffects(o, r.effects);
+    // Settled, so it is a job now (lib/order-payment.js filedAsJob). The store sent the buyer its own receipt.
+    await global.runPaymentEffects(o, r.effects.filter((e) => e.type !== 'email'));
     render();
   }
 

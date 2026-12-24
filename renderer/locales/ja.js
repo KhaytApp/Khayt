@@ -526,6 +526,8 @@
   "cl.invoices_exported_partial": "{total} 件中 {n} 件を書き出しました — 失敗: {ids}",
   "dash.printer_stale": "{mins} 分間更新なし",
   "acct.push_failed": "この請求書を会計システムに送信できませんでした",
+  "acct.waits_quote": "この請求書は、見積もりが承認されて請求書番号が付くと、会計システムに送信されます。",
+  "acct.waits_number": "この請求書は、請求書番号が付くと会計システムに送信されます。",
   "ord.email_send_failed": "メールアカウントから送信できませんでした",
   "ord.vault_add_failed": "そのファイルを添付できませんでした",
   "ord.vault_delete_failed": "ファイルを削除できませんでした（他のプログラムで開かれている可能性）",

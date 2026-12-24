@@ -1114,6 +1114,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { if (typeof drainLanOwed === 'function') drainLanOwed(); } catch (e) { console.error('drainLanOwed:', e); }
   // A job owed an invoice number that a failed ask left without one is numbered by main now (#3178 review 6).
   try { if (typeof sweepUnnumbered === 'function') sweepUnnumbered().catch((e) => console.error('sweepUnnumbered:', e)); } catch (e) { console.error('sweepUnnumbered:', e); }
+  setInterval(() => {
+    if (typeof sweepUnnumbered === 'function') sweepUnnumbered().catch((e) => console.error('sweepUnnumbered:', e));
+    if (typeof pushReleasedAccounting === 'function') pushReleasedAccounting();
+  }, 5 * 60 * 1000);
   try { if (typeof resumePluginOutbox === 'function') resumePluginOutbox(); } catch (e) { console.error('resumePluginOutbox:', e); }
   try { if (typeof watchPluginInstallLinks === 'function') watchPluginInstallLinks(); } catch (e) { console.error('watchPluginInstallLinks:', e); }
   try { if (typeof retryFailedAccountingPushes === 'function') retryFailedAccountingPushes(); } catch (e) { console.error('retryFailedAccountingPushes:', e); }

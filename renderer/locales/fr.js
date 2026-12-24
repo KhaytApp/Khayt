@@ -526,6 +526,8 @@
   "cl.invoices_exported_partial": "{n} sur {total} exportées — échec : {ids}",
   "dash.printer_stale": "Aucune mise à jour depuis {mins} min",
   "acct.push_failed": "Impossible d’envoyer cette facture vers votre comptabilité",
+  "acct.waits_quote": "Cette facture partira vers votre système comptable dès que le devis sera accepté et aura un numéro de facture.",
+  "acct.waits_number": "Cette facture partira vers votre système comptable dès qu’elle aura un numéro de facture.",
   "ord.email_send_failed": "Envoi depuis votre compte e-mail impossible",
   "ord.vault_add_failed": "Impossible de joindre ce fichier",
   "ord.vault_delete_failed": "Impossible de supprimer ce fichier — il est peut-être ouvert ailleurs",

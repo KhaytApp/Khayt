@@ -71,7 +71,8 @@ async function allocateForNewJob(asQuote) {
  */
 const _ensuring = new Map();
 /**
- * AT LAUNCH: every job whose ask for a number failed (marked `pendingNumber`) is asked again, once each.
+ * AT LAUNCH, and every few minutes (app-boot.js): every job whose ask for a number failed (marked
+ * `pendingNumber`) is asked again, by the computer that marked it (lib/order-new.js mayAskNumber).
  */
 async function sweepUnnumbered() {
   if (!hasMainNumbers()) return 0;
@@ -81,7 +82,8 @@ async function sweepUnnumbered() {
   // number old jobs on open either (Shop+Jobs.swift), and a 2024 job must not take a number from today.
   const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
   let n = 0;
-  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  const self = await adoptSelf();
+  for (const o of owed) { if (N.mayAskNumber(o, self, Date.now()) && await ensureNumberOnDisk(o.id)) n++; }
   return n;
 }
 /**
@@ -129,11 +131,11 @@ function ensureNumberOnDisk(orderId) {
         // Still failing: MARKED, so the launch sweep numbers this job, and only jobs so marked (#3178
         // re-check 2: a sweep of every job "owed" one gave today's numbers to old and archived jobs).
         const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && String(x.id) === key);
-        if (o && !o.pendingNumber) { o.pendingNumber = true; saveAll(); }
+        if (o && OrderNew().markNumberPending(o, new Date().toISOString(), knownComputer())) saveAll();
         throw lastErr || new Error('numbers_failed');
       }
       const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
-      if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
+      if (order && order.pendingNumber) OrderNew().clearNumberPending(order);   // asked and answered: unmarked
       // A phone job, numbered: main's flag with it, or this window's save would drop it and the paper
       // would print the phone's id again (lib/invoice-document.js documentNumber).
       if (order && order.numberOwed && r.number) {
@@ -152,6 +154,8 @@ function ensureNumberOnDisk(orderId) {
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
       }
+      // Its invoice was held for this number: it goes to the accounts now.
+      if (order && r.number && typeof pushReleased === 'function') pushReleased(order);
       return r.number || null;
     } catch (e) {
       console.warn('[numbers] could not number', key, e && e.message);
@@ -577,6 +581,8 @@ async function adoptSeen() {
     return r && r.ok && r.seen && typeof r.seen === 'object' ? r.seen : {};
   } catch (_) { return {}; }
 }
+/** This computer's id, when it has been asked for (app-boot.js asks at launch). */
+function knownComputer() { return _adoptSelf || undefined; }
 async function adoptSelf() {
   if (_adoptSelf !== undefined) return _adoptSelf;
   try {
@@ -679,7 +685,7 @@ async function adoptFrom(computer) {
         order.invoiceNum = g.number;
         order.invoiceNumber = g.number;
         delete order.numberOwed;
-        if (order.pendingNumber) delete order.pendingNumber;
+        if (order.pendingNumber) OrderNew().clearNumberPending(order);
       }
       _adoptLine = given.length
         ? { kind: 'good', text: t('inv.adopt_done', { n: String(given.length), numbers: adoptRange(given.map((g) => g.number)) }) }
@@ -2173,6 +2179,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     numbersFromMain,
     nextInvoiceNumbers,
     sweepUnnumbered,
+    knownComputer,
     allocateForNewJob,
     ensureNumberOnDisk,
     reprintCreditNote,

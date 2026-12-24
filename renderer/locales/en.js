@@ -526,6 +526,8 @@
   "cl.invoices_exported_partial": "Exported {n} of {total} — failed: {ids}",
   "dash.printer_stale": "No update for {mins} min",
   "acct.push_failed": "Could not send this invoice to your accounting system",
+  "acct.waits_quote": "This invoice goes to your accounting system once the quote is accepted and has an invoice number.",
+  "acct.waits_number": "This invoice goes to your accounting system once it has an invoice number.",
   "ord.email_send_failed": "Could not send from your mail account",
   "ord.vault_add_failed": "Could not attach that file",
   "ord.vault_delete_failed": "Could not delete that file — it may be open in another program",

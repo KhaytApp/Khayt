@@ -332,9 +332,12 @@
    * import (when KhaytWebstoreOrder.comesInAsJob) and when the shop records what was paid at the store. One
    * still waiting for its amount or its price stays a quote. The host then gives it its invoice number
    * (KhaytOrderNew.invoiceNumberOwed says yes), BEFORE anything goes to the accounts.
-   * `at`: ISO time; `today`: the local day. test/fixtures/store-paid-job-vectors.json.
+   * `at`: ISO time; `today`: the local day; `computer`: this computer's id, when known. Without a number it is
+   * MARKED as waiting for one in the same write (KhaytOrderNew.markNumberPending), so a save that fails or a
+   * quit before the number is given never leaves it without. test/fixtures/store-paid-job-vectors.json.
    */
-  function fileAsJob(order, at, today) {
+  function fileAsJob(order, at, today, computer) {
+    const N = sibling('KhaytOrderNew', './order-new.js');
     const P = sibling('KhaytOrderPayment', './order-payment.js');
     const F = sibling('KhaytPartFromPrintFile', './part-from-print-file.js');
     if (!order || order.status !== 'quote' || order.voidedAt || order.creditedAt) return false;
@@ -344,6 +347,7 @@
     order.quoteAcceptedAt = today;
     const h = (Array.isArray(order.statusHistory) ? order.statusHistory : []).concat({ status: 'pending', at });
     order.statusHistory = h.length > 200 ? h.slice(-200) : h;
+    if (N && !order.invoiceNumber && !order.invoiceNum) N.markNumberPending(order, at, computer);
     return true;
   }
 
