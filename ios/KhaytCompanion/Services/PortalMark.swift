@@ -1,15 +1,55 @@
 import KhaytCore
 
-/// The customer's page of a published job, after a change made on this phone.
+/// The customer's page of a published job, after an edit made on this phone.
 ///
-/// A computer publishes the page, the phone never does: it says on the job that
-/// the page is owed one, in the same write as the change, and the computer that
-/// takes the change publishes it and removes the mark (`portal-refresh.js`).
-/// The other `portalRepublish*` fields are the computer's own count of tries.
+/// ── WHY ──────────────────────────────────────────────────────────────────
+///
+/// A computer publishes the page; the phone never does. Over the shop's Wi-Fi
+/// the computer sees the edit arrive and publishes. Through Khayt Cloud nothing
+/// told it: a payment recorded on the phone left the customer's page asking for
+/// the balance (found Dec 24). So the job says, in the same write as the edit,
+/// that its page is owed one (`portalRepublishOwed`), and the computer that
+/// takes the edit publishes it and removes the mark (`portal-refresh.js`). The
+/// other `portalRepublish*` fields are the computer's own count of tries.
+///
+/// ── WHICH EDITS ──────────────────────────────────────────────────────────
+///
+/// Every one but to the fields the page never shows. Marking one too many
+/// publishes the same page again; missing one asks a customer for money they
+/// have paid. `CompanionBook.storeUpdate` asks here for every person's edit, so
+/// a new one cannot forget to.
 enum PortalMark {
-    static func owe(_ order: inout [String: JSONValue]) {
-        guard order["cloudPublished"] == .bool(true),
-              case .string(let token)? = order["trackingToken"], !token.isEmpty else { return }
-        order["portalRepublishOwed"] = .bool(true)
+    /// The shop's own note, and what stamps a record.
+    static let unseen: Set<String> = ["notes", "rev", "updatedAt"]
+
+    static func owes(_ edit: BookEdit) -> Bool {
+        switch edit.kind {
+        case .sampleShop, .invoiceQr: return false
+        default: return true
+        }
+    }
+
+    static func published(_ order: [String: JSONValue]) -> Bool {
+        guard order["cloudPublished"] == .bool(true), case .string(let token)? = order["trackingToken"] else { return false }
+        return !token.isEmpty
+    }
+
+    static func moved(from before: [String: JSONValue], to after: [String: JSONValue]) -> Bool {
+        guard published(after), before != after else { return false }
+        return Set(before.keys).union(after.keys).contains { !unseen.contains($0) && before[$0] != after[$0] }
+    }
+
+    /// Mark the published jobs that differ between the two books.
+    static func mark(from before: [String: JSONValue], to after: inout [String: JSONValue]) {
+        guard case .array(let was)? = before["printLog"], case .array(var rows)? = after["printLog"], was != rows else { return }
+        var old: [String: [String: JSONValue]] = [:]
+        for case .object(let o) in was where published(o) { if case .string(let id)? = o["id"] { old[id] = o } }
+        guard !old.isEmpty else { return }
+        for (i, row) in rows.enumerated() {
+            guard case .object(var o) = row, case .string(let id)? = o["id"], let b = old[id], moved(from: b, to: o) else { continue }
+            o["portalRepublishOwed"] = .bool(true)
+            rows[i] = .object(o)
+        }
+        after["printLog"] = .array(rows)
     }
 }

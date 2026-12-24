@@ -75,7 +75,14 @@ struct CompanionBook {
     /// the book exactly as written (after the stamping and the tombstones), so
     /// it can be listed while it waits to send, and undone (B2).
     private func storeUpdate(recordingDeletes: Bool = true, journal: BookEdit? = nil,
-                             _ mutate: (inout [String: JSONValue]) throws -> Void) throws {
+                             _ change: (inout [String: JSONValue]) throws -> Void) throws {
+        // The customer's page of a published job is owed after a person's edit.
+        let mutate: (inout [String: JSONValue]) throws -> Void = { root in
+            guard let journal, PortalMark.owes(journal) else { return try change(&root) }
+            let before = root
+            try change(&root)
+            PortalMark.mark(from: before, to: &root)
+        }
         var entry: EditJournal.Entry?
         let keep = journal.flatMap { EditJournal.journals($0) ? $0 : nil }
         try ShopGate.write(requiring: url) {

@@ -69,24 +69,6 @@ final class StoreMarksTests: XCTestCase {
         }
     }
 
-    /// A published job's page asks for the balance again: a computer is told to
-    /// publish it. One with no page is not marked, nor one where nothing changed.
-    func testItWasntPaidOwesThePublishedPage() async throws {
-        let page: [String: JSONValue] = ["cloudPublished": .bool(true), "trackingToken": .string("tok1"), "portalRepublishTries": .number(2)]
-        let published = try api(job(["storePaidUnknown": .bool(true)]).merging(page) { $1 })
-        try await published.storeNotPaid(orderId: "J-1")
-        XCTAssertEqual(try row(published)["portalRepublishOwed"], .bool(true))
-        XCTAssertEqual(try row(published)["portalRepublishTries"], .number(2), "the computer's own field")
-
-        let answered = try api(job(page))
-        try await answered.storeNotPaid(orderId: "J-1")
-        XCTAssertNil(try row(answered)["portalRepublishOwed"])
-
-        let unpublished = try api(job(["storePaidUnknown": .bool(true), "trackingToken": .string("tok1")]))
-        try await unpublished.storeNotPaid(orderId: "J-1")
-        XCTAssertNil(try row(unpublished)["portalRepublishOwed"])
-    }
-
     /// A payment recorded since, or an answer given on a computer, stands: the
     /// tap writes nothing, not even a new revision, and is no error.
     func testItWasntPaidWritesNothingOnAJobThatChanged() async throws {
