@@ -902,7 +902,7 @@
         }
       },
       "expect": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -935,7 +935,7 @@
         "addr_fr": ""
       },
       "expect": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -967,7 +967,7 @@
         }
       },
       "expect": {
-        "shop": "dc363e7a4a2b2af8",
+        "shop": "1f7f91b3ef2d6a91",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -999,7 +999,7 @@
         }
       },
       "expect": {
-        "shop": "c72842fe1e58d174",
+        "shop": "51496bff5f68ab35",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1031,7 +1031,7 @@
         }
       },
       "expect": {
-        "shop": "b9eab826baa90620",
+        "shop": "63be759bbd23e3ed",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1063,7 +1063,7 @@
         }
       },
       "expect": {
-        "shop": "e670b69933de422f",
+        "shop": "6c5665e01a6811e6",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1095,7 +1095,7 @@
         }
       },
       "expect": {
-        "shop": "a25c5a5f88afad51",
+        "shop": "35308796589f2288",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1127,7 +1127,7 @@
         }
       },
       "expect": {
-        "shop": "4a4d8b7d2a214843",
+        "shop": "3a0dde0855547dfe",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1153,7 +1153,7 @@
         }
       },
       "expect": {
-        "shop": "7b0e0c971e9b79a9",
+        "shop": "0a6a5bda9a2f2464",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1174,7 +1174,7 @@
         "vatRate": 15
       },
       "expect": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1208,7 +1208,7 @@
         "enableVat": false
       },
       "expect": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1240,7 +1240,7 @@
         }
       },
       "expect": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "59da4601bad6d8ab"
       }
     },
@@ -1273,7 +1273,7 @@
         "biz_fr": "Café"
       },
       "expect": {
-        "shop": "77c64c2a51d7957c",
+        "shop": "4cd5eaa35a270acd",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1306,7 +1306,7 @@
         "biz_fr": "Café"
       },
       "expect": {
-        "shop": "77c64c2a51d7957c",
+        "shop": "4cd5eaa35a270acd",
         "pay": "56da4148bbd6da3e"
       }
     },
@@ -1314,8 +1314,140 @@
       "name": "nothing set",
       "settings": {},
       "expect": {
-        "shop": "2130d71b16e75a59",
+        "shop": "0128e90e12258ae4",
         "pay": "811c9dc501234567"
+      }
+    },
+    {
+      "name": "its page in Arabic",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "lang": "ar"
+      },
+      "expect": {
+        "shop": "315110ae0e17b968",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "in English, said",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "lang": "en"
+      },
+      "expect": {
+        "shop": "da9f3a9e47146b80",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "a language with a region",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "lang": "pt-BR"
+      },
+      "expect": {
+        "shop": "8e29077c392415a6",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "the same, written small",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "lang": "pt-br"
+      },
+      "expect": {
+        "shop": "8e29077c392415a6",
+        "pay": "56da4148bbd6da3e"
       }
     }
   ],
@@ -1326,12 +1458,12 @@
         "portalPageBy": {
           "id": "pc-bbbbbbbbbbbbbbbb",
           "at": "2026-12-05T10:00:00.000Z",
-          "shop": "e1a82a773008e8f9",
+          "shop": "da9f3a9e47146b80",
           "pay": "56da4148bbd6da3e"
         }
       },
       "print": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       },
       "expect": true
@@ -1342,12 +1474,28 @@
         "portalPageBy": {
           "id": "pc-bbbbbbbbbbbbbbbb",
           "at": "2026-12-05T10:00:00.000Z",
-          "shop": "e1a82a773008e8f9",
+          "shop": "da9f3a9e47146b80",
           "pay": "56da4148bbd6da3e"
         }
       },
       "print": {
-        "shop": "b9eab826baa90620",
+        "shop": "63be759bbd23e3ed",
+        "pay": "56da4148bbd6da3e"
+      },
+      "expect": false
+    },
+    {
+      "name": "an Arabic page, an English computer",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "2026-12-05T10:00:00.000Z",
+          "shop": "315110ae0e17b968",
+          "pay": "56da4148bbd6da3e"
+        }
+      },
+      "print": {
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       },
       "expect": false
@@ -1358,12 +1506,12 @@
         "portalPageBy": {
           "id": "pc-bbbbbbbbbbbbbbbb",
           "at": "2026-12-05T10:00:00.000Z",
-          "shop": "e1a82a773008e8f9",
+          "shop": "da9f3a9e47146b80",
           "pay": "56da4148bbd6da3e"
         }
       },
       "print": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "59da4601bad6d8ab"
       },
       "expect": false
@@ -1374,13 +1522,13 @@
         "portalPageBy": {
           "id": "pc-bbbbbbbbbbbbbbbb",
           "at": "2026-12-05T10:00:00.000Z",
-          "shop": "e1a82a773008e8f9",
+          "shop": "da9f3a9e47146b80",
           "pay": "56da4148bbd6da3e"
         },
         "cloudPayUrl": "https://pay.example/job"
       },
       "print": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "59da4601bad6d8ab"
       },
       "expect": true
@@ -1394,7 +1542,7 @@
         }
       },
       "print": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       },
       "expect": false
@@ -1403,7 +1551,7 @@
       "name": "no page mark",
       "order": {},
       "print": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       },
       "expect": false
@@ -1436,13 +1584,13 @@
       "expect": true
     },
     {
-      "name": "nobody known and no shop name: at once, as it always was",
+      "name": "nobody known and no shop name here: never",
       "by": null,
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": false,
-      "seenAt": null,
-      "now": 1796464800000,
-      "expect": true
+      "seenAt": 1796464800000,
+      "now": 1796500800000,
+      "expect": false
     },
     {
       "name": "this computer published it last: at once",
@@ -1618,13 +1766,33 @@
       "expect": false
     },
     {
-      "name": "nobody known",
+      "name": "nobody known and a shop name: it was sent",
+      "by": null,
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "same": false,
+      "seenAt": 1796464800000,
+      "now": 1796468400000,
+      "expect": false
+    },
+    {
+      "name": "nobody known and no shop name, after 15 min: the shop is told",
       "by": null,
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": false,
-      "same": true,
+      "same": false,
       "seenAt": 1796464800000,
-      "now": 1796468400000,
+      "now": 1796465700000,
+      "expect": true
+    },
+    {
+      "name": "the same, its wait not over",
+      "by": null,
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "same": false,
+      "seenAt": 1796464800000,
+      "now": 1796465699999,
       "expect": false
     },
     {
@@ -1750,13 +1918,13 @@
       "self": "pc-aaaaaaaaaaaaaaaa",
       "now": 1796464860000,
       "print": {
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       },
       "expect": {
         "id": "pc-aaaaaaaaaaaaaaaa",
         "at": "2026-12-05T10:01:00.000Z",
-        "shop": "e1a82a773008e8f9",
+        "shop": "da9f3a9e47146b80",
         "pay": "56da4148bbd6da3e"
       }
     },

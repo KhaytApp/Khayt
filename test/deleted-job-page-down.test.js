@@ -137,11 +137,18 @@ test('a job restored from a backup with its page keeps it', async () => {
   assert.deepEqual(left(s), []);
 });
 test('an unreadable list is no list', async () => {
-  for (const bad of ['{', '[]', '7', '{"https://c|s1":5}', '{"https://c|s1":[null,3,"tokQ1",{"token":7}]}']) {
+  for (const bad of ['{', '[]', '7', '{"https://c|s1":5}', '{"https://c|s1":[null,3,"",{"token":7}]}']) {
     const s = shop({ orders: [], disk: { 'khayt.portalTakedown.v1': bad } });
     await s.w.runPortalTakedowns();
     assert.deepEqual(s.asked, [], bad);
   }
+});
+
+test('a bare token in the list, from before the entries named the job, still comes down', async () => {
+  const s = shop({ orders: [], disk: { 'khayt.portalTakedown.v1': '{"https://c|s1":["tokOld"]}' } });
+  await s.w.runPortalTakedowns();
+  assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokOld']);
+  assert.deepEqual(left(s), []);
 });
 
 /* ---- an answer the shop hasn't seen, looked for before the delete ---- */

@@ -16,7 +16,7 @@ const root = path.join(__dirname, '..');
 
 test('the shared cases are what the rule says', () => {
   execFileSync(process.execPath, [path.join(root, 'scripts', 'write-credit-note-undone-vectors.js'), '--check']);
-  assert.deepEqual([V.undo.length, V.merges.length, V.numbers.length], [6, 32, 2]);
+  assert.deepEqual([V.undo.length, V.merges.length, V.numbers.length], [6, 33, 2]);
 });
 
 test('through Khayt Cloud: an older copy with the note does not bring it back, and the undo reaches the other computer', () => {
@@ -45,9 +45,9 @@ test('the money put back to paid: the books say no cash moved and nothing is owe
 
 const CTX = { settings: { currency: 'SAR', businessName: 'Shop' }, clients: [], orders: [] };
 const whole = (c) => { const o = { ...c[c.stands], ...c.want, date: '2026-12-01', project: 'Lamp' }; for (const k of ['creditedAt', 'paidAtVoid', 'paidAtVoidAt', 'paidAfterVoid', 'paymentLog', 'giftCardRestored', 'giftCardRestoredAt', 'giftCardRestores', 'overpaid', 'paidAt', 'paymentStatus']) if (!(k in c.want)) delete o[k]; return o; };
-const LIVE = V.merges.slice(18, 30);
+const LIVE = V.merges.slice(18, 31);
 test('live again after a full credit: the job, the journal and the cash flow say the same', () => {
-  assert.equal(LIVE.length, 12);
+  assert.equal(LIVE.length, 13);
   for (const c of LIVE) {
     const o = whole(c);
     const back = Pay.owedBackOf(o, [o], CTX), owes = Pay.manualCap(o, CTX).owedNow, card = o.giftCardDiscount || 0;

@@ -12,6 +12,7 @@ const { execFileSync } = require('node:child_process');
 require('../lib/tax.js');
 require('../lib/content-languages.js');
 const R = require('../lib/portal-refresh.js');
+globalThis.shopField = (f) => (f === 'biz' ? 'Najd Prints' : '');   // a computer without a shop name sends no page nobody is known for
 const V = require('./fixtures/portal-republish-vectors.json');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -35,7 +36,7 @@ test('every sequence replays step by step, and every due answer', () => {
   for (const c of V.left) assert.equal(R.republishLeft(c), c.expect, c.name);
   for (const c of V.prints) assert.deepEqual(R.shopPrint(c.settings), c.expect, c.name);
   for (const c of V.samePrints) assert.equal(R.samePrint(c.order, c.print), c.expect, c.name);
-  assert.deepEqual([V.turns.length, V.left.length, V.publishes.length, V.merges.length, V.phones.length, V.prints.length, V.samePrints.length], [14, 10, 7, 7, 4, 15, 7]);
+  assert.deepEqual([V.turns.length, V.left.length, V.publishes.length, V.merges.length, V.phones.length, V.prints.length, V.samePrints.length], [14, 12, 7, 7, 4, 19, 8]);
   for (const d of V.due) assert.equal(R.republishDue(d.order, d.now), d.expect, d.name);
 });
 

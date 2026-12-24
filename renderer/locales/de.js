@@ -6792,6 +6792,7 @@
   "jp.quote_money_note": "Bei einem Angebot ist nichts offen. Offen wird es, sobald der Kunde es annimmt und es ein Auftrag wird.",
   "jp.portal_not_updated": "Die Seite des Kunden wurde nicht aktualisiert: Die Cloud hat sie abgelehnt. Öffne das Kundenportal für diesen Auftrag und veröffentliche sie erneut.",
   "jp.portal_other_computer": "Die Seite des Kunden wurde nicht aktualisiert: Zuletzt hat sie ein anderer Computer veröffentlicht. Um sie von hier zu aktualisieren, öffnen Sie das Kundenportal für diesen Auftrag und veröffentlichen Sie sie erneut.",
+  "jp.portal_no_name": "Die Seite des Kunden wurde nicht aktualisiert: Auf diesem Computer ist kein Firmenname eingetragen. Tragen Sie ihn in den Einstellungen ein, dann aktualisiert Khayt die Seite.",
   "jp.no_parts": "Noch keine Teile",
   "jp.no_activity": "Noch nichts",
   "jp.moved": "Verschoben nach {stage}",
