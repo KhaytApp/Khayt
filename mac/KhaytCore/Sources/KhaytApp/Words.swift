@@ -7875,6 +7875,9 @@ final class Words {
         "waiting.funnel_declined", "waiting.funnel_pipeline", "common.more", "common.edit", "inv.walk_in",
         // The store review's words for a price of 0 nobody typed, and labour alone.
         "store.zero_out", "store.issue_zero_unconfirmed", "store.issue_labour_only",
+        // A part with nothing to price it from: Recalculate, a copy, the product sheet.
+        "js.reprice_nothing", "js.reprice_uncosted", "calc.no_part_cost", "oe.dup_nothing",
+        "pe.no_figures", "pe.one_figure",
         // Slice-and-send and the converter sheet, in the desktop's own words
         // (`renderer/machines.js`, `renderer/converter.js`, `converter-spools.js`).
         "slicer.no_config", "slicer.fail", "slicer.sending", "slicer.send_title",
