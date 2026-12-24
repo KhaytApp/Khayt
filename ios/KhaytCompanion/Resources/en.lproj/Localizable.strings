@@ -409,8 +409,9 @@
 "cloud.via_mac" = "%@ via the Mac";
 "cloud.footer.off" = "Keeps this phone in step when the Mac is not on the same Wi-Fi. Changes still go straight to the Mac whenever it answers.";
 "cloud.footer.on" = "The phone reads the shop from Khayt Cloud and sends changes to the Mac when it answers, through the cloud when it does not.";
-"cloud.needs_mac" = "Khayt Cloud can't take them right now. Open Khayt on a computer and let it sync. After that, this phone sends them by itself.";
+"cloud.needs_mac" = "Khayt Cloud can't take this phone's changes right now. Open Khayt on a computer and let it sync. After that, this phone sends them by itself.";
 "cloud.needs_mac.title" = "Your changes are waiting on this phone";
+"cloud.too_large" = "Too much is waiting for Khayt Cloud to take at once. It stays on this phone and nothing is lost. On the shop's Wi-Fi, with Khayt open on the shop's computer, this phone sends it in parts.";
 "cloud.signin.email" = "Email";
 "cloud.signin.password" = "Password";
 "cloud.signin.account_footer" = "The account the shop uses for Khayt Cloud. This phone gets a sign-in of its own that can be signed out on its own.";

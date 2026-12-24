@@ -59,6 +59,9 @@ struct CloudSync {
     /// in to is the Mac's (`KhaytAPIClient.confirmCloudShop`): a first pull
     /// that cannot tell asks, and adopts nothing (`Refusal.whichShop`).
     var asksWhichShop = false
+    /// The most sealed bytes the cloud takes as one change: three quarters of
+    /// its database's 16 MB statement (khayt-cloud `changeRoom`).
+    var oneChangeLimit = 12 * 1024 * 1024
     /// Edits replaced with the cloud's copy, by name (no Mac to judge them).
     var notKeptNamed: ([BookReader.Dropped]) -> Void = { _ in }
     /// The edits a push held back for the Mac (empty when none).
@@ -113,6 +116,10 @@ struct CloudSync {
         /// is full, or the shop takes no deltas. Only a device holding the
         /// whole book can fix that, and this phone does not.
         case needsTheMac
+        /// What waits is more than the cloud takes as one change. A computer
+        /// that syncs does not make it smaller; the computer's own
+        /// route on the Wi-Fi takes it in parts. Nothing is dropped.
+        case tooLarge
         /// A viewer's sign-in: it reads and never sends.
         case readOnly
         /// A phone the Mac it is paired with does not let write the book
@@ -707,6 +714,14 @@ struct CloudSync {
         if !again.check.isEmpty { notKeptNamed(again.check) }
     }
 
+    /// The cloud answers one change over its limit (12 MB sealed by default)
+    /// as it answers a full chain, so the phone tells them apart by the size.
+    /// Asked only after such a refusal; a size that cannot be read is small.
+    private func isTooLarge(_ payload: KhaytEngine.Outbox) -> Bool {
+        guard let blob = try? SyncCrypto.seal(payload.wire, dek: Data(count: 32)) else { return false }
+        return blob.ct.utf8.count > oneChangeLimit
+    }
+
     func push(_ session: CloudSession, holdsAGrant: Bool) async throws -> (CloudSession, Pushed) {
         guard session.canWrite else { return (session, .readOnly) }
         var (s, pulled) = try await pull(session)
@@ -818,7 +833,9 @@ struct CloudSync {
                 (s, pulled) = try await pull(s)
                 if case .refused(let why) = pulled { return (s, .refused(why)) }
             } catch CloudWriter.Failure.chainFull, CloudWriter.Failure.notAccepted {
-                return (s, .needsTheMac)
+                return (s, isTooLarge(payload) ? .tooLarge : .needsTheMac)
+            } catch CloudWriter.Failure.http(413, _) {
+                return (s, .tooLarge)
             } catch CloudWriter.Failure.readOnly {
                 return (s, .readOnly)
             }

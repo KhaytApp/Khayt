@@ -409,8 +409,9 @@
 "cloud.via_mac" = "%@ (Mac üzerinden)";
 "cloud.footer.off" = "Mac aynı Wi-Fi’de olmadığında bu telefonu güncel tutar. Mac yanıt verdiği sürece değişiklikler yine doğrudan Mac’e gider.";
 "cloud.footer.on" = "Telefon dükkânı Khayt Cloud’dan okur; değişiklikleri Mac yanıt verirse Mac’e, vermezse bulut üzerinden gönderir.";
-"cloud.needs_mac" = "Khayt Cloud şu anda bunları alamıyor. Khayt’ı bir bilgisayarda açın ve eşitlenmesini bekleyin. Ardından bu telefon onları kendiliğinden gönderir.";
+"cloud.needs_mac" = "Khayt Cloud şu anda bu telefonun değişikliklerini alamıyor. Khayt’ı bir bilgisayarda açın ve eşitlenmesini bekleyin. Ardından bu telefon onları kendiliğinden gönderir.";
 "cloud.needs_mac.title" = "Değişiklikleriniz bu telefonda bekliyor";
+"cloud.too_large" = "Bekleyen değişiklikler, Khayt Cloud’un tek seferde alamayacağı kadar çok. Bu telefonda kalırlar ve hiçbir şey kaybolmaz. Atölyenin Wi-Fi ağında ve atölyenin bilgisayarında Khayt açıkken bu telefon onları parça parça gönderir.";
 "cloud.signin.email" = "E-posta";
 "cloud.signin.password" = "Parola";
 "cloud.signin.account_footer" = "Dükkânın Khayt Cloud için kullandığı hesap. Bu telefon kendine ait, ayrıca kapatılabilen bir oturum alır.";

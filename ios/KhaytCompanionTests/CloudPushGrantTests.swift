@@ -114,6 +114,35 @@ final class CloudPushGrantTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    /// The line at the top (`cloudNeedsComputer`) through the real round: said
+    /// while the cloud takes nothing, with the sentence of its own reason, and
+    /// gone after the next round that sends.
+    func testALaterGoodRoundClearsTheWaitingLine() async throws {
+        let (api, cloud) = try phone(macRole: nil, cloudRole: "manager")
+        defer { api.setCloudForTesting(nil) }
+        cloud.chainFull = true
+        _ = await api.syncThroughCloud()
+        XCTAssertTrue(api.cloudNeedsComputer)
+        XCTAssertFalse(api.cloudTooLarge)
+        XCTAssertEqual(api.cloudProblem, L10n.tr("cloud.needs_mac"))
+        XCTAssertEqual(api.pendingCount, 1)
+
+        cloud.chainFull = false
+        cloud.bodyTooLarge = true
+        _ = await api.syncThroughCloud()
+        XCTAssertTrue(api.cloudNeedsComputer)
+        XCTAssertTrue(api.cloudTooLarge)
+        XCTAssertEqual(api.cloudProblem, L10n.tr("cloud.too_large"), "never the server's English")
+        XCTAssertEqual(api.pendingCount, 1, "nothing dropped")
+
+        cloud.bodyTooLarge = false
+        _ = await api.syncThroughCloud()
+        XCTAssertFalse(api.cloudNeedsComputer)
+        XCTAssertFalse(api.cloudTooLarge)
+        XCTAssertNil(api.cloudProblem)
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
     /// A phone its Mac revoked (paired by number, no role now) and one whose
     /// number pairing a wrong PIN half-cleared (role held): neither is an
     /// owner, neither pushes (#3035 review).

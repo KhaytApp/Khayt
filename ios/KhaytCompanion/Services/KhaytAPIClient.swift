@@ -664,6 +664,9 @@ final class KhaytAPIClient: ObservableObject {
     /// book. Stays through a round that never got an answer, so it is still
     /// said when the phone is offline; gone once nothing waits.
     @Published private(set) var cloudNeedsComputer = false
+    /// Beside `cloudNeedsComputer`: it is the size of what waits, which no
+    /// computer's sync changes. Said with its own sentence.
+    @Published private(set) var cloudTooLarge = false
     /// "Is this your shop?", waiting for an answer: signed in, and nothing
     /// adopted or sent (Figma 589:2).
     @Published private(set) var cloudQuestion: CloudShopQuestion?
@@ -2677,6 +2680,9 @@ final class KhaytAPIClient: ObservableObject {
                 if case .whichShop(let question) = why { cloudQuestion = question; cloudAskedAt = Date() } else { cloudQuestion = nil }
                 if case .wrongShop = why { cloudShopRefused = true }
                 cloudNeedsSignIn = false
+                // Another reason than the last round's: its line goes.
+                cloudNeedsComputer = false
+                cloudTooLarge = false
                 return pushed
             }
             cloudQuestion = nil
@@ -2689,8 +2695,9 @@ final class KhaytAPIClient: ObservableObject {
                 }
             }
             lastSync = SyncMark(route: .cloud, at: Date())
-            cloudProblem = pushed == .needsTheMac ? L10n.tr("cloud.needs_mac") : nil
-            cloudNeedsComputer = pushed == .needsTheMac
+            cloudTooLarge = pushed == .tooLarge
+            cloudNeedsComputer = pushed == .needsTheMac || cloudTooLarge
+            cloudProblem = cloudNeedsComputer ? L10n.tr(cloudTooLarge ? "cloud.too_large" : "cloud.needs_mac") : nil
             cloudNeedsSignIn = false
             await refreshPendingCount()
             return pushed
@@ -3018,6 +3025,7 @@ final class KhaytAPIClient: ObservableObject {
         cloudNeedsSignIn = false
         if lastSync?.route == .cloud { lastSync = nil }
         cloudNeedsComputer = false
+        cloudTooLarge = false
     }
 
     /// Unpair, from Settings or the sample shop's banner: everything
@@ -3209,7 +3217,7 @@ final class KhaytAPIClient: ObservableObject {
         do { outbox = try await reader.pendingChanges() } catch { return }
         pendingCount = outbox?.count ?? 0
         // Nothing left that the refusal was about (#2914 D3).
-        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0; waitingForMacCheck = 0; cloudNeedsComputer = false }
+        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0; waitingForMacCheck = 0; cloudNeedsComputer = false; cloudTooLarge = false }
         await refreshHeld()
     }
 

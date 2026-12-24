@@ -135,7 +135,7 @@ struct ConnectionBanner: View {
                 if SyncInputs(pendingCount: api.pendingCount, waitingForTheMac: api.waitingForTheMac,
                               cloudNeedsComputer: api.cloudNeedsComputer).saysOpenAComputer {
                     strip(tint: KhaytDesign.attention, loud: false,
-                          title: L10n.tr("cloud.needs_mac.title"), line: L10n.tr("cloud.needs_mac"), action: false)
+                          title: L10n.tr("cloud.needs_mac.title"), line: L10n.tr(api.cloudTooLarge ? "cloud.too_large" : "cloud.needs_mac"), action: false)
                 }
                 if api.waitingForTheMac > 0 {
                     strip(tint: KhaytDesign.note, loud: false,
