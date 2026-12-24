@@ -588,7 +588,7 @@
    * `stockShare`, except for a part saved WITHOUT ITS RATES (lib/print-rates.js KhaytReportNotes filled). Such a part has
    * only filament to split, so everything it was saved at read as material: 50 g at 80 a kilo with a saved
    * cost of 20 counted 20 here and 4 in the profit card above it. It counts the 4 its own figures say, in
-   * both (Dev Hub, Dec 24). A part that lacks only some of its rates has something to split and keeps its
+   * both (Dev Hub, Dec 24). So does a part whose filament price only the book knows. A part that lacks only some of its rates has something to split and keeps its
    * frozen cost; one whose filament has no known price stays as saved.
    */
   function stockedCost(order, ctx) {
@@ -604,7 +604,7 @@
       const full = N.filled(p, c);
       const share = stockShare({ parts: [p] }, c);
       // 1: nothing but material in it (a part's own magnets are not stock, and keep it below 1).
-      sum += full && share === 1
+      sum += full && (share === 1 || N.onShelf(p, c))
         ? CC.partTotalCost(full, c) * stockShare({ parts: [Object.assign({}, full, { baseCost: 1 })] }, c)
         : (basis / whole) * +p.baseCost * share;
     }

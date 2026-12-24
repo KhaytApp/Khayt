@@ -14,7 +14,7 @@ const M = globalThis.KhaytOrderMoney;
 const RATES = { wearRate: 1, powerDraw: 150, elecRate: 0.2, prepTime: 0.1, postTime: 0.1, laborRate: 60, failureRate: 5 };
 const bare = { name: 'Shade', qty: 1, printWeight: 50, printTime: 3, spoolCost: 80, spoolWeight: 1000, baseCost: 20 };
 const rated = { ...bare, ...RATES, baseCost: 21 };
-const SHELF = [{ id: 'S1', material: 'PLA', cost: 60, weight: 700, spoolWeight: 1000 }];
+const SHELF = [{ id: 'S1', material: 'PLA', cost: 60, weight: 700, spoolWeight: 1000 }, { id: 'S2', material: 'PLA', cost: 0, weight: 900, spoolWeight: 1000 }];
 const PRESET = { id: 'PR1', name: 'Shop', ...RATES, laborRate: 30 };
 const settings = { currency: 'SAR', exchangeRates: { EUR: 4 } };
 const ctx = { settings, clients: [{ id: 'C1', name: 'Berlin', currency: 'GBP' }], inventory: SHELF, preset: null };
@@ -27,6 +27,9 @@ const PARTS = [
   ['a rate of 0 is a rate', { ...rated, wearRate: 0, laborRate: 0 }],
   ['no price for its filament, the spool in the book has one', { ...noPrice, filamentId: 'S1' }],
   ['no price for its filament anywhere: as saved', noPrice],
+  ['every rate its own, and only the book knows the price of its filament', { ...noPrice, ...RATES, filamentId: 'S1', baseCost: 17 }],
+  ['every rate its own, and its spool has no price: as saved', { ...noPrice, ...RATES, filamentId: 'S2', baseCost: 17 }],
+  ['a filament price of 0 it says itself: as saved', { ...rated, spoolCost: 0, filamentId: 'S1' }],
   ['neither weight nor time: as saved', { name: 'Shade', printFileId: 'F1', baseCost: 20 }],
   ['an agreed price: as saved', { ...bare, agreedPrice: 90 }],
   ['a time and no weight, no rate: as saved', { ...bare, printWeight: 0, spoolCost: null }],
@@ -55,8 +58,9 @@ const orders = [
   job('Desk sign', { currency: 'USD', price: 40, productId: 'P2', parts: [rated] }),
   job('Phone job', { price: 0, priceToSet: true, parts: [{ ...noPrice, baseCost: null }], costBasis: 30 }),
   job('Last quarter', { date: '2026-08-11' }),
+  job('Shelf price', { productId: 'P3', costBasis: 17, parts: [{ ...noPrice, ...RATES, filamentId: 'S1', baseCost: 17 }] }),
 ];
-const products = [{ id: 'P1', name: 'Lamp', price: 120, basePrice: 120, parts: [rated] }, { id: 'P2', name: 'Sign', price: 40, basePrice: 40, parts: [rated] }];
+const products = [{ id: 'P1', name: 'Lamp', price: 120, basePrice: 120, parts: [rated] }, { id: 'P2', name: 'Sign', price: 40, basePrice: 40, parts: [rated] }, { id: 'P3', name: 'Vase', price: 120, basePrice: 120, parts: [rated] }];
 const deps = { revenueOf: (o) => M.orderEarnedBase(o, ctx), partCostOf: (p) => CC.partTotalCost(p, ctx), nameOf: (p) => p.name };
 const input = {
   fixedCosts: [{ name: 'Rent', amount: 500 }], since: '2026-09-25', month: '2026-12', now: '2026-12-24', orders, products,

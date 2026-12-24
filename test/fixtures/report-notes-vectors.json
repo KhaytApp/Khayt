@@ -21,6 +21,13 @@
     "cost": 60,
     "weight": 700,
     "spoolWeight": 1000
+   },
+   {
+    "id": "S2",
+    "material": "PLA",
+    "cost": 0,
+    "weight": 900,
+    "spoolWeight": 1000
    }
   ],
   "preset": null
@@ -227,6 +234,100 @@
     "printWeight": 50,
     "printTime": 3,
     "baseCost": 20
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "every rate its own, and only the book knows the price of its filament",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 17,
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "filamentId": "S1"
+   },
+   "filled": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 17,
+    "filamentId": "S1",
+    "spoolCost": 60,
+    "spoolWeight": 1000
+   },
+   "preset": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 17,
+    "filamentId": "S1",
+    "spoolCost": 60,
+    "spoolWeight": 1000
+   }
+  },
+  {
+   "why": "every rate its own, and its spool has no price: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 17,
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "filamentId": "S2"
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "a filament price of 0 it says itself: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 0,
+    "spoolWeight": 1000,
+    "baseCost": 21,
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "filamentId": "S1"
    },
    "filled": null,
    "preset": null
@@ -701,6 +802,32 @@
       "baseCost": 20
      }
     ]
+   },
+   {
+    "id": "Shelf price",
+    "project": "Shelf price",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 17,
+    "productId": "P3",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 17,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5,
+      "filamentId": "S1"
+     }
+    ]
    }
   ],
   "products": [
@@ -751,11 +878,35 @@
       "failureRate": 5
      }
     ]
+   },
+   {
+    "id": "P3",
+    "name": "Vase",
+    "price": 120,
+    "basePrice": 120,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ]
    }
   ]
  },
  "notes": {
-  "estimated": 2,
+  "estimated": 3,
   "unconverted": [
    {
     "id": "Desk sign",
@@ -773,13 +924,13 @@
  "reports": {
   "breakEven": {
    "totalFixed": 500,
-   "breakEvenRevenue": 882.184844,
-   "marginPct": 0.566775,
-   "avgRevenuePerJob": 93.333333,
-   "jobsCounted": 3,
-   "billedThisMonth": 280,
-   "surplus": -602.184844,
-   "progressPct": 31.73938,
+   "breakEvenRevenue": 770.112252,
+   "marginPct": 0.649256,
+   "avgRevenuePerJob": 100,
+   "jobsCounted": 4,
+   "billedThisMonth": 400,
+   "surplus": -370.112252,
+   "progressPct": 51.94048,
    "costs": [
     {
      "name": "Rent",
@@ -787,7 +938,7 @@
     }
    ],
    "notes": {
-    "estimated": 1,
+    "estimated": 2,
     "unconverted": [
      {
       "id": "Desk sign",
@@ -818,6 +969,18 @@
      "estimated": true
     },
     {
+     "productId": "P3",
+     "name": "Vase",
+     "jobs": 1,
+     "revenue": 120,
+     "cost": 18.9945,
+     "hours": 3,
+     "profit": 101.0055,
+     "marginPct": 84.17125,
+     "profitPerHour": 33.6685,
+     "estimated": true
+    },
+    {
      "productId": "P2",
      "name": "Sign",
      "jobs": 1,
@@ -830,7 +993,7 @@
     }
    ],
    "notes": {
-    "estimated": 2,
+    "estimated": 3,
     "unconverted": [
      {
       "id": "Desk sign",
@@ -846,29 +1009,53 @@
     ]
    },
    "totals": {
-    "revenue": 400,
-    "cost": 202.5172,
-    "hours": 12,
-    "profit": 197.4828,
-    "jobs": 4,
-    "marginPct": 49.3707,
-    "profitPerHour": 16.4569,
+    "revenue": 520,
+    "cost": 221.5117,
+    "hours": 15,
+    "profit": 298.4883,
+    "jobs": 5,
+    "marginPct": 57.401596,
+    "profitPerHour": 19.89922,
     "bestPerHour": {
-     "productId": "P1",
-     "name": "Lamp",
-     "jobs": 3,
-     "revenue": 360,
-     "cost": 182.4727,
-     "hours": 9,
-     "profit": 177.5273,
-     "marginPct": 49.313139,
-     "profitPerHour": 19.725256,
+     "productId": "P3",
+     "name": "Vase",
+     "jobs": 1,
+     "revenue": 120,
+     "cost": 18.9945,
+     "hours": 3,
+     "profit": 101.0055,
+     "marginPct": 84.17125,
+     "profitPerHour": 33.6685,
      "estimated": true
     }
    }
   },
   "productRates": {
    "rows": [
+    {
+     "productId": "P3",
+     "name": "Vase",
+     "price": 120,
+     "cost": 0,
+     "hours": 3,
+     "profit": 120,
+     "perHour": 40,
+     "missing": null,
+     "actual": {
+      "jobs": 1,
+      "estimated": true,
+      "revenue": 120,
+      "cost": 18.99,
+      "hours": 3,
+      "profit": 101.01,
+      "perHour": 33.67,
+      "measured": 0,
+      "hoursDriftPct": null,
+      "confidence": null
+     },
+     "underpriced": false,
+     "suggestedPrice": null
+    },
     {
      "productId": "P1",
      "name": "Lamp",
@@ -913,12 +1100,12 @@
       "hoursDriftPct": null,
       "confidence": null
      },
-     "underpriced": false,
-     "suggestedPrice": null
+     "underpriced": true,
+     "suggestedPrice": 93.33
     }
    ],
    "notes": {
-    "estimated": 2,
+    "estimated": 3,
     "unconverted": [
      {
       "id": "Desk sign",
@@ -934,27 +1121,27 @@
     ]
    },
    "totals": {
-    "ranked": 2,
+    "ranked": 3,
     "noHours": 0,
     "noPrice": 0,
-    "averagePerHour": null,
-    "actualPerHour": 16.46,
+    "averagePerHour": 31.11,
+    "actualPerHour": 19.9,
     "actualEstimated": true,
-    "best": "P1",
-    "underpriced": 0
+    "best": "P3",
+    "underpriced": 1
    }
   },
   "period": [
    {
     "period": "2026-Q4",
-    "orders": 3,
-    "revenue": 280,
-    "cogs": 11.98,
-    "net": 268.02,
-    "marginPct": 95.7,
+    "orders": 4,
+    "revenue": 400,
+    "cogs": 14.98,
+    "net": 385.02,
+    "marginPct": 96.3,
     "unpriced": 0,
     "notes": {
-     "estimated": 1,
+     "estimated": 2,
      "unconverted": [
       {
        "id": "Desk sign",

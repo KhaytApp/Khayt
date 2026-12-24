@@ -2,3 +2,4 @@
 - **Jobs in a currency without an exchange rate are named under these reports.** They still count as if their amount were in your shop's currency, until you add the rate.
 - **A job whose price hasn't been set no longer counts as a sale at 0.** These reports leave it out and name it.
 - **The break-even card and the profit and loss table are in your language throughout.** Some of their labels were always English. The chart now shows a loss with its minus, and no longer cuts off “Cost of goods sold”.
+- **Reports use your stock list's filament price when a job's part has none of its own.** Such a part looked as if its filament had cost nothing. The figure is marked “≈”.
