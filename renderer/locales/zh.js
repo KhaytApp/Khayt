@@ -2006,7 +2006,7 @@
   "cl.stmt_line_credit": "贷记单",
   "cl.stmt_line_payment": "付款",
   "cl.stmt_line_payment_combined": "付款（多笔合并）",
-  "cl.stmt_line_payment_cleared": "付款已清除",
+  "cl.stmt_line_payment_cleared": "付款记录已清除",
   "cl.stmt_line_payment_lowered": "付款已减少",
   "cl.stmt_line_owed_back": "作废前已付：客户余额",
   "cl.stmt_line_carry": "从 {ref} 转入",

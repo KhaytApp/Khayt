@@ -2006,7 +2006,7 @@
   "cl.stmt_line_credit": "Credit note",
   "cl.stmt_line_payment": "Payment",
   "cl.stmt_line_payment_combined": "Payment (payments combined)",
-  "cl.stmt_line_payment_cleared": "Payment cleared",
+  "cl.stmt_line_payment_cleared": "Payment removed",
   "cl.stmt_line_payment_lowered": "Payment lowered",
   "cl.stmt_line_owed_back": "Paid before the void: customer credit",
   "cl.stmt_line_carry": "Carried from {ref}",
