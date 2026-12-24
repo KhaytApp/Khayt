@@ -94,6 +94,19 @@ jobs:
           echo "tag=v$V"    >> "$GITHUB_OUTPUT"
           echo "Khayt for macOS $V (build $B)"
 
+      # Sparkle offers an update by its build number alone: one that isn't higher than what is
+      # out reaches nobody.
+      - name: The build number must be higher than what is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          BUILD: ${{ steps.v.outputs.build }}
+        run: |
+          set -euo pipefail
+          said="$(node scripts/check-mac-build-number.js "$VERSION" "$BUILD" 2>&1 || true)"
+          [ "${said%%$'\n'*}" = "the build number may go out" ] || { echo "::error::${said:-the build number could not be checked}"; exit 1; }
+          echo "$said"
+
       # The same keychain the Electron lane builds, and for the same reason —
       # electron-builder is not involved here, but `codesign` is, and the
       # runner image moving broke that lane in exactly this step.
@@ -283,6 +296,19 @@ jobs:
             echo "contents:write on KhaytApp/khayt-mac."
             exit 1
           fi
+
+      # Sparkle offers an update by its build number alone: one that isn't higher than what is
+      # out reaches nobody. Asked again: another build can have gone out during this one.
+      - name: The build number must still be higher than what is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+        run: |
+          set -euo pipefail
+          said="$(node scripts/check-mac-build-number.js "$VERSION" "$BUILD" 2>&1 || true)"
+          [ "${said%%$'\n'*}" = "the build number may go out" ] || { echo "::error::${said:-the build number could not be checked}"; exit 1; }
+          echo "$said"
 
       # The release FIRST, the feed after. A feed that advertises an asset
       # which is not uploaded yet sends every install that checks in between

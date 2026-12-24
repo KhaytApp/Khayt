@@ -112,6 +112,19 @@ jobs:
           "$A/Contents/MacOS/Khayt" --check-resources
           echo "$V (build $BUILD): signed, stapled, self-contained, able to update"
 
+      # Sparkle offers an update by its build number alone: one that isn't higher than what is
+      # out reaches nobody. MAIN's copy of the check, on the number inside the app itself.
+      - name: The build number must be higher than what is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          A=x/Khayt.app/Contents/Info.plist
+          git show origin/main:scripts/check-mac-build-number.js > "$RUNNER_TEMP/check-mac-build-number.js"
+          said="$(node "$RUNNER_TEMP/check-mac-build-number.js" "$(plutil -extract CFBundleShortVersionString raw "$A")" "$(plutil -extract CFBundleVersion raw "$A")" 2>&1 || true)"
+          [ "${said%%$'\n'*}" = "the build number may go out" ] || { echo "::error::${said:-the build number could not be checked}"; exit 1; }
+          echo "$said"
+
       # sign_update from Sparkle's own release, at the version the app embeds —
       # no Swift build needed to get it.
       - name: Sign the archive

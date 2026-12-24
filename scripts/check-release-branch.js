@@ -47,7 +47,7 @@ const PRODUCTS = {
     counts: (r) => r.draft === false,
     jobs: ['Syntax check', 'Mac app tests'],
     scripts: [...TESTING, 'mac/release-local.sh', 'scripts/changelog-fold.js', 'scripts/changelog-section.js',
-      'scripts/mac-appcast.js', 'scripts/mac-appcast-verify.js', 'scripts/mac-site-version.js',
+      'scripts/check-mac-build-number.js', 'scripts/mac-appcast.js', 'scripts/mac-appcast-verify.js', 'scripts/mac-site-version.js',
       'scripts/write-release-gates.js'],
   },
   desktop: {
