@@ -108,7 +108,8 @@
     const s = String(status || '').toLowerCase();
     if (provider === 'tamara') {
       if (s === 'approved') return 'authorise';
-      if (s === 'authorised' || s === 'authorized' || s === 'partially_captured' || s === 'fully_captured') return 'paid';
+      if (s === 'authorised' || s === 'authorized' || s === 'partially_captured' || s === 'fully_captured'
+        || s === 'partially_refunded') return 'paid';
       if (s === 'expired' || s === 'declined' || s === 'canceled' || s === 'cancelled'
         || s === 'fully_refunded' || s === 'refunded') return 'closed';
       return 'wait';                                        // new, or anything Tamara adds later
@@ -174,10 +175,10 @@
   }
 
   /** A provider's word that it took the whole amount, when it does not say how much. */
-  const inFull = (link) => {
-    const s = String(link.remoteStatus || '').toLowerCase();
-    return link.provider === 'tamara' ? s === 'fully_captured' : s === 'closed';
-  };
+  // Never Tabby's CLOSED: a payment closed with nothing captured is CLOSED too (docs.tabby.ai).
+  const inFull = (link) => link.provider === 'tamara' && String(link.remoteStatus || '').toLowerCase() === 'fully_captured';
+  /** A status that says itself that not all of the money is the shop's. */
+  const inPart = (link) => /^partially_/i.test(String(link.remoteStatus || ''));
 
   /** What the link's customer was asked for, in the currency they pay in. */
   function askedIn(link) {
@@ -193,7 +194,7 @@
    *
    *  - `c.received`: what the provider said it took. null: it did not say; the asked amount counts only
    *    when its status says all of it was taken, else held ('amount'). Left out (a host that does not
-   *    pass it on): the asked amount.
+   *    pass it on): the asked amount, but held when the status says only a part was taken or kept.
    *  - The asked amount came in, whole: exactly the link's `amount`, so rounding leaves nothing owed or owed back.
    *  - Another amount: at the LINK's rate. A link from before rates were kept (`old`): at the job's saved
    *    rate, when it was asked in the shop's currency.
@@ -201,7 +202,7 @@
    */
   function cameIn(order, link, c) {
     const said = c.received !== undefined ? c.received : link.received;
-    if ((said === null || (said === undefined && link.heldFor === 'amount')) && !inFull(link)) return { held: 'amount', received: null };
+    if ((said === null || (said === undefined && (link.heldFor === 'amount' || inPart(link)))) && !inFull(link)) return { held: 'amount', received: null };
     const got = said || askedIn(link);
     const cur = String(got.currency || '').trim().toUpperCase();
     const received = { amount: num(got.amount), currency: cur };
