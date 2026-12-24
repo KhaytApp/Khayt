@@ -33,7 +33,7 @@ function rig(opts = {}) {
       return opts.controlAnswer || { status: 200, body: { ok: true, state: 'paused' } };
     },
     files: async (machineId, jobId) => { calls.push(['files', machineId, jobId]); return { status: 200, body: { ok: true, files: opts.files || [] } }; },
-    send: async (machineId, body, who, o) => { calls.push(['send', machineId, body, who, o]); return { status: 202, body: { ok: true, sendId: body.sendId, state: 'sending' } }; },
+    send: async (machineId, body, who, o) => { calls.push(['send', machineId, body, who, o]); if (opts.sendAnswer) return opts.sendAnswer; return { status: 202, body: { ok: true, sendId: body.sendId, state: 'sending' } }; },
     status: (sendId, who) => { calls.push(['status', sendId, who]); return opts.statusAnswer || { status: 404, body: { ok: false, reason: 'unknown-send' } }; },
   };
   relay = R.createCloudPrinterRelay({
@@ -434,4 +434,26 @@ test('a Stop is not held behind an earlier command\'s answer still being posted'
   assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'cancel'], 'the stop ran while the pause\'s answer was still posting');
   release();
   assert.deepEqual(await p, { polled: true, ran: 2, answered: 2 });
+});
+
+test('a send handed to the cloud long after the tap: the refusal is held from when the cloud got it', async () => {
+  // Tapped 40 s ago, tried on the shop's Wi-Fi, in the cloud for 2 s: the computer beside the printer may
+  // not have asked yet, so 5 s (from the tap) said "refused" before that one started the print.
+  const body = { sendId: 'send-aaaaaaaaaaaaaaaa', jobId: 'J1', file: 'fabc', start: true };
+  const held = async (tap, extra) => {
+    const r = rig({
+      heardAgo: () => null,
+      sendAnswer: { status: 409, unsure: true, body: { ok: false, reason: 'start-refused', sendId: body.sendId } },
+      page: { events: [ev(1, cmd({ verb: 'send', computer: 'PC-1', at: at(tap), ...body }), { at: at(-3), receivedAt: at(-2), ...extra })], now: SERVER_NOW },
+    });
+    await r.relay.start();
+    await settle();
+    assert.deepEqual(r.posted.map((p) => p.ciphertext.sealed), [], 'nothing said yet');
+    return fireHeld(r);
+  };
+  const ms = await held(-40, {});
+  assert.ok(ms > 14000 && ms <= 18000, `held ${ms} ms`);
+  // A row without the server's stamp: from the tap, as before.
+  const old = await held(-10, { receivedAt: undefined });
+  assert.ok(old > 8000 && old <= 10000, `held ${old} ms`);
 });
