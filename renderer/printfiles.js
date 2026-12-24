@@ -1746,7 +1746,7 @@
     }
     // Models linked on another computer are never deleted from here (lib/library-health.js
     // linkedElsewhere): nothing is deleted, as for a selection partly off screen.
-    // …but one read on THIS computer, in a shop that syncs, can be hidden here (askToHide).
+    // …but in a shop that syncs it can be hidden here (askToHide).
     const LU = global.KhaytLinkedUI;
     const away = recs.filter(isLinkedElsewhere);
     const hideable = away.filter((r) => LU && LU.canHide(r));
@@ -2055,7 +2055,10 @@
     const rows = visibleRows();
     const total = pool().length;
     if (!hasHub) return `<div class="pf-empty">${escapeHtml(t('plib.desktop_only') || 'The print-file library is available in the desktop app.')}</div>`;
-    if (isGallery) return galleryHtml();
+    // Linked models this computer doesn't show: said at the end, with the way back (renderer/linked-folders-ui.js).
+    const LU = global.KhaytLinkedUI;
+    const hiddenLine = LU && LU.hiddenLineHtml ? LU.hiddenLineHtml() : '';
+    if (isGallery) return galleryHtml() + hiddenLine;
     if (_healthOpen) return healthHtml();
     const painted = rows.slice(0, _page);
     const more = rows.length - painted.length;
@@ -2066,7 +2069,7 @@
              <span class="pf-more-n">${escapeHtml(t('plib.n_of_m', { n: String(painted.length), m: String(rows.length) }))}</span>
            </div>` : '')
       : `<div class="pf-empty">${escapeHtml(total ? ((_tagFilter || _folderFilter || _catFilter || _fitsOn || _smart || (_RG() && _RG().isActive(_rangesNow()))) ? (t('plib.no_filter_match') || 'No files match this filter.') : (t('plib.no_match') || 'No files match your search.')) : (t('plib.empty') || 'No print files yet. Add your first STL, 3MF or G-code file.'))}</div>`;
-    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + groupHeadHtml() + grid;
+    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + groupHeadHtml() + grid + hiddenLine;
   }
 
   /** Drop from the selection whatever the current filter, search or view
@@ -2630,6 +2633,7 @@
       case 'pf-ranges-clear': { if (_RG()) _ranges = _RG().empty(); resetPage(); renderList(); break; }
       case 'pf-tag': { const tg = btn.dataset.tag || ''; _tagFilter = (_tagFilter.toLowerCase() === tg.toLowerCase()) ? '' : tg; resetPage(); renderList(); break; }
       case 'pf-tag-clear': _tagFilter = ''; resetPage(); renderList(); break;
+      case 'pf-show-hidden': global.KhaytLinkedUI.showHidden(); break;
       case 'pf-archived': _archived = !_archived; resetPage(); renderList(); break;
       /* `data-unfiled` rather than a value, and case-folded like every other
        * comparison here: the bar's chip carries the spelling used MOST while a
@@ -3423,6 +3427,10 @@
   async function addFromPath(srcPath, sha256) {
     const have = sha256 ? mine().find((r) => r && r.contentHash === sha256) : null;
     if (have) return have;
+    // The same bytes in a model hidden here whose file this computer still reads: it shows again, no second one.
+    const LU = global.KhaytLinkedUI;
+    const away = sha256 && LU ? (printFiles || []).find((r) => r && r.contentHash === sha256 && r.externalPath && LU.pathHere(r)) : null;
+    if (away) { LU.showHidden([away.id]); return away; }
     const hub = api(); if (!hub || !hub.printLibCopyPath) return null;
     const id = uid('PF');
     let r;
