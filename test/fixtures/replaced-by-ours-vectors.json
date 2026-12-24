@@ -2231,6 +2231,143 @@
    }
   },
   {
+   "name": "cleared on another device, from a copy that had it",
+   "ours": {
+    "id": "J1",
+    "project": "Desk sign",
+    "rev": 6,
+    "updatedAt": "2026-12-24T09:00:00.000Z",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 40,
+    "paidAt": "2026-12-24",
+    "paymentMethod": "cash",
+    "paymentLog": [
+     {
+      "at": "2026-12-24",
+      "amount": 40,
+      "method": "cash"
+     }
+    ]
+   },
+   "theirs": {
+    "id": "J1",
+    "project": "Desk sign",
+    "rev": 7,
+    "updatedAt": "2026-12-24T10:00:00.000Z",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paidAt": null,
+    "paymentMethod": null,
+    "paymentLog": [
+     {
+      "at": "2026-12-24",
+      "amount": 40,
+      "method": "cash"
+     },
+     {
+      "at": "2026-12-24",
+      "amount": -40,
+      "method": null,
+      "why": "cleared"
+     }
+    ],
+    "paidGross": true,
+    "paymentStatus": "unpaid"
+   },
+   "expect": null
+  },
+  {
+   "name": "the same, a job with a total and no rows",
+   "ours": {
+    "id": "J1",
+    "project": "Desk sign",
+    "rev": 6,
+    "updatedAt": "2026-12-24T09:00:00.000Z",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 40,
+    "paidAt": "2026-12-24"
+   },
+   "theirs": {
+    "id": "J1",
+    "project": "Desk sign",
+    "rev": 7,
+    "updatedAt": "2026-12-24T10:00:00.000Z",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paidAt": null,
+    "paymentLog": [
+     {
+      "at": "2026-12-24",
+      "amount": 40,
+      "method": null,
+      "combined": true
+     },
+     {
+      "at": "2026-12-24",
+      "amount": -40,
+      "method": null,
+      "why": "cleared"
+     }
+    ],
+    "paidGross": true,
+    "paymentMethod": null,
+    "paymentStatus": "unpaid"
+   },
+   "expect": null
+  },
+  {
+   "name": "lowered on another device, from a copy that had it",
+   "ours": {
+    "id": "J1",
+    "project": "Desk sign",
+    "rev": 6,
+    "updatedAt": "2026-12-24T09:00:00.000Z",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 40,
+    "paidAt": "2026-12-24",
+    "paymentMethod": "cash",
+    "paymentLog": [
+     {
+      "at": "2026-12-24",
+      "amount": 40,
+      "method": "cash"
+     }
+    ]
+   },
+   "theirs": {
+    "id": "J1",
+    "project": "Desk sign",
+    "rev": 7,
+    "updatedAt": "2026-12-24T10:00:00.000Z",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paidAt": "2026-12-24",
+    "paymentMethod": null,
+    "paymentLog": [
+     {
+      "at": "2026-12-24",
+      "amount": 40,
+      "method": "cash"
+     },
+     {
+      "at": "2026-12-24",
+      "amount": -40,
+      "method": null,
+      "why": "lowered"
+     }
+    ],
+    "paidGross": true,
+    "paymentStatus": "unpaid"
+   },
+   "expect": null
+  },
+  {
    "name": "no money here",
    "ours": {
     "id": "J1",
