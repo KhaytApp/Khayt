@@ -27,6 +27,8 @@
   "conv.band_pauses": "L'app ajoute une pause M600 à chaque hauteur de changement :",
   "conv.band_own_filament": "Les changements de filament selon la hauteur sont impossibles pour ce fichier : ses supports, parois ou remplissage utilisent leur propre filament et sortiraient dans la mauvaise couleur.",
   "conv.band_heights_unread": "Khayt ne peut pas lire les hauteurs de couche de ce fichier et ne peut donc pas placer de changements de filament selon la hauteur. Convertissez-le sans eux.",
+  "conv.band_raft": "Khayt ne peut pas placer de changements de filament selon la hauteur quand l’impression a un radeau (raft). Désactivez-le dans le slicer ou convertissez le fichier sans ces changements.",
+  "conv.band_by_object": "Les changements de filament selon la hauteur sont impossibles quand les objets d’un plateau s’impriment l’un après l’autre : le suivant commencerait avec le filament changé. Réglez le slicer pour imprimer couche par couche ou convertissez le fichier sans ces changements.",
   "conv.fs_planning": "Calcul des mélanges de couleurs…",
   "conv.fs_load": "Chargez ces filaments :",
   "conv.fs_mixes": "Imprimé par mélange :",

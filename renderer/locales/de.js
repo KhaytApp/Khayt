@@ -27,6 +27,8 @@
   "conv.band_pauses": "Die App fügt bei jeder Wechselhöhe eine M600-Pause ein:",
   "conv.band_own_filament": "Filamentwechsel nach Höhe sind bei dieser Datei nicht möglich: Stützen, Wände oder Füllung haben ein eigenes Filament und würden in der falschen Farbe gedruckt.",
   "conv.band_heights_unread": "Khayt kann die Schichthöhen in dieser Datei nicht lesen und deshalb keine Filamentwechsel nach Höhe setzen. Konvertieren Sie sie ohne diese Wechsel.",
+  "conv.band_raft": "Khayt kann keine Filamentwechsel nach Höhe setzen, wenn der Druck ein Raft hat. Schalten Sie das Raft im Slicer aus oder konvertieren Sie die Datei ohne die Wechsel.",
+  "conv.band_by_object": "Filamentwechsel nach Höhe sind nicht möglich, wenn die Objekte auf einer Platte nacheinander gedruckt werden: Das nächste Objekt würde mit dem gewechselten Filament beginnen. Stellen Sie den Slicer auf schichtweises Drucken um oder konvertieren Sie die Datei ohne die Wechsel.",
   "conv.fs_planning": "Farbmischungen werden geplant…",
   "conv.fs_load": "Diese Filamente laden:",
   "conv.fs_mixes": "Durch Mischen gedruckt:",

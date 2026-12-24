@@ -611,7 +611,7 @@
     if (r && r.code === 'unclear_filaments') return t('conv.unclear_filaments');
     if (r && r.code === 'two_nozzles') return t('conv.two_nozzles');
     if (r && r.code === 'unclear_heights') return t('conv.unclear_heights');
-    if (r && (r.code === 'band_own_filament' || r.code === 'band_heights_unread')) return t('conv.' + r.code);
+    if (r && /^band_(own_filament|heights_unread|raft|by_object)$/.test(r.code)) return t('conv.' + r.code);
     if (r && (r.code === 'stop_lost_ask' || r.code === 'stops_unread_ask')) return t('conv.' + r.code, r.vars);
     return (r && r.error) || (t('conv.failed') || 'Conversion failed.');
   }

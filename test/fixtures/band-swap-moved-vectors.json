@@ -1,0 +1,27 @@
+{
+ "_about": [
+  "Files whose filament swaps by height would come at the wrong moment (lib/mf-convert.js swapHeightsMoved).",
+  "bands: every object is a stack of 10 mm bands in filaments 1 to this number; five need a swap on four heads, four need none.",
+  "project: settings in project_settings.config. objects: each one's own settings in model_settings.config, numbered from 1. plates: what stands on each and its own settings; none = the file names no plates.",
+  "blocked: the code of the refusal, or null."
+ ],
+ "cases": [
+  {"name": "one object, no raft, layer by layer", "project": {}, "objects": [{}], "plates": [], "bands": 5, "blocked": null},
+  {"name": "a raft in the project, in the object's own filament", "project": {"raft_layers": "2"}, "objects": [{}], "plates": [], "bands": 5, "blocked": "band_raft"},
+  {"name": "a raft in the project, written as a list", "project": {"raft_layers": ["2"]}, "objects": [{}], "plates": [], "bands": 5, "blocked": "band_raft"},
+  {"name": "a raft on the object", "project": {}, "objects": [{"raft_layers": "3"}], "plates": [], "bands": 5, "blocked": "band_raft"},
+  {"name": "the object's own 0 replaces the project's raft", "project": {"raft_layers": "2"}, "objects": [{"raft_layers": "0"}], "plates": [], "bands": 5, "blocked": null},
+  {"name": "a raft on the second object only", "project": {}, "objects": [{}, {"raft_layers": "1"}], "plates": [], "bands": 5, "blocked": "band_raft"},
+  {"name": "a raft and nothing to swap", "project": {"raft_layers": "2"}, "objects": [{}], "plates": [], "bands": 4, "blocked": null},
+  {"name": "object by object, one object", "project": {"print_sequence": "by object"}, "objects": [{}], "plates": [], "bands": 5, "blocked": null},
+  {"name": "object by object, two objects", "project": {"print_sequence": "by object"}, "objects": [{}, {}], "plates": [], "bands": 5, "blocked": "band_by_object"},
+  {"name": "layer by layer, two objects", "project": {"print_sequence": "by layer"}, "objects": [{}, {}], "plates": [], "bands": 5, "blocked": null},
+  {"name": "object by object and nothing to swap", "project": {"print_sequence": "by object"}, "objects": [{}, {}], "plates": [], "bands": 4, "blocked": null},
+  {"name": "object by object, each object on its own plate", "project": {"print_sequence": "by object"}, "objects": [{}, {}], "plates": [{"objects": [1]}, {"objects": [2]}], "bands": 5, "blocked": null},
+  {"name": "object by object, two objects on the second plate", "project": {"print_sequence": "by object"}, "objects": [{}, {}, {}], "plates": [{"objects": [1]}, {"objects": [2, 3]}], "bands": 5, "blocked": "band_by_object"},
+  {"name": "a copy is an object of its own", "project": {"print_sequence": "by object"}, "objects": [{}], "plates": [{"objects": [1, 1]}], "bands": 5, "blocked": "band_by_object"},
+  {"name": "the plate prints object by object, the project layer by layer", "project": {"print_sequence": "by layer"}, "objects": [{}, {}], "plates": [{"objects": [1, 2], "print_sequence": "by object"}], "bands": 5, "blocked": "band_by_object"},
+  {"name": "the plate prints layer by layer, the project object by object", "project": {"print_sequence": "by object"}, "objects": [{}, {}], "plates": [{"objects": [1, 2], "print_sequence": "by layer"}], "bands": 5, "blocked": null},
+  {"name": "a raft and object by object: the raft is said", "project": {"print_sequence": "by object", "raft_layers": "2"}, "objects": [{}, {}], "plates": [], "bands": 5, "blocked": "band_raft"}
+ ]
+}

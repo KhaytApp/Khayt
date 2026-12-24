@@ -27,6 +27,8 @@
   "conv.band_pauses": "La app añade una pausa M600 a cada altura de cambio:",
   "conv.band_own_filament": "Este archivo no admite cambios de filamento por altura: sus soportes, paredes o relleno usan un filamento propio y saldrían en el color equivocado.",
   "conv.band_heights_unread": "Khayt no puede leer las alturas de capa de este archivo, así que no puede colocar cambios de filamento por altura. Conviértelo sin ellos.",
+  "conv.band_raft": "Khayt no puede colocar cambios de filamento por altura si la impresión tiene balsa (raft). Desactívala en el laminador o convierte el archivo sin los cambios.",
+  "conv.band_by_object": "Los cambios de filamento por altura no son posibles cuando los objetos de una placa se imprimen uno tras otro: el siguiente empezaría con el filamento cambiado. Configura el laminador para imprimir capa por capa o convierte el archivo sin los cambios.",
   "conv.fs_planning": "Planificando mezclas de color…",
   "conv.fs_load": "Carga estos filamentos:",
   "conv.fs_mixes": "Impreso por mezcla:",

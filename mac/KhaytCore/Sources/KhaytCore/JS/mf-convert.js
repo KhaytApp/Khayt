@@ -2684,7 +2684,8 @@
     const planFor = (l) => swapPauses.buildBandSwapPlan(bp.bands, pal, pauseGcode, l.layerHeight, baseState, undefined, { firstLayer: l.firstLayer, span: l.span, strays: bp.strays });
     const swap = planFor({ layerHeight, firstLayer, span });
     const headOf = swap.headOf; // Map(state → 0-based head)
-    if (ownFilamentClash(members, headOf, swap.instructions)) return { blocked: true };
+    const blocked = ownFilamentClash(members, headOf, swap.instructions) ? 'band_own_filament' : swapHeightsMoved(members, swap.instructions);
+    if (blocked) return { blocked };
     const heads = Math.min(target.maxColors && target.maxColors >= 1 ? target.maxColors : 4, 4);
     const baseHead = (headOf.has(baseState) ? headOf.get(baseState) : 0) + 1; // unpainted faces print here
     const stateMap = (s) => (s === 0 ? baseHead : (headOf.has(s) ? headOf.get(s) + 1 : 1));
@@ -2745,7 +2746,44 @@
     return [...ranges.matchAll(/<option\b[^>]*\bopt_key="([^"]*)"[^>]*>([^<]*)</g)].some(([, k, v]) => PART.includes(k) && bad(v));
   }
   const BAND_HEIGHTS_UNREAD = 'Khayt can\u2019t read the layer heights in this file, so it can\u2019t place filament swaps by height. Convert it without them.';
-  const BAND_OWN_FILAMENT = 'Filament swaps by height aren\u2019t possible for this file: its supports, walls or infill use a filament of their own and would come out in the wrong colour.';
+  /** Why a band-swap plan is refused, by the code of its sentence. */
+  const BAND_BLOCKED = {
+    band_own_filament: 'Filament swaps by height aren\u2019t possible for this file: its supports, walls or infill use a filament of their own and would come out in the wrong colour.',
+    band_raft: 'Khayt can\u2019t place filament swaps by height when the print has a raft. Turn the raft off in the slicer, or convert the file without the swaps.',
+    band_by_object: 'Filament swaps by height aren\u2019t possible when the objects on a plate print one after another: the next object would start with the swapped filament. Set the slicer to print layer by layer, or convert the file without the swaps.',
+  };
+
+  /**
+   * Whether swaps by height would come at the wrong moment: 'band_raft', 'band_by_object' or null.
+   *
+   * A raft lifts the object off the bed, and whether the slicers count a pause from the bed or from the
+   * object isn't known yet. Printed object by object, the second one starts with the spool the first one's
+   * swap left on the head. Neither matters without a swap, or for one object on its plate. A copy is an
+   * object of its own. For each setting the object's (raft) or the plate's (order) replaces the project's.
+   */
+  function swapHeightsMoved(members, instructions) {
+    if (!instructions.length) return null;
+    const proj = tryJson(memberText(members, /project_settings\.config$/i)) || {};
+    const prusa = memberText(members, CFG_PRUSA) || '';
+    const own = (k) => (new RegExp(`^;?\\s*${k}\\s*=\\s*(.*)$`, 'm').exec(prusa) || [])[1];
+    const project = (k) => (proj[k] != null ? [].concat(proj[k])[0] : own(k));
+    const value = (xml, k) => {
+      for (const [tag] of xml.matchAll(/<metadata\b[^>]*>/g)) if ((/\bkey="([^"]*)"/.exec(tag) || [])[1] === k) return (/\bvalue="([^"]*)"/.exec(tag) || [])[1];
+      return undefined;
+    };
+    const settings = memberText(members, /(model_settings|Slic3r_PE_model)\.config$/i) || '';
+    const objects = new Map([...settings.matchAll(/<object\b[\s\S]*?<\/object>/g)].map(([b]) => [(/^<object\b[^>]*\bid="([^"]*)"/.exec(b) || [])[1], b]));
+    const built = [...(memberText(members, /(^|\/)3dmodel\.model$/i) || '').matchAll(/<item\b[^>]*>/g)].map(([t]) => t).filter((t) => !/\bprintable="0"/.test(t));
+    const layers = (id) => { const v = objects.has(id) ? value(objects.get(id).replace(/<part\b[\s\S]*?<\/part>/g, ''), 'raft_layers') : undefined; return parseInt(v !== undefined ? v : project('raft_layers'), 10); };
+    const ids = built.length ? built.map((t) => (/\bobjectid="([^"]*)"/.exec(t) || [])[1]) : [...objects.keys(), undefined];
+    if (ids.some((id) => layers(id) > 0)) return 'band_raft';
+
+    const byObject = (v) => /object/i.test(String(v));
+    const whole = byObject(project('print_sequence')) || own('complete_objects') === '1';
+    const plates = [...settings.matchAll(/<plate\b[\s\S]*?<\/plate>/g)].map(([b]) => ({ n: (b.match(/<model_instance\b/g) || []).length, order: value(b, 'print_sequence') }));
+    const onPlates = plates.some((p) => p.n) ? plates : [{ n: built.length, order: (plates[0] || {}).order }];
+    return onPlates.some((p) => p.n > 1 && (/object|layer/i.test(p.order || '') ? byObject(p.order) : whole)) ? 'band_by_object' : null;
+  }
 
   /**
    * Apply a band-swap plan to a project_settings.config object: reduce every per-filament array to the
@@ -3941,7 +3979,7 @@
       // mutually-exclusive colour strategies. Computed first so we skip the (expensive) FS mesh tally when
       // band-swap wins.
       const bandPlan = planBandSwap(members, filaments, target, opts);
-      if (bandPlan && bandPlan.blocked) return { ok: false, code: 'band_own_filament', error: BAND_OWN_FILAMENT };
+      if (bandPlan && bandPlan.blocked) return { ok: false, code: bandPlan.blocked, error: BAND_BLOCKED[bandPlan.blocked] };
       // Full Spectrum: >4 colours → 4 physical heads + dithered mixes (Snapmaker Orca). When active it
       // fully owns the colour mapping (paint codes + config), so it supersedes the plain slotMap remap.
       const fsPlan = bandPlan ? null : planFS(members, filaments, target, opts);
@@ -4530,7 +4568,7 @@
       // Why it can't be offered: the code of its sentence, the one `convert` refuses with. One head prints
       // everything in one colour at a time, so a filament of its own is no reason there.
       blocked: span === null && swap.instructions.length ? 'band_heights_unread'
-        : heads !== 1 && ownFilamentClash(members, swap.headOf, swap.instructions) ? 'band_own_filament' : null,
+        : heads !== 1 && ownFilamentClash(members, swap.headOf, swap.instructions) ? 'band_own_filament' : swapHeightsMoved(members, swap.instructions),
       instructions: swap.instructions,
       customGcodeXml: pausesForEveryPlate(swap.customGcodeXml, plateIds(members)),
       headOf: [...swap.headOf.entries()].map(([state, head]) => ({ state, head })),

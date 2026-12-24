@@ -27,6 +27,8 @@
   "conv.band_pauses": "O app adiciona uma pausa M600 em cada altura de troca:",
   "conv.band_own_filament": "Este arquivo não permite trocas de filamento por altura: seus suportes, paredes ou preenchimento usam um filamento próprio e sairiam na cor errada.",
   "conv.band_heights_unread": "O Khayt não consegue ler as alturas de camada deste arquivo, por isso não pode posicionar trocas de filamento por altura. Converta-o sem elas.",
+  "conv.band_raft": "O Khayt não consegue posicionar trocas de filamento por altura quando a impressão tem raft. Desative o raft no fatiador ou converta o arquivo sem as trocas.",
+  "conv.band_by_object": "Trocas de filamento por altura não são possíveis quando os objetos de uma placa são impressos um após o outro: o próximo começaria com o filamento trocado. Configure o fatiador para imprimir camada por camada ou converta o arquivo sem as trocas.",
   "conv.fs_planning": "Planejando misturas de cores…",
   "conv.fs_load": "Carregue estes filamentos:",
   "conv.fs_mixes": "Impresso por mistura:",

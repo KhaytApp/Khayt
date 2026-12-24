@@ -27,6 +27,8 @@
   "conv.band_pauses": "Uygulama her değişim yüksekliğine bir M600 duraklaması ekler:",
   "conv.band_own_filament": "Bu dosyada yüksekliğe göre filament değişimi yapılamaz: destekler, duvarlar veya dolgu kendi filamentini kullanıyor ve yanlış renkte basılır.",
   "conv.band_heights_unread": "Khayt bu dosyadaki katman yüksekliklerini okuyamıyor, bu yüzden yüksekliğe göre filament değişimlerini yerleştiremiyor. Dosyayı bunlar olmadan dönüştürün.",
+  "conv.band_raft": "Baskıda raft varken Khayt yüksekliğe göre filament değişimlerini yerleştiremez. Raftı dilimleyicide kapatın veya dosyayı bu değişimler olmadan dönüştürün.",
+  "conv.band_by_object": "Bir tabladaki nesneler art arda basılırken yüksekliğe göre filament değişimi yapılamaz: sonraki nesne değiştirilmiş filamentle başlar. Dilimleyiciyi katman katman basacak şekilde ayarlayın veya dosyayı bu değişimler olmadan dönüştürün.",
   "conv.fs_planning": "Renk karışımları planlanıyor…",
   "conv.fs_load": "Şu filamentleri yükleyin:",
   "conv.fs_mixes": "Karıştırarak basılır:",

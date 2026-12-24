@@ -129,7 +129,8 @@
     }
 
     // A slice is about a layer high: put each boundary where the new colour's faces really begin.
-    const lowest = bands.map((b) => b.z0);
+    // `seen` apart from the height: a face that starts exactly on the slice's edge is one seen, not none.
+    const lowest = bands.map((b) => b.z0), seen = bands.map(() => false);
     const strays = [];
     const zOf = (f) => { const o = f * 9; return [positions[o + 2], positions[o + 5], positions[o + 8]]; };
     const stateOf = (f) => (faceState[f] === 0 ? baseState : faceState[f]);
@@ -137,7 +138,8 @@
       const lo = Math.min(...zOf(f)), state = stateOf(f);
       bands.forEach((b, i) => {
         if (!i || b.state !== state || Math.abs(lo - b.z0) > binH) return;
-        lowest[i] = lowest[i] === b.z0 ? lo : Math.min(lowest[i], lo);
+        lowest[i] = seen[i] ? Math.min(lowest[i], lo) : lo;
+        seen[i] = true;
       });
     }
     bands.forEach((b, i) => { if (i) bands[i - 1].z1 = b.z0 = lowest[i]; });

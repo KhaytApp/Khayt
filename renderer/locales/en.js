@@ -27,6 +27,8 @@
   "conv.band_pauses": "The app adds an M600 pause at each swap height:",
   "conv.band_own_filament": "Filament swaps by height aren’t possible for this file: its supports, walls or infill use a filament of their own and would come out in the wrong colour.",
   "conv.band_heights_unread": "Khayt can’t read the layer heights in this file, so it can’t place filament swaps by height. Convert it without them.",
+  "conv.band_raft": "Khayt can’t place filament swaps by height when the print has a raft. Turn the raft off in the slicer, or convert the file without the swaps.",
+  "conv.band_by_object": "Filament swaps by height aren’t possible when the objects on a plate print one after another: the next object would start with the swapped filament. Set the slicer to print layer by layer, or convert the file without the swaps.",
   "conv.fs_planning": "Planning colour mixes…",
   "conv.fs_load": "Load these filaments:",
   "conv.fs_mixes": "Printed by mixing:",
