@@ -1,0 +1,1 @@
+- **iPhone: Record payment starts with what is still owed, and helps with the cash.** For a cash payment you can type what the customer handed over and see the change to give. That only helps with counting: neither figure is saved. The button says the amount it saves, and correcting the total paid is in the ⋯ menu.

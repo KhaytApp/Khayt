@@ -2495,6 +2495,11 @@
 "pay.store_state_cancelled" = "أُلغي في المتجر";
 "pay.store_state_unknown" = "حالة الدفع في المتجر غير معروفة";
 "pay.enter_amount" = "أدخل مبلغًا للحفظ.";
+"pay.cash_received" = "النقد المستلم";
+"pay.cash_change" = "الباقي للعميل";
+"pay.cash_short" = "ينقص";
+"pay.cash_unreadable" = "لا يمكن لخيط استخدام هذا الرقم. راجع ما كُتب.";
+"pay.cash_note" = "للمساعدة في العدّ فقط. لا يُحفظ المستلم ولا الباقي.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "اختر ماك آخر";

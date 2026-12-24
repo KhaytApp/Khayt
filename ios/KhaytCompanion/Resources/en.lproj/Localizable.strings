@@ -2495,6 +2495,11 @@
 "pay.store_state_cancelled" = "Cancelled at the store";
 "pay.store_state_unknown" = "Payment status at the store not known";
 "pay.enter_amount" = "Enter an amount to save.";
+"pay.cash_received" = "Cash received";
+"pay.cash_change" = "Change to give";
+"pay.cash_short" = "Still missing";
+"pay.cash_unreadable" = "Khayt can't use this figure. Check what was typed.";
+"pay.cash_note" = "Only helps you count. Received and change are not saved.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choose another Mac";

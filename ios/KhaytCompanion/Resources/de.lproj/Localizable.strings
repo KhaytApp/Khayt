@@ -2495,6 +2495,11 @@
 "pay.store_state_cancelled" = "Im Shop storniert";
 "pay.store_state_unknown" = "Zahlungsstatus im Shop unbekannt";
 "pay.enter_amount" = "Geben Sie einen Betrag ein, um zu speichern.";
+"pay.cash_received" = "Bar erhalten";
+"pay.cash_change" = "Rückgeld";
+"pay.cash_short" = "Es fehlen noch";
+"pay.cash_unreadable" = "Khayt kann diese Zahl nicht verwenden. Prüfen Sie die Eingabe.";
+"pay.cash_note" = "Nur eine Zählhilfe. Erhaltener Betrag und Rückgeld werden nicht gesichert.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Anderen Mac wählen";

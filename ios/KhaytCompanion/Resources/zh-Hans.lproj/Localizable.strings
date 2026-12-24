@@ -2495,6 +2495,11 @@
 "pay.store_state_cancelled" = "已在商店取消";
 "pay.store_state_unknown" = "商店付款状态未知";
 "pay.enter_amount" = "输入金额后才能保存。";
+"pay.cash_received" = "收到现金";
+"pay.cash_change" = "应找零";
+"pay.cash_short" = "还差";
+"pay.cash_unreadable" = "Khayt 无法使用这个数字。请检查输入内容。";
+"pay.cash_note" = "仅用于帮助点钱。收到的金额和找零不会存储。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "选择其他 Mac";

@@ -2495,6 +2495,11 @@
 "pay.store_state_cancelled" = "ストアでキャンセル済み";
 "pay.store_state_unknown" = "ストアでの支払い状況は不明";
 "pay.enter_amount" = "保存するには金額を入力してください。";
+"pay.cash_received" = "受け取った現金";
+"pay.cash_change" = "お釣り";
+"pay.cash_short" = "不足額";
+"pay.cash_unreadable" = "この数字は使えません。入力内容を確認してください。";
+"pay.cash_note" = "計算の補助です。受取額とお釣りは保存されません。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "別のMacを選ぶ";

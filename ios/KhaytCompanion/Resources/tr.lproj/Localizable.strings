@@ -2495,6 +2495,11 @@
 "pay.store_state_cancelled" = "Mağazada iptal edildi";
 "pay.store_state_unknown" = "Mağazadaki ödeme durumu bilinmiyor";
 "pay.enter_amount" = "Kaydetmek için bir tutar girin.";
+"pay.cash_received" = "Alınan nakit";
+"pay.cash_change" = "Verilecek para üstü";
+"pay.cash_short" = "Eksik kalan";
+"pay.cash_unreadable" = "Khayt bu rakamı kullanamıyor. Yazılanı kontrol edin.";
+"pay.cash_note" = "Yalnızca saymaya yardımcı olur. Alınan tutar ve para üstü kaydedilmez.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Başka bir Mac seç";
