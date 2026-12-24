@@ -1174,6 +1174,8 @@
   "doc.subtotal": "小計",
   "doc.vat": "消費税（{rate}%）",
   "doc.total_due": "お支払い合計",
+  "doc.total_in": "合計（{cur}）",
+  "doc.total_in_before_tax": "税抜合計（{cur}）",
   "doc.total": "合計",
   "doc.paid": "支払済み",
   "doc.balance_due": "未払い残高",

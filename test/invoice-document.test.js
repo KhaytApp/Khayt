@@ -650,6 +650,12 @@ test('one way of writing an amount, and no drawing code as text', () => {
   const foreign = html('foreign-currency');
   assert.ok(!foreign.includes('&lt;svg'), 'the riyal sign is drawn');
   assert.match(foreign, /131\.25<span class="unit"><svg class="riyal"/);
+  // It is the price at the job's rate: the total, or the total before a tax that is added on top.
+  assert.ok(foreign.includes('>Total in SAR<'));
+  const c = CASES.find((x) => x.name === 'foreign-currency');
+  const onTop = render(c.order, { settings: Object.assign({}, SHOP, { tax: { name: 'VAT', mode: 'exclusive', rates: [{ id: 'v', label: 'VAT', percent: 15 }] } }) }, c.money);
+  assert.ok(onTop.includes('>Total before tax in SAR<') && !onTop.includes('>Total in SAR<'));
+  assert.match(onTop, /131\.25<span class="unit"><svg class="riyal"/, 'the figure is the same');
   for (const n of ['plain-en', 'plain-ar']) assert.ok(!html(n).includes('class="cur"'), 'the riyal is written as before');
   const riyalAr = render(CASES.find((x) => x.name === 'discount-rush-shipping').order, { settings: Object.assign({}, SHOP, { contentLangs: ['ar', 'en'] }), language: 'ar' });
   assert.match(riyalAr, /<bdi dir="ltr">−162\.50<\/bdi> <svg class="riyal"/, 'in Arabic the minus stands before its figure');

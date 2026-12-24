@@ -1342,6 +1342,8 @@
   "doc.subtotal": "الإجمالي الفرعي",
   "doc.vat": "ضريبة القيمة المضافة ({rate}٪)",
   "doc.total_due": "الإجمالي المستحق",
+  "doc.total_in": "الإجمالي بـ {cur}",
+  "doc.total_in_before_tax": "الإجمالي قبل الضريبة بـ {cur}",
   "doc.total": "الإجمالي",
   "doc.paid": "المدفوع",
   "doc.balance_due": "الرصيد المستحق",

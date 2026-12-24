@@ -1174,6 +1174,8 @@
   "doc.subtotal": "小计",
   "doc.vat": "增值税（{rate}%）",
   "doc.total_due": "应付总额",
+  "doc.total_in": "总计（{cur}）",
+  "doc.total_in_before_tax": "税前总计（{cur}）",
   "doc.total": "合计",
   "doc.paid": "已付",
   "doc.balance_due": "应付余额",

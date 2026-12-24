@@ -1174,6 +1174,8 @@
   "doc.subtotal": "Ara toplam",
   "doc.vat": "KDV (%{rate})",
   "doc.total_due": "Ödenecek toplam",
+  "doc.total_in": "{cur} cinsinden toplam",
+  "doc.total_in_before_tax": "{cur} cinsinden vergi öncesi toplam",
   "doc.total": "Toplam",
   "doc.paid": "Ödenen",
   "doc.balance_due": "Kalan bakiye",
