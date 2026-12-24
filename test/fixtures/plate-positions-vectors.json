@@ -1,0 +1,40 @@
+[
+ {
+  "name": "by place in the build",
+  "build": [
+   "5",
+   "2",
+   "9"
+  ],
+  "keep": [
+   "9",
+   "5"
+  ],
+  "text": "object_id=1|a\nobject_id=2|b\nobject_id=3|c\n",
+  "expect": "object_id=1|a\nobject_id=2|c\n"
+ },
+ {
+  "name": "nothing left",
+  "build": [
+   "5",
+   "2"
+  ],
+  "keep": [
+   "2"
+  ],
+  "text": "object_id=1|a\n",
+  "expect": null
+ },
+ {
+  "name": "Windows line ends stay",
+  "build": [
+   "5",
+   "2"
+  ],
+  "keep": [
+   "2"
+  ],
+  "text": "object_id=1|a\r\nobject_id=2|b\r\n",
+  "expect": "object_id=1|b\r\n"
+ }
+]

@@ -322,6 +322,10 @@ final class ShopPapersAndQuotesTests: XCTestCase {
         XCTAssertFalse(text.contains("ORD-mz81k2-QX7"), "never the raw id")
         XCTAssertTrue(text.contains("Prototype housing"))
         XCTAssertTrue(text.contains("340.00 SAR"))
+        var dinars = quote
+        dinars["price"] = .number(10.345)
+        XCTAssertTrue(KhaytAPIClient.followUpMessage(template: template, order: dinars, customerName: nil, currency: "KWD")
+            .contains("10.345 KWD"), "never rounded to two places")
         XCTAssertTrue(text.contains("2026-11-12"))
         XCTAssertFalse(text.contains("{"), "every placeholder filled")
     }

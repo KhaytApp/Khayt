@@ -1831,18 +1831,23 @@ async function openStorefrontModal() {
         const rv = SC.review(products, settings, sfLang);
         if (rv.listings.length) {
           const label = {
+            zero_unconfirmed: t('store.issue_zero_unconfirmed'), labour_only: t('store.issue_labour_only'),
             no_price: t('store.issue_no_price'), no_photo: t('store.issue_no_photo'),
             no_description: t('store.issue_no_description'), no_category: t('store.issue_no_category'),
             second_language: t('store.issue_second_language'), file_name: t('store.issue_file_name'),
           };
-          const lines = rv.listings.slice(0, 12).map((l) => `• ${l.name || l.id}: ${l.issues.map((k) => label[k] || k).join(', ')}`);
-          if (rv.listings.length > 12) lines.push(`… +${rv.listings.length - 12}`);
+          // What leaves the store is read first, and never falls past the twelfth line.
+          const out = (l) => l.issues.includes('zero_unconfirmed');
+          const listings = rv.listings.filter(out).concat(rv.listings.filter((l) => !out(l)));
+          const lines = listings.slice(0, Math.max(12, rv.held)).map((l) => `• ${l.name || l.id}: ${l.issues.map((k) => label[k] || k).join(', ')}`);
+          if (listings.length > lines.length) lines.push(`… +${listings.length - lines.length}`);
+          if (rv.held) lines.unshift(t('store.zero_out', { n: String(rv.held) }), '');
           if (rv.hidden) lines.push(t('store.hidden_n', { n: String(rv.hidden) }));
           if (!(await confirmModal(`${t('store.review_q')}\n\n${lines.join('\n')}`))) { setRes('', true); return; }
         }
         setRes(t('store.publishing') || 'Publishing…', true);
         const cat = await buildCatalog(modal.querySelector('#storePhotos').checked, { captured: true });
-        if (!cat.items.length) { setRes('✗ ' + (t('store.no_products') || 'Add products to your catalog first'), false); return; }
+        if (!cat.items.length) { setRes('✗ ' + ((rv.held && t('store.zero_out', { n: String(rv.held) })) || t('store.no_products') || 'Add products to your catalog first'), false); return; }
         try {
           const r = await window.hubAPI.cloudCatalogPublish({ url: c.url, shopId: c.shopId, token: c.token, catalog: cat });
           if (r.ok) setRes('✓ ' + (t('store.published') || 'Storefront is live') + ` — ${cat.items.length}`, true);

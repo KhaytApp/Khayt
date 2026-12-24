@@ -1,0 +1,2 @@
+/* The calculator's line beside the total when a copied part has no cost (build.js uncostedInCart). */
+.calc-no-cost { font-size: var(--fs-meta); color: var(--warning); margin-inline-end: 8px; }

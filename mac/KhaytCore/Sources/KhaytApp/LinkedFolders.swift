@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import os
 import KhaytCore
@@ -50,6 +51,44 @@ extension Shop {
         defaults.set(id, forKey: linkedComputerKey)
         return id
     }
+
+    /// This MACHINE, for a record's `contentBy` and the memory of its linked
+    /// files. The id above is a preference, and Migration Assistant or a
+    /// restored backup gives another Mac the same one: both would then take
+    /// the other's reading for their own. It stays as it is, or that Mac would
+    /// lose its linked folders. This one mixes in the hardware's own id, by a
+    /// one-way hash: the hardware id itself is neither kept nor sent, and
+    /// cannot be tried out against the hash, because the salt in it is a long
+    /// random one that never leaves this Mac's preferences. (The id above
+    /// would not do: it stands in the book.)
+    nonisolated static func linkedReaderId(_ computer: String = linkedComputerId(), hardware: String = hardwareId,
+                                           salt: String = linkedReaderSalt()) -> String {
+        guard !hardware.isEmpty else { return computer }
+        let mix = SHA256.hash(data: Data("khayt-linked-reader|\(salt)|\(computer)|\(hardware)".utf8))
+        return "mac-" + mix.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    nonisolated static let linkedReaderSaltKey = "khayt.linkedFolders.readerSalt"
+
+    nonisolated static func linkedReaderSalt(_ defaults: UserDefaults = .standard) -> String {
+        saltTurn.withLock {
+            if let salt = defaults.string(forKey: linkedReaderSaltKey), salt.count >= 32 { return salt }
+            let salt = SymmetricKey(size: .bits256).withUnsafeBytes { $0.map { String(format: "%02x", $0) }.joined() }
+            defaults.set(salt, forKey: linkedReaderSaltKey)
+            return salt
+        }
+    }
+    /// Readings run off the main actor: two first ones must not make two salts.
+    nonisolated private static let saltTurn = NSLock()
+
+    nonisolated static let hardwareId: String = {
+        var id: uuid_t = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        var wait = timespec(tv_sec: 1, tv_nsec: 0)
+        let got = withUnsafeMutablePointer(to: &id) {
+            $0.withMemoryRebound(to: UInt8.self, capacity: 16) { gethostuuid($0, &wait) }
+        }
+        return got == 0 ? UUID(uuid: id).uuidString : ""
+    }()
 
     /// What the other computers show for this Mac's folders: its name.
     nonisolated static func linkedComputerLabel() -> String {
@@ -311,7 +350,8 @@ extension Shop {
     ///     smarter (`ImportGrouping.folded`, `fitting`).
     ///   * THE RECORDS ALREADY THERE are filed again by the same rule, once
     ///     per book (`LinkedRegroup`), from the same walk.
-    func rescanLinkedFolders(byPerson: Bool = true) async {
+    /// `again`: look once more a minute later at what this pass read (`lookOnceMore`).
+    func rescanLinkedFolders(byPerson: Bool = true, again: Bool = true) async {
         if byPerson { guard permitted("inventory", "create") else { return } }
         // lock: system — when !byPerson: indexing folders the owner linked,
         // once per book on load.
@@ -372,7 +412,9 @@ extension Shop {
         // THE ONES THAT WERE ONLINE AND ARE HERE NOW, filled in.
         await fillNowLocal(storeURL: build.storeURL, engine: engine, owns: owns, whoHasIt: who, stop: stop)
 
-        let fresh = walked.flatMap(\.fresh)
+        // THE ONES THAT CHANGED, MOVED, OR ARE STILL BEING COPIED.
+        let kept = await refreshLinked(walked, storeURL: build.storeURL, engine: engine, owns: owns, whoHasIt: who, stop: stop)
+        let fresh = kept.fresh
         var report = LibraryImport.Report()
         if !fresh.isEmpty, !stopped() {
             let progress = ScanProgress()
@@ -402,6 +444,8 @@ extension Shop {
         }
         // Reloaded only when something above wrote to the book.
         await reloadIfWritten(since: &bookAt)
+        let added = await rememberLinked(report.addedIds, kept.settled, storeURL: build.storeURL)
+        if again { lookOnceMore(kept.read + added, storeURL: build.storeURL) }
 
         // INDEXED FIRST, REFINED AFTER: the library is already filed by the
         // heuristic and on screen; the assistant (when the shop turned it on)
@@ -444,12 +488,15 @@ extension Shop {
         if report.stopped || stopped() {
             lines.append(words.callIt("mac.scan_stopped", ["n": .number(Double(report.moved))]))
         } else if fresh.isEmpty {
-            if archived.added == 0 { lines.append(words.callIt("mac.linked_up_to_date")) }
+            if archived.added == 0, kept.changed + kept.moved + kept.busy == 0 { lines.append(words.callIt("mac.linked_up_to_date")) }
         } else {
             lines.append(words.callIt("mac.linked_scanned", ["n": .number(Double(report.moved)),
                                                              "same": .number(Double(report.duplicates))]))
         }
         if report.online > 0 { lines.append(words.callIt("mac.linked_online", ["online": .number(Double(report.online))])) }
+        if kept.changed > 0 { lines.append(words.callIt("mac.linked_changed", ["n": .number(Double(kept.changed))])) }
+        if kept.moved > 0 { lines.append(words.callIt("mac.linked_moved", ["n": .number(Double(kept.moved))])) }
+        if kept.busy > 0 { lines.append(words.callIt("mac.linked_busy", ["n": .number(Double(kept.busy))])) }
         lines += archiveScanLines(archived)
         if regrouped > 0 { lines.append(words.callIt("mac.linked_regrouped", ["n": .number(Double(regrouped))])) }
         if pictures > 0 { lines.append(words.callIt("mac.sort_pictures_added", ["n": .number(Double(pictures))])) }
@@ -557,6 +604,8 @@ extension Shop {
         /// Every compressed file under it (`ArchiveFolder`) — names only,
         /// nothing opened. Indexed by `indexArchives`, after the loose models.
         var archives: [URL] = []
+        /// Folders under it that could not be read: nothing in one is missing.
+        var unreadable: [String] = []
     }
 
     /// Every model and picture under each linked folder, the folder sorted
@@ -588,9 +637,13 @@ extension Shop {
             let inner = linkedPaths.filter { $0 != mine && LibraryMove.under($0, mine) }
             func isInner(_ path: String) -> Bool { inner.contains { LibraryMove.under(path, $0) } }
             let walkStart = ContinuousClock.now
+            var unreadable: [String] = []
             let walker = FileManager.default.enumerator(at: root,
                                                         includingPropertiesForKeys: LibraryImport.fileKeys + [.creationDateKey],
-                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants])
+                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants],
+                                                        errorHandler: { url, _ in
+                                                            unreadable.append(url.standardizedFileURL.path); return true
+                                                        })
             var models: [URL] = []
             var images: [URL] = []
             var archives: [URL] = []
@@ -653,7 +706,7 @@ extension Shop {
             }
             archives.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
             out.append(LinkedFound(root: root, models: models, images: images, plan: plan, fresh: fresh,
-                                   archives: archives))
+                                   archives: archives, unreadable: unreadable))
         }
         return out
     }

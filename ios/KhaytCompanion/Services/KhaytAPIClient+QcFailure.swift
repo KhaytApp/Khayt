@@ -74,6 +74,9 @@ enum QcFailPhone {
         var currency: String?
         /// The job's price, for the subject line ("Acme · S-1042 · 164.04 SAR").
         var price: Double?
+        /// What `price` is in: the job's own currency. The true cost is the shop's.
+        var priceCurrency: String?
+        var pricePlaces = 2
         /// Sent to the computer that holds the book (`POST /api/orders/:id/qc-fail`,
         /// QF·7): with QC on, Scrap only, since a reprint is a new priced job
         /// that the computer makes.
@@ -110,13 +113,19 @@ enum QcFailPhone {
         }
         let currency: String? = { if case .string(let c)? = settings["currency"], !c.isEmpty { return c }; return nil }()
         var price: Double?
+        var priceCurrency = currency, pricePlaces = 2
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
         if case .array(let jobs)? = store["printLog"] {
             for case .object(let o) in jobs where o["id"] == .string(orderId) {
                 if case .number(let p)? = o["price"], p.isFinite, !PriceToSet.isNeeded(o) { price = p }
+                priceCurrency = BookWriter.jobCurrency(order: o, settings: settings, clients: clients)
+                pricePlaces = BookWriter.moneyPlaces(order: o, settings: settings, clients: clients)
             }
         }
         return State(reprintFlow: qc["enabled"] == .bool(true), inspectors: people,
-                     requireInspector: qc["requireInspector"] == .bool(true), currency: currency, price: price)
+                     requireInspector: qc["requireInspector"] == .bool(true), currency: currency, price: price,
+                     priceCurrency: priceCurrency, pricePlaces: pricePlaces)
     }
 
     /// Why this failure may not be written on `store`, as a string key; nil

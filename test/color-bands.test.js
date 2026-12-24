@@ -139,3 +139,20 @@ test('manualSwaps agrees with buildBandSwapPlan for every head count', () => {
     }
   }
 });
+
+// Where a band begins must not depend on the order of the faces: a face that starts exactly on a slice's
+// edge was once taken for "none seen", and the pause came one layer late.
+const { buildBandSwapPlan } = require('../lib/swap-pauses');
+for (const v of require('./fixtures/color-band-start-vectors.json').cases) {
+  test(`where a band begins: ${v.name}`, () => {
+    const at = [[0, 0], [10, 0], [10, 10], [0, 10]], p = [], st = [];
+    for (const [a, b, s] of v.walls) for (let i = 0; i < 4; i++) {
+      const [x, y] = at[i], [x2, y2] = at[(i + 1) % 4];
+      p.push(x, y, a, x2, y2, a, x2, y2, b, x, y, a, x2, y2, b, x, y, b); st.push(s, s);
+    }
+    const r = detectColorBands(new Float32Array(p), new Uint8Array(st), 1);
+    assert.deepEqual(r.changeHeights.map((h) => +h.toFixed(3)), v.starts);
+    const swap = buildBandSwapPlan(r.bands, ['#111111', '#222222', '#333333', '#444444', '#555555'], 'M600', v.layerHeight, 1, undefined, { firstLayer: v.firstLayer, strays: r.strays });
+    assert.deepEqual(swap.instructions.map((i) => +(+i.z).toFixed(3)), [v.pause]);
+  });
+}

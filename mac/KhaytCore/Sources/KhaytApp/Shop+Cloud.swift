@@ -246,6 +246,8 @@ extension Shop {
         guard let build = source.build else { return }
         do {
             try await StoreWriter.updateOffMain(build) { root in Self.markSignedOut(&root) }
+            // It holds the paths of the shop's files.
+            LinkedSeen.forget(beside: build.storeURL)
             await load(source)
             moveNotices = [notice ?? words.callIt("mac.cloud_signed_out")]
         } catch {

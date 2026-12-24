@@ -5193,7 +5193,10 @@ final class KhaytAPIClient: ObservableObject {
         return e
     }
 
-    func createOrder(_ draft: NewOrderDraft, form: String? = nil) async throws {
+    /// `priceIn`: the currency shown beside the price field, nil when none was.
+    /// It goes with the price: a computer that got the number alone read 100
+    /// typed as riyals as 100 dollars for a customer kept in dollars.
+    func createOrder(_ draft: NewOrderDraft, form: String? = nil, priceIn: String? = nil) async throws {
         let project = draft.project.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !project.isEmpty else { throw KhaytAPIError.server(L10n.tr("error.project_required")) }
 
@@ -5219,7 +5222,10 @@ final class KhaytAPIClient: ObservableObject {
         // The same reading of the price as the offline path — a comma or an
         // Arabic keypad's digits are a price, not nothing.
         // 0 is a price; left empty, no price is sent and it is still to be set.
-        if let price = PriceToSet.typed(draft.price) { payload["price"] = price }
+        if let price = PriceToSet.typed(draft.price) {
+            payload["price"] = price
+            if let priceIn, !priceIn.isEmpty { payload["currency"] = priceIn }
+        }
         if !draft.dueDate.isEmpty { payload["dueDate"] = draft.dueDate }
         if let machineId = draft.machineId, !machineId.isEmpty { payload["machineId"] = machineId }
         if let clientId = draft.clientId, !clientId.isEmpty { payload["clientId"] = clientId }

@@ -1930,7 +1930,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   catch (e) { target = { ok: false, error: `Khayt could not prepare this model for the slicer (${String((e && e.message) || e).slice(0, 80)}).` }; }
   if (!target.ok) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    return { ok: false, error: target.error };
+    return { ok: false, error: target.error, ...(target.said ? { said: target.said } : {}) };
   }
   // Whatever route asked for this slice: never with no start code, or another printer's.
   const start = projectStartCode(target.path, slicerPath, args);
@@ -2264,14 +2264,14 @@ async function freshPrinterReading(machine) {
  * A phone's start, asked again from inside the upload (lib/phone-printer-send-host.js lastLook):
  * refused while anything else is uploading to this printer, else judged on a reading taken now.
  */
-async function lastLookNow(machine, lastLook) {
+async function lastLookNow(machine, lastLook, starts, name) {
   if (typeof lastLook !== 'function') return null;
   const id = machine && machine.id ? String(machine.id) : '';
   if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
   const reading = await freshPrinterReading(machine);
   // Asked again after the read: another send or command may have started while it was out (Fable, #3527).
   if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
-  return lastLook(reading);
+  return lastLook(reading, starts, name);
 }
 async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, judge) {
   machine = machineSecrets.fill(machine);  // the window holds the mask (lib/main/machine-secrets.js)
@@ -2307,14 +2307,14 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, ju
       // Read before it goes: which plate to start, and what each was sliced to use.
       const plan = bambu.slicedPlan(bytes);
       if (startPrint) {
-        const why = await lastLookNow(machine, lastLook);
+        const why = await lastLookNow(machine, lastLook, false); // the upload alone starts nothing
         if (why) return { ok: false, refused: why };
       }
       await bambuFtpUpload({ host: printerHost, accessCode, remoteName: name, data: bytes });
       if (startPrint) {
         // The upload takes a while: a phone's start is asked once more, on a new reading,
         // between the file landing and the print starting (Fable M-2).
-        const why = await lastLookNow(machine, lastLook);
+        const why = await lastLookNow(machine, lastLook, true, name);
         if (why) return { ok: false, refused: why, uploaded: true, filename: name };
         await bambu.bambuSendPrint({ host: printerHost, accessCode, serial: dev, fileName: name, plate: plan.plate });
         if (machine && machine.id) {
@@ -2334,7 +2334,7 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, ju
     body = bytes;
   }
   if (startPrint) {
-    const why = await lastLookNow(machine, lastLook);
+    const why = await lastLookNow(machine, lastLook, true, name); // the start goes with the file
     if (why) return { ok: false, refused: why };
   }
   try {
@@ -5748,7 +5748,7 @@ ipcMain.handle('hub:convert-mesh', async (_e, { path: srcPath } = {}) => {
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
 
-ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slotMap, outPath, intoVaultId, targetProfile, fullSpectrum, fsPhysical, fsPhysicalHex, filaments, process, bandSwap, mergeToSlots, spoolMerge, spoolStrict, growToSlots, slotSpools, colorMix, vlhGuard } = {}) => {
+ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slotMap, outPath, intoVaultId, targetProfile, fullSpectrum, fsPhysical, fsPhysicalHex, filaments, process, bandSwap, mergeToSlots, spoolMerge, spoolStrict, growToSlots, slotSpools, colorMix, vlhGuard, leaveOutStops } = {}) => {
   try {
     if (!srcPath || !mfReadAllowed(srcPath)) return { ok: false, error: 'Source file is outside an allowed folder.' };
     // The converted file lands in temp first. The save dialog can only be answered after
@@ -5765,7 +5765,8 @@ ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slo
         colorMix: !!colorMix,
         // Variable layer height on a Snapmaker-Orca target (lib/mf-convert.js applyVlhGuard):
         // 'keep-layers' (the default) or 'keep-prime-tower'. Anything else is the default.
-        vlhGuard: mfVlhGuard(vlhGuard) },
+        vlhGuard: mfVlhGuard(vlhGuard),
+        leaveOutStops: leaveOutStops === true },
     });
     if (!r.ok) { await mfDiscard(tmp); return r; }
 

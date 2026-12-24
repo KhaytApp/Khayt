@@ -34,7 +34,7 @@ test('the listings are reviewed after the form is read and before anything is bu
 
 test('every issue key the shared review returns has a label here', () => {
   // Literal keys, so the locale reachability test can see them.
-  for (const k of ['no_price', 'no_photo', 'no_description', 'no_category', 'second_language', 'file_name']) {
+  for (const k of ['zero_unconfirmed', 'labour_only', 'no_price', 'no_photo', 'no_description', 'no_category', 'second_language', 'file_name']) {
     assert.match(dialog, new RegExp(`${k}: t\\('store\\.issue_${k}'\\)`), k);
   }
 });

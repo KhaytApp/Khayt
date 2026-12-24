@@ -117,7 +117,7 @@ extension KhaytAPIClient {
         if case .number(let n)? = o["price"], n.isFinite { price = n }
         // Never a 0 nobody offered (`PriceToSet`).
         let total = PriceToSet.isNeeded(o) ? noPrice
-            : [Money.figure(price), currency ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+            : [Money.figure(price, places: CurrencyDigits.minor(currency ?? "")), currency ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
         let values = ["name": name, "id": reference, "project": project, "total": total,
                       "expires": text(o["quoteExpiresAt"])]
         var out = template
