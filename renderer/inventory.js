@@ -3839,7 +3839,8 @@ function openProductEditor(productId = null) {
               <option value="">${t('pe.no_print_file') || '— none —'}</option>
               ${(typeof printFiles !== 'undefined' ? printFiles : [])
                 // An archived model is offered only to the part that already names it.
-                .filter((f) => part.printFileId === f.id || !(typeof KhaytLibraryArchive !== 'undefined' && KhaytLibraryArchive.isArchived(f)))
+                .filter((f) => part.printFileId === f.id || !(typeof KhaytLibraryArchive !== 'undefined' && KhaytLibraryArchive.isArchived(f))
+                  && (typeof KhaytLinkedUI === 'undefined' || KhaytLinkedUI.shown([f]).length > 0))
                 .map((f) =>
                 html`<option value="${f.id}"${part.printFileId === f.id ? ' selected' : ''}>${f.name || f.originalName || f.id}</option>`)}
             </select>

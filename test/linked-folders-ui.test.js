@@ -159,6 +159,25 @@ test('in a shop that syncs, unlinking forgets the folder here and takes no model
   assert.match(String(UI.cardHtml()), /plib\.linked_unlinked_stay\{&quot;n&quot;:&quot;1&quot;\}/);
 });
 
+test('deleting a linked model in a shop that syncs hides it here only; linking its folder again shows it', async () => {
+  const here = ['D:\\Prints'];
+  const { UI } = world({ linked: [{ path: 'D:\\Prints', computer: ME.id }], here, records: [{ id: 'A', externalPath: 'D:\\Prints\\a.stl' }, { id: 'B', externalPath: 'E:\\Other\\b.stl' }, { id: 'C' }], pick: { ok: true, path: 'D:\\Prints' } });
+  await UI.refresh();
+  const [A, B, C] = globalThis.printFiles;
+  assert.equal(UI.canHide(A), false, 'a shop of one computer: unlink the folder, as before');
+  globalThis.settings.cloud = { shopId: 's1' };
+  assert.deepEqual([A, B, C].map(UI.canHide), [true, false, false], 'only what linking a folder here can bring back');
+  assert.equal(UI.shown(globalThis.printFiles), globalThis.printFiles, 'nothing hidden: the list itself');
+  UI.hide(['A']);
+  assert.deepEqual(globalThis.settings.printLibrary.forgottenHere, ['A']);
+  assert.equal(globalThis.printFiles.length, 3, 'the book keeps it');
+  assert.deepEqual(UI.shown(globalThis.printFiles).map((r) => r.id), ['B', 'C']);
+  assert.match(String(UI.cardHtml()), /plib\.linked_models\{&quot;n&quot;:&quot;0&quot;\}/, 'nor is it counted under its folder');
+  await UI.link();
+  assert.deepEqual(globalThis.settings.printLibrary.forgottenHere, []);
+  assert.deepEqual(UI.shown(globalThis.printFiles).map((r) => r.id), ['A', 'B', 'C']);
+});
+
 test('where a linked model opens from: its own path here, where a scan found another computer\'s copy, or nowhere', async () => {
   const { UI } = world({
     linked: [{ path: 'E:\\', computer: ME.id }, { path: 'F:\\', computer: ME.id }, OTHER],
@@ -190,7 +209,7 @@ test('wired: the card in Settings › Library, the scripts in order in both page
   const pf = read('renderer/printfiles.js');
   assert.match(pf, /async function resolveModelPath\(rec\) \{[\s\S]{0,400}KhaytLinkedUI\.pathHere\(rec\)/);
   assert.match(pf, /KhaytLinkedUI\.badgeHtml\(rec\)/);
-  assert.match(pf, /LU\.isHere\(r\)[\s\S]{0,260}settings\.cloud\.shopId \? 'plib\.linked_here_stays' : 'plib\.linked_here_no_delete'/);
+  assert.match(pf, /LU\.isHere\(r\)[\s\S]{0,200}plib\.linked_here_no_delete/);
   assert.match(read('renderer/settings.js'), /KhaytLinkedUI\.renderCard\(\)/);
 });
 

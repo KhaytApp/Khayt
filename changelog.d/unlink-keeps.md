@@ -1,1 +1,2 @@
 - Unlinking a library folder in a shop that syncs no longer takes its models out of the library. Two computers can link the same folder, and unlinking it on one took the models away from both. Now this computer only forgets the folder, and Khayt says how many models stay.
+- Deleting a model from a linked folder in a shop that syncs now hides it on this computer only, and says so. It stays in the shop's library for the other computers. Unlink its folder and link it again to see it here again.
