@@ -225,7 +225,7 @@ test('the reminder, the credit-note reference and the change-price dialog wear t
   assert.match(inv, /<strong>\$\{escapeHtml\(jobRef\(order\)\)\}<\/strong> · \$\{fmtOrderPrice\(order\.price, order\)\}\n/);
   assert.match(inv, /cn\.credit_amount'\)\)\} \(\$\{escapeHtml\(orderCurrencySymbol\(order\)\)\}\)/);
   assert.match(read('renderer/order-flows.js'), /Current Price:<\/strong> \$\{fmtOrderPrice\(order\.price, order\)\}/);
-  assert.match(read('renderer/app-state.js'), /currency: \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
+  assert.match(read('renderer/app-state.js'), /currency: unpriced \? '' : \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/WhatsApp.swift');
   assert.match(mac, /"currency": job\.currency\.isEmpty \? currency : job\.currency/);
   assert.match(read('mac/KhaytCore/Sources/KhaytApp/EditJobSheet.swift'),

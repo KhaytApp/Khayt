@@ -115,6 +115,13 @@ Each command updates `package.json` and `package-lock.json`. Before tagging, fol
 > expect to redo step 1 against what `main` has become, and re-date the section
 > to the day it actually ships.
 
+> **An urgent fix for the version that is out, when `main` holds work that isn't ready:** a branch
+> `release/X.Y.Z` (Mac: `release/mac-X.Y.Z-beta.N`) cut from the commit that version was built from may be
+> released once a push of it has passed the full CI. `scripts/check-release-branch.js` says what it must be.
+> `.github/` and the release scripts are `main`'s; when `main`'s CI has a new step whose test file the branch
+> lacks, the branch takes that file (and its command in `package.json`) from `main` unchanged. The same fix
+> goes to `main` before the next release from `main`.
+
 0. Fold the pull requests' entries in: `npm run changelog:fold`. It moves every
    `changelog.d/*.md` fragment to the top of `[Unreleased]`, newest first, and
    deletes the files. `cut-release.yml` and `mac/release-local.sh` refuse to
