@@ -115,7 +115,7 @@ async function two(opts) {
   A.said.length = 0; B.said.length = 0;
   return { A, B, settle: async () => { for (let i = 0; i < 3; i++) { await A.pull(); await A.send(); await B.pull(); await B.send(); } } };
 }
-const OWN = /^A payment of 40\.00 SAR on “Desk sign” was saved on this computer, but it was replaced .* Check the job before you enter it again\.$/;
+const OWN = /^A payment of 40\.00 SAR on “Desk sign” was saved on this computer, but it was replaced .* Check the job before you enter the payment again\.$/;
 const THEIRS = /^A payment of 40\.00 SAR on “Desk sign” was recorded on another device, but this computer's newer copy replaced it\./;
 const APART = /^“Desk sign” was changed on two devices at the same time/;
 const about = (pc, re) => pc.said.filter((m) => re.test(m)).length;

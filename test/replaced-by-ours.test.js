@@ -428,11 +428,11 @@ test('this computer\'s own payment, replaced: vectors, said once with the amount
   }
   const mine = { kind: 'remote_over_local_edit', own: true };
   const [one] = notices([c('A', { currency: 'USD' }, [pay(40)], mine)]);
-  assert.equal(one.m, 'A payment of USD 40 on “Desk sign” was saved on this computer, but it was replaced by a newer copy of the job from another device, without that payment. Check the job before you enter it again.');
+  assert.equal(one.m, 'A payment of USD 40 on “Desk sign” was saved on this computer, but it was replaced by a newer copy of the job from another device, without that payment. Check the job before you enter the payment again.');
   assert.equal(one.o.sticky, true);
-  assert.match(notices([c('A', {}, [{ type: 'refund', amount: 5 }], mine)])[0].m, /^A refund of SAR 5 .* enter it again\.$/);
+  assert.match(notices([c('A', {}, [{ type: 'refund', amount: 5 }], mine)])[0].m, /^A refund of SAR 5 .* enter the refund again\.$/);
   const many = notices(['A', 'B', 'C', 'D'].map((n) => c(n, { project: n }, [pay(1)], mine)));
-  assert.deepEqual(many.map((x) => x.m), ['4 payments or refunds saved on this computer were replaced by newer copies from other devices: “A”, “B”, “C” and 1 more. Check these jobs before you enter anything again.']);
+  assert.deepEqual(many.map((x) => x.m), ['4 payments or refunds saved on this computer were replaced by newer copies of the jobs from other devices, without those payments or refunds: “A”, “B”, “C” and 1 more. Check these jobs before you enter anything again.']);
   assert.equal(S.summarizeOverwrittenEdits([c('A', {}, [pay(40)], mine)]).count, 0, 'not said a second time without the amount');
 });
 
