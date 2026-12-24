@@ -1800,6 +1800,11 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
     heady = require('./lib/head-map').forSlice({ plan, projectConfig, settingsXml: hf.settingsXml, baseSettings,
       painted: hf.painted, loaded: heads.loaded, count: heads.count, material: heads.material,
       chosen: heads.chosen, substitutes: heads.substitutes });
+    if (heady && heady.ask === 'material') {
+      const params = { printer: job.name || 'printer', heads: heady.heads.map((h) => h + 1).join(', ') };
+      return { stop: true, key: 'slicer.material_unsaid', params, ask: 'material', askHeads: heady.heads,
+        error: `Khayt didn't slice this. "${params.printer}" doesn't say which material is loaded (head ${params.heads}), and the job doesn't name one.` };
+    }
     if (heady && !heady.ok) return { stop: true, verdict: heady.verdict, error: 'The printer\'s heads cannot take this job.' };
   }
   // No heads reported: the job's or the project's own material decides, by the same rule.
@@ -1929,7 +1934,18 @@ function objectsMissing(projectPath, gcode, gcodePath) {
 }
 
 const SLICE_TIMEOUT_MS = 180000;
+/** The material as a slicer needs it: a name of Khayt's own catalogue that says no type gets the catalogue's (lib/filament-catalog.js). */
+let filamentCatalogue;
+function knownMaterial(material) {
+  if (typeof material !== 'string' || !material.trim()) return undefined;
+  if (filamentCatalogue === undefined) {
+    try { filamentCatalogue = JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'filament-catalog.json'), 'utf8')); } catch (_) { filamentCatalogue = null; }
+  }
+  return require('./lib/filament-catalog.js').withMaterial(filamentCatalogue, material);
+}
+
 async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads, send, material }) {
+  material = knownMaterial(material);
   const { spawn } = require('node:child_process');
   const os = require('os');
   // `said`: the same failure as parts the window says in the shop's language
@@ -2523,7 +2539,7 @@ async function headsFor(machine, material, choice, seen) {
   if (seen) seen.nozzleMm = status.nozzleMm;   // what the printer says is in it, for jobPrinterOf
   const t = require('./lib/head-map').target(status);
   const c = choice && typeof choice === 'object' ? choice : {};
-  return t ? Object.assign(t, { material: typeof material === 'string' && material.trim() ? material.trim() : undefined,
+  return t ? Object.assign(t, { material: knownMaterial(material),
     chosen: cleanChosen(c.chosen), substitutes: cleanSubstitutes(c.substitutes) }) : null;
 }
 
@@ -2567,7 +2583,7 @@ ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, 
     const heads = await headsFor(machine, material, { substitutes }, seen);
     let headFacts = null;
     try { headFacts = await readHeadFacts(source); } catch (_) { headFacts = { settingsXml: null, painted: true, objectIds: ['1'] }; }
-    const asked = Object.assign({ loaded: [], count: 0, material, substitutes: cleanSubstitutes(substitutes) }, heads || {}, { planOnly: true });
+    const asked = Object.assign({ loaded: [], count: 0, material: knownMaterial(material), substitutes: cleanSubstitutes(substitutes) }, heads || {}, { planOnly: true });
     const r = bareModelPresets(slicerPath, args, source, null, jobPrinterOf(own, seen), asked, headFacts);
     return Object.assign({ ok: true, name: path.basename(source), headsReported: !!heads }, r || {});
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }

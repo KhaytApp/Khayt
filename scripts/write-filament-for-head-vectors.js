@@ -6,7 +6,8 @@
  * `filaments` are the slicer's filament presets, `last` the ones last used there, `byDefault` the printer's
  * own default, `heads` what each head needs (null: not used). The answer is a preset per head, or a refusal.
  * `kinds`: the material a name asks for ('' = Khayt doesn't know it). `without`: what a printer that
- * reports no heads is sliced with. `agree`: whether a job's material may go on a loaded head.
+ * reports no heads is sliced with. `unsaid`: the heads whose material nobody named, which stop the slice with
+ * a question. `agree`: whether a job's material may go on a loaded head.
  */
 const fs = require('fs');
 const path = require('path');
@@ -48,7 +49,8 @@ const rows = [
 
 const kinds = { PLA: 'PLA', 'PLA+': 'PLA', 'PLA Silk': 'PLA', 'PLA SnapSpeed': 'PLA', 'pla': 'PLA', 'PLA-CF': 'PLA-CF', 'LW-PLA': 'PLA-AERO', PETG: 'PETG', 'PETG HF': 'PETG', 'PETG-CF': 'PETG-CF',
   'PETG CF10': 'PETG-CF', 'PETG-GF': 'PETG-GF', PCTG: 'PCTG', 'PET-CF': 'PET-CF', ABS: 'ABS', 'ABS-GF': 'ABS-GF', ASA: 'ASA', 'ASA-Aero': 'ASA-AERO', TPU: 'TPU', 'TPU 95A': 'TPU', PA: 'PA', Nylon: 'PA',
-  'PA6-CF': 'PA6-CF', 'PA 12': 'PA12', 'PAHT-CF': 'PAHT-CF', 'PPA-CF': 'PPA-CF', PC: 'PC', 'PC-ABS': '', Generic: '', Silk: '', Moonstuff: '', '': '' };
+  'PET-G': 'PETG', 'eSUN PET G': 'PETG', 'PET-G CF': 'PETG-CF', 'Nylon 12': 'PA', 'PA6 Nylon': 'PA6', 'Nylon PA12+CF15': 'PA12-CF', 'PLA PETG': '', 'PLA Carbon Black': 'PLA', 'PETG Glass': 'PETG', 'PLA Carbon Fibre': 'PLA-CF', 'Carbon-filled PETG': 'PETG-CF',
+  'PETG Glass Fiber': 'PETG-GF', 'Support for PLA': '', 'PLA Support': '', 'PA6-CF': 'PA6-CF', 'PA 12': 'PA12', 'PAHT-CF': 'PAHT-CF', 'PPA-CF': 'PPA-CF', PC: 'PC', 'PC-ABS': '', Generic: '', Silk: '', Moonstuff: '', '': '' };
 
 const project = { filament_type: ['PLA', 'PETG', 'PLA'], filament_colour: ['#000000', '#FFFFFF', '#FF0000'], filament_settings_id: ['A', 'B', 'C'] };
 const uses = (...n) => n.map((x) => `<metadata key="extruder" value="${x}"/>`).join('');
@@ -61,6 +63,21 @@ const without = [
   ['two materials', { plan: 'replace-config', projectConfig: project, settingsXml: uses(1, 2) }, [need('PLA + PETG')]],
   ['painted: every filament of the project may be used', { plan: 'replace-config', projectConfig: project, settingsXml: uses(1), painted: true }, [need('PLA + PETG')]],
 ].map(([why, input, want]) => ({ why, in: input, want }));
+
+const head = (slot, material) => ({ slot, hex: '#FFFFFF', material });
+const base = '<config><object id="1"><metadata key="extruder" value="1"/></object></config>';
+const stl = (loaded, more) => Object.assign({ plan: 'stl', settingsXml: null, baseSettings: base, count: loaded.length, loaded }, more);
+const unsaid = [
+  ['the job names no material and the head reports none: Khayt asks', stl([head(0, '')]), [0]],
+  ['the job names one', stl([head(0, '')], { material: 'PETG' }), []],
+  ['the head reports one', stl([head(0, 'PLA')]), []],
+  ['a head chosen by hand that reports none', stl([head(0, 'PLA'), head(1, '')], { chosen: { 0: 1 } }), [1]],
+  ['a head chosen by hand that reports PETG', stl([head(0, ''), head(1, 'PETG')], { chosen: { 0: 1 } }), []],
+  ['another printer\'s project says it itself', { plan: 'replace-config', projectConfig: project, settingsXml: uses(1), baseSettings: base, count: 1, loaded: [Object.assign(head(0, ''), { hex: '#000000' })] }, []],
+  ['two filaments, one head reports its material', { plan: 'add-config', settingsXml: uses(1, 2), baseSettings: base, count: 2, loaded: [head(0, 'PLA'), head(1, '')] }, [1]],
+].map(([why, input, want]) => ({ why, in: input, want }));
+/** The heads Khayt asks about, [] when it slices. */
+const asks = (c) => { const r = H.forSlice(c.in); return r.ok ? [] : r.ask === 'material' ? r.heads : r; };
 
 const agree = [['PETG', 'PETG', true], ['PETG', 'PLA', false], ['PLA', 'PLA Silk', true], ['PETG-CF', 'PETG', false], ['PETG', 'PETG-CF', false], ['Moonstuff', 'PLA', false], ['Moonstuff', 'moonstuff', true], ['PETG', '', true]]
   .map(([job, head, ok]) => ({ job, head, ok }));
@@ -107,13 +124,14 @@ function said(r) {
 }
 const inTree = (c) => said(P.choosePresets(memIo(Object.fromEntries(Object.entries(c.files).map(([p, v]) => [p, JSON.stringify(v)]))),
   { conf: JSON.stringify({ presets: { machine: c.machine } }), bundled: 'app/profiles' }, { filaments: c.heads }));
-module.exports = { answer, agrees, inTree, memIo };
+module.exports = { answer, agrees, inTree, asks, memIo };
 if (require.main === module) {
   const cases = rows.map(([why, filaments, last, heads, want]) => ({ why, filaments, last, byDefault: 'Generic PLA @U1', heads, want }));
   for (const c of cases) if (JSON.stringify(answer(c)) !== JSON.stringify(c.want)) throw new Error(c.why + ': ' + JSON.stringify(answer(c)));
   for (const c of trees) if (JSON.stringify(inTree(c)) !== JSON.stringify(c.want)) throw new Error(c.why + ': ' + JSON.stringify(inTree(c)));
   for (const [name, want] of Object.entries(kinds)) if (LC.kind(name) !== want) throw new Error(name + ': ' + LC.kind(name));
   for (const c of without) if (JSON.stringify(H.needWithoutHeads(c.in)) !== JSON.stringify(c.want)) throw new Error(c.why + ': ' + JSON.stringify(H.needWithoutHeads(c.in)));
+  for (const c of unsaid) if (JSON.stringify(asks(c)) !== JSON.stringify(c.want)) throw new Error(c.why + ': ' + JSON.stringify(asks(c)));
   for (const c of agree) if (agrees(c) !== c.ok) throw new Error(JSON.stringify(c));
-  fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'filament-for-head-vectors.json'), JSON.stringify({ printer: U1, cases, trees, kinds, without, agree }, null, 2) + '\n');
+  fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'filament-for-head-vectors.json'), JSON.stringify({ printer: U1, cases, trees, kinds, without, unsaid, agree }, null, 2) + '\n');
 }

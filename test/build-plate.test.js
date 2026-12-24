@@ -98,7 +98,7 @@ test('with heads, every filament that goes in is checked, and PETG on a head get
 });
 
 test('each head gets the preset of its own material, never another\'s (up to 4.17.2 a U1 printed PETG with PLA\'s)', async (t) => {
-  const { answer, agrees, inTree } = require('../scripts/write-filament-for-head-vectors.js');
+  const { answer, agrees, inTree, asks } = require('../scripts/write-filament-for-head-vectors.js');
   const LC = require('../lib/loaded-colours.js'), H = require('../lib/head-map.js');
   const v = require('./fixtures/filament-for-head-vectors.json');
   assert.ok(v.cases.length >= 25 && v.without.length >= 7 && v.agree.length >= 8);
@@ -111,6 +111,8 @@ test('each head gets the preset of its own material, never another\'s (up to 4.1
   assert.deepEqual(inTree({ files, machine: K1, heads: [{ type: 'PETG', preset: '' }] }), ['Zed PETG']);
   for (const [name, want] of Object.entries(v.kinds)) assert.equal(LC.kind(name), want, name);
   for (const c of v.without) assert.deepEqual(H.needWithoutHeads(c.in), c.want, c.why);
+  assert.ok(v.unsaid.length >= 7);
+  for (const c of v.unsaid) assert.deepEqual(asks(c), c.want, c.why);
   for (const c of v.agree) assert.equal(agrees(c), c.ok, `${c.job} on ${c.head}`);
   // Through runSlice, with the printer's default a PLA: the job's material, and the head chosen on the sheet.
   const machine = { default_filament_profile: ['PLA @Acme'] };

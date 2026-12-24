@@ -5182,6 +5182,7 @@
   "slicer.no_start_code": "此项目缺少其打印机的起始代码，因此 Khayt 无法安全切片。请在切片软件中打开，选择您的打印机，然后在那里切片。",
   "slicer.bambu_model": "Khayt 无法使用 Bambu Studio 或为 Bambu Lab 打印机切片此模型。请在 Bambu Studio 中切片。你可以从那里发送，或保存切片后的文件，再从 Khayt 发送。",
   "slicer.bed_cold": "Khayt 没有切片此文件。使用打印板“{plate}”时，{filament} 的设置不会加热热床，而这种材料需要加热的热床。请在切片软件中切片此文件，并在那里选择你的打印板。",
+  "slicer.material_unsaid": "Khayt 没有切片此文件。“{printer}”没有报告装的是什么材料（打印头 {heads}），订单也没有注明。请在订单的零件上选择线盘，然后重新切片。",
   "slicer.no_material_profile": "Khayt 没有切片此文件。你的切片软件中没有适合“{printer}”的 {material} 配置。如果线盘或订单上的材料有误，请在那里更正，或在切片软件中切片此文件。",
   "slicer.bambu_project": "此项目由其他软件保存，因此 Bambu Studio 会忽略其中的设置。请在 Bambu Studio 中打开，选择打印机，然后在那里切片。你可以从那里发送，或保存切片后的文件，再从 Khayt 发送。",
   "slicer.bambu_convert": "此项目由其他软件保存，因此 Bambu Studio 会忽略其中的设置。要先为你的打印机转换吗？",
