@@ -7,6 +7,7 @@
 .jp-money-label { font-size: var(--fs-body, 14px); color: var(--text-muted); }
 .jp-money-amount { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-figure, 20px); font-weight: 600;
   color: var(--text); white-space: nowrap; }
+.jp-money-amount.is-tbd { font-family: inherit; white-space: normal; }
 .jp-money-figure.is-late .jp-money-amount,
 .jp-money-late { color: var(--st-move-ink); }
 .jp-money-late { font-size: var(--fs-meta, 12px); font-weight: 500; }

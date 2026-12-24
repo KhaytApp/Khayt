@@ -476,7 +476,7 @@ function openClientHistory(clientId) {
                 <td style="font-size:var(--fs-meta, 12px); color:var(--text-dim); white-space:nowrap;">${escapeHtml(o.date)}</td>
                 <td><strong>${escapeHtml(o.project || jobRef(o))}</strong><div style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">${escapeHtml(jobRef(o))}</div></td>
                 <td><span class="badge ${escapeHtml(o.status)}">${escapeHtml(t('queue.' + o.status))}</span></td>
-                <td style="font-weight:600; color:var(--success); font-variant-numeric:tabular-nums; white-space:nowrap;">${fmtOrderPrice(o.price, o)}</td>
+                <td style="font-weight:600; color:var(--success); font-variant-numeric:tabular-nums; white-space:nowrap;">${fmtJobPrice(o)}</td>
                 <td>${paymentBadge(o)}</td>
               </tr>`).join('')}
           </tbody>
@@ -1299,7 +1299,7 @@ function openClientEditor(clientId = null) {
                   <span class="ch-date">${o.date}</span>
                   <span class="ch-name">${o.project}</span>
                   <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
-                  <span class="ch-price">${fmtOrderPrice(o.price, o)}</span>
+                  <span class="ch-price">${fmtJobPrice(o)}</span>
                 </div>`)}
             </div>
             ${clientOrders.length > 30 ? html`<p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">+${clientOrders.length - 30} more — see Orders log</p>` : ''}`;
@@ -1906,8 +1906,8 @@ function exportClientPortal(clientId) {
         ${KhaytOrderStatus.isOpen(o) ? stepperHtml(o) : ''}
       </td>
       <td style="padding:8px;"><span style="background:${statusColors[o.status]||'#555'};color:#fff;padding:2px 8px;border-radius:var(--r-md, 10px);font-size:var(--fs-eyebrow, 11px);">${escapeHtml(o.status)}</span></td>
-      <td style="padding:8px;text-align:end;font-weight:600;color:#4ade80;">${fmtOrderPrice(o.price, o)}</td>
-      <td style="padding:8px;text-align:center;font-size:var(--fs-eyebrow, 11px);color:${isPaid?'#4ade80':'#f87171'};">${isPaid ? PL.paid : PL.outstanding}</td>
+      <td style="padding:8px;text-align:end;font-weight:600;color:#4ade80;">${fmtJobPrice(o)}</td>
+      <td style="padding:8px;text-align:center;font-size:var(--fs-eyebrow, 11px);color:${isPaid?'#4ade80':'#f87171'};">${priceIsTbd(o) ? '' : isPaid ? PL.paid : PL.outstanding}</td>
     </tr>`;
   }).join('');
 

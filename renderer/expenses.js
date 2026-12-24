@@ -685,6 +685,8 @@ function renderAttachedFiles(files) {
 
 function buildProfitabilityHtml(order) {
   if (!order.parts || order.parts.length === 0) return '';
+  // No price yet: its whole cost would read as a loss.
+  if (typeof priceIsTbd === 'function' && priceIsTbd(order)) return '';
   // + a product's labour and packaging carried once on the order (0 otherwise).
   const estCost = order.parts.reduce((s, p) => s + partTotalCost(p), 0)
     + (typeof KhaytOrderMoney !== 'undefined' ? KhaytOrderMoney.jobFixedCost(order, { components: false, overhead: false }) : 0);

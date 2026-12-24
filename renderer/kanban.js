@@ -391,7 +391,10 @@ function boardCardHtml(b) {
 
   // Price and one chip. What is owed is lib/order-money.js orderOwedRaw, in the job's own currency.
   let money = '';
-  if (biz && +log.price > 0) {
+  if (biz && priceIsTbd(log)) {
+    // Nobody has set its price: no amount, and never "paid".
+    money = `<div class="kc-money"><span class="kc-price is-tbd">${esc(priceTbdText())}</span></div>`;
+  } else if (biz && +log.price > 0) {
     const ps = payStatus(log);
     let chip = '';
     if (ps === 'unpaid' || ps === 'partial') {
@@ -403,7 +406,7 @@ function boardCardHtml(b) {
     } else {
       chip = paymentBadge(log);
     }
-    money = `<div class="kc-money"><span class="kc-price" dir="ltr">${esc(fmtOrderPrice(log.price, log))}</span>${chip}</div>`;
+    money = `<div class="kc-money"><span class="kc-price" dir="ltr">${esc(fmtJobPrice(log))}</span>${chip}</div>`;
   }
 
   // Machine and time. A printing card shows its bar and when it ends instead of the time.
@@ -479,7 +482,8 @@ function boardQuoteCardHtml(q) {
     <div class="kanban-card kc is-quote is-openable" tabindex="0" data-order-id="${esc(q.id)}">
       <div class="kc-name">${getPriorityLevel(q) !== 'normal' ? priorityBadgeHtml(q) + ' ' : ''}${esc(name)}</div>
       ${meta ? `<div class="kc-meta">${meta}</div>` : ''}
-      ${+q.price > 0 ? `<div class="kc-money"><span class="kc-price" dir="ltr">${esc(fmtOrderPrice(q.price, q))}</span></div>` : ''}
+      ${priceIsTbd(q) ? `<div class="kc-money"><span class="kc-price is-tbd">${esc(priceTbdText())}</span></div>`
+    : +q.price > 0 ? `<div class="kc-money"><span class="kc-price" dir="ltr">${esc(fmtJobPrice(q))}</span></div>` : ''}
       ${where ? `<div class="kc-where">${where}</div>` : ''}
       <div class="kc-actions">
         ${item('approve-quote', t('quote.approve').replace(/\s*[→←]\s*$/, ''), 'btn kc-next')}
@@ -562,20 +566,20 @@ function renderStudioKanbanCard(b) {
     ? `<hr class="thread" style="margin:11px 0 9px" />
       <div class="row between" style="align-items:center">
         <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted)">${log.printTime || 0} ${escapeHtml(t('common.hours'))}</span>
-        ${biz ? `<span class="metric" style="font-size:var(--fs-meta, 12.5px)">${fmtOrderPrice(log.price, log)}</span>` : ''}
+        ${biz ? `<span class="metric" style="font-size:var(--fs-meta, 12.5px)">${fmtJobPrice(log)}</span>` : ''}
       </div>
       <div class="row gap6 khayt-kcard-pills" style="margin-top:8px;flex-wrap:wrap">
-        ${duePill}${unassignedPill}${biz ? paymentBadge(log) : ''}${timerBadge}${etaBadge}
+        ${duePill}${unassignedPill}${biz && !priceIsTbd(log) ? paymentBadge(log) : ''}${timerBadge}${etaBadge}
       </div>
       ${machineBadge || operatorBadge || kanbanSplitBadge || kanbanSubBadge || qcBadge
         ? `<div class="khayt-kcard-badges">${machineBadge}${operatorBadge}${kanbanSplitBadge}${kanbanSubBadge}${qcBadge}</div>` : ''}`
     : `
       <div class="meta">
-        ${biz ? `<span class="price">${fmtOrderPrice(log.price, log)}</span><span>·</span>` : ''}
+        ${biz ? `<span class="price">${fmtJobPrice(log)}</span><span>·</span>` : ''}
         <span>${log.printTime} ${escapeHtml(t('common.hours'))}</span><span>·</span>
         <span>${escapeHtml(partsLabel)}</span>
       </div>
-      <div class="order-meta-row">${biz ? paymentBadge(log) : ''}${log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' ? ' ' + formatDueDateBadge(log.dueDate) : ''}${timerBadge}${etaBadge}</div>`;
+      <div class="order-meta-row">${biz && !priceIsTbd(log) ? paymentBadge(log) : ''}${log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' ? ' ' + formatDueDateBadge(log.dueDate) : ''}${timerBadge}${etaBadge}</div>`;
 
   return `
     <div class="kanban-card khayt-kcard${_pl === 'urgent' ? ' kanban-priority-urgent' : _pl === 'high' ? ' kanban-priority-high' : ''}${pausedClass}${cardClientAccent ? ' has-client-accent' : ''} is-openable" draggable="true" tabindex="0" data-order-id="${log.id}" style="${cardClientAccent}">
@@ -827,7 +831,7 @@ function renderKanban() {
           <div class="quote-card">
             <div class="quote-main">
               <div class="quote-title">${getPriorityLevel(q) !== 'normal' ? priorityBadgeHtml(q) + ' ' : ''}${escapeHtml(q.project || jobRef(q))}</div>
-              <div class="quote-meta">${escapeHtml(jobRef(q))} · ${fmtOrderPrice(q.price, q)} ${expiryHtml}</div>
+              <div class="quote-meta">${escapeHtml(jobRef(q))} · ${fmtJobPrice(q)} ${expiryHtml}</div>
             </div>
             <!-- Approving is the answer this row is waiting for. Rejecting sat
                  next to it in red; it is under the rule in the menu now, where
@@ -1093,21 +1097,21 @@ function renderKanban() {
         const deliverBtn = `<button class="btn small success" data-act="mark-delivered" data-id="${log.id}">${escapeHtml(t('queue.mark_delivered'))}</button>`;
         const wasteBtn = `<button class="btn ghost small" data-act="log-waste-card" data-id="${log.id}" title="${escapeHtml(t('waste.log_from_card'))}">${_kIco('trash', '🗑')}</button>`;
         const isPaidCard = payStatus(log) === 'paid';
-        const payBtn = (biz && !isPaidCard) ? `<button class="btn small primary" data-act="pay" data-id="${log.id}" title="${escapeHtml(t('pay.mark_paid'))}">💳 ${escapeHtml(t('pay.mark_paid'))}</button>` : '';
+        const payBtn = (biz && !isPaidCard && !priceIsTbd(log)) ? `<button class="btn small primary" data-act="pay" data-id="${log.id}" title="${escapeHtml(t('pay.mark_paid'))}">💳 ${escapeHtml(t('pay.mark_paid'))}</button>` : '';
         const invoiceBtn = biz ? `<button class="btn small" data-act="invoice" data-id="${log.id}">${escapeHtml(t('queue.invoice'))}</button>` : '';
         actions = `${invoiceBtn}${payBtn}${bnplBtn}${shippedBtn}${deliverBtn}${shipBtn}${asmBtn}${wasteBtn}${notifyBtn}${labelBtn}`;
       }
       if (status === 'shipped') {
         const deliverBtn = `<button class="btn small success" data-act="mark-delivered" data-id="${log.id}">${escapeHtml(t('queue.mark_delivered'))}</button>`;
         const isPaidCard = payStatus(log) === 'paid';
-        const payBtn = (biz && !isPaidCard) ? `<button class="btn small primary" data-act="pay" data-id="${log.id}" title="${escapeHtml(t('pay.mark_paid'))}">💳 ${escapeHtml(t('pay.mark_paid'))}</button>` : '';
+        const payBtn = (biz && !isPaidCard && !priceIsTbd(log)) ? `<button class="btn small primary" data-act="pay" data-id="${log.id}" title="${escapeHtml(t('pay.mark_paid'))}">💳 ${escapeHtml(t('pay.mark_paid'))}</button>` : '';
         const wasteBtn = `<button class="btn ghost small" data-act="log-waste-card" data-id="${log.id}" title="${escapeHtml(t('waste.log_from_card'))}">${_kIco('trash', '🗑')}</button>`;
         const invoiceBtn = biz ? `<button class="btn small" data-act="invoice" data-id="${log.id}">${escapeHtml(t('queue.invoice'))}</button>` : '';
         actions = `${invoiceBtn}${payBtn}${bnplBtn}${deliverBtn}${shipBtn}${wasteBtn}${notifyBtn}${labelBtn}`;
       }
       if (status === 'delivered') {
         const isPaidCard = payStatus(log) === 'paid';
-        const payBtn = (biz && !isPaidCard) ? `<button class="btn small primary" data-act="pay" data-id="${log.id}" title="${escapeHtml(t('pay.mark_paid'))}">💳 ${escapeHtml(t('pay.mark_paid'))}</button>` : '';
+        const payBtn = (biz && !isPaidCard && !priceIsTbd(log)) ? `<button class="btn small primary" data-act="pay" data-id="${log.id}" title="${escapeHtml(t('pay.mark_paid'))}">💳 ${escapeHtml(t('pay.mark_paid'))}</button>` : '';
         const wasteBtn = `<button class="btn ghost small" data-act="log-waste-card" data-id="${log.id}" title="${escapeHtml(t('waste.log_from_card'))}">${_kIco('trash', '🗑')}</button>`;
         const invoiceBtn = biz ? `<button class="btn small" data-act="invoice" data-id="${log.id}">${escapeHtml(t('queue.invoice'))}</button>` : '';
         actions = `${invoiceBtn}${payBtn}${bnplBtn}${shipBtn}${wasteBtn}${notifyBtn}${labelBtn}`;
@@ -1259,7 +1263,7 @@ function renderKanban() {
         qcBadge: simpleNote + qcBadge + storeLinesBadge,
         postCheckHtml, resinCheckHtml, timerBadge, etaBadge, actions, topChip: simpleTopChip,
         acts: document.body.classList.contains('bedready-ui') ? null : boardCardActions(log, status, {
-          biz, isPaid: payStatus(log) === 'paid', bnpl: !!bnplBtn, slice: !!sliceBtn, isAsm, qIdx, shownLen: shown.length,
+          biz, isPaid: payStatus(log) === 'paid' || priceIsTbd(log), bnpl: !!bnplBtn, slice: !!sliceBtn, isAsm, qIdx, shownLen: shown.length,
         }),
       });
     }).join('');

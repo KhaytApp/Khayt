@@ -468,7 +468,7 @@ function renderDashboard() {
   }
 
   const orderCard = (o, badge) => {
-    const isUnpaid = payStatus(o) !== 'paid';
+    const isUnpaid = payStatus(o) !== 'paid' && !priceIsTbd(o);
     const client = o.clientId ? clientById(o.clientId) : null;
     const hasPhone = !!(client?.phone || '').trim();
     const reminderBtn = (isUnpaid && hasPhone)
@@ -483,7 +483,7 @@ function renderDashboard() {
       <div class="dash-order-meta">
         ${badge}
         <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
-        <span class="dash-price">${fmtOrderPrice(o.price, o)}</span>
+        <span class="dash-price">${fmtJobPrice(o)}</span>
         ${reminderBtn}
         <button class="btn small" data-act="edit-log" data-id="${o.id}">${t('common.edit')}</button>
       </div>
@@ -596,7 +596,7 @@ function renderDashboard() {
       </div>
       ${biz && todayDone.length > 0 ? html`<div style="margin-top:10px;border-top:1px solid var(--border-soft);padding-top:8px;">${todayDone.slice(0, 5).map(o => html`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:var(--fs-meta, 12.5px);">
           <span style="color:var(--text);">${o.project || t('inv.walk_in')}</span>
-          <span style="color:var(--success);font-weight:600;">${fmtOrderPrice(o.price, o)}</span>
+          <span style="color:var(--success);font-weight:600;">${fmtJobPrice(o)}</span>
         </div>`)}${todayDone.length > 5 ? html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">${t('dash.more_n', { n: todayDone.length - 5 })}</div>` : ''}</div>` : ''}
     </div>` : ''}
 
@@ -826,7 +826,7 @@ function renderDashboard() {
           <div class="dash-order-meta">
             ${badge}
             ${sentChip}
-            <span class="dash-price">${fmtOrderPrice(q.price, q)}</span>
+            <span class="dash-price">${fmtJobPrice(q)}</span>
             ${followBtn}
             <button class="btn small" data-act="edit-log" data-id="${q.id}">${t('common.edit')}</button>
           </div>

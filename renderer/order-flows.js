@@ -600,6 +600,36 @@ function restoreOrderSnapshot(snap) {
 }
 
 /**
+ * "This job has no price yet." said once before it starts printing and once before it leaves the shop, with
+ * the way to set one (Dev Hub, Dec 24). Never a block: a shop may print first. True when the question was
+ * put, and `go` runs if the shop continues; false when there is nothing to ask. What was answered is this
+ * computer's own note, not the job's. Nothing Khayt does by itself asks.
+ */
+const NO_PRICE_SAID = 'khayt.noPriceSaid.v1';
+function saidNoPrice(order, step, go) {
+  if (typeof priceIsTbd !== 'function' || !priceIsTbd(order)) return false;
+  if (typeof KhaytTiers !== 'undefined' && !KhaytTiers.showsBusiness(settings.mode)) return false;
+  const key = `${order.id}|${step}`;
+  const said = () => { try { const v = JSON.parse(localStorage.getItem(NO_PRICE_SAID) || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+  if (said().includes(key)) return false;
+  confirmModal(order.project || jobRef(order), {
+    title: t('job.no_price_yet'), okText: t('job.set_price'), cancelText: t('job.no_price_go'), dismissValue: null,
+  }).then((answer) => {
+    if (answer === null) return;   // closed: the job stays where it is, and it is asked again next time
+    if (answer) { openToSetPrice(order.id); return; }
+    try { localStorage.setItem(NO_PRICE_SAID, JSON.stringify([...said(), key].slice(-500))); } catch (_) { /* asked again */ }
+    go();
+  });
+  return true;
+}
+
+/** The job's sheet, at its price. */
+function openToSetPrice(id) {
+  openJobSheet(id);
+  setTimeout(() => { const el = document.querySelector('[data-js="price"]'); if (el && !el.disabled) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 60);
+}
+
+/**
  * Move several jobs at once, through the same rules as one move
  * (lib/order-status.js gate + apply): the timers, the stamps, the WIP and
  * assembly gates, the filament, the messages and webhooks. The bulk bar used
@@ -615,6 +645,7 @@ function restoreOrderSnapshot(snap) {
  */
 function moveOrdersTo(ids, newStatus) {
   let moved = 0, skipped = 0;
+  const unpricedNames = [];
   const quiet = new Set(['render', 'toast_updated', 'toast_delivered', 'toast_shipped', 'toast_updated_undoable']);
   for (const id of ids) {
     const order = printLog.find((o) => o && o.id === id);
@@ -629,8 +660,14 @@ function moveOrdersTo(ids, newStatus) {
     showStatusNotices(out.notices);
     runStatusEffects(order, out.effects.filter((e) => !quiet.has(e.type)), { prevTier });
     moved++;
+    if (typeof priceIsTbd === 'function' && priceIsTbd(order)) unpricedNames.push(order.project || jobRef(order));
   }
   saveAll();
+  // One line for them all: a question each would be a queue of dialogs.
+  if (newStatus === 'printing' && unpricedNames.length && (typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode))) {
+    const list = unpricedNames.slice(0, 3).join(', ');
+    toast(t('job.no_price_list', { list: unpricedNames.length > 3 ? t('sync.and_more', { list, n: unpricedNames.length - 3 }) : list }), 'warning', 9000);
+  }
   return { moved, skipped };
 }
 
@@ -641,6 +678,7 @@ function updateStatus(id, newStatus, { auto = false } = {}) {
   const decision = StatusRules().gate(order, newStatus, { orders: printLog, settings });
   reportStatusGate(decision, order);
   if (!decision.ok) return;
+  if (!auto && newStatus === 'printing' && saidNoPrice(order, 'printing', () => updateStatus(id, newStatus, { auto }))) return;
 
   // Completing a job is the moment the shop learns what it really cost, so it
   // is also the moment worth asking for the actual time and grams.
@@ -1231,6 +1269,7 @@ async function deleteLog(id) {
 function markDelivered(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (saidNoPrice(order, 'out', () => markDelivered(orderId))) return;
   const out = StatusRules().markDelivered(order, { now: Date.now() });
   if (!out.ok) return;   // not finished yet; the button is not offered there
   runStatusEffects(order, out.effects, { toastText: t('queue.delivered_toast', { id: order.id }) });
@@ -1248,6 +1287,7 @@ function markDelivered(orderId) {
 function markShipped(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (saidNoPrice(order, 'out', () => markShipped(orderId))) return;
   const out = StatusRules().markShipped(order, { now: Date.now() });
   if (!out.ok) return;   // not finished, or already arrived
   runStatusEffects(order, out.effects, { toastText: t('queue.shipped_toast', { id: order.id }) });
@@ -1363,6 +1403,7 @@ function applyShippingStatus(order, next, source) {
 function openShipModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (saidNoPrice(order, 'out', () => openShipModal(orderId))) return;
   const C = (typeof KhaytCarriers !== 'undefined') ? KhaytCarriers : null;
   if (!C) { toast(t('ship.unavailable') || 'Shipping unavailable', 'error'); return; }
   const carriers = C.configuredCarriers(settings);
@@ -2985,7 +3026,7 @@ function openBatchPlannerModal() {
         <div style="font-weight:600;font-size:var(--fs-body, 13px);">${escapeHtml(o.project || jobRef(o))}</div>
         <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(jobRef(o))} · ${o.printTime}h · ${Math.round(totalWeight)}g${matNames ? ' · ' + escapeHtml(matNames) : ''}${machine ? ' · <span style="color:' + safeCssColor(machine.color) + ';">' + escapeHtml(machine.name) + '</span>' : ''}</div>
       </div>
-      <span style="font-weight:600;color:var(--success);white-space:nowrap;">${fmtOrderPrice(o.price, o)}</span>
+      <span style="font-weight:600;color:var(--success);white-space:nowrap;">${fmtJobPrice(o)}</span>
     </label>`;
   }).join('');
 
@@ -3939,7 +3980,7 @@ function openChangeOrderModal(orderId) {
       <div style="background:var(--surface-2);border-radius:var(--r-sm, 6px);padding:10px;font-size:var(--fs-meta, 12px);margin-bottom:12px;color:var(--text-muted);">
         <strong>Order:</strong> ${escapeHtml(jobRef(order))}<br>
         <strong>Project:</strong> ${escapeHtml(order.project || '—')}<br>
-        <strong>Current Price:</strong> ${fmtOrderPrice(order.price, order)}<br>
+        <strong>Current Price:</strong> ${fmtJobPrice(order)}<br>
         <strong>Current Due Date:</strong> ${escapeHtml(order.dueDate || '—')}
       </div>
       <label>What changed?</label>
@@ -4116,6 +4157,7 @@ async function captureFailurePhoto(orderId) {
     openChangeOrderModal,
     captureFailurePhoto,
     paymentBadge,
+    openToSetPrice,
   };
 
   Object.assign(global, api);

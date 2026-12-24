@@ -1,0 +1,1 @@
+- **A job that waits for a price says so.** The job page, the board and the lists show "Price to be set" instead of 0.00, and such a job is never called paid. Before it starts printing, and again before it leaves the shop, Khayt says once that it has no price yet, with a button to set one. You can always continue.

@@ -325,15 +325,15 @@ function renderLogs() {
           return hasDue ? `<span style="font-size:10px; background:var(--primary); color:#fff; padding:1px 5px; border-radius:3px; margin-top:2px; display:inline-block;">${escapeHtml(t('ord.inst_badge'))}</span>` : '';
         })()}
       </td>
-      <td>${paymentBadge(log)}</td>
+      <td>${priceIsTbd(log) ? '' : paymentBadge(log)}</td>
       <td style="font-size: 12.5px; color: var(--text-dim);">${escapeHtml(log.material)}</td>
-      <td style="color: var(--success); font-weight: 600; font-variant-numeric: tabular-nums; white-space:nowrap;">${fmtOrderPrice(log.price, log)}</td>
+      <td style="color: ${priceIsTbd(log) ? 'var(--text-muted)' : 'var(--success)'}; font-weight: 600; font-variant-numeric: tabular-nums; white-space:nowrap;">${escapeHtml(fmtJobPrice(log))}</td>
       <td style="text-align:center;">${marginHtml}</td>
       <td class="log-actions-td">
         <div class="row-actions-wrap">
           <!-- ── Primary actions (always visible) ── -->
           <button class="btn small primary" data-act="edit-log" data-id="${log.id}" title="${escapeHtml(t('common.edit'))}">${escapeHtml(t('common.edit'))}</button>
-          <button class="btn small ${isPaid ? 'success' : 'primary'}" data-act="${isPaid ? 'unpay' : 'pay'}" data-id="${log.id}" title="${escapeHtml(isPaid ? t('pay.mark_unpaid') : t('pay.mark_paid'))}">${isPaid ? '✓' : _lgIco('receipt', '💳')}</button>
+          ${priceIsTbd(log) ? '' : `<button class="btn small ${isPaid ? 'success' : 'primary'}" data-act="${isPaid ? 'unpay' : 'pay'}" data-id="${log.id}" title="${escapeHtml(isPaid ? t('pay.mark_unpaid') : t('pay.mark_paid'))}">${isPaid ? '✓' : _lgIco('receipt', '💳')}</button>`}
           <button class="btn small" data-act="invoice" data-id="${log.id}" title="${escapeHtml(t('inv.print'))}">${escapeHtml(t('inv.print'))}</button>
           <button class="btn small ghost" data-act="inv-pdf" data-id="${log.id}" title="${escapeHtml(t('inv.save_pdf'))}">PDF</button>
           <!-- ⋯ dropdown trigger -->
@@ -499,7 +499,7 @@ function batchWaSend() {
     if (!o) return '';
     const client = o.clientId ? clientById(o.clientId) : null;
     const name = client ? (localName(client)) : (o.project || '');
-    return `<div style="font-size:12px;color:var(--text-dim);padding:2px 0;">${escapeHtml(jobRef(o))} — ${escapeHtml(name)} — ${fmtOrderPrice(o.price, o)}</div>`;
+    return `<div style="font-size:12px;color:var(--text-dim);padding:2px 0;">${escapeHtml(jobRef(o))} — ${escapeHtml(name)} — ${fmtJobPrice(o)}</div>`;
   }).join('');
   openFormModal({
     title: `${t('batch.wa_all')} (${ids.length})`,

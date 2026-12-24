@@ -115,12 +115,12 @@ test('fmtOrderPrice: the shop currency is unchanged, a foreign job carries its o
   assert.doesNotMatch(eur, /SAR|⃁|ر\.س/);
 });
 
-test('the job lists format a job price through fmtOrderPrice', () => {
+test('the job lists format a job price through fmtJobPrice (the amount in fmtOrderPrice, or "Price to be set")', () => {
   const sites = {
-    'renderer/logs.js': /fmtOrderPrice\(log\.price, log\)/,
-    'renderer/kanban.js': /fmtOrderPrice\(log\.price, log\)/,
-    'renderer/clients.js': /fmtOrderPrice\(o\.price, o\)/,
-    'renderer/dashboard.js': /fmtOrderPrice\(o\.price, o\)/,
+    'renderer/logs.js': /fmtJobPrice\(log\)/,
+    'renderer/kanban.js': /fmtJobPrice\(log\)/,
+    'renderer/clients.js': /fmtJobPrice\(o\)/,
+    'renderer/dashboard.js': /fmtJobPrice\(o\)/,
     'renderer/expenses.js': /fmtOrderPrice\(order\.price, order\)/,
   };
   for (const [file, re] of Object.entries(sites)) {
@@ -224,7 +224,7 @@ test('the reminder, the credit-note reference and the change-price dialog wear t
   assert.match(inv, /function reminderMessage\(order, client\)/);
   assert.match(inv, /<strong>\$\{escapeHtml\(jobRef\(order\)\)\}<\/strong> · \$\{fmtOrderPrice\(order\.price, order\)\}\n/);
   assert.match(inv, /cn\.credit_amount'\)\)\} \(\$\{escapeHtml\(orderCurrencySymbol\(order\)\)\}\)/);
-  assert.match(read('renderer/order-flows.js'), /Current Price:<\/strong> \$\{fmtOrderPrice\(order\.price, order\)\}/);
+  assert.match(read('renderer/order-flows.js'), /Current Price:<\/strong> \$\{fmtJobPrice\(order\)\}/);
   assert.match(read('renderer/app-state.js'), /currency: unpriced \? '' : \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/WhatsApp.swift');
   assert.match(mac, /"currency": job\.currency\.isEmpty \? currency : job\.currency/);

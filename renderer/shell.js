@@ -141,7 +141,8 @@ function appendStackedModal(innerHtml, { zIndex = 10050 } = {}) {
   return overlay;
 }
 
-function confirmModal(message, { okText, cancelText, danger = false, title, focusCancel = false } = {}) {
+// `dismissValue`: what closing it (Escape, a click beside it) answers, where Cancel is an answer of its own.
+function confirmModal(message, { okText, cancelText, danger = false, title, focusCancel = false, dismissValue = false } = {}) {
   return new Promise(resolve => {
     const mount = $('#modalMount');
     const overlay = document.createElement('div');
@@ -183,14 +184,14 @@ function confirmModal(message, { okText, cancelText, danger = false, title, focu
     const escHandler = (e) => {
       if (e.key !== 'Escape') return;
       if (_escHandlerStack[_escHandlerStack.length - 1] !== escHandler) return;
-      cleanup(false);
+      cleanup(dismissValue);
     };
     _escHandlerStack.push(escHandler);
     document.addEventListener('keydown', escHandler);
     overlay.querySelector('[data-act="ok"]').addEventListener('click', () => cleanup(true));
     overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => cleanup(false));
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) cleanup(false);
+      if (e.target === overlay) cleanup(dismissValue);
     });
   });
 }

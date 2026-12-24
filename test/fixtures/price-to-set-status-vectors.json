@@ -1,0 +1,592 @@
+{
+ "about": "lib/order-payment.js statusOf(order, { settings }) and isOutstanding(order, { settings }). Written by scripts/write-price-to-set-status-vectors.js; do not edit by hand.",
+ "cases": [
+  {
+   "why": "a phone's job without a price",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true
+   },
+   "status": "unpaid",
+   "outstanding": false
+  },
+  {
+   "why": "the same, stored as paid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true,
+    "paymentStatus": "paid"
+   },
+   "status": "unpaid",
+   "outstanding": false
+  },
+  {
+   "why": "the same, delivered",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "completed",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true,
+    "deliveredAt": "2026-12-20T10:00:00Z",
+    "paymentStatus": "paid"
+   },
+   "status": "unpaid",
+   "outstanding": false
+  },
+  {
+   "why": "the same, money already on it",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true,
+    "paidAmount": 20,
+    "paymentStatus": "paid"
+   },
+   "status": "partial",
+   "outstanding": false
+  },
+  {
+   "why": "the same, with shipping as its only amount",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 20,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true,
+    "shippingCost": 20
+   },
+   "status": "unpaid",
+   "outstanding": false
+  },
+  {
+   "why": "a quote without a price",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true
+   },
+   "status": "unpaid",
+   "outstanding": false
+  },
+  {
+   "why": "voided comes first",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true,
+    "voidedAt": "2026-12-20T10:00:00Z"
+   },
+   "status": "voided",
+   "outstanding": false
+  },
+  {
+   "why": "a price typed above 0 in an app that does not know the mark",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 40,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true,
+    "priceSource": "override"
+   },
+   "status": "unpaid",
+   "outstanding": true
+  },
+  {
+   "why": "the same, paid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 40,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true,
+    "priceSource": "override",
+    "paidAmount": 40
+   },
+   "status": "paid",
+   "outstanding": false
+  },
+  {
+   "why": "a 0 typed there leaves it to be set",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "priceToSet": true,
+    "priceSource": "override"
+   },
+   "status": "unpaid",
+   "outstanding": false
+  },
+  {
+   "why": "free on purpose: 0 without the mark",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ]
+   },
+   "status": "paid",
+   "outstanding": false
+  },
+  {
+   "why": "an old job at 0 keeps what was stored",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "paymentStatus": "unpaid"
+   },
+   "status": "unpaid",
+   "outstanding": true
+  },
+  {
+   "why": "priced and unpaid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ]
+   },
+   "status": "unpaid",
+   "outstanding": true
+  },
+  {
+   "why": "priced and part paid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "paidAmount": 40
+   },
+   "status": "partial",
+   "outstanding": true
+  },
+  {
+   "why": "priced and paid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "paidAmount": 100
+   },
+   "status": "paid",
+   "outstanding": false
+  },
+  {
+   "why": "paid the price, not the tax on top",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "paidAmount": 100,
+    "paidGross": true
+   },
+   "status": "partial",
+   "outstanding": true
+  },
+  {
+   "why": "paid the price and the tax on top",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "paidAmount": 115,
+    "paidGross": true
+   },
+   "status": "paid",
+   "outstanding": false
+  },
+  {
+   "why": "credited in full",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "parts": [
+     {
+      "name": "Bracket",
+      "qty": 1
+     }
+    ],
+    "creditedAt": "2026-12-20T10:00:00Z"
+   },
+   "status": "voided",
+   "outstanding": false
+  }
+ ]
+}

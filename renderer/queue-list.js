@@ -98,7 +98,8 @@
 
     const meta = [];
     if (+o.printTime > 0) meta.push(hours(o.printTime));
-    if (opts.money && +o.price > 0) meta.push(money(o.price));
+    if (opts.money && typeof priceIsTbd === 'function' && priceIsTbd(o)) meta.push(priceTbdText());
+    else if (opts.money && +o.price > 0) meta.push(money(o.price));
     if (row.reason) meta.push(reasonText(row));
     else if (o.dueDate) meta.push(tr('queue.due', 'due {d}').replace('{d}', o.dueDate));
 

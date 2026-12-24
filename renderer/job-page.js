@@ -275,9 +275,10 @@
     const hero = html`<div class="jp-money-hero">
         <div class="jp-money-figure${b.late ? ' is-late' : ''}${b.state === 'settled' ? ' is-settled' : ''}">
           <span class="jp-money-label">${b.label}</span>
-          <span class="jp-money-amount">${money(o, b.headline)}</span>
+          ${b.tbd ? html`<span class="jp-money-amount is-tbd">${global.priceTbdText()}</span>` : html`<span class="jp-money-amount">${money(o, b.headline)}</span>`}
           ${b.late ? html`<span class="jp-money-late">${b.late}</span>` : ''}
         </div>
+        ${b.tbd ? html`<div class="jp-money-acts"><button type="button" class="btn primary" data-jp="set-price">${t('job.set_price')}</button></div>` : ''}
         ${b.state === 'owed' && mayEditInvoicing() ? html`<div class="jp-money-acts">
           ${b.late && typeof global.sendPaymentReminder === 'function' ? html`<button type="button" class="btn" data-jp="money-remind">${t('dash.reminder_send')}</button>` : ''}
           <button type="button" class="btn primary" data-jp="money-pay">${t('jp.step.record_payment')}</button></div>` : ''}
@@ -286,7 +287,7 @@
         ${b.bar.map((s) => html`<span class="jp-money-seg is-${s.kind}" style="inline-size:${s.pct.toFixed(2)}%"></span>`)}</div>` : '';
     const caption = b.caption ? html`<p class="jp-money-caption">${b.caption}</p>` : '';
     // On a quote the headline IS the total (Figma D), so its rows are only the split.
-    const taxRows = b.tax ? [quote ? '' : row(t('jp.total_incl', { tax: b.tax.name }), money(o, b.total)),
+    const taxRows = b.tbd ? [] : b.tax ? [quote ? '' : row(t('jp.total_incl', { tax: b.tax.name }), money(o, b.total)),
       row(t('jp.before_tax', { tax: b.tax.name }), money(o, b.tax.net)),
       ...b.tax.lines.map((l) => row(`${l.label} ${l.percent}%`, money(o, l.amount)))]
       : [quote ? '' : row(t('common.total'), money(o, b.total))];
@@ -312,7 +313,7 @@
       html`<div class="jp-money-rows is-shop">${[row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted'),
       // A product's labour and packaging, charged once at the order level.
       once > 0 ? row(t('jp.labour_once'), money(o, once / fx), 'is-muted') : '',
-      row(t('jp.margin'), margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted')]}</div>`]}`;
+      row(t('jp.margin'), b.tbd ? '—' : margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted')]}</div>`]}`;
   }
 
   /** "{n} days late", with the language's own plural form when it has one (Arabic: one, two, few). */
@@ -359,6 +360,9 @@
       : null;
 
     let state = 'closed';
+    // Nobody has set its price (lib/part-from-print-file.js): the 0 on it is not a total.
+    const tbd = typeof global.priceIsTbd === 'function' && global.priceIsTbd(o)
+      && !o.voidedAt && !o.creditedAt && o.status !== 'cancelled';
     if (steps.stage === 'quote') state = 'quote';
     else if (o.voidedAt || o.creditedAt || o.status === 'cancelled') state = 'closed';
     else if (owed > 0.005) state = 'owed';
@@ -404,7 +408,7 @@
       if (credited > 0) caption = [caption, t('jp.credited_tail', { amount: money(o, credited) })].filter(Boolean).join(' · ');
     }
 
-    return { state, label, headline, total, credited, late: late.trim(), bar, caption, tax };
+    return { state, label, headline, total, credited, late: late.trim(), bar, caption, tax, ...(tbd ? { tbd: true } : {}) };
   }
 
   const PR = () => global.KhaytPaymentReminder;
@@ -872,6 +876,7 @@
     if (!b) return;
     if (b.dataset.jp === 'back') { closeJobPage(); return; }
     if (b.dataset.jp === 'edit') { openJobSheet(openId); return; }
+    if (b.dataset.jp === 'set-price') { global.openToSetPrice(openId); return; }
     if (b.dataset.jp === 'ms-refresh') { refreshMilestones(); return; }
     if (b.dataset.jp === 'plan') { openPaymentPlanDialog(openId); return; }
     if (b.dataset.jp === 'money-pay') { if (mayEditInvoicing()) openPaymentModal(openId); return; }
