@@ -414,8 +414,15 @@ extension BookReader {
         // when a tag cannot be filled.
         let ask = CreditNoteFactsAsk(sellerName: seller, vatNumber: vatNumber, qrSettings: qrSettings,
                                      noQr: kept["zatcaQr"] == .string("0"))
+        // The shared paper reads the amount's places off the JOB's currency; a
+        // job billed in its customer's says none, and 2.345 dinars would print
+        // 2.350. So a note that kept its decimals is drawn with that currency
+        // on the job. A note without them prints as it was given.
+        var billed = order
+        if kept["digits"] != nil, (Self.text(order["currency"]) ?? "").isEmpty, !c.code.isEmpty,
+           Self.text(kept["currencySymbol"]) == c.symbol { billed["currency"] = .string(c.code) }
         guard var doc = try? await engine.creditNoteHtml(
-            order: row, note: note, settings: c.settings, language: language,
+            order: .object(billed), note: note, settings: c.settings, language: language,
             shopName: c.shopName, currencySymbol: c.legacySymbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
             clientName: hasSnapshot ? c.clientName : c.legacyClientName, clientSub: c.clientSub, today: Self.noteDay(note),
             tax: c.tax, digits: Self.keptDigits(kept),
@@ -491,6 +498,8 @@ extension BookReader {
         /// The decimals of `symbol`'s currency (a dinar's three, a yen's
         /// none), kept beside it on a note issued now (`issued.digits`).
         var places = 2
+        /// The code `symbol` stands for.
+        var code = ""
 
         /// `note.issued` as the desktop writes it, less what the shared rule
         /// adds itself (title, second language, invoice date). Plain text:
@@ -558,7 +567,7 @@ extension BookReader {
             shopAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
             settings: issued, tax: try? await engine.taxProfile(settings: issued),
             fromStamp: stamp != nil, legacyClientName: legacy, legacySymbol: legacySymbol,
-            places: CurrencyDigits.minor(code))
+            places: CurrencyDigits.minor(code), code: code)
     }
 
     /// Settings that are the shop's (`lib/invoice-document.js invoiceTaxOf`'s

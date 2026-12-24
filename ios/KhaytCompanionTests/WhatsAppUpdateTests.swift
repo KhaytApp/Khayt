@@ -114,8 +114,10 @@ final class WhatsAppUpdateTests: XCTestCase {
         XCTAssertEqual(marked, sar)
     }
 
-    /// A dinar note issued before decimals were kept was printed with two, and
-    /// its reprint is that same paper; one issued from now on has its three.
+    /// A dinar note issued before decimals were kept, on a job billed in its
+    /// customer's currency, was printed with two, and its reprint is that same
+    /// paper; one issued from now on has its three. (A job with its own
+    /// currency already printed the amount at three.)
     func testAnOldDinarCreditNoteReprintsWithItsTwoDecimals() async throws {
         let engine = try await reader.sharedEngine()
         let kwd = try XCTUnwrap(try await engine.currencies()["KWD"]?.symbol)
@@ -138,6 +140,7 @@ final class WhatsAppUpdateTests: XCTestCase {
         XCTAssertNotNil(old.range(of: #"\b2\.3[45]\b"#, options: .regularExpression), "two places")
         let new = try await paper(.object(["currencySymbol": .string(kwd), "digits": .string("3")]))
         XCTAssertTrue(new.contains("2.345"))
+        XCTAssertFalse(new.contains("2.350"), "never rounded first and then given a third digit")
         let bare = try await paper(nil)
         XCTAssertFalse(bare.contains("2.345"), "kept nothing: as given too")
         // Only its currency kept (a carried note): the rest prints as for a note that kept nothing.
