@@ -90,6 +90,7 @@ struct BandSwapQuestionTests {
         let (dir, source, out) = try bench(Self.pause, profile: "object_id=1|x\n", colours: 4)
         defer { try? FileManager.default.removeItem(at: dir) }
         let engine = try ConverterTests.engine(), shop = Shop()
+        await shop.words.load("en", engine: engine)
         var asked: [String] = []
         shop.askLeaveOutStops = { said, _ in asked.append(said); return true }
         try await shop.runConversion(source, into: out, options: Self.band, engine: engine, asks: true)
@@ -101,6 +102,7 @@ struct BandSwapQuestionTests {
     @Test("nothing would be lost, or another refusal: no question")
     func notAsked() async throws {
         let engine = try ConverterTests.engine(), shop = Shop()
+        await shop.words.load("en", engine: engine)
         shop.askLeaveOutStops = { said, _ in Issue.record("asked: \(said)"); return true }
         let far = try bench(Self.pause)
         defer { try? FileManager.default.removeItem(at: far.dir) }

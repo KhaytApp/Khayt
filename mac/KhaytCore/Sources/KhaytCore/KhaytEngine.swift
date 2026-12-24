@@ -2355,7 +2355,7 @@ public actor KhaytEngine {
                 return { name: m.name, size: m.size, data: text };
               });
               const planned = KhaytMfConvert.convertMembers(members, opts);
-              if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
+              if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null, vars: planned.vars || null };
               return {
                 ok: true,
                 report: planned.report,
@@ -2396,7 +2396,7 @@ public actor KhaytEngine {
                     return { name: m.name, size: m.size, data: text };
                   });
                   const planned = KhaytPlateSplit.convertPlateMembers(members, plateIndex, opts);
-                  if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
+                  if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null, vars: planned.vars || null };
                   return {
                     ok: true,
                     report: planned.report,
