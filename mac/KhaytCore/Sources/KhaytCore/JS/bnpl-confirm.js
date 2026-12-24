@@ -414,6 +414,12 @@
     return out;
   }
 
+  /** Can `applyUnapplied` book this link now? Not while its amount or its worth in the job's currency isn't
+   *  known (applyUnapplied refuses it): the hosts then offer only "I've taken care of it". */
+  function canApply(order, link, ctx) {
+    return !!link && link.unapplied === true && !cameIn(order, link, ctx || {}).held;
+  }
+
   /** "It was the same payment": the link is marked `dismissedAt` and NO money moves. Once. */
   function dismissUnapplied(order, linkId, now) {
     const link = unappliedLinks(order).find((l) => String(l.id) === String(linkId));
@@ -489,7 +495,7 @@
     return out;
   }
 
-  const api = { WATCH_DAYS, TAMARA_AUTO_CAPTURE_DAYS, linkRecord, addLink, linksToCheck, nextStep, paymentFor, cameIn, paidIn, recordPaid, bookedBare, reviewBooked, askedShortLinks, refundIn, refundHint, unappliedLinks, applyUnapplied, dismissUnapplied, settle,
+  const api = { WATCH_DAYS, TAMARA_AUTO_CAPTURE_DAYS, linkRecord, addLink, linksToCheck, nextStep, paymentFor, cameIn, paidIn, recordPaid, canApply, bookedBare, reviewBooked, askedShortLinks, refundIn, refundHint, unappliedLinks, applyUnapplied, dismissUnapplied, settle,
     tabbyBase, linksToCapture, captureShipping };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (global) global.KhaytBnplConfirm = api;

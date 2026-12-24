@@ -188,6 +188,31 @@ function currencyOf(o, settings, clients) {
     || (settings && settings.currency) || 'SAR');
 }
 
+/**
+ * An invoice ANOTHER currency's amounts went to ZATCA for, stated as riyals (before Dec 2026 the signed XML
+ * was sent for a dollar job too; phase2Currency now refuses it): `{ currency, sure, at }`, or null. `sure`:
+ * ZATCA accepted it, now or earlier (`log`, the shop's submission log); false when the last attempt ended
+ * without an answer, so it may have arrived. A rejected one was not reported. Only SAID, with the advice to
+ * ask; nothing is sent or changed. Until `reviewReported`. test/fixtures/zatca-reported-vectors.json.
+ */
+function reportedForeign(order, settings, clients, log) {
+  const s = order && order.zatcaSubmission;
+  if (!s || typeof s !== 'object' || order.zatcaCurrencyCheckedAt) return null;
+  const mine = (Array.isArray(log) ? log : []).filter((e) => e && String(e.orderId) === String(order.id) && e.status === 'accepted');
+  const sure = s.status === 'accepted' || mine.length > 0;
+  if (!sure && s.status !== 'error') return null;
+  const code = currencyOf(order, settings, clients);
+  if (code === 'SAR') return null;
+  return { currency: code, sure, at: String((s.status === 'accepted' ? s.at : (mine[0] && mine[0].at) || s.at) || '') };
+}
+
+/** "I've checked it": the job is not listed by reportedForeign again. Nothing else changes. */
+function reviewReported(order, now) {
+  if (!order || order.zatcaCurrencyCheckedAt) return { repeat: true, effects: [] };
+  order.zatcaCurrencyCheckedAt = now || null;
+  return { ok: true, effects: [{ type: 'save' }, { type: 'render' }] };
+}
+
 /** Do tags 4 and 5 of a QR text hold plain numbers ("1150.00": Western digits, a point, two decimals)? */
 function plainAmounts(text) {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(text)) return false;
@@ -529,7 +554,7 @@ function receiptToExpenseDraft(receipt, ctx) {
   };
 }
 
-  const api = { readiness, qrAmounts, phase2Currency, invoiceQr, buildTLV, issueTimestamp, utf8, base64,
+  const api = { readiness, qrAmounts, phase2Currency, reportedForeign, reviewReported, invoiceQr, buildTLV, issueTimestamp, utf8, base64,
                 decodeTLV, receiptToExpenseDraft, receiptRef, receiptDay, cleanSellerName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytZatcaQr = api;

@@ -181,6 +181,15 @@ function bnplUnappliedOf(orders) {
   return out;
 }
 
+/** The jobs whose invoice went to ZATCA with another currency's amounts as riyals (lib/zatca-qr.js). */
+function zatcaForeignOf(orders) {
+  const Z = typeof KhaytZatcaQr !== 'undefined' ? KhaytZatcaQr : null; // Bed Ready doesn't load it
+  if (!Z || !Z.reportedForeign) return [];
+  const log = (settings.zatcaPhase2 || {}).submissions;
+  return (Array.isArray(orders) ? orders : []).map((o) => ({ order: o, ...Z.reportedForeign(o, settings, typeof clients !== 'undefined' ? clients : [], log) }))
+    .filter((x) => x.currency);
+}
+
 /** One line for a pay-later payment to look at, in the currency it was paid in. */
 function bnplAttentionText(a) {
   return t(a.bare ? 'dash.attn_bnpl_bare' : 'dash.attn_bnpl', { name: a.name || a.id, service: a.provider === 'tamara' ? 'Tamara' : 'Tabby',
@@ -223,6 +232,7 @@ function buildAttentionBar(attn, machineCount) {
     if (a.kind === 'bnpl_unapplied') {
       return bnplAttentionText(a);
     }
+    if (a.kind === 'zatca_currency') return t('dash.attn_zatca_currency', { name: a.name || a.id, currency: a.currency });
     if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };
@@ -312,6 +322,7 @@ function renderDashboard() {
       // Online payments left unrecorded for a currency mismatch: said until they are recorded.
       portalMismatch: portalMismatchesOf(dashOrders),
       bnplUnapplied: bnplUnappliedOf(dashOrders),
+      zatcaForeign: zatcaForeignOf(dashOrders),
       // Customer pages the cloud refused (#3054 review): said where the owner looks, not only on the job.
       portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
         ? KhaytPortalRefresh.pagesNotUpdated(dashOrders) : [],
@@ -1184,6 +1195,7 @@ function renderMaterialUsageChart() {
         nozzleWear: (m) => KhaytNozzleWear.nozzleWear(scopedOrders, m, settings),
         portalMismatch: portalMismatchesOf(scopedOrders),
         bnplUnapplied: bnplUnappliedOf(scopedOrders),
+        zatcaForeign: zatcaForeignOf(scopedOrders),
         // As the full render passes it: without it a telemetry refresh dropped the item (#3054 re-check).
         portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
           ? KhaytPortalRefresh.pagesNotUpdated(scopedOrders) : [],
@@ -1198,6 +1210,7 @@ function renderMaterialUsageChart() {
     portalMismatchesOf,
     bnplUnappliedOf,
     bnplAttentionText,
+    zatcaForeignOf,
     renderDashboard,
     studioSparkSvg,
     renderFilamentAnalytics,

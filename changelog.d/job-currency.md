@@ -5,3 +5,4 @@
 - The instalment reminder is written in your app's language and uses the job number your customer knows.
 - Deleting a customer, or linking a request to one, no longer changes the currency of their jobs.
 - A credit note keeps the currency and decimals it was issued with, even if the customer's currency changes later.
+- Invoices an earlier version sent to ZATCA with another currency's amounts written as riyals are listed on the job and under what needs attention. Khayt sends and changes nothing; check with your tax adviser or ZATCA.
