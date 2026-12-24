@@ -507,6 +507,23 @@
     return true;
   }
 
+  /**
+   * "No invoice number yet", beside the job's own number, while syncing has been down for over an
+   * hour (lib/order-new.js numbersStuck). The status bar says it too, but not every look has one.
+   */
+  function numberWaitsHtml(o) {
+    const say = (key) => (typeof numbersStuckText === 'function' ? numbersStuckText(key, o) : '');
+    const line = say('workbench.status.no_number');
+    return html`<div id="jpNumberWaits" class="jp-number-waits"${line ? '' : html` hidden`} title="${line ? say('cloud.numbers_wait') : ''}">${line}</div>`;
+  }
+
+  /** Syncing came back or stopped while the page is open: only that line is drawn again. */
+  function paintJobNumberWaits() {
+    const el = document.getElementById('jpNumberWaits');
+    const o = el && byId(openId);
+    if (o) el.outerHTML = String(numberWaitsHtml(o));
+  }
+
   function pageHtml(o) {
     const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const ref = typeof jobRef === 'function' ? jobRef(o) : o.id;
@@ -520,6 +537,7 @@
       <header class="jp-head">
         <div class="jp-head-text">
           <div class="jp-eyebrow">${t('jp.eyebrow', { ref })}</div>
+          ${numberWaitsHtml(o)}
           <h2 class="jp-title">${o.project || ref}
             <span class="badge ${steps.pill.stage === 'paid' ? 'pay-paid' : steps.pill.stage}">${stageWord(steps.pill.stage)}</span>
             ${steps.late ? html`<span class="badge overdue">${t('jp.late')}</span>` : ''}</h2>
@@ -994,5 +1012,5 @@
     global.saveAll = wrapped;
   }
 
-  Object.assign(global, { openJobPage, closeJobPage, refreshJobPage, openRecordRefund: openRefundAfterVoid });
+  Object.assign(global, { openJobPage, closeJobPage, refreshJobPage, paintJobNumberWaits, openRecordRefund: openRefundAfterVoid });
 })(typeof window !== 'undefined' ? window : globalThis);

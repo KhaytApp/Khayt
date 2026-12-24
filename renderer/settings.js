@@ -2832,10 +2832,11 @@ function syncHeldText(prefix) {
   return t(prefix, { job: collection === 'inventory' && typeof _spoolLabel === 'function' ? _spoolLabel(record) : KhaytSync.noticeName(record, id) });
 }
 /** The jobs that wait for an invoice number because this computer's syncing isn't going through (lib/order-new.js numbersStuck), or ''. */
-function numbersStuckText(prefix) {
+function numbersStuckText(prefix, only) {
   const N = window.KhaytOrderNew;
   if (!N || typeof N.numbersStuck !== 'function' || typeof numberSync !== 'function' || !Array.isArray(printLog)) return '';
-  const jobs = N.numbersStuck(printLog, settings, Date.now(), numberSync());
+  // `only`: one job, for its own page.
+  const jobs = N.numbersStuck(only ? [only] : printLog, settings, Date.now(), numberSync());
   if (!jobs.length) return '';
   return jobs.length === 1 ? t(prefix, { job: KhaytSync.noticeName(jobs[0], jobs[0].id) }) : t(prefix + '_many', { n: jobs.length });
 }
@@ -2863,6 +2864,7 @@ function wireCloudSyncStatusOnce() {
   KhaytCloudSync.onStatus((s, detail) => {
     const waits = document.getElementById('cloudNumbersStuck');
     if (waits) waits.textContent = numbersStuckText('cloud.numbers_wait');
+    if (typeof paintJobNumberWaits === 'function') paintJobNumberWaits();
     const badge = document.getElementById('cloudSyncStatus');
     if (!badge) return;
     badge.textContent = cloudSyncStatusLabel(s);
