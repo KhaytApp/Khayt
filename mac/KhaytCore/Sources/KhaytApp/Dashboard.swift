@@ -137,7 +137,8 @@ struct Dashboard: View {
         // Quotes sent and not approved, invoices past their grace: the shop's
         // own chase lists, which are opt-in and absent when empty.
         if shop.lockAllows("analytics", "view"), ToChase(shop: shop).hasRows {
-            TodaySection(shop.words.callIt("mac.waiting_customers")) { ToChase(shop: shop) }
+            // Each list has its own heading; one more above both stood there with nothing under it.
+            ToChase(shop: shop)
         }
     }
 }

@@ -515,7 +515,6 @@
  "mac.due_this_week": "本周到期",
  "mac.due_none": "未来七天没有到期任务。",
  "mac.today_chip": "今天",
- "mac.waiting_customers": "等待客户回复",
  "mac.days_over": "超出 {n} 天",
  "mac.days_over_one": "超出 {n} 天",
  "mac.days_word": "天",
