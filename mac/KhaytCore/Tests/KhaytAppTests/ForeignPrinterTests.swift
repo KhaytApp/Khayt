@@ -95,7 +95,7 @@ struct ForeignPrinterTests {
     @Test("this printer's own project, and a model with no settings, go on to the upload")
     func ownProject() async throws {
         for config in [#"{"printer_model":"Snapmaker U1","printer_settings_id":"Snapmaker U1 (0.2 nozzle)","machine_start_gcode":"PRINT_START"}"#, nil] {
-            let b = try await Self.bench(Self.u1)
+            let b = try await Self.bench(Self.u1 + "; machine_start_gcode = PRINT_START\n")
             defer { try? FileManager.default.removeItem(at: b.dir) }
             let url = try Self.project(b.dir, config)
             await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true)
@@ -174,6 +174,44 @@ struct ForeignPrinterTests {
         #expect(FileManager.default.fileExists(atPath: out.path))
     }
 
+    @Test("Khayt's own slice keeps the start code it was given, or goes nowhere")
+    func startCodeLost() async throws {
+        let config = #"{"printer_model":"Snapmaker U1","machine_start_gcode":"PRINT_START A=\"b\"\nG28"}"#
+        for (end, lost) in [("; machine_start_gcode = PRINT_START A=\\\"b\\\"\\nG28\n", false),
+                            ("; machine_start_gcode = G28 ; home all axes\\nG1 Z5 F5000 ; lift nozzle\\n\n", true), ("", true)] {
+            let b = try await Self.bench(Self.u1 + end)
+            defer { try? FileManager.default.removeItem(at: b.dir) }
+            let line = b.shop.words.callIt("slicer.start_code_lost"), url = try Self.project(b.dir, config)
+            await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true)
+            #expect(b.sliced && b.problem != nil && b.problem?.hasSuffix(line) == lost, "\(end): \(b.problem ?? "nothing said")")
+            // The shop's own arguments load settings of their own; a model with none has nothing to compare.
+            let gcode = b.dir.appending(path: "made.txt"), own = try #require(b.shop.defaultSlicer)
+            #expect(SlicerRun.look(at: gcode, of: url, slicer: .init(id: "o", name: "OrcaSlicer", path: own.path, args: "--load-settings /a.json {model}")).problem == nil)
+            #expect(SlicerRun.look(at: gcode, of: try Self.project(b.dir, nil), slicer: own).problem == nil)
+        }
+    }
+
+    @Test("a file without a start code goes to no printer, by any road, and no tick lets it", arguments: [ForeignPrinter.Route.phone, .sheet])
+    func noStartCode(_ route: ForeignPrinter.Route) async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let engine = try #require(b.shop.engine), machine = try #require(b.shop.machines.first)
+        let none = "; printer_model = Snapmaker U1\nG90\nM83\nG1 X10 Y10 E1\n"
+        let plain = b.dir.appending(path: "part.gcode"), plate = b.dir.appending(path: "part.gcode.3mf")
+        try Data(none.utf8).write(to: plain)
+        try ZipWrite.archive([.init("[Content_Types].xml", Data("<Types/>".utf8)), .init("Metadata/plate_1.gcode", Data(("; printer_model = Snapmaker U1\nPRINT_START\nG1 X1 Y1 E1\n").utf8)),
+                              .init("Metadata/plate_2.gcode", Data(none.utf8))]).write(to: plate)
+        for file in [plain, plate] {
+            #expect(await ForeignPrinter.facts(file).startCode == FileStart.none, "\(file.lastPathComponent)")
+        }
+        let answer = try #require(await b.shop.sendAnswer(plain, on: machine, engine: engine, route: route)?.answer)
+        #expect(!answer.send && !answer.start && !answer.askStart)
+        let found = try #require(answer.blocked.first { $0.code == "no-start-code" })
+        let said = ForeignPrinter.said(found, route: route, for: machine, in: b.shop)
+        #expect(said.contains(b.shop.words.callIt("sc.no_start")) && said.contains(b.shop.words.callIt("sc.no_start_hint", ["printer": .string("Big one")])), "\(said)")
+        #expect(Shop.findingJSON(found) == .object(["code": .string("no-start-code"), "severity": .string("block"), "start": .string("none")]))
+    }
+
     @Test("a slicer that refuses the settings is said in words, not as a number or a list")
     func refusedSettings() async throws {
         let b = try await Self.bench(Self.u1)
@@ -212,7 +250,7 @@ struct ForeignPrinterTests {
 
     @Test("the tick answers for the text it was shown with, and for nothing else")
     func tickIsItsText() async throws {
-        let home = "; printer_model = Workshop\nG28\n"
+        let home = "; printer_model = Workshop\nG28\n; machine_start_gcode = G28\n"
         let b = try await Self.bench(home)
         defer { try? FileManager.default.removeItem(at: b.dir) }
         let machine = try #require(b.shop.machines.first)
