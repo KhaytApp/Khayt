@@ -210,6 +210,12 @@ final class PagePublishedMeanwhileTests: XCTestCase {
 
     // MARK: - On the shop's Wi-Fi
 
+    private struct Pull: Encodable {
+        let whole: Bool
+        let scope: BookScope.Taken
+        let store: [String: JSONValue]
+    }
+
     private func client() -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
