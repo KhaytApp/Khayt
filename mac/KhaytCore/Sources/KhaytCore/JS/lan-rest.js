@@ -1087,40 +1087,97 @@
     }
     if (typeof b.state === 'string') {
       const s = b.state.toLowerCase();
-      if (s === 'complete' || s === 'completed' || s === 'standby') return 'print_done';
+      // Not 'standby': a printer that was switched on, or idles after a cancel, has finished nothing.
+      if (s === 'complete' || s === 'completed') return 'print_done';
       if (s === 'printing') return 'print_started';
       if (s === 'cancelled' || s === 'error') return 'print_cancelled';
     }
     return null;
   }
 
+  /** Every file name a printer's message carries, as the last part of its path in small letters: OctoPrint's
+   *  `extra` and `job.file`, Moonraker's `filename` and `print_stats`, or a plain `file` / `path`. */
+  const fileLeaf = (v) => (typeof v === 'string' ? v.trim().toLowerCase().split(/[\\/]/).pop() || '' : '');
+  function printerEventFiles(body) {
+    const at = (o, ...path) => path.reduce((x, k) => (x && typeof x === 'object' ? x[k] : undefined), o);
+    const names = ['filename', 'file', 'path'].map((k) => at(body, k))
+      .concat(at(body, 'file', 'name'), at(body, 'file', 'path'), at(body, 'extra', 'name'), at(body, 'extra', 'path'),
+        at(body, 'job', 'file', 'name'), at(body, 'job', 'file', 'path'), at(body, 'print_stats', 'filename'));
+    return [...new Set(names.map(fileLeaf).filter(Boolean))];
+  }
+  /** What a job calls its file: what Khayt named it on THIS printer when it sent it, then what its parts say. */
+  function jobFiles(job, machineId) {
+    const rows = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object');
+    return rows(job.printRuns).filter((r) => String(r.machineId || '') === machineId).map((r) => fileLeaf(r.sentAs) || fileLeaf(r.file))
+      .concat(rows(job.parts).map((p) => fileLeaf(p.fileRef))).filter(Boolean);
+  }
+  const stem = (name) => name.replace(/\.(gcode\.3mf|[a-z0-9]{1,8})$/, '');
+
   /**
-   * `POST /api/webhook/printer/:machineId` — moves the job on that machine
-   * through the status rule, as a move on the board does (timer, history).
-   * Always 200 `{ ok, event, advanced }`; `store` only when a job moved.
+   * WHICH job a printer's message is about (Dev Hub, Dec 24 2026). It was the first in the book's order, and a
+   * repeated "printing" moved one more job each time: the wrong job got the stock and the time.
+   *   1. the one job that names the file; the same name with another ending counts when none has it exactly;
+   *   2. else the only job it can be;
+   *   3. else none, and `unsure` says which it could be (Today asks, lib/attention.js).
+   * A start with a job already printing there changes nothing, unless a waiting job names the file.
+   * @returns {{ job: object|null, unsure: string[] }}  the ids it could be, when nobody can tell
+   */
+  function printerEventJob(log, machines, machineId, event, body) {
+    const id = String(machineId || ''), all = (Array.isArray(machines) ? machines : []).filter((m) => m && typeof m === 'object');
+    // By the machine's name only where a job has no machine id, and never when two machines share that name.
+    const mine = all.find((m) => m.id === machineId), name = mine && mine.name && all.filter((m) => m.name === mine.name).length === 1 ? mine.name : '';
+    const here = (Array.isArray(log) ? log : []).filter((o) => o && typeof o === 'object' && o.id
+      && (o.machineId ? String(o.machineId) === id : !!name && o.machine === name));
+    const starts = event === 'print_started';
+    const could = here.filter((o) => (starts ? !o.status || o.status === 'pending' || o.status === 'queued' : o.status === 'printing'));
+    const files = printerEventFiles(body);
+    const by = (same) => could.filter((o) => jobFiles(o, id).some((f) => files.some((x) => same(f, x))));
+    const exact = by((a, b) => a === b), alike = exact.length ? exact : by((a, b) => !!stem(a) && stem(a) === stem(b));
+    if (alike.length === 1) return { job: alike[0], unsure: [] };
+    if (starts && here.some((o) => o.status === 'printing')) return { job: null, unsure: [] };
+    if (could.length === 1) return { job: could[0], unsure: [] };
+    return { job: null, unsure: (alike.length ? alike : could).map((o) => String(o.id)) };
+  }
+
+  /**
+   * `POST /api/webhook/printer/:machineId` — moves the job it is about (printerEventJob) through the status
+   * rule, as a move on the board does (timer, history). Always 200 `{ ok, event, advanced }`. When nobody can
+   * tell which job it is, none moves: `unsure: true`, and the machine keeps `printUnsure { event, at, jobs, file? }`,
+   * which Today shows while all of `jobs` still stand where they stood.
    */
   function printerEvent(cur, machineId, raw, ctx) {
     const parsed = cleanBody(raw) || {};
     const event = normalizePrinterEvent(parsed);
     const machine = list(cur, 'machines').find((m) => m && m.id === machineId);
-    const machineName = (machine && machine.name) || machineId;
-    let advanced = null;
-    let store;
+    let advanced = null, unsure = false;
+    let store, emit;
     if (event === 'print_done' || event === 'print_started' || event === 'print_cancelled') {
-      const from = event === 'print_started' ? 'pending' : 'printing';
       const to = event === 'print_done' ? 'post' : event === 'print_started' ? 'printing' : 'on_hold';
       const log = [...list(cur, 'printLog')];
-      const i = log.findIndex((o) => o && o.status === from && (o.machine === machineName || o.machineId === machineId));
+      const found = printerEventJob(log, list(cur, 'machines'), machineId, event, parsed);
+      const i = found.job ? log.indexOf(found.job) : -1;
+      unsure = found.unsure.length > 0;
+      if (unsure && machine) {
+        const was = machine.printUnsure, file = printerEventFiles(parsed)[0];
+        // Said once: a printer that repeats itself every few seconds writes nothing new.
+        if (!was || was.event !== event || JSON.stringify(was.jobs) !== JSON.stringify(found.unsure)) {
+          const printUnsure = Object.assign({ event, at: new Date(nowOf(ctx)).toISOString(), jobs: found.unsure }, file ? { file: file.slice(0, 120) } : {});
+          store = { ...cur, machines: list(cur, 'machines').map((m) => (m === machine ? { ...m, printUnsure } : m)) };
+          emit = { channel: 'lan-book-updated', payload: { collections: ['machines'] } };
+        }
+      }
       if (i !== -1) {
+        const from = log[i].status || 'pending';
         const moved = deepCopy(log[i]);
         OrderStatus().apply(moved, to, { now: nowOf(ctx) });
         log[i] = moved;
         store = { ...cur, printLog: log };
         advanced = { id: moved.id, from, to, project: moved.project };
+        emit = { channel: 'lan-kanban-advanced', payload: advanced };
       }
     }
-    const out = { status: 200, body: { ok: true, event, advanced } };
-    if (store) { out.store = store; out.emit = { channel: 'lan-kanban-advanced', payload: advanced }; }
+    const out = { status: 200, body: Object.assign({ ok: true, event, advanced }, unsure ? { unsure: true } : {}) };
+    if (store) { out.store = store; out.emit = emit; }
     return out;
   }
 
@@ -1800,7 +1857,7 @@
     waitingListPatch, wasteCreate, machineBedClear,
     historyTarget, historyBody, printedOutside, timelapsePath, timelapseKept,
     orderPayment, orderShipped, orderDelivered, orderQcFail, orderShip, orderQuoteShared, careTask, supplierCreate, waitingTake,
-    normalizePrinterEvent, printerEvent,
+    normalizePrinterEvent, printerEventJob, printerEvent,
     localDay,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

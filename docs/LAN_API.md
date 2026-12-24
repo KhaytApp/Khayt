@@ -2153,6 +2153,11 @@ The printer webhook (`/api/webhook/printer/:id`) is **served by both apps**
 wrong ones per address to a one-minute lockout on its own channel. `{topic}`,
 `{event}` or `{state}` is read as print started / done / cancelled, and the job on
 that machine moves through `lib/order-status.js` (`lib/lan-rest.js printerEvent`).
+Which job: the one that names the file the message carries (`filename`, `file`, `path`,
+OctoPrint's `extra` and `job.file`, Moonraker's `print_stats.filename`), else the only one it
+can be. A start while a job is already printing there changes nothing unless a waiting job
+names the file, and `standby` is no event. When nobody can tell, no job moves, the answer has
+`"unsure": true`, and Today says so.
 Answers `{ "ok": true, "event", "advanced" }`.
 
 ### `GET /api/version` and `POST /api/files/local` — Khayt as a printer in the slicer

@@ -165,6 +165,7 @@ test('the printer webhook moves the job through the status rule', () => {
   const b = book();
   assert.equal(R.normalizePrinterEvent({ topic: 'PrintDone' }), 'print_done');
   assert.equal(R.normalizePrinterEvent({ state: 'printing' }), 'print_started');
+  assert.equal(R.normalizePrinterEvent({ state: 'standby' }), null, 'a printer that idles has finished nothing');
   const done = R.printerEvent(b, 'm1', { topic: 'PrintDone' }, ctx);
   assert.deepEqual(done.body.advanced, { id: 'o2', from: 'printing', to: 'post', project: 'Vase' });
   assert.equal(done.store.printLog[1].status, 'post');
