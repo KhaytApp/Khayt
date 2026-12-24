@@ -11,14 +11,16 @@ import KhaytCore
 /// - somebody pressed "Sync now".
 ///
 /// NOT when the cloud's revision moves: another device's change makes this
-/// batch no smaller, and in a busy shop that would be every few minutes.
+/// batch no smaller, and in a busy shop that would be every few minutes. What
+/// does make room elsewhere (a smaller book sent by another computer, a larger
+/// plan) is found by the try after 15 minutes, which asks nothing.
 ///
 /// Only the upload waits. Every round still pulls, and the shop's own Wi-Fi
 /// route (`KhaytAPIClient.sendPendingChanges`), which sends in parts, never
 /// asks here. In memory only: a fresh start of the app tries once.
 @MainActor
 final class TooLargeHold {
-    static let floor: TimeInterval = 15 * 60
+    static let floor: Duration = .seconds(15 * 60)
 
     /// Which changes, for which shop. Every write of a record stamps its `rev`
     /// and `updatedAt` (`StoreWriter.stamp`), so those name it without reading
@@ -38,8 +40,10 @@ final class TooLargeHold {
         }
     }
 
-    var now: () -> Date = Date.init
-    private var refused: (batch: Batch, at: Date)?
+    /// Time that passed, not the time of day: a clock set back or forward
+    /// neither lengthens the 15 minutes nor cuts them short.
+    var now: () -> ContinuousClock.Instant = { ContinuousClock.now }
+    private var refused: (batch: Batch, at: ContinuousClock.Instant)?
     private var measured: (batch: Batch, tooLarge: Bool)?
     /// "Sync now": the next upload goes, whatever was refused.
     var byHand = false
@@ -47,9 +51,7 @@ final class TooLargeHold {
     /// May this batch go up now?
     func mayTry(_ batch: Batch) -> Bool {
         guard let refused, refused.batch == batch, !byHand else { return true }
-        let waited = now().timeIntervalSince(refused.at)
-        // A clock set back must not hold it for longer.
-        return waited < 0 || waited >= Self.floor
+        return refused.at.duration(to: now()) >= Self.floor
     }
 
     func wasRefused(_ batch: Batch) { refused = (batch, now()); byHand = false }

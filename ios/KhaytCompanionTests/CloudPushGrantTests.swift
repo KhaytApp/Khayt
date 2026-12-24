@@ -160,10 +160,10 @@ final class CloudPushGrantTests: XCTestCase {
     func testTheSameTooLargeBatchGoesUpAgainOnlyAfterFifteenMinutes() async throws {
         let (api, cloud) = try await refusedForSize()
         defer { api.setCloudForTesting(nil) }
-        api.tooLargeHold.now = { Date().addingTimeInterval(14 * 60) }
+        api.tooLargeHold.now = { ContinuousClock.now + .seconds(14 * 60) }
         _ = await api.syncThroughCloud()
         XCTAssertEqual(pushes(cloud), 1)
-        api.tooLargeHold.now = { Date().addingTimeInterval(16 * 60) }
+        api.tooLargeHold.now = { ContinuousClock.now + .seconds(16 * 60) }
         _ = await api.syncThroughCloud()
         XCTAssertEqual(pushes(cloud), 2)
         _ = await api.syncThroughCloud()
@@ -216,8 +216,8 @@ final class CloudPushGrantTests: XCTestCase {
         hold.wasRefused(a)
         XCTAssertFalse(hold.mayTry(a))
         XCTAssertTrue(hold.mayTry(b))
-        hold.now = { Date().addingTimeInterval(-3600) }
-        XCTAssertTrue(hold.mayTry(a), "a clock set back")
+        hold.now = { ContinuousClock.now + .seconds(24 * 3600) }
+        XCTAssertTrue(hold.mayTry(a), "nothing changed here for a day: tried all the same")
     }
 
     /// A phone its Mac revoked (paired by number, no role now) and one whose
