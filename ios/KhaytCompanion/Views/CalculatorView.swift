@@ -234,7 +234,7 @@ struct CalculatorView: View {
             VStack(alignment: .leading, spacing: 7) {
                 fieldLabel(model.lines.count > 1 ? L10n.format("calc.colour_n", index + 1) : L10n.tr("quote.weight"))
                 HStack(spacing: 4) {
-                    TextField((model.lines.count > 1 ? L10n.format("calc.colour_n", index + 1) : L10n.tr("quote.weight")), text: gramsBinding(line.id), prompt: Text(verbatim: "0"))
+                    TextField((model.lines.count > 1 ? L10n.format("calc.colour_n", index + 1) : L10n.tr("quote.weight")), text: gramsBinding(line.id), prompt: .hint("0"))
                         .keyboardType(.decimalPad)
                         .font(.khayt(18, .semibold, relativeTo: .body).monospacedDigit())
                         .foregroundStyle(KhaytDesign.ink)
@@ -340,7 +340,7 @@ struct CalculatorView: View {
             Spacer()
             TextField(L10n.tr("calc.rate.\(key)"), text: Binding(get: { model.rates[key] ?? "" },
                                         set: { model.rates[key] = $0 }),
-                      prompt: Text(verbatim: seeded))
+                      prompt: .hint(seeded))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .font(.khayt(15, .medium, relativeTo: .body).monospacedDigit())
@@ -459,6 +459,8 @@ struct CalculatorView: View {
             line.spoolId.flatMap { id in model.shelf.spools.first { $0.id == id }?.costing.material }
         }.filter { !$0.isEmpty }
         draft.material = Array(NSOrderedSet(array: materials)).compactMap { $0 as? String }.joined(separator: " + ")
+        // How many the total is for, so that the job says it too.
+        draft.part = .init(qty: model.answer?.qty ?? model.qty, material: draft.material)
         draft.machineId = model.machineId
         draft.isQuote = true
         return draft
@@ -488,7 +490,7 @@ struct CalculatorView: View {
         VStack(alignment: .leading, spacing: 7) {
             fieldLabel(label)
             HStack(spacing: 4) {
-                TextField(label, text: text, prompt: Text(verbatim: "0"))
+                TextField(label, text: text, prompt: .hint("0"))
                     .keyboardType(.decimalPad)
                     .font(.khayt(18, .semibold, relativeTo: .body).monospacedDigit())
                     .foregroundStyle(KhaytDesign.ink)

@@ -436,6 +436,19 @@ struct NewOrderDraft: Hashable {
     /// The saved customer this order is for, when one was picked — so the
     /// customer's terms, prices and currency follow the order.
     var clientId: String?
+    /// What is made and how many. One for now (Dev Hub, Dec 24). The price is the job's, for all of them.
+    var part: Part?
+
+    struct Part: Hashable {
+        /// Where it was chosen, for the line under its name. `library` keeps the model's id.
+        enum Source: Hashable { case library(String), file(String), typed }
+        /// Left empty, the part is called what the job is.
+        var name = ""
+        var qty = 1
+        var material = ""
+        var source: Source = .typed
+        static let most = 9999
+    }
 }
 
 /// Inbound job request from `/api/waiting-list` (the intake funnel).

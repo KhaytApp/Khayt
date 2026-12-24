@@ -1018,6 +1018,13 @@ final class KhaytAPIClient: ObservableObject {
         return try await get("/api/queue", requiresPin: true, as: [QueueOrder].self)
     }
 
+    /// The Jobs list: in the one order when this phone holds the book. Without one, as the computer
+    /// sends them: `/api/queue` does not yet say what that order needs.
+    func fetchOpenJobs() async throws -> OpenJobs {
+        if let local = await fromBook({ try await $0.openJobs() }) { return local }
+        return OpenJobs(asSent: try await fetchQueue())
+    }
+
     func fetchRecentOrders(limit: Int = 40, status: String? = nil) async throws -> [OrderLogEntry] {
         var path = "/api/orders?limit=\(min(max(limit, 1), 200))"
         if let status, !status.isEmpty {
@@ -1050,6 +1057,12 @@ final class KhaytAPIClient: ObservableObject {
     /// otherwise. See `BookReader.orderFacts()`.
     func fetchOrderFacts() async -> [String: OrderFacts] {
         await fromBook { try await $0.orderFacts() } ?? [:]
+    }
+
+    /// What the shop says is on this printer; empty on a phone without the book.
+    func loadedFilament(machineId: String) async -> [LoadedFilament] {
+        let lang = L10n.engineLanguage
+        return await fromBook { try await $0.loadedFilament(machineId: machineId, lang: lang) } ?? []
     }
 
     /// What the book just copied holds, for pairing's last step.
@@ -5198,6 +5211,9 @@ final class KhaytAPIClient: ObservableObject {
     /// `priceIn`: the currency shown beside the price field, nil when none was.
     /// It goes with the price: a computer that got the number alone read 100
     /// typed as riyals as 100 dollars for a customer kept in dollars.
+    /// A new job goes into this phone's own book. Otherwise to the computer, whose route takes no parts.
+    var bookTakesJobs: Bool { writableBook?.exists == true && reader != nil }
+
     func createOrder(_ draft: NewOrderDraft, form: String? = nil, priceIn: String? = nil) async throws {
         let project = draft.project.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !project.isEmpty else { throw KhaytAPIError.server(L10n.tr("error.project_required")) }
@@ -5205,7 +5221,7 @@ final class KhaytAPIClient: ObservableObject {
         // Into the phone's own book when it keeps one, and sent on — see
         // `BookWriter.addOrder`. A machine the shop does not have is refused
         // here exactly as the endpoint's 404 refuses it.
-        if let book = writableBook, book.exists, let reader {
+        if bookTakesJobs, let book = writableBook, let reader {
             let machines = (try? await reader.machines()) ?? []
             _ = try BookWriter(book: book).addOrder(draft, machines: machines, owner: invoiceNumberOwner)
             await refreshPendingCount()
@@ -5219,8 +5235,10 @@ final class KhaytAPIClient: ObservableObject {
         ]
         let client = draft.client.trimmingCharacters(in: .whitespacesAndNewlines)
         if !client.isEmpty { payload["client"] = InputLimits.clamp(client) }
-        let material = draft.material.trimmingCharacters(in: .whitespacesAndNewlines)
+        let material = draft.materialText
         if !material.isEmpty { payload["material"] = InputLimits.clamp(material, max: InputLimits.maxMaterial) }
+        // This route takes no parts: what is made and how many goes along as the job's note.
+        if let note = draft.partNote { payload["notes"] = note }
         // The same reading of the price as the offline path — a comma or an
         // Arabic keypad's digits are a price, not nothing.
         // 0 is a price; left empty, no price is sent and it is still to be set.

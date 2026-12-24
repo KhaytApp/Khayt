@@ -237,6 +237,7 @@ struct CatalogueItemPage: View {
         d.project = NewOrderDraft.project(item.row.name, pieces: qty)
         d.isQuote = true
         d.material = item.row.material
+        d.part = .init(name: item.row.name, qty: qty, material: item.row.material)
         d.price = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), item.row.final * Double(qty))
         return d
     }

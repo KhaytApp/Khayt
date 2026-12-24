@@ -1,0 +1,1 @@
+- iPhone: New job has three blocks: who and what, the part with how many (from the library, a file or typed in), and when and how much.

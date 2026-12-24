@@ -336,7 +336,7 @@ struct OrderDetailPage: View {
                 .presentationDetents([.large])
         }
         .sheet(isPresented: $sendingToPrinter) {
-            SendToPrinterSheet(jobId: order.id, jobTitle: [order.reference, order.project].compactMap { $0 }.joined(separator: " · "),
+            SendToPrinterSheet(jobId: order.id, jobTitle: [order.reference, order.project].compactMap { $0 }.joinedLine(),
                                jobMachineId: order.machineId, printers: sendPrinters,
                                road: api.printerSendRoad(macInReach: health.macInReach),
                                clearBed: api.sendBedClearer(macInReach: health.macInReach))
@@ -361,7 +361,7 @@ struct OrderDetailPage: View {
         .navigationDestination(item: $creditPaper) { CreditNotePage(orderId: order.id, noteId: $0.noteId) }
         .sheet(isPresented: $recordingPayment) {
             if let payment {
-                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency) {
+                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, job: jobHeading) {
                     await loadPayment()
                     await onChanged()
                 }
@@ -375,7 +375,7 @@ struct OrderDetailPage: View {
         }
         .sheet(item: $refundingAbove, onDismiss: { Task { await loadPayment() } }) { due in
             if let payment {
-                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, refundOnly: due.amount,
+                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, job: jobHeading, refundOnly: due.amount,
                                    answersAboveBill: (key: due.key, amount: due.amount)) {
                     await loadPayment()
                     await onChanged()
@@ -384,7 +384,7 @@ struct OrderDetailPage: View {
         }
         .sheet(isPresented: $recordingRefund, onDismiss: { refundAfterCut = nil }) {
             if let payment, owedBack > 0 {
-                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency,
+                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, job: jobHeading,
                                    refundOnly: Self.refundOpensOn(cut: refundAfterCut, owedBack: owedBack)) {
                     await loadPayment()
                     await onChanged()
@@ -644,6 +644,11 @@ struct OrderDetailPage: View {
     }
 
     struct AboveRefund: Identifiable { let key: String; let amount: Double; var id: String { key } }
+
+    /// The job named at the top of the payment sheet.
+    private var jobHeading: JobHeading {
+        JobHeading(project: order.project, reference: order.reference, client: order.client)
+    }
 
     /// Record refund after the card's Refund: the answer's own figure, never
     /// more than the job holds; the whole credit only when opened otherwise.
@@ -1532,7 +1537,7 @@ struct OrderDetailHeader: View {
     private var line: String {
         var parts = hidesClients ? [order.reference] : [order.reference, order.displayClient]
         if let due = order.formattedDueDate { parts.append(L10n.format("job.header.due", due)) }
-        return parts.joined(separator: " · ")
+        return parts.joinedLine()
     }
 
     private var daysLate: Int? {
@@ -1680,7 +1685,8 @@ struct OrderDetailContent: View {
                     Text(order.displayTitle)
                         .font(.khayt(15.5, .semibold, relativeTo: .headline))
                         .foregroundStyle(KhaytDesign.ink)
-                    if let quantity = facts?.quantity {
+                    // Not twice: a job named after its part already says how many.
+                    if let quantity = facts?.quantity, !JobRow.says(order, quantity) {
                         Text("×\(quantity)")
                             .font(.khayt(15.5, .semibold, relativeTo: .headline).monospacedDigit())
                             .foregroundStyle(KhaytDesign.ink)
@@ -2264,12 +2270,10 @@ struct JobNextBar<More: View>: View {
                             Text(verb).opacity(isUpdating ? 0 : 1)
                         }
                         .font(.khayt(15.5, .semibold, relativeTo: .body))
-                        .foregroundStyle(KhaytDesign.onBrand)
                         .lineLimit(2).multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
                         .frame(minWidth: 44, maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 50)
-                        .background(KhaytDesign.brand.opacity(canWrite && blocked == nil ? 1 : 0.4),
-                                    in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
+                        .primaryFill(off: !canWrite || blocked != nil)
                         .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     }
                     .buttonStyle(.plain)

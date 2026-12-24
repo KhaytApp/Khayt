@@ -1,0 +1,1 @@
+- iPhone: Today is one list, most pressing first: jobs late or on hold, jobs due today, printers that wait for you with the button to clear them, then customers and money, then stock and machines.

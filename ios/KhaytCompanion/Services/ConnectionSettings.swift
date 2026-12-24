@@ -116,6 +116,33 @@ extension NewOrderDraft {
         let count = " × \(pieces)"
         return name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(InputLimits.maxMaterial - count.count) + count
     }
+
+    /// The part's material, else the one that came with the draft.
+    var materialText: String {
+        let own = (part?.material ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return own.isEmpty ? material.trimmingCharacters(in: .whitespacesAndNewlines) : own
+    }
+
+    /// The part as chosen. A project not yet named takes the part's name with the count, as a quote
+    /// from the library does, and keeps following both until the owner types a name.
+    mutating func setPart(_ new: Part?) {
+        let typed = project.trimmingCharacters(in: .whitespacesAndNewlines)
+        let follows = typed.isEmpty || part.map { Self.project($0.name, pieces: $0.qty) == typed } ?? false
+        part = new
+        guard follows, let new else { return }
+        let name = new.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        project = name.isEmpty ? "" : Self.project(name, pieces: new.qty)
+    }
+
+    /// "Drone arm × 4": the part for a computer whose new-job route takes no parts, as the job's
+    /// note. Nil when the project already says it.
+    var partNote: String? {
+        guard let part else { return nil }
+        let name = part.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let job = project.trimmingCharacters(in: .whitespacesAndNewlines)
+        let said = Self.project(name.isEmpty ? job : name, pieces: part.qty)
+        return said == job ? nil : said
+    }
 }
 
 @MainActor

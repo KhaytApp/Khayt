@@ -45,9 +45,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d kişi bekliyor</string>
+			<string>Bekleme listesinde %d kişi</string>
 			<key>other</key>
-			<string>%d kişi bekliyor</string>
+			<string>Bekleme listesinde %d kişi</string>
 		</dict>
 	</dict>
 	<key>spool.add.n</key>
@@ -590,6 +590,134 @@
 			<string>Mac’in reddettiği 1 değişiklik.</string>
 			<key>other</key>
 			<string>Mac’in reddettiği %d değişiklik.</string>
+		</dict>
+	</dict>
+	<key>job.money.days_overdue</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Ödeme %d gün gecikti</string>
+			<key>other</key>
+			<string>Ödeme %d gün gecikti</string>
+		</dict>
+	</dict>
+	<key>today.past_payment</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d ödeme gecikti</string>
+			<key>other</key>
+			<string>%d ödeme gecikti</string>
+		</dict>
+	</dict>
+	<key>printer.care.fine</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Diğer %d görevde sorun yok</string>
+			<key>other</key>
+			<string>Diğer %d görevde sorun yok</string>
+		</dict>
+	</dict>
+	<key>today.due</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d işin teslimi bugün</string>
+			<key>other</key>
+			<string>%d işin teslimi bugün</string>
+		</dict>
+	</dict>
+	<key>today.printers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d yazıcı sizi bekliyor</string>
+			<key>other</key>
+			<string>%d yazıcı sizi bekliyor</string>
+		</dict>
+	</dict>
+	<key>today.low</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d makara azaldı</string>
+			<key>other</key>
+			<string>%d makara azaldı</string>
+		</dict>
+	</dict>
+	<key>today.low.more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>ve %d tane daha</string>
+			<key>other</key>
+			<string>ve %d tane daha</string>
+		</dict>
+	</dict>
+	<key>order.new.price.all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d parçanın tamamı için</string>
+			<key>other</key>
+			<string>%d parçanın tamamı için</string>
 		</dict>
 	</dict>
 </dict>
