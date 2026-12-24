@@ -269,6 +269,7 @@
  "mac.catalogue_add_folder": "Bu klasörü kataloğa tek ürün olarak ekle",
  "mac.catalogue_added_each": "Kataloğa {n} ürün eklendi; her biri kendi modelinden fiyatlandı. Ayarlamak için birini açın.",
  "mac.catalogue_skipped": "Ağırlık, süre veya fiyat olmadığı için kataloğa eklenmedi: {names}. Bunları yazmak için her birini tek tek ekleyin.",
+ "mac.catalogue_untried": "Burada durdu. Eklenmeyenler: {names}.",
  "mac.category": "Kategori",
  "mac.category_example": "Duvar sanatı",
  "mac.category_n_models": "{n} Modeli Kategorilendir",

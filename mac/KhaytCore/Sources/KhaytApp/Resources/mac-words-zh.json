@@ -269,6 +269,7 @@
  "mac.catalogue_add_folder": "将此文件夹作为一个产品添加到目录",
  "mac.catalogue_added_each": "已向目录添加 {n} 个产品，每个按其模型定价。打开任意一个即可调整。",
  "mac.catalogue_skipped": "以下模型没有重量、时间或价格，未添加到目录：{names}。请逐个添加并填写。",
+ "mac.catalogue_untried": "已在此停止。未添加：{names}。",
  "mac.category": "分类",
  "mac.category_example": "墙面艺术",
  "mac.category_n_models": "为 {n} 个模型分类",

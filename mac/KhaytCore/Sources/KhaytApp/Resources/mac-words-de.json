@@ -269,6 +269,7 @@
  "mac.catalogue_add_folder": "Diesen Ordner als ein Produkt zum Katalog hinzufügen",
  "mac.catalogue_added_each": "{n} Produkte zum Katalog hinzugefügt, jedes nach seinem Modell bepreist. Öffnen Sie eines, um es anzupassen.",
  "mac.catalogue_skipped": "Nicht zum Katalog hinzugefügt, weil Gewicht, Zeit oder Preis fehlen: {names}. Fügen Sie jedes einzeln hinzu, um sie einzugeben.",
+ "mac.catalogue_untried": "Hier abgebrochen. Nicht hinzugefügt: {names}.",
  "mac.category": "Kategorie",
  "mac.category_example": "Wandkunst",
  "mac.category_n_models": "{n} Modelle kategorisieren",

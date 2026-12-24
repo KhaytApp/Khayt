@@ -230,11 +230,11 @@ extension LibraryEditPerfTests {
             let new = made.filter { String(describing: $0["parts"]).contains("PF-Priced") }
             #expect(new.count == 1)
             #expect((Shop.plainNumber(new.first?["basePrice"]) ?? 0) > 0)
-            let said = try #require(shop.productProblem)
+            let said = try #require(shop.moveProblem, "the banner says nothing")
             for name in ["Figure", "Bracket", "OnlyTime"] { #expect(said.contains(name), "\(name) left out without a word") }
             #expect(!said.contains("Priced"))
             #expect(said.contains(shop.severalFilesText(2)))
-            #expect(shop.moveProblem == said, "it is the banner that is seen")
+            #expect(shop.productProblem == nil, "it would stand on the next product's sheet")
             #expect(shop.importNote != nil)
 
             // None could be added: nothing claims one was.
@@ -258,6 +258,20 @@ extension LibraryEditPerfTests {
             // Nothing here typed a price, so none is written as typed.
             #expect(!made.contains { Shop.plainNumber($0["priceOverride"]) != nil })
         }
+    }
+
+    @Test("a save that fails stops the run, and names that model and the ones not reached")
+    func failedSaveNamesTheRest() async throws {
+        let shop = Shop()
+        await shop.load(.sample)   // the sample cannot be written: every save fails
+        let vase = try #require(shop.files.first { $0.id == "PF-sample-vase" })
+        let pen = try #require(shop.files.first { $0.id == "PF-sample-arc-pen" })
+        await shop.addEachToCatalogue([vase, pen])
+        let said = try #require(shop.moveProblem)
+        #expect(said.hasPrefix(shop.words.callIt("mac.move_sample")), "\(said)")
+        #expect(said.contains(vase.title) && said.contains(pen.title), "\(said)")
+        #expect(shop.importNote == nil)
+        #expect(shop.productProblem == nil)
     }
 
     @Test("a long list of names is cut, with how many more")

@@ -223,9 +223,11 @@ extension Shop {
             // Some of a selection had nothing to quote: the sheet opens on
             // the rest, and the ones left out are named rather than dropped.
             if let skipped = productProblem { moveProblem = skipped }
+            productProblem = nil   // said; the product sheet draws it, and this is not about a product
             takeJob(seed)
         } else {
             moveProblem = productProblem ?? words.callIt("mac.calc_model_none")
+            productProblem = nil
         }
     }
 
