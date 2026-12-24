@@ -158,7 +158,7 @@
     'project', 'client', 'clientId', 'productId', 'currency', 'machineId',
     'material', 'colors', 'colours', 'printTime', 'printTimeMins', 'printFileId',
     'price', 'priceBeforeDiscount', 'discountPct', 'agreedAmount', 'computedPrice',
-    'priceSource', 'priceRound', 'priceOverride', 'costBasis', 'shippingCost',
+    'priceSource', 'priceRound', 'priceOverride', 'priceToSet', 'costBasis', 'shippingCost',
     'extraLines', 'components', 'assemblyQty', 'componentsCost', 'overheadCost', 'labourCost', 'packagingCost',
     'rushFee', 'rushFeeAmount', 'fromStock', 'internalNotes', 'invoiceNotes', 'tags',
     // Not business revenue, the customer's own reference, and the site that

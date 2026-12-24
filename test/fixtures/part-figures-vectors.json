@@ -1102,6 +1102,36 @@
    "needed": null
   },
   {
+   "why": "a store order: the lines nothing could price are named",
+   "job": {
+    "price": 0,
+    "priceToSet": true,
+    "storeLines": [
+     {
+      "name": "Dragon",
+      "qty": 1
+     },
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unpriced": true
+     }
+    ],
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Vase"
+    ]
+   }
+  },
+  {
    "why": "not a record",
    "job": null,
    "needed": null

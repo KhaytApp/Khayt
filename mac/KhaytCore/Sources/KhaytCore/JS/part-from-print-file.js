@@ -412,7 +412,10 @@
     function priceNeeded(order) {
       const o = isObj(order) ? order : {};
       if (o.priceToSet !== true || (o.priceSource === 'override' && above0(o.price))) return null;
-      return { parts: uncosted(o.parts) };
+      // A store order's lines nothing could price (lib/store-order-job.js askingPrice), as the shop knows them.
+      const lines = (Array.isArray(o.storeLines) ? o.storeLines : []).filter((l) => isObj(l) && l.unpriced === true)
+        .map((l) => String(l.name || '').trim()).filter(Boolean);
+      return { parts: lines.length ? lines : uncosted(o.parts) };
     }
 
     return { priceNeeded, materialUnknown, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
