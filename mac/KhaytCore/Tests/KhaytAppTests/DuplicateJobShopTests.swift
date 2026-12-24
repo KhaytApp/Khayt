@@ -14,10 +14,15 @@ extension LibraryEditPerfTests {
         return Shop.rows(root, "printLog")
     }
 
-    /// `jobInput` with a part that has something to price a copy from.
+    /// `jobInput` with a part that has something to price a copy from, at the rates it was
+    /// costed at, as both apps save a part they costed. (One saved with none is another matter:
+    /// ⌘D fills in the shop's, the shared copy rule charges its filament alone.)
     @MainActor static func costedInput(_ shop: Shop) async -> [String: JSONValue] {
         var input = await jobInput(shop)
-        input["parts"] = .array([sold])
+        guard case .object(var part) = sold else { return input }
+        for (key, rate) in ["wearRate": 0.75, "powerDraw": 150, "elecRate": 0.3, "prepTime": 10,
+                            "postTime": 5, "laborRate": 40, "failureRate": 5] { part[key] = .number(rate) }
+        input["parts"] = .array([.object(part)])
         return input
     }
 
