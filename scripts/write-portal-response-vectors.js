@@ -73,6 +73,8 @@ const cases = [
   { name: 'saw 100, the job is 100', item: saw('100.00', 'SAR'), order: at(100), ctx, ...moves },
   { name: 'saw 100, the job is 90', item: saw('100.00', 'SAR'), order: at(90), ctx, ...moves },
   { name: 'saw 1,250.00 written with a separator', item: saw('1,250.00', 'SAR'), order: at(1250), ctx, ...moves },
+  { name: 'a comma that does not part thousands ("1,50"): not known, so held', item: saw('1,50', 'SAR'), order: at(100), ctx, ...waits },
+  { name: 'the page they saw had no amount, and the job has a price', item: saw(null, 'SAR'), order: at(100), ctx, ...waits },
   { name: 'saw 100 riyals, the job is 90 dollars', item: saw('100.00', 'SAR'), order: at(90, { currency: 'USD' }), ctx, ...waits },
   { name: 'the job is in its customer\'s currency, and so was the page', item: saw('100.00', 'USD', '$'), order: at(100, { currency: undefined, clientId: 'C' }), ctx, ...moves },
   { name: 'the code is compared whatever its case', item: saw('100.00', 'sar'), order: at(100), ctx, ...moves },
