@@ -1,0 +1,1 @@
+- **Two computers that save the same job at the same time end up with the same job again.** Each used to keep its own copy until the job was edited once more. Now the copy that was saved last goes to the other devices by itself, and Khayt tells you about the one it replaced and keeps it.

@@ -62,7 +62,8 @@ function computer(server, start) {
   for (const f of ['sync.js', 'order-money.js', 'tax.js', 'order-new.js', 'order-payment.js', 'cloud-inbox.js']) load(path.join(ROOT, 'lib', f));
   const S = g.KhaytSync, sync = load(path.join(ROOT, 'renderer/cloud-sync.js'));
   const views = temp();
-  const make = () => createCloudBackend({ shopId: 's1', transport: server, crypto: cryptoBox, getDek: () => DEK, sync: mainSync, getLocalSnapshot: () => clone(pc.book),
+  const make = () => createCloudBackend({ shopId: 's1', transport: server, crypto: cryptoBox, getDek: () => DEK,
+    sync: { ...mainSync, tiesToSend: (b, v) => (pc.ties417 ? [] : mainSync.tiesToSend(b, v)) }, getLocalSnapshot: () => clone(pc.book),
     viewCache: createViewCache({ dir: views, shopId: 's1', crypto: cryptoBox, getDek: () => DEK }) });
   let backend = make();
   const en = Object.fromEntries([...fs.readFileSync(path.join(ROOT, 'renderer/locales/en.js'), 'utf8').matchAll(/^\s*("sync\.[a-z_]+"): (".*"),$/gm)].map((m) => [JSON.parse(m[1]), JSON.parse(m[2])]));
@@ -82,6 +83,8 @@ function computer(server, start) {
   const at = src.indexOf('\nconst toldReplaced = {');
   assert.ok(at > 0, 'what was told is remembered in settings.js toldReplaced');
   vm.runInContext(src.slice(at, src.indexOf('\n};\n', at) + 4).replace('const ', 'var '), g);
+  // `ties417`: what 4.17 does with a tie it wins: the copy stays here at its rev, and is not sent.
+  const apply = S.applyDeltas; S.applyDeltas = (b, p, o) => apply(b, p, pc.ties417 ? { ...o, winnerSends: false } : o);
   S.seedIndex(pc.book);
   sync.configure(vm.runInContext('Object.assign(cloudSyncDeps(), { pullFirst: true })', g));
   Object.assign(pc, {
@@ -90,7 +93,7 @@ function computer(server, start) {
     edit(f) { now += 60000; f(pc.job()); save(); },
     kept: () => fs.readdirSync(pc.dir).flatMap((f) => Losses.parse(fs.readFileSync(path.join(pc.dir, f), 'utf8')).losses),
     /** Closed, updated from 4.17.0 and opened again: that version told and kept nothing of a tie. */
-    updated() { sync.stop(); pc.said.length = 0; g.localStorage.m = {}; for (const f of fs.readdirSync(pc.dir)) fs.rmSync(path.join(pc.dir, f)); pc.restart(); },
+    updated() { pc.ties417 = false; sync.stop(); pc.said.length = 0; g.localStorage.m = {}; for (const f of fs.readdirSync(pc.dir)) fs.rmSync(path.join(pc.dir, f)); pc.restart(); },
     /** Closed and opened again; `forget`: its copy of what the cloud held is gone too. */
     /** Signed out and in again to the same shop, by the nth sign-in road in settings.js that does not pull by itself. */
     signInAgain(road) { const roads = [...src.matchAll(/^    (?:    )?if \(window\.KhaytCloudSync\) KhaytCloudSync\.configure\((.*)\);$/gm)].map((m) => m[1]);
@@ -117,7 +120,6 @@ async function two(opts) {
 }
 const OWN = /^A payment of 40\.00 SAR on “Desk sign” was saved on this computer, but it was replaced .* Check the job before you enter it again\.$/;
 const THEIRS = /^A payment of 40\.00 SAR on “Desk sign” was recorded on another device, but this computer's newer copy replaced it\./;
-const APART = /^“Desk sign” was changed on two devices at the same time/;
 const about = (pc, re) => pc.said.filter((m) => re.test(m)).length;
 const keptPaid = (pc) => pc.kept().filter((l) => l.record.paidAmount === 40).length;
 
@@ -148,34 +150,65 @@ for (const [name, act, atB, opts] of CASES) {
   });
 }
 
-test('one edit each: the books stay apart, and the computer whose copy won says so once, also after a restart', async () => {
+test('one edit each: the copy saved last goes up at once, the other computer takes it, and the edit it replaced is said and kept', async () => {
   const { A, B, settle } = await two();
-  B.edit(note('one')); await B.send(); A.edit(pay); await A.send(); await settle();
-  assert.equal(A.job().paidAmount, 40);
-  assert.equal(B.job().paidAmount, 0);
-  assert.equal(about(A, APART), 1, JSON.stringify(A.said));
-  A.restart(); await settle();
-  assert.equal(about(A, APART), 1);
-  assert.deepEqual(B.said, []);
-  // The next edit on A brings the two together.
-  A.edit(note('more')); await settle();
-  assert.deepEqual(A.job(), B.job());
+  B.edit(note('one')); await B.send(); A.edit(pay); await A.send();
+  assert.equal(A.job().rev, 6, 'sent as it is: never one version up (see below)');
+  await B.pull();
+  assert.deepEqual(B.job(), A.job(), 'without another edit');
   assert.equal(B.job().paidAmount, 40);
+  assert.equal(A.said.length, 1, JSON.stringify(A.said)); assert.match(A.said[0], /Desk sign/);
+  assert.equal(A.kept().filter((l) => l.record.notes === 'one').length, 1);
+  await settle(); A.restart(); await settle();
+  assert.deepEqual([A.job().rev, B.job().rev, A.said.length], [6, 6, 1], 'it settles, once');
+  assert.equal(B.said.length, 1, JSON.stringify(B.said)); assert.match(B.said[0], /^An edit you made to “Desk sign” was replaced/);
 });
 
-test('a copy that won a tie here was never sent: its later replacement is said without money too, also after a restart', async () => {
+test('the winning copy meets a payment made meanwhile: the later edit stands, and what it replaced is said', async () => {
   for (const restart of [false, true]) {
     const { A, B, settle } = await two();
-    B.edit(note('one')); await B.send(); A.edit(note('mine')); await A.send();
-    assert.equal(A.job().notes, 'mine');
-    A.said.length = 0;
-    B.edit(note('two')); await B.send();
-    if (restart) A.restart();
-    await settle();
-    assert.equal(A.job().notes, 'two');
-    assert.equal(A.said.length, 1, `restart ${restart}: ${JSON.stringify(A.said)}`);
-    assert.match(A.said[0], /Desk sign/);
-    assert.equal(A.kept().filter((l) => l.record.notes === 'mine').length, 1);
+    B.edit(note('one')); await B.send(); A.edit(pay); await A.send();
+    B.edit(note('two')); if (restart) B.restart(); await B.send(); await settle();
+    assert.deepEqual(A.job(), B.job()); assert.equal(A.job().notes, 'two');
+    assert.equal(A.job().paidAmount, 0);
+    assert.equal(about(A, OWN) + about(B, THEIRS) >= 1, true, JSON.stringify([A.said, B.said]));
+    assert.equal(keptPaid(A) + keptPaid(B) >= 1, true);
+  }
+});
+
+test('beside a computer on 4.17: its next payment, made before it pulled the winning copy, is not stranded', async () => {
+  // Raised one version, the winning copy sat exactly where 4.17's next edit lands: it won the tie on its own
+  // screen, 4.17 never sent it, and the next edit here erased the payment with nothing said anywhere.
+  const { A, B, settle } = await two();
+  B.ties417 = true;
+  B.edit(note('one')); await B.send(); A.edit(note('mine')); await A.send();
+  B.edit(pay); await B.send();
+  await A.pull();
+  assert.equal(A.job().paidAmount, 40, 'it went up as an ordinary newer copy');
+  A.edit(note('more')); await A.send(); await settle();
+  assert.deepEqual(A.job(), B.job()); assert.equal(A.job().paidAmount, 40);
+});
+
+test('the replaced copy cannot be written: the winning copy waits here, and goes up once it can', async () => {
+  const { A, B, settle } = await two();
+  B.edit(pay); await B.send(); A.edit(note('mine')); A.diskFull = true; await A.send(); await A.send();
+  assert.equal(A.status(), 'held'); await B.pull();
+  assert.equal(B.job().paidAmount, 40, 'the payment is still in the cloud');
+  A.diskFull = false; await A.send(); await settle();
+  assert.deepEqual(A.job(), B.job()); assert.equal(A.job().notes, 'mine');
+  assert.equal(about(A, THEIRS), 1, JSON.stringify(A.said)); assert.equal(keptPaid(A), 1);
+});
+
+test('a tie 4.17 left behind is settled by the first pull after the update: said, kept, and the same on both', async () => {
+  for (const [theirs, said] of [[note('one'), /Desk sign/], [pay, THEIRS]]) {
+    const { A, B, settle } = await two();
+    A.ties417 = true;
+    B.edit(theirs); await B.send(); A.edit(note('mine')); await A.send(); await settle();
+    assert.notDeepEqual(A.job(), B.job(), '4.17 leaves the two apart');
+    A.updated(); await settle();
+    assert.deepEqual(A.job(), B.job()); assert.equal(B.job().notes, 'mine');
+    assert.equal(A.said.length, 1, JSON.stringify(A.said)); assert.match(A.said[0], said);
+    assert.equal(A.kept().length, 1);
   }
 });
 
@@ -206,6 +239,7 @@ test('nothing is said when no payment is lost: an ordinary edit on top of the pa
 test('ties an older Khayt left behind are found from what it kept: the later replacement is said, with and without money', async () => {
   for (const [mine, said] of [[note('mine'), /Desk sign/], [pay, OWN]]) {
     const { A, B, settle } = await two();
+    A.ties417 = true;
     B.edit(note('one')); await B.send(); A.edit(mine); await A.send(); await settle();
     // Updated: the new version starts with the book and the saved view only, both at the same rev.
     A.updated();
@@ -228,6 +262,7 @@ test('fields an app version tidied on one computer are not an edit: a later chan
 
 test('an old tie, the first pull after the update fails, and the job is edited: nothing goes up before a pull', async () => {
   const { A, B, settle } = await two();
+  A.ties417 = true;
   B.edit(pay); await B.send(); A.edit(note('mine')); await A.send();
   A.updated(); A.offline = true;
   assert.equal((await A.pull()).ok, false);
@@ -244,6 +279,7 @@ test('an old tie, the first pull after the update fails, and the job is edited: 
 for (const [road, name] of [[0, 'log in'], [1, 'join a team']]) {
   test(`signed in again (${name}): the kept copy of the cloud is no reason to send before a pull was merged`, async () => {
     const { A, B, settle } = await two();
+    A.ties417 = true;
     B.edit(pay); await B.send(); A.edit(note('mine')); await A.send();
     A.updated(); A.signInAgain(road);
     A.edit(note('mine 2')); await A.send(); await settle();
