@@ -1,0 +1,2 @@
+- **iPhone: the library has its own tab, with pictures first and the newest models on top.** Switch between pictures and a list, sort by name, and open a group from its chip. "Newest first" at the shop needs this version of Khayt on the computer.
+- iPhone: Customers now opens from a button at the top of Today, beside Settings.

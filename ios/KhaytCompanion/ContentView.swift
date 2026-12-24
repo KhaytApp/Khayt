@@ -15,7 +15,7 @@ struct ContentView: View {
         // pending-tab key still lands where it did.
         KhaytTabItem(id: 3, title: L10n.tr("tab.machines"), icon: "printer.fill"),
         KhaytTabItem(id: 2, title: L10n.tr("tab.inventory"), icon: "shippingbox.fill"),
-        KhaytTabItem(id: MainTabView.libraryTab, title: L10n.tr("library.title"), icon: "books.vertical.fill"),
+        KhaytTabItem(id: MainTabView.libraryTab, title: L10n.tr("library.title"), icon: "cube.fill"),
         KhaytTabItem(id: MainTabView.clientsTab, title: L10n.tr("tab.clients"), icon: "person.2.fill"),
         KhaytTabItem(id: MainTabView.calculatorTab, title: L10n.tr("tab.calculator"), icon: "function"),
         KhaytTabItem(id: 5, title: L10n.tr("tab.settings"), icon: "gearshape.fill")

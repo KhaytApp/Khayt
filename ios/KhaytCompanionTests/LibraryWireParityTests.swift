@@ -93,4 +93,58 @@ final class LibraryWireParityTests: XCTestCase {
         XCTAssertEqual(red.folders.map { "\($0.path):\($0.count)" }, ["Home:2"])
         XCTAssertEqual(red.facets?.colour["red"], 2)
     }
+
+    // MARK: newest first (`newest.json`, from the same server)
+
+    /// The phone's copy reads each record's date, sorts, pages and lists the
+    /// groups' models as the computer does, to the order of every id.
+    func testNewestFirstAsTheServer() throws {
+        let raw = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("newest.json"))) as? [String: Any])
+        let rows = try JSONDecoder().decode([JSONValue].self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(raw["printFiles"])))
+        let at = try XCTUnwrap(raw["at"] as? [String: Any])
+        XCTAssertGreaterThan(at.count, 15)
+        for case .object(let o) in rows {
+            guard case .string(let id)? = o["id"], let said = at[id] else { continue }
+            XCTAssertEqual(LibrarySort.addedAt(o["createdAt"]), said as? Double, id)
+        }
+        let index = LibraryIndex(LibraryCopy.items(rows))
+        let all = try XCTUnwrap(raw["cases"] as? [String: [String: Any]])
+        XCTAssertGreaterThanOrEqual(all.count, 11)
+        for (name, c) in all.sorted(by: { $0.key < $1.key }) {
+            let opts = try XCTUnwrap(c["opts"] as? [String: Any]), answer = try XCTUnwrap(c["answer"] as? [String: Any])
+            let page = index.page(query: (opts["q"] as? String) ?? "", folder: (opts["folder"] as? String) ?? "",
+                                  offset: (opts["offset"] as? Int) ?? 0, limit: (opts["limit"] as? Int) ?? 200,
+                                  filter: LibraryFilter(colours: LibraryFilter.keys(opts["colour"] as? String, among: LibraryFilter.colourKeys), types: []),
+                                  sort: LibrarySort(rawValue: (opts["sort"] as? String) ?? "") ?? .name, deep: opts["deep"] as? String == "1")
+            XCTAssertEqual(page.items.map(\.id), answer["items"] as? [String], name)
+            XCTAssertEqual(page.total, answer["total"] as? Int, name)
+            XCTAssertEqual(page.unfilteredTotal, answer["unfilteredTotal"] as? Int, name)
+            XCTAssertEqual(page.matchedTotal, answer["matchedTotal"] as? Int, name)
+            XCTAssertEqual(page.sort?.rawValue, answer["sort"] as? String, name)
+            XCTAssertEqual(page.deep, answer["deep"] as? Bool, name)
+        }
+    }
+
+    /// An older computer names no order: none is offered, and its groups are
+    /// the way to its models.
+    func testAnOlderComputerOffersNoOrder() throws {
+        let old = try JSONDecoder().decode(LibraryPage.self, from: Data(#"{"total":0,"offset":0,"folders":[],"items":[]}"#.utf8))
+        XCTAssertNil(old.sort)
+        XCTAssertFalse(old.deep)
+        let query = LibraryFilter.queryItems(query: "", folder: "", offset: 0, limit: 50, filter: LibraryFilter(), sort: .newest, deep: true)
+        XCTAssertTrue(query.contains(URLQueryItem(name: "sort", value: "newest")))
+        XCTAssertTrue(query.contains(URLQueryItem(name: "deep", value: "1")))
+        let plain = LibraryFilter.queryItems(query: "", folder: "", offset: 0, limit: 50, filter: LibraryFilter())
+        XCTAssertFalse(plain.contains { ["sort", "deep"].contains($0.name) })
+    }
+
+    func testDatesAreReadStrictly() {
+        for bad in ["2026-02-31", "2026-12-24T10:00:00", "24.12.2026", "2026-12-24T24:00:00Z", "2026-12-24T10:00:00+0300", ""] {
+            XCTAssertNil(LibrarySort.addedAt(.string(bad)), bad)
+        }
+        XCTAssertEqual(LibrarySort.addedAt(.string("2026-01-02T03:04:05.1239Z")), 1_767_323_045_123)
+        XCTAssertEqual(LibrarySort.addedAt(.string("2026-01-02T06:04:05+03:00")), 1_767_323_045_000)
+        XCTAssertEqual(LibrarySort.addedAt(.number(1_767_323_045)), 1_767_323_045_000)
+        XCTAssertNil(LibrarySort.addedAt(.number(0)))
+    }
 }

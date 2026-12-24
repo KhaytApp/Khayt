@@ -5,6 +5,8 @@ import SwiftUI
 /// a real shop — so every search and every folder is a question to it
 /// (`GET /api/library`), and the price is measured there too.
 struct LibraryView: View {
+    /// The iPhone's own tab (frames 611:2, A), or a sheet from Home's New.
+    var asTab = false
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
     @State private var showVault = false
@@ -12,9 +14,11 @@ struct LibraryView: View {
 
     var body: some View {
         NavigationStack {
-            LibraryFolderPage(folder: "", filter: $filter, openMenu: $openMenu)
+            LibraryFolderPage(folder: "", heads: asTab, filter: $filter, openMenu: $openMenu)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
+                    if !asTab {
+                        ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
+                    }
                     // Khayt Vault (signed frame 290:117 · A): the shop's sealed files on Khayt Cloud.
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { showVault = true } label: { Image(systemName: "lock.shield") }
@@ -57,10 +61,12 @@ struct LibraryView: View {
     @State private var openMenu: LibraryFilterMenu?
 }
 
-/// One folder of the library, or — while something is typed — a search of
-/// all of it.
+/// One group of the library, or — while something is typed — a search of all
+/// of it: pictures first, newest first (frames 611:2).
 struct LibraryFolderPage: View {
     let folder: String
+    /// Draws its own large title (the tab's first page).
+    var heads = false
     @Binding var filter: LibraryFilter
     /// The root page's menu, opened from a launch flag; a sub-folder keeps its own.
     @Binding var openMenu: LibraryFilterMenu?
@@ -72,72 +78,40 @@ struct LibraryFolderPage: View {
     @State private var problem: String?
     @State private var loading = false
     @State private var ownMenu: LibraryFilterMenu?
+    /// How many models stand here before a search or a filter.
+    @State private var standing: Int?
+    /// Remembered on this phone: the pictures or the list, and the order.
+    @AppStorage("khayt.library.asList") private var asList = false
+    @AppStorage("khayt.library.sort") private var sortWord = LibrarySort.newest.rawValue
 
+    private var sort: LibrarySort { LibrarySort(rawValue: sortWord) ?? .newest }
     private var title: String {
         folder.isEmpty ? L10n.tr("library.title") : (folder.split(separator: "/").last.map(String.init) ?? folder)
     }
     private var items: [LibraryItem] { (page?.items ?? []) + more }
 
     var body: some View {
-        List {
-            Section {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                head
                 KhaytSearchField(text: $query, prompt: L10n.tr("library.search"))
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                    .listRowSeparator(.hidden)
-                // A Mac that cannot filter sends no counts: no menus then.
+                // A Mac that cannot filter sends no counts: no menus then. One
+                // that cannot sort says so by sending no order: none is offered.
                 if let page, let facets = page.facets {
                     LibraryFilterBar(filter: $filter, facets: facets, shown: page.shownTotal,
                                      of: page.unfilteredTotal,
-                                     open: folder.isEmpty ? $openMenu : $ownMenu)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
-                        .listRowSeparator(.hidden)
+                                     open: folder.isEmpty ? $openMenu : $ownMenu,
+                                     sort: page.sort == nil ? nil : Binding(get: { sort }, set: { sortWord = $0.rawValue }))
                 }
+                if let problem { V2Note(text: problem, tone: KhaytDesign.late) }
+                if page?.fromCopy == true { V2Note(text: L10n.tr("library.from_copy")) }
+                if let page, !page.folders.isEmpty { groups(page) }
+                models
             }
-            if let problem {
-                Section { V2Note(text: problem, tone: KhaytDesign.late).listRowBackground(Color.clear) }
-            }
-            if page?.fromCopy == true {
-                Section { V2Note(text: L10n.tr("library.from_copy")).listRowBackground(Color.clear) }
-            }
-            if let page, !page.folders.isEmpty {
-                Section(L10n.tr("library.folders")) {
-                    ForEach(page.folders) { f in
-                        NavigationLink { LibraryFolderPage(folder: f.path, filter: $filter, openMenu: $ownMenu) } label: { folderRow(f) }
-                            .listRowBackground(KhaytDesign.surface)
-                    }
-                }
-            }
-            if !items.isEmpty {
-                Section(query.isEmpty && !filtering ? L10n.tr("library.models") : L10n.format("library.found", page?.total ?? items.count)) {
-                    ForEach(items) { item in
-                        NavigationLink { LibraryItemPage(item: item) } label: { LibraryRow(item: item) }
-                            .listRowBackground(KhaytDesign.surface)
-                    }
-                    if let page, items.count < page.total {
-                        Button(L10n.tr("library.more")) { Task { await loadMore() } }
-                            .disabled(loading)
-                            .listRowBackground(KhaytDesign.surface)
-                    }
-                }
-            } else if let page, page.folders.isEmpty, !loading, problem == nil {
-                Section {
-                    Text(L10n.tr(query.isEmpty && !filtering ? "library.empty" : "library.no_match"))
-                        .font(.khayt(14, relativeTo: .body)).foregroundStyle(KhaytDesign.note)
-                        .listRowBackground(Color.clear)
-                }
-            }
-            if loading && page == nil {
-                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
-            }
+            .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
         }
-        .listStyle(.insetGrouped)
-        // Inline, as every sheet (review W5); not `khaytScreen`, whose large
-        // title wins over a mode set after it.
-        .navigationTitle(title)
+        .navigationTitle(heads ? "" : title)
         .navigationBarTitleDisplayMode(.inline)
-        .scrollContentBackground(.hidden)
         .background(KhaytDesign.bg.ignoresSafeArea())
         // A short pause while typing, so each letter is not its own question.
         .task(id: loadKey) {
@@ -148,32 +122,145 @@ struct LibraryFolderPage: View {
         .refreshable { await load() }
     }
 
-    private func folderRow(_ f: LibraryFolder) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "folder")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(KhaytDesign.brand)
-                .frame(width: 36, height: 36)
-                .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
-            Text(f.name).font(.khayt(15, .medium, relativeTo: .body)).foregroundStyle(KhaytDesign.ink).lineLimit(2)
-            Spacer(minLength: 4)
-            Text(f.count.formatted(.number.locale(L10n.locale)))
-                .font(.khayt(13, relativeTo: .footnote).monospacedDigit()).foregroundStyle(KhaytDesign.note)
+    private var head: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                if heads {
+                    Text(title).font(.khayt(30, .bold, relativeTo: .largeTitle)).foregroundStyle(KhaytDesign.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                if let standing {
+                    Text(L10n.count("library.count", standing))
+                        .font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+                }
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 2) {
+                shape(list: false, icon: "square.grid.2x2", key: "library.view.grid")
+                shape(list: true, icon: "list.bullet", key: "library.view.list")
+            }
+            .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
+    }
+
+    private func shape(list: Bool, icon: String, key: String) -> some View {
+        Button { asList = list } label: {
+            Image(systemName: icon).font(.system(size: 15, weight: .medium))
+                .foregroundStyle(asList == list ? KhaytDesign.brand : KhaytDesign.note)
+                .frame(width: 44, height: 44)
+                .background(asList == list ? KhaytDesign.surface : .clear,
+                            in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.tr(key))
+        .accessibilityAddTraits(asList == list ? .isSelected : [])
+    }
+
+    // MARK: Groups
+
+    /// Chips over the models of all of them. A computer that lists only what
+    /// is filed right here gets the groups as rows, as before: they are the way.
+    @ViewBuilder private func groups(_ page: LibraryPage) -> some View {
+        if page.deep, query.isEmpty {
+            HStack {
+                Text(L10n.tr("library.folders")).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                NavigationLink {
+                    LibraryGroupsPage(title: title, groups: page.folders, filter: $filter)
+                } label: {
+                    Text(L10n.format("library.groups.all", page.folders.count))
+                        .font(.khayt(13, .semibold, relativeTo: .footnote)).foregroundStyle(KhaytDesign.brand)
+                }
+                .tapTarget()
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 8) {
+                    ForEach(page.folders) { f in
+                        NavigationLink { LibraryFolderPage(folder: f.path, filter: $filter, openMenu: .constant(nil)) } label: {
+                            Label { Text(f.name).foregroundStyle(KhaytDesign.ink).lineLimit(1) } icon: {
+                                Image(systemName: "folder").foregroundStyle(KhaytDesign.brand)
+                            }
+                            .font(.khayt(13.5, .medium, relativeTo: .footnote))
+                            .padding(.horizontal, 12).frame(minHeight: 44)
+                            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                            .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        } else {
+            Text(L10n.tr("library.folders")).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+                .accessibilityAddTraits(.isHeader)
+            LibraryGroupRows(groups: page.folders, filter: $filter)
+        }
+    }
+
+    // MARK: Models
+
+    @ViewBuilder private var models: some View {
+        if !items.isEmpty {
+            if !query.isEmpty || filtering {
+                Text(L10n.format("library.found", page?.total ?? items.count))
+                    .font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+            }
+            if asList {
+                LazyVStack(spacing: 0) {
+                    ForEach(items) { item in
+                        NavigationLink { LibraryItemPage(item: item) } label: {
+                            LibraryRow(item: item).padding(.horizontal, 12).padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if item.id != items.last?.id { Divider().padding(.leading, 76) }
+                    }
+                }
+                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            } else {
+                LibraryGrid(items: items)
+            }
+            if let page, items.count < page.total {
+                // The next page comes as the thumb reaches the end; the button
+                // stays for when it did not.
+                Button(L10n.tr("library.more")) { Task { await loadMore() } }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .disabled(loading)
+                    .onAppear { Task { await loadMore() } }
+                    .id(items.count)
+            }
+        } else if let page, page.folders.isEmpty || page.deep, !loading, problem == nil {
+            Text(L10n.tr(query.isEmpty && !filtering ? "library.empty" : "library.no_match"))
+                .font(.khayt(14, relativeTo: .body)).foregroundStyle(KhaytDesign.note)
+        }
+        if loading, page == nil { ProgressView().frame(maxWidth: .infinity) }
     }
 
     /// The picks count only where the Mac answered them (it sent `facets`).
     private var filtering: Bool { !filter.isEmpty && page?.facets != nil }
-    private var baseKey: String { query + "\u{1F}" + folder }
-    private var loadKey: String { baseKey + "\u{1F}" + (filter.colourParam ?? "") + "\u{1F}" + (filter.typeParam ?? "") }
+    private var loadKey: String {
+        [query, folder, filter.colourParam ?? "", filter.typeParam ?? "", sort.rawValue].joined(separator: "\u{1F}")
+    }
+
+    private func ask(offset: Int = 0) async throws -> LibraryPage {
+        try await api.fetchLibrary(query: query, folder: query.isEmpty ? folder : "", offset: offset,
+                                   filter: filter, sort: sort, deep: true)
+    }
 
     private func load() async {
         loading = true
         defer { loading = false }
         do {
-            page = try await api.fetchLibrary(query: query, folder: query.isEmpty ? folder : "", filter: filter)
+            let fresh = try await ask()
+            page = fresh
             more = []
             problem = nil
+            if query.isEmpty, filter.isEmpty {
+                standing = fresh.deep ? fresh.total : fresh.unfilteredTotal
+            }
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
@@ -184,15 +271,135 @@ struct LibraryFolderPage: View {
     }
 
     private func loadMore() async {
+        guard !loading else { return }
         loading = true
         defer { loading = false }
         let asked = loadKey
-        guard let next = try? await api.fetchLibrary(query: query, folder: query.isEmpty ? folder : "",
-                                                    offset: items.count, filter: filter),
+        guard let next = try? await ask(offset: items.count),
               // The search changed while it was asked: these rows are the old one's.
               asked == loadKey else { return }
         let seen = Set(items.map(\.id))
         more += next.items.filter { !seen.contains($0.id) }
+    }
+}
+
+/// Every group, from "All".
+struct LibraryGroupsPage: View {
+    let title: String
+    let groups: [LibraryFolder]
+    @Binding var filter: LibraryFilter
+
+    var body: some View {
+        ScrollView { LibraryGroupRows(groups: groups, filter: $filter).padding(16) }
+            .navigationTitle(L10n.tr("library.folders"))
+            .navigationBarTitleDisplayMode(.inline)
+            .background(KhaytDesign.bg.ignoresSafeArea())
+    }
+}
+
+struct LibraryGroupRows: View {
+    let groups: [LibraryFolder]
+    @Binding var filter: LibraryFilter
+
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(groups) { f in
+                NavigationLink { LibraryFolderPage(folder: f.path, filter: $filter, openMenu: .constant(nil)) } label: { row(f) }
+                    .buttonStyle(.plain)
+                if f.id != groups.last?.id { Divider().padding(.leading, 60) }
+            }
+        }
+        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+    }
+
+    private func row(_ f: LibraryFolder) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "folder")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(KhaytDesign.brand)
+                .frame(width: 36, height: 36)
+                .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+            Text(f.name).font(.khayt(15, .medium, relativeTo: .body)).foregroundStyle(KhaytDesign.ink).lineLimit(2)
+            Spacer(minLength: 4)
+            Text(f.count.formatted(.number.locale(L10n.locale)))
+                .font(.khayt(13, relativeTo: .footnote).monospacedDigit()).foregroundStyle(KhaytDesign.note)
+            Image(systemName: "chevron.forward").font(.system(size: 11, weight: .semibold)).foregroundStyle(KhaytDesign.note)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Three pictures a row on an iPhone, more where there is room; one at the
+/// accessibility text sizes' widths.
+struct LibraryGrid: View {
+    let items: [LibraryItem]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : 100), spacing: 10, alignment: .top)],
+                  spacing: 14) {
+            ForEach(items) { item in
+                NavigationLink { LibraryItemPage(item: item) } label: { LibraryTile(item: item) }
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+struct LibraryTile: View {
+    let item: LibraryItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            LibraryThumb(item: item, side: nil)
+                .overlay(alignment: .topTrailing) {
+                    if item.favorite {
+                        Image(systemName: "star.fill").font(.system(size: 12)).foregroundStyle(KhaytDesign.attention)
+                            .padding(7)
+                    }
+                }
+            Text(item.name).font(.khayt(13, .semibold, relativeTo: .footnote)).foregroundStyle(KhaytDesign.ink)
+                .lineLimit(2).multilineTextAlignment(.leading)
+            HStack(spacing: 5) {
+                if !item.colors.isEmpty { LibraryDots(item: item) }
+                if let material = item.material {
+                    Text(material).font(.khayt(12, relativeTo: .caption)).foregroundStyle(KhaytDesign.note).lineLimit(1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([item.name, item.favorite ? L10n.tr("library.favorite") : nil, item.material,
+                             item.colors.isEmpty ? nil : LibraryColours.spoken(item)].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// The colours a print uses: three dots, then "+N" for the rest (iPhone
+/// Figma 235:49). VoiceOver hears the Mac card's words, not a row of dots.
+struct LibraryDots: View {
+    let item: LibraryItem
+
+    var body: some View {
+        HStack(spacing: 5) {
+            HStack(spacing: -4) {
+                ForEach(Array(LibraryColours.dots(item).enumerated()), id: \.offset) { _, hex in
+                    Circle().fill(Color(modelHex: hex) ?? .gray)
+                        .overlay(Circle().strokeBorder(KhaytDesign.note.opacity(0.45), lineWidth: 1))
+                        .frame(width: 12, height: 12)
+                }
+            }
+            if let more = LibraryColours.more(item) {
+                Text(more).font(.khayt(11, .semibold, relativeTo: .caption2)).foregroundStyle(KhaytDesign.note)
+                    .monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(LibraryColours.spoken(item))
     }
 }
 
@@ -218,24 +425,7 @@ struct LibraryRow: View {
             }
             if !item.colors.isEmpty {
                 Spacer(minLength: 4)
-                // The colours the print uses: three dots, then "+N" for the
-                // rest (iPhone Figma 235:49). VoiceOver hears the Mac card's
-                // words, not a row of dots.
-                HStack(spacing: 5) {
-                    HStack(spacing: -4) {
-                        ForEach(Array(LibraryColours.dots(item).enumerated()), id: \.offset) { _, hex in
-                            Circle().fill(Color(modelHex: hex) ?? .gray)
-                                .overlay(Circle().strokeBorder(KhaytDesign.note.opacity(0.45), lineWidth: 1))
-                                .frame(width: 12, height: 12)
-                        }
-                    }
-                    if let more = LibraryColours.more(item) {
-                        Text(more).font(.khayt(11, .semibold, relativeTo: .caption2)).foregroundStyle(KhaytDesign.note)
-                            .monospacedDigit()
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(LibraryColours.spoken(item))
+                LibraryDots(item: item)
             }
         }
     }
@@ -244,21 +434,28 @@ struct LibraryRow: View {
 /// The model's picture from the Mac, or a cube where it has none.
 struct LibraryThumb: View {
     let item: LibraryItem
-    let side: CGFloat
+    /// Nil: a square as wide as there is room.
+    let side: CGFloat?
+    /// A shape of its own instead of a square: the model page's picture.
+    var ratio: CGFloat = 1
     @EnvironmentObject private var api: KhaytAPIClient
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: side > 100 ? 14 : 9).fill(KhaytDesign.sunk)
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Image(systemName: "cube").font(.system(size: side * 0.36, weight: .light)).foregroundStyle(KhaytDesign.note)
+        // The picture lies over a shape of the right size, so a wide one is
+        // cropped and never makes its tile wider.
+        Color.clear
+            .aspectRatio(ratio, contentMode: .fit)
+            .frame(width: side)
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().aspectRatio(contentMode: ratio == 1 ? .fill : .fit)
+                } else {
+                    Image(systemName: "cube").font(.system(size: (side ?? 100) * 0.36, weight: .light)).foregroundStyle(KhaytDesign.note)
+                }
             }
-        }
-        .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: side > 100 ? 14 : 9))
+            .background(KhaytDesign.sunk)
+            .clipShape(RoundedRectangle(cornerRadius: (side ?? 200) > 100 ? 14 : 9))
         .accessibilityHidden(true)
         .task(id: item.id) {
             guard item.thumb, image == nil, let data = await api.libraryThumb(id: item.id) else { return }
@@ -286,19 +483,17 @@ struct LibraryItemPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 14) {
-                    LibraryThumb(item: item, side: 112)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.name).font(.khayt(19, .semibold, relativeTo: .title3)).foregroundStyle(KhaytDesign.ink)
-                        if let folder = item.folder {
-                            Text(folder).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
-                        }
-                        if let material = item.material {
-                            Text(material).font(.khayt(13, .medium, relativeTo: .footnote)).foregroundStyle(KhaytDesign.ink)
-                        }
-                        if let n = item.timesPrinted, n > 0 {
-                            Text(L10n.format("library.printed", n)).font(.khayt(12.5, relativeTo: .footnote))
-                                .foregroundStyle(KhaytDesign.note)
+                LibraryThumb(item: item, side: nil, ratio: 1.5)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.name).font(.khayt(22, .bold, relativeTo: .title2)).foregroundStyle(KhaytDesign.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if let folder = item.folder {
+                        Text(Self.path(folder)).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+                    }
+                    HStack(spacing: 6) {
+                        if !item.colors.isEmpty { LibraryDots(item: item) }
+                        if let line = Self.madeOf(item) {
+                            Text(line).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
                         }
                     }
                 }
@@ -329,6 +524,7 @@ struct LibraryItemPage: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
                 } else if let answer, answer.ok, answer.price != nil {
                     EstimateCard(answer: answer)
+                    V2PrimaryButton(title: L10n.tr("quote.file.make_quote")) { makingQuote = true }
                     if let text = Self.shareText(item, plate: plate, qty: qty, answer: answer) {
                         ShareLink(item: text) {
                             Label(L10n.tr("calc.share"), systemImage: "square.and.arrow.up")
@@ -339,7 +535,6 @@ struct LibraryItemPage: View {
                                 .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
                         }
                     }
-                    V2PrimaryButton(title: L10n.tr("quote.file.make_quote")) { makingQuote = true }
                 }
                 if let problem { V2Note(text: problem, tone: problemIsQuiet ? KhaytDesign.note : KhaytDesign.late) }
                 if api.holdsBook {
@@ -362,12 +557,23 @@ struct LibraryItemPage: View {
             .padding(16)
         }
         .background(KhaytDesign.ground.ignoresSafeArea())
-        .navigationTitle(item.name)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: "\(qty)|\(plate ?? 0)") { await ask() }
         .task { machines = (try? await api.fetchMachines()) ?? [] }
         .sheet(isPresented: $makingQuote) { NewOrderSheet(machines: machines, onCreated: {}, initial: draft) }
         .sheet(isPresented: $calculating) { CalculatorScreen(asSheet: true, seed: seed) }
+    }
+
+    /// "Home › Lighting": each group's name in its own direction.
+    static func path(_ folder: String) -> String {
+        folder.split(separator: "/").map { "\u{2068}\($0)\u{2069}" }.joined(separator: " › ")
+    }
+
+    /// "PLA Silk · Printed 6 times", what is known of it.
+    static func madeOf(_ item: LibraryItem) -> String? {
+        let bits = [item.material, item.timesPrinted.flatMap { $0 > 0 ? L10n.format("library.printed", $0) : nil }].compactMap { $0 }
+        return bits.isEmpty ? nil : bits.joined(separator: " · ")
     }
 
     /// The figures on one line: time and weight, when a slicer recorded them.

@@ -42,6 +42,8 @@ struct LibraryFilterBar: View {
     let shown: Int
     let of: Int?
     @Binding var open: LibraryFilterMenu?
+    /// The order, where the computer (or the phone's copy) can sort.
+    var sort: Binding<LibrarySort>? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -49,11 +51,29 @@ struct LibraryFilterBar: View {
             // One above the other at the accessibility text sizes: side by
             // side split "Colou/r" (a11y audit, Dec 1 2026).
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
+                if let sort { order(sort) }
                 button(.colour)
                 button(.type)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
             if !filter.isEmpty { applied }
+        }
+    }
+
+    private func order(_ sort: Binding<LibrarySort>) -> some View {
+        Menu {
+            Picker(L10n.tr("library.title"), selection: sort) {
+                ForEach(LibrarySort.allCases) { Text($0.title).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(sort.wrappedValue.title).font(.khayt(14, .semibold, relativeTo: .subheadline)).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .foregroundStyle(KhaytDesign.brand)
+            .padding(.horizontal, 12).frame(minHeight: 34)
+            .background(KhaytDesign.brand.opacity(0.12), in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
         }
     }
 
