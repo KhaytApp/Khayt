@@ -1463,6 +1463,9 @@
 "order.new.part.typed" = "Saisie à la main";
 "order.new.part.name" = "Nom de la pièce";
 "order.new.when" = "Échéance et prix";
+"order.new.part.as_note" = "La pièce est envoyée comme note. Ajoutez-la sur l’ordinateur.";
+"order.new.price.emptied.quantity" = "La quantité a changé. Saisissez à nouveau le prix.";
+"order.new.price.emptied.part" = "La pièce a changé. Saisissez à nouveau le prix.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Chargement impossible";

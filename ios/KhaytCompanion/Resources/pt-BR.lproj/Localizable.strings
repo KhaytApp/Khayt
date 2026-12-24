@@ -1463,6 +1463,9 @@
 "order.new.part.typed" = "Digitada";
 "order.new.part.name" = "Nome da peça";
 "order.new.when" = "Prazo e preço";
+"order.new.part.as_note" = "A peça é enviada como observação. Adicione-a no computador.";
+"order.new.price.emptied.quantity" = "A quantidade mudou. Digite o preço novamente.";
+"order.new.price.emptied.part" = "A peça mudou. Digite o preço novamente.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Não foi possível carregar";

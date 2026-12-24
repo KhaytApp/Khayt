@@ -1463,6 +1463,9 @@
 "order.new.part.typed" = "Typed in";
 "order.new.part.name" = "Part name";
 "order.new.when" = "When and how much";
+"order.new.part.as_note" = "The part is sent as a note. Add it on the computer.";
+"order.new.price.emptied.quantity" = "The quantity changed. Enter the price again.";
+"order.new.price.emptied.part" = "The part changed. Enter the price again.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Couldn't load";

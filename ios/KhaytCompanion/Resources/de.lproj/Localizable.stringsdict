@@ -754,5 +754,21 @@
 			<string>und %d weitere</string>
 		</dict>
 	</dict>
+	<key>order.new.price.all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Für %d Teil</string>
+			<key>other</key>
+			<string>Für alle %d Teile</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

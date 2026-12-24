@@ -1463,6 +1463,9 @@
 "order.new.part.typed" = "手动输入";
 "order.new.part.name" = "零件名称";
 "order.new.when" = "时间与价格";
+"order.new.part.as_note" = "零件将作为备注发送。请在电脑上添加。";
+"order.new.price.emptied.quantity" = "数量已更改。请重新输入价格。";
+"order.new.price.emptied.part" = "零件已更改。请重新输入价格。";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "无法加载";

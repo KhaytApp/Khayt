@@ -1463,6 +1463,9 @@
 "order.new.part.typed" = "Escrita a mano";
 "order.new.part.name" = "Nombre de la pieza";
 "order.new.when" = "Fecha y precio";
+"order.new.part.as_note" = "La pieza se envía como nota. Añádela en el ordenador.";
+"order.new.price.emptied.quantity" = "La cantidad cambió. Escribe el precio de nuevo.";
+"order.new.price.emptied.part" = "La pieza cambió. Escribe el precio de nuevo.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "No se pudo cargar";

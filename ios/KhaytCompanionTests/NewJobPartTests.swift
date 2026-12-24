@@ -119,4 +119,15 @@ final class NewJobPartTests: XCTestCase {
         XCTAssertEqual(NewOrderSheet.price("50.00", for: .init(name: "Lamp", qty: 5, source: .library("X")), cameFor: calculated), "50.00")
         XCTAssertEqual(NewOrderSheet.price("50.00", for: .init(qty: 6), cameFor: calculated), "")
     }
+
+    func testTheLineUnderThePriceCountsThePieces() {
+        defer { L10n.setLanguage(.system) }
+        L10n.setLanguage(.en)
+        XCTAssertEqual(L10n.count("order.new.price.all", 4), "For all 4 pieces")
+        L10n.setLanguage(.ar)
+        XCTAssertEqual(L10n.count("order.new.price.all", 2), "السعر للقطعتين معًا")
+        let few = L10n.count("order.new.price.all", 4), many = L10n.count("order.new.price.all", 11)
+        XCTAssertTrue(few.contains("قطع معًا"), few)
+        XCTAssertTrue(many.contains("قطعة معًا"), many)
+    }
 }

@@ -33,6 +33,10 @@ struct NewOrderSheet: View {
     @State private var choosingModel = false
     @State private var choosingFile = false
     @State private var errorMessage: String?
+    /// Why the price box was emptied, until a price is typed.
+    @State private var priceEmptied: PriceEmptied?
+
+    enum PriceEmptied: String { case quantity, part }
     @State private var currency: String?
     /// The shop's saved customers, to pick from as the name is typed.
     @State private var clients: [Client] = []
@@ -94,6 +98,13 @@ struct NewOrderSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 2)
                         .padding(.top, 12)
+
+                    // Without the book here, the computer's route takes no parts (`createOrder`).
+                    if draft.partNote != nil, !api.bookTakesJobs, !blocked {
+                        line(L10n.tr("order.new.part.as_note"), KhaytDesign.attention)
+                            .padding(.horizontal, 2)
+                            .padding(.top, 6)
+                    }
 
                     if needsProject {
                         Text(L10n.tr("order.new.needs_project"))
@@ -325,7 +336,10 @@ struct NewOrderSheet: View {
 
     private func choose(_ part: NewOrderDraft.Part) {
         draft.setPart(part)
-        draft.price = Self.price(draft.price, for: draft.part, cameFor: initial)
+        let kept = Self.price(draft.price, for: draft.part, cameFor: initial)
+        guard kept != draft.price else { return }
+        draft.price = kept
+        priceEmptied = part.qty == initial?.part?.qty ? .part : .quantity
     }
 
     /// A price that came with the draft was worked out for that part and that many: for another part
@@ -371,9 +385,21 @@ struct NewOrderSheet: View {
                   ?? L10n.tr("order.new.price"), last: true) {
                 TextField(L10n.tr("order.new.price"), text: $draft.price, prompt: prompt(L10n.tr("job.price_tbd")))
                     .keyboardType(.decimalPad)
+                    .onChange(of: draft.price) { _, typed in if !typed.isEmpty { priceEmptied = nil } }
+                // The price is the job's, never one piece's.
+                if let n = draft.part?.qty, n > 1 { line(L10n.count("order.new.price.all", n)) }
+                if let priceEmptied {
+                    line(L10n.tr("order.new.price.emptied.\(priceEmptied.rawValue)"), KhaytDesign.attention)
+                }
             }
         }
         .card()
+    }
+
+    private func line(_ words: String, _ tone: Color = KhaytDesign.note) -> some View {
+        Text(words)
+            .font(.khayt(12.5, relativeTo: .footnote)).foregroundStyle(tone)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The design's field: a small label above its value, one per row.

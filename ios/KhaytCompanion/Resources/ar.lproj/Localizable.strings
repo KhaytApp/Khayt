@@ -1463,6 +1463,9 @@
 "order.new.part.typed" = "أُدخلت يدويًا";
 "order.new.part.name" = "اسم القطعة";
 "order.new.when" = "الموعد والسعر";
+"order.new.part.as_note" = "تُرسل القطعة كملاحظة. أضفها من الكمبيوتر.";
+"order.new.price.emptied.quantity" = "تغيّرت الكمية. أدخل السعر من جديد.";
+"order.new.price.emptied.part" = "تغيّرت القطعة. أدخل السعر من جديد.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "تعذّر التحميل";

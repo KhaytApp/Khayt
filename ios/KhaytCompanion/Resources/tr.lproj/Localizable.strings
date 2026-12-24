@@ -1463,6 +1463,9 @@
 "order.new.part.typed" = "Elle yazıldı";
 "order.new.part.name" = "Parça adı";
 "order.new.when" = "Termin ve fiyat";
+"order.new.part.as_note" = "Parça not olarak gönderilir. Parçayı bilgisayarda ekleyin.";
+"order.new.price.emptied.quantity" = "Adet değişti. Fiyatı yeniden girin.";
+"order.new.price.emptied.part" = "Parça değişti. Fiyatı yeniden girin.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Yüklenemedi";

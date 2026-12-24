@@ -1463,6 +1463,9 @@
 "order.new.part.typed" = "手入力";
 "order.new.part.name" = "パーツ名";
 "order.new.when" = "納期と価格";
+"order.new.part.as_note" = "パーツはメモとして送信されます。コンピューターで追加してください。";
+"order.new.price.emptied.quantity" = "数量が変わりました。価格をもう一度入力してください。";
+"order.new.price.emptied.part" = "パーツが変わりました。価格をもう一度入力してください。";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "読み込めませんでした";

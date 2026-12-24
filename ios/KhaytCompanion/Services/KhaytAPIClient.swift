@@ -5211,6 +5211,9 @@ final class KhaytAPIClient: ObservableObject {
     /// `priceIn`: the currency shown beside the price field, nil when none was.
     /// It goes with the price: a computer that got the number alone read 100
     /// typed as riyals as 100 dollars for a customer kept in dollars.
+    /// A new job goes into this phone's own book. Otherwise to the computer, whose route takes no parts.
+    var bookTakesJobs: Bool { writableBook?.exists == true && reader != nil }
+
     func createOrder(_ draft: NewOrderDraft, form: String? = nil, priceIn: String? = nil) async throws {
         let project = draft.project.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !project.isEmpty else { throw KhaytAPIError.server(L10n.tr("error.project_required")) }
@@ -5218,7 +5221,7 @@ final class KhaytAPIClient: ObservableObject {
         // Into the phone's own book when it keeps one, and sent on — see
         // `BookWriter.addOrder`. A machine the shop does not have is refused
         // here exactly as the endpoint's 404 refuses it.
-        if let book = writableBook, book.exists, let reader {
+        if bookTakesJobs, let book = writableBook, let reader {
             let machines = (try? await reader.machines()) ?? []
             _ = try BookWriter(book: book).addOrder(draft, machines: machines, owner: invoiceNumberOwner)
             await refreshPendingCount()
