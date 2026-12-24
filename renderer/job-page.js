@@ -607,7 +607,7 @@
         // Still not known in the job's currency: said, and nothing changed.
         const l = (o.bnplLinks || []).find((x) => x && String(x.id) === String(linkId)) || {};
         const got = global.KhaytBnplConfirm.paidIn(l);
-        global.toast(t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: l.provider === 'tamara' ? 'Tamara' : 'Tabby', project: o.project || o.id,
+        global.toast(t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: l.provider === 'tamara' ? 'Tamara' : 'Tabby', project: o.project || jobRef(o),
           amount: /^[A-Z]{3}$/.test(String(got.currency || '')) ? fmtMoneyMinor(+got.amount || 0, got.currency) : String(+got.amount || 0) }), 'warning', 12000);
         return;
       }
