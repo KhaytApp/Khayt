@@ -429,6 +429,8 @@
     // A job with no parts was priced by a typed figure (a phone's thin job),
     // which a copy never carries: it would be a new invoice for 0. Refused.
     if (!input.parts.length) return { status: 409, body: { error: 'A job with no parts cannot be priced again', code: 'no_parts' } };
+    const refused = D.refusal(original, input);
+    if (refused) return { status: 409, body: { error: 'These parts have no cost to price a copy from', code: 'parts_uncosted', parts: refused.parts || [] } };
     // `onceGroup` is the cart's bookkeeping, not the job's (the desk's Save strips it too).
     input.parts = input.parts.map((p) => { if (!p.onceGroup) return p; const { onceGroup, ...rest } = p; return rest; });
     if (project) input.project = project;

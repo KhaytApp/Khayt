@@ -110,7 +110,7 @@ extension KhaytAPIClient {
         let name = customerName.flatMap { $0.isEmpty ? nil : $0 } ?? (text(o["client"]).isEmpty ? project : text(o["client"]))
         var price = 0.0
         if case .number(let n)? = o["price"], n.isFinite { price = n }
-        let total = [Money.figure(price), currency ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+        let total = [Money.figure(price, places: CurrencyDigits.minor(currency ?? "")), currency ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
         let values = ["name": name, "id": reference, "project": project, "total": total,
                       "expires": text(o["quoteExpiresAt"])]
         var out = template
