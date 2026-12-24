@@ -45,7 +45,7 @@ struct BandSwapQuestionTests {
     static func stops(_ url: URL) throws -> [String] {
         let entry = try #require(try Zip.entries(of: url).first { $0.name == "Metadata/custom_gcode_per_layer.xml" })
         let text = String(decoding: try Zip.data(of: entry, in: url), as: UTF8.self)
-        return text.components(separatedBy: "<layer ").dropFirst().map(String.init)
+        return Array(text.components(separatedBy: "<layer ")[1...])
     }
 
     private func bench(_ own: String, profile: String? = nil, colours: Int = 5, support: Bool = false) throws -> (dir: URL, source: URL, out: URL) {
