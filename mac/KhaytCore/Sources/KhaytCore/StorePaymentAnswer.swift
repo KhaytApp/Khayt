@@ -48,6 +48,8 @@ public struct StorePaymentAnswer: Equatable, Sendable {
         if act == .auto || act == .autoFollowUp || act == .statement { return say(.refuse, words) }
         if act == .invoice, state == "paid" { return say(.refuse, "store.invoice_first") }
         if waits, act != .invoice { return say(.refuse, state == "reserved" ? "store.reserved_hint" : "store.paid_hint") }
+        // Money given back, or an order called off: nobody is waiting for that quote.
+        if act == .followUp, ["refunded", "partly_refunded", "cancelled"].contains(state) { return say(.refuse, "store.follow_up_gone") }
         return say(.ask, "store.ask_" + state)
     }
 
