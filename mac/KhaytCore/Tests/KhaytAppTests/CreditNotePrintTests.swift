@@ -56,6 +56,29 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("the book's number is the one printed, also when the window holds an older one")
+    func renumberedElsewhere() async throws {
+        try await withPerfBook(Self.noteBook(number: "CN-\(Self.printYear)-0007")) { shop, url in
+            let row = try #require(shop.orderRow("ORD-1"))
+            let old = try #require(Shop.creditNote(in: row, id: "cn-a"))
+            try JSONEncoder().encode(Self.noteBook(number: "CN-\(Self.printYear)-0042")).write(to: url)
+            await shop.showCreditNote("ORD-1", note: old, reprint: true)
+            #expect(shop.creditPaper?.number == "CN-\(Self.printYear)-0042")
+            #expect(shop.moveProblem == nil)
+        }
+    }
+
+    @Test("a split's share says it has no number yet; a note from before numbering keeps its own")
+    func whichNotesWait() throws {
+        func note(_ book: [String: JSONValue]) throws -> JSONValue {
+            try #require(Shop.creditNote(in: try #require(Shop.rows(book, "printLog").first), id: "cn-a"))
+        }
+        #expect(Shop.awaitsNumber(try note(Self.noteBook())))
+        #expect(!Shop.awaitsNumber(try note(Self.noteBook(number: "CN-2026-0001"))))
+        #expect(!Shop.awaitsNumber(try note(Self.noteBook(carried: false))))
+        #expect(try InvoiceBlockTests.source("InvoiceBlock.swift").contains(#"Shop.awaitsNumber(note) ? w.callIt("jp.cn_no_number")"#))
+    }
+
     @Test("a write that failed opens nothing and says why; the second press numbers and opens it")
     func failedWriteThenSecondPress() async throws {
         try await withPerfBook(Self.noteBook()) { shop, url in

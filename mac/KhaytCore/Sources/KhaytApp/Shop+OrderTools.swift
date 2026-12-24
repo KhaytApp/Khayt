@@ -409,7 +409,23 @@ extension Shop {
         // id>", also when another computer had numbered it meanwhile.
         let noteId = Self.asObject(given).flatMap { Self.plainString($0["id"]) } ?? ""
         var note = given
-        if case .object(let n) = given, n["carried"] == .bool(true), !Self.hasOwnNumber(given) {
+        // THE BOOK'S NOTE, not the window's: another computer may have given it another number
+        // since this window read the book, and the one in the book is the one that prints.
+        if let build = source.build, !noteId.isEmpty {
+            let url = build.storeURL
+            let held = await BookWork.run {
+                Shop.readBook(url).map { Shop.rows($0, "printLog").first { Shop.recordId($0) == id } }
+            }
+            if let held {
+                guard let row = held, let now = Self.creditNote(in: row, id: noteId) else {
+                    await load(source)
+                    moveProblem = words.callIt(held == nil ? "mac.move_gone" : "mac.cn_gone"); return
+                }
+                if row != orderRow(id) { await load(source) }
+                note = now
+            }
+        }
+        if Self.awaitsNumber(note) {
             guard let numbered = await numberCarriedCreditNote(id, noteId: noteId) else { return }
             note = numbered
         }
@@ -562,6 +578,12 @@ extension Shop {
     nonisolated static func hasOwnNumber(_ note: JSONValue) -> Bool {
         guard case .object(let n) = note else { return false }
         return !(plainString(n["number"]) ?? "").isEmpty
+    }
+
+    /// A carried note (a split's share) that has not been given its number yet.
+    nonisolated static func awaitsNumber(_ note: JSONValue) -> Bool {
+        guard case .object(let n) = note else { return false }
+        return n["carried"] == .bool(true) && !hasOwnNumber(note)
     }
 
     /// One credit note of a job, by its id.
