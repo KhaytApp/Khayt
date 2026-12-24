@@ -108,7 +108,7 @@ extension Shop {
     /// number after that — this viewer could not give it one — is refused
     /// with the reason rather than drawn.
     func invoiceDocument(for id: Order.ID, proforma: Bool = false,
-                         milestone milestoneId: String? = nil) async -> InvoiceBuild {
+                         milestone milestoneId: String? = nil, again: Bool = false) async -> InvoiceBuild {
         guard orders.contains(where: { $0.id == id }) else {
             return .refused(words.callIt("mac.move_gone"))
         }
@@ -146,15 +146,20 @@ extension Shop {
         guard let doc = await Invoice.html(for: job, shop: self) else {
             return .refused(words.callIt("mac.no_document"))
         }
-        if let keep = doc.keepQr { await keepInvoiceQr(id, keep) }
+        if let keep = doc.keepQr, await keepInvoiceQr(id, keep) == .changedElsewhere, !again {
+            return await invoiceDocument(for: id, again: true)
+        }
         return .paper(doc, number: number)
     }
 
     /// Keep the tax QR an invoice was drawn with (or why it had none) on the job, so printing it again
-    /// gives the same one (`invoiceQr`, lib/zatca-qr.js). The paper is drawn either way: one that could
-    /// not be kept is worked out again at the next print.
-    func keepInvoiceQr(_ id: Order.ID, _ keep: JSONValue) async {
-        guard canMoveJobs, let build = source.build, case .object(let row)? = orderRow(id) else { return }
+    /// gives the same one (`invoiceQr`, lib/zatca-qr.js). The paper is given either way. One that could
+    /// not be kept is worked out again at the next print, from the shop's details of that day, so it
+    /// may differ from the paper the customer has: the shop is told it was not saved.
+    @discardableResult
+    func keepInvoiceQr(_ id: Order.ID, _ keep: JSONValue) async -> QrKept {
+        guard let build = source.build, lockAllows("orders", "edit"),
+              case .object(let row)? = orderRow(id) else { return .notKept }
         do {
             // lock: system — what the paper just drawn says, kept with it.
             let wrote = try await StoreWriter.updateOffMain(build) { root -> Bool in
@@ -164,11 +169,17 @@ extension Shop {
                 StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 return true
             }
-            if wrote { await load(source) }
+            await load(source)
+            return wrote ? .kept : .changedElsewhere
         } catch {
-            // Said nowhere: the paper is right, and the next print keeps it.
+            moveProblem = said(error)
+            return .notKept
         }
     }
+
+    /// `changedElsewhere`: another computer renumbered the invoice, or kept a QR of its own, since the
+    /// paper was drawn; it is drawn again from the job as it is now.
+    enum QrKept { case kept, notKept, changedElsewhere }
 
     /// Is this still the invoice the paper was drawn from? Not when another computer renumbered it, or
     /// kept its own QR first: that one is the paper already given.

@@ -49,6 +49,44 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("a QR that can't be saved on the job is said, and the paper is still given")
+    func qr_notSavedIsSaid() async throws {
+        try await withPerfBook(Self.qrBook([:])) { shop, url in
+            // A book this Mac can no longer read refuses the write.
+            try Data("not a book".utf8).write(to: url)
+            let html = try #require(Self.paper(await shop.invoiceDocument(for: "a1b2c3")))
+            #expect(html.contains("alt=\"ZATCA\""))
+            #expect(shop.moveProblem?.isEmpty == false)
+        }
+    }
+
+    @Test("another computer kept its QR first: the paper is drawn again, with that one")
+    func qr_otherComputersIsPrinted() async throws {
+        var theirs: [String: JSONValue] = [:]
+        try await withPerfBook(Self.qrBook([:])) { shop, _ in
+            _ = await shop.invoiceDocument(for: "a1b2c3")
+            theirs = try #require(Self.kept(shop))
+        }
+        theirs["text"] = .string("AQpUaGVpciBTaG9wAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMjhUMDk6MDA6MDBaBAcxMTUwLjAwBQYxNTAuMDA=")
+        let kept = theirs
+        try await withPerfBook(Self.qrBook([:])) { shop, url in
+            // Written since this Mac read its book.
+            var root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+            guard case .array(var jobs)? = root["printLog"], case .object(var job)? = jobs.first else {
+                Issue.record("shape"); return
+            }
+            job["invoiceQr"] = .object(kept)
+            jobs[0] = .object(job)
+            root["printLog"] = .array(jobs)
+            try JSONEncoder().encode(root).write(to: url)
+            #expect(Self.kept(shop) == nil)
+            let html = try #require(Self.paper(await shop.invoiceDocument(for: "a1b2c3")))
+            #expect(Self.kept(shop) == kept)
+            #expect(html.contains(try #require(Invoice.qrTag("AQpUaGVpciBTaG9wAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMjhUMDk6MDA6MDBaBAcxMTUwLjAwBQYxNTAuMDA="))))
+            #expect(shop.moveProblem == nil)
+        }
+    }
+
     @Test("nothing is kept for a proforma")
     func qr_notKept() async throws {
         try await withPerfBook(Self.qrBook([:])) { shop, _ in
