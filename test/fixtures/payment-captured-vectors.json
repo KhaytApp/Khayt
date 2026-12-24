@@ -128,7 +128,8 @@
       "result": {
         "ok": true,
         "state": "closed",
-        "remoteStatus": "CLOSED"
+        "remoteStatus": "CLOSED",
+        "refunded": true
       }
     },
     {
@@ -169,7 +170,8 @@
         "received": {
           "amount": 299.5,
           "currency": "SAR"
-        }
+        },
+        "refunded": true
       }
     },
     {
@@ -323,7 +325,11 @@
       "result": {
         "ok": true,
         "state": "open",
-        "remoteStatus": "AUTHORIZED"
+        "remoteStatus": "AUTHORIZED",
+        "takenSoFar": {
+          "amount": 100,
+          "currency": "SAR"
+        }
       }
     },
     {
