@@ -15,7 +15,8 @@ public enum NozzleSize: Sendable, Equatable {
     /// model fills in, unless a person said it for this model (`stated`). They all have to agree.
     public static func of(reported: [Double?], name: String, stored: Double?, stated: Bool = false) -> NozzleSize {
         var all = Set(reported.compactMap { $0.flatMap(size) })
-        if let named = name.firstMatch(of: /(?i)([0-9]+(?:[.,][0-9]+)?)\s*(?:mm\s*)?nozzle\b/)
+        // A whole number only with its unit: "2 nozzle" counts heads.
+        if let named = name.firstMatch(of: /(?i)([0-9]+[.,][0-9]+|[0-9]+(?=\s*mm))\s*(?:mm\s*)?nozzle\b/)
             .flatMap({ Double($0.output.1.replacing(",", with: ".")) }).flatMap(size) { all.insert(named) }
         if let typed = stored.flatMap(size), typed != 0.4 || stated { all.insert(typed) }
         return all.count > 1 ? .disagree(all.sorted()) : all.first.map { .known($0) } ?? .unknown
