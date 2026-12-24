@@ -431,25 +431,30 @@ struct JobDetail: View {
                     }
                 }
             }
+            PayLaterLines(job: job, shop: shop)
             // Tabby/Tamara payments confirmed on a job that was already paid in
             // full (#3141): NO money moved, so each stays here until the shop
             // applies it or says it was the same payment. The desktop's line
             // and buttons (renderer/job-page.js bnplHeld).
             ForEach(job.heldBnpl, id: \.self) { l in
                 VStack(alignment: .leading, spacing: 6) {
-                    Label(shop.words.callIt("bnpl.unapplied_line", [
-                        "service": .string(l.service),
-                        "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency))),
+                    Label(shop.words.callIt(Shop.bnplHeldKey(l.heldFor) ?? "bnpl.unapplied_line", [
+                        "service": .string(l.service), "amount": .string(Shop.bnplPaidText(l.amount, l.currency)),
+                        "project": .string(job.project.isEmpty ? job.reference : job.project),
                     ]), systemImage: "exclamationmark.triangle.fill")
                     .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
                     if shop.canReverseInvoices {
                         HStack(spacing: 8) {
-                            Button(shop.words.callIt("bnpl.apply")) {
-                                Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
+                            // Not offered where it can only be refused.
+                            if shop.canApplyHeld(l, on: job) {
+                                Button(shop.words.callIt("bnpl.apply")) {
+                                    Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
+                                }
                             }
-                            Button(shop.words.callIt("bnpl.same_payment")) {
+                            // Nothing was recorded for a held one, so "the same payment" would be untrue.
+                            Button(shop.words.callIt(l.heldFor == nil ? "bnpl.same_payment" : "bnpl.handled")) {
                                 Task { await shop.dismissHeldBnpl(job.id, linkId: l.id) }
                             }
                         }

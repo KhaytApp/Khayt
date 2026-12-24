@@ -496,6 +496,9 @@ extension Shop {
                 input["client"] = .string(who.name)
             }
         }
+        if let shown = storeCurrency(input, isQuoteForm: order.item.isQuoteForm, settings: settings(root), clients: clients) {
+            input["currency"] = .string(shown)
+        }
 
         let out = try await engine.newOrder(
             input, orders: orders, settings: settings(root), now: now,
@@ -1050,6 +1053,21 @@ extension Shop {
             total = total + ProductOnceCosts(labour: built.labourCost, packaging: built.packagingCost)
         }
         return any ? total : nil
+    }
+
+    /// The currency to write on a web order's job, or nil to leave it to `newOrder`.
+    ///
+    /// The store shows, and is paid in, the shop's currency. A buyer matched to a customer kept
+    /// in another one would have the order's total read as THEIR money: 50 SAR became a 50 USD
+    /// job. So the job stays in what the buyer was shown, and its deposit, tax and payment links
+    /// follow the job's own currency. A quote request with no price yet is worked out from cost,
+    /// which `newOrder` converts.
+    static func storeCurrency(_ input: [String: JSONValue], isQuoteForm: Bool,
+                              settings: [String: JSONValue], clients: [JSONValue]) -> String? {
+        guard !isQuoteForm || input["priceOverride"] != nil else { return nil }
+        let shop = JobCurrency.shopCode(settings)
+        let money = JobCurrency.of(clientId: plainString(input["clientId"]), settings: settings, clients: clients)
+        return money.code == shop && money.withoutRate == nil ? nil : shop
     }
 
     static let lineKey = "_onlineLine"

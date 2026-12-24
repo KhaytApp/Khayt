@@ -27,8 +27,6 @@ struct DepositAuditSheet: View {
     /// The order waiting for a yes, and what the repair would say.
     @State private var confirming: KhaytEngine.ErasedDeposit?
 
-    private var currency: String { shop.currency }
-
     var body: some View {
         // `SheetFrame`: one row per affected order, and a book can have many.
         SheetFrame(width: 520) {
@@ -38,7 +36,7 @@ struct DepositAuditSheet: View {
                     .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(shop.words.callIt("dep.total",
-                                       ["n": .string(Money.text(shop.depositsUnaccounted, currency))]))
+                                       ["n": .string(shop.depositsUnaccounted)]))
                     .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .monospacedDigit()
             }
@@ -73,8 +71,8 @@ struct DepositAuditSheet: View {
         // received, and the deposit is the reason to believe it.
         .confirmationDialog(
             shop.words.callIt("dep.confirm",
-                              ["n": .string(Money.text(confirming?.recovered ?? 0, currency)),
-                               "d": .string(Money.text(confirming?.deposit ?? 0, currency))]),
+                              ["n": .string(Money.text(confirming?.recovered ?? 0, confirming.map(shop.depositCurrency) ?? shop.currency)),
+                               "d": .string(Money.text(confirming?.deposit ?? 0, confirming.map(shop.depositCurrency) ?? shop.currency))]),
             isPresented: Binding(get: { confirming != nil },
                                  set: { if !$0 { confirming = nil } }),
             titleVisibility: .visible
@@ -93,16 +91,16 @@ struct DepositAuditSheet: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.project).lineLimit(1)
-                Text(shop.words.callIt("pay.deposit_on_file", ["amt": .string(Money.text(entry.deposit, currency))]))
+                Text(shop.words.callIt("pay.deposit_on_file", ["amt": .string(Money.text(entry.deposit, shop.depositCurrency(entry)))]))
                     .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             // The pair, in the order a correction reads: what is on the record
             // now, then what it should be.
-            Text(Money.text(entry.currentPaid, currency))
+            Text(Money.text(entry.currentPaid, shop.depositCurrency(entry)))
                 .font(TypeScale.body()).monospacedDigit().foregroundStyle(Khayt.faint)
             Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(Khayt.faint)
-            Text(Money.text(entry.recovered, currency))
+            Text(Money.text(entry.recovered, shop.depositCurrency(entry)))
                 .font(TypeScale.body()).monospacedDigit().fontWeight(.medium)
             Button(shop.words.callIt("dep.restore_btn")) { confirming = entry }
                 .disabled(!shop.canMoveJobs)

@@ -90,7 +90,8 @@ extension Shop {
                 // The customer rule's and the price lock's reasons share codes
                 // with the parts rule's (`zatca`…), and each has its own sentence.
                 let key = (r.step == "customer" ? "customer." : r.step == "price" ? "price." : "") + (r.reason ?? "")
-                throw MoveRefused(sentence: refusals[key] ?? refusals[r.reason ?? ""] ?? refusals["unknown"]!,
+                throw MoveRefused(sentence: (refusals[key] ?? refusals[r.reason ?? ""] ?? refusals["unknown"]!)
+                                    .replacingOccurrences(of: "{currency}", with: r.currency ?? ""),
                                   code: r.reason)
             }
             if r.changed { out = r.order }

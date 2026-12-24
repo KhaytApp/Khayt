@@ -131,8 +131,7 @@ struct MoveBanners: View {
         if !shop.erasedDeposits.isEmpty {
             Banner(text: shop.words.callIt("dep.head") + " "
                    + shop.words.callIt("dep.total",
-                                       ["n": .string(Money.text(shop.depositsUnaccounted,
-                                                                shop.currency))]),
+                                       ["n": .string(shop.depositsUnaccounted)]),
                    symbol: "exclamationmark.triangle", tint: Khayt.attention) {
                 Button(shop.words.callIt("mac.review") + "\u{2026}") {
                     shop.reviewingDeposits = true

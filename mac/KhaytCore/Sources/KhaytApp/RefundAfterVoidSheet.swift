@@ -36,7 +36,12 @@ struct RefundAfterVoidSheet: View {
         guard let asked, asked > 0 else { return owed }
         return min(asked, owed)
     }
-    private var currency: String { job?.currency ?? shop.currency }
+    private var currency: String { job.map(shop.jobMoneyCode) ?? shop.currency }
+    /// Paid through a pay-later link in another currency: what to send back, at that payment's rate.
+    private var paidIn: String? {
+        guard let job, let back = BnplReview.refundHint(job.payLater, amount: Self.typed(amount, currency: currency)) else { return nil }
+        return shop.words.callIt("bnpl.refund_in", ["amount": .string(Shop.bnplPaidText(back.amount, back.currency))])
+    }
     /// The currency's own places (#3333 review LOW 2): a dinar refund of 12.345 is shown and typed as
     /// 12.345, never 12.35 (refused) or 12.34 (0.005 left owed back); a yen refund takes no fraction.
     private var digits: Int { CurrencyDigits.minor(currency) }
@@ -61,6 +66,13 @@ struct RefundAfterVoidSheet: View {
                             .focused($focused)
                             .onSubmit(commit)
                         Text(Money.mark(currency)).foregroundStyle(.secondary)
+                    }
+                }
+                if let paidIn {
+                    GridRow {
+                        Text(paidIn).font(TypeScale.caption()).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .gridCellColumns(2)
                     }
                 }
                 GridRow {

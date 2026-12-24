@@ -379,12 +379,8 @@ final class Words {
     ///
     /// It names the fields, because "not compliant" tells a shop nothing and
     /// "no VAT registration number" tells them what to go and type.
-    func zatcaRefusal(_ reason: StatusGate.Reason) -> String {
-        guard case .array(let missing)? = reason.params["missing"] else {
-            return callIt("inv.qr_failed")
-        }
-        return missing.compactMap { if case .string(let key) = $0 { return callIt(key) } else { return nil } }
-            .joined(separator: " · ")
+    func zatcaRefusal(_ missing: [String]) -> String {
+        missing.isEmpty ? callIt("inv.qr_failed") : missing.map { callIt($0) }.joined(separator: " · ")
     }
 
     /// Why this app will not make a move that has to reach somebody.
@@ -458,10 +454,16 @@ final class Words {
                  "ar": "تم الحفظ، لكن إعادة الطباعة لم تُنشأ بعد. يمكنك أيضًا إنشاؤها لاحقًا من هذا الطلب."],
         "mac.reprint_no_cost": ["en": "No cost is known for {parts}, so Khayt can’t work out a price. Type one.",
                  "ar": "لا توجد تكلفة معروفة لـ {parts}، فلا يستطيع خيط حساب السعر. اكتب سعرًا."],
+        "mac.reprint_no_rate": ["en": "This job has amounts in {currency}, and Khayt has no rate for it. Type the reprint’s price, or add a rate in Settings ▸ Currency.",
+                 "ar": "في هذا الطلب مبالغ بعملة {currency}، ولا يوجد لها سعر صرف في خيط. اكتب سعر إعادة الطباعة، أو أضف سعر الصرف في الإعدادات ← العملة."],
         "mac.reprint_shop_no_cost": ["en": "You’re paying for this reprint, but Khayt doesn’t know what {parts} cost, so the cost shown is too low.",
                  "ar": "هذه الإعادة على حسابك، لكن خيط لا يعرف تكلفة {parts}، لذلك التكلفة المعروضة أقل من الحقيقية."],
         "mac.reprint_was": ["en": "The original’s total: {price}",
                  "ar": "إجمالي الأصلي: {price}"],
+        "mac.job_no_rate": ["en": "Settings has no exchange rate for {currency}, so this job is in {shop}.",
+                 "ar": "لا يوجد سعر صرف لعملة {currency} في الإعدادات، لذلك هذا الطلب بعملة {shop}."],
+        "mac.job_other_currency": ["en": "This job is in {job}. The customer’s currency is {customer}.",
+                 "ar": "هذا الطلب بعملة {job}، وعملة العميل {customer}."],
         "mac.reprint_price": ["en": "Total for the whole job ({currency})",
                  "ar": "إجمالي الطلب كاملًا ({currency})"],
         "mac.reprint_hint": ["en": "A new job is made with the same parts and linked to this one. Its price can be changed afterwards.",
@@ -7984,7 +7986,7 @@ final class Words {
         // The store review's words for a price of 0 nobody typed, and labour alone.
         "store.zero_out", "store.issue_zero_unconfirmed", "store.issue_labour_only",
         // A part with nothing to price it from: Recalculate, a copy, the product sheet.
-        "js.reprice_nothing", "js.reprice_uncosted", "calc.no_part_cost", "oe.dup_nothing",
+        "js.reprice_nothing", "js.reprice_no_rate", "calc.copy_no_rate", "js.reprice_uncosted", "calc.no_part_cost", "oe.dup_nothing",
         "js.reprice_rates", "js.reprice_kept", "js.reprice_lines", "calc.spool_no_price", "js.no_spool_price", "cat.no_material_price",
         "calc.price_product_ended", "job.price_tbd", "jp.blocked.price_to_set", "oe.price_negative",
         "pe.no_figures", "pe.one_figure",

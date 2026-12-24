@@ -114,8 +114,17 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         let provider: String
         let id: String
         let amount: Double
-        var service: String { provider == "tamara" ? "Tamara" : "Tabby" }
+        /// What `amount` is in: the provider's, which need not be the job's. "" is not said.
+        var currency = ""
+        /// Why it was held, when not for a job already paid: `amount`, `currency`, `no_rate`.
+        var heldFor: String? = nil
+        var service: String { Order.payLaterService(provider) }
     }
+    static func payLaterService(_ provider: String) -> String { provider == "tamara" ? "Tamara" : "Tabby" }
+    /// The job's Tabby/Tamara links as stored, and the rate it was saved at: read together by
+    /// `BnplReview` (empty, and nil, on a job with no such link).
+    var payLater: [[String: JSONValue]] = []
+    var payLaterRate: Double? = nil
     var carryProblem: String? = nil
     let paidAmount: Double
     let costBasis: Double
@@ -288,7 +297,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case nonBusiness
         case priceToSet, priceSource, editHistory
         case voidedAt, creditedAt, paidAfterVoid
-        case overpaid, portalPayments, bnplLinks
+        case overpaid, portalPayments, bnplLinks, fxRate
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum, issueDate
         case materialDrawn
@@ -444,10 +453,14 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         // Mismatched-currency portal payments still waiting: the native rule
         // over just the fields it reads.
         if let links = try? c.decodeIfPresent(JSONValue.self, forKey: .bnplLinks) {
+            if case .array(let list) = links {
+                payLater = list.compactMap { if case .object(let l) = $0 { return l }; return nil }
+            }
+            if !payLater.isEmpty { payLaterRate = (try? c.decodeIfPresent(Double.self, forKey: .fxRate)) ?? nil }
             heldBnpl = BnplHeld.links(.object(["bnplLinks": links])).map { l in
-                var amount = 0.0
-                if case .number(let n)? = l["amount"] { amount = n }
-                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: amount)
+                let got = BnplHeld.paidIn(l)
+                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: got.amount,
+                                currency: got.currency, heldFor: Shop.plainString(l["heldFor"]).flatMap { $0.isEmpty ? nil : $0 })
             }
         }
         if let seen = try? c.decodeIfPresent(JSONValue.self, forKey: .portalPayments) {

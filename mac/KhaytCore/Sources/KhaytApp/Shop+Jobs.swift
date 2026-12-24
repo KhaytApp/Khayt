@@ -82,7 +82,9 @@ extension Shop {
             }
             guard let moved else {
                 if let reprintId { goToJob(reprintId) }
-                if !done.recorded.reprintUncosted.isEmpty { askReprintPrice(id, for: "qc_fail") }
+                if !done.recorded.reprintUncosted.isEmpty || done.recorded.reprintNoRate != nil {
+                    askReprintPrice(id, for: "qc_fail")
+                }
                 return
             }
             // The move's own news, now that it is written with the failure.
@@ -2939,7 +2941,7 @@ extension Shop {
                     // And the marker and flag of a phone job numbered here (Fable, #3493): an undo that
                     // put the marker back would leave a numbered job owed, and one that dropped
                     // `numberedOnArrival` would print the phone's long id again.
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld",
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld", "invoiceQr",
                                 "numberOwed", "numberedOnArrival"] {
                         before[key] = o[key]
                     }

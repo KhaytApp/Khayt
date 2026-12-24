@@ -811,6 +811,9 @@ public struct InvoiceDocument: Decodable, Sendable {
     public let selector: String
     /// A credit note's paper, when its facts were asked for (#3119).
     public var creditNote: CreditNotePrint? = nil
+    /// An invoice's tax QR, or why it has none, to keep on the job as `invoiceQr` once this paper is
+    /// given (`InvoiceQr.keep`). Nil: nothing to write.
+    public var keepQr: JSONValue? = nil
 
     /// Memberwise, so a test can hand `page` a document without running the
     /// whole rule set to get one — the wrapping is its own question.

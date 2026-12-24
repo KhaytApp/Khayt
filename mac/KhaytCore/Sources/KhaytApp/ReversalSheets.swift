@@ -367,7 +367,8 @@ struct RmaSheet: View {
 
 /// The same work again, as a new job linked to this one — the desktop's
 /// Reprint. Billable by default: the shop changes the price on the new job.
-/// A part with no known cost: the customer's reprint needs a typed price, 0 included
+/// A part with no known cost, or amounts in a currency with no rate: the customer's
+/// reprint needs a typed price, 0 included
 /// (Figma "Reprint · price field (Dec 24)").
 struct ReprintSheet: View {
     static let width: CGFloat = 420
@@ -377,12 +378,13 @@ struct ReprintSheet: View {
 
     @State private var cost = "billable"
     @State private var uncosted: [String] = []
+    @State private var noRate: String?
     @State private var typed = ""
     /// The parts are being looked at: Reprint waits for that.
     @State private var asked = false
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
-    private var needsPrice: Bool { cost != "shop" && !uncosted.isEmpty }
+    private var needsPrice: Bool { cost != "shop" && (!uncosted.isEmpty || noRate != nil) }
     private var price: Double? { Self.price(typed) }
     /// A typed price; 0 counts, a blank and a negative do not.
     static func price(_ typed: String) -> Double? {
@@ -407,7 +409,7 @@ struct ReprintSheet: View {
             }
             if needsPrice {
                 let code = (job?.currency.isEmpty ?? true) ? shop.currency : (job?.currency ?? shop.currency)
-                Text(shop.words.callIt("mac.reprint_no_cost", ["parts": .string(uncosted.joined(separator: ", "))]))
+                Text(shop.reprintWaitsText(uncosted: uncosted, noRate: noRate) ?? "")
                     .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
                 // The whole job's total in its own currency, as the original's `price` is:
@@ -440,7 +442,7 @@ struct ReprintSheet: View {
         .padding(18)
         .frame(width: Self.width)
         .task(id: subject.id) {
-            uncosted = await shop.reprintUncosted(subject.id)
+            (uncosted, noRate) = await shop.reprintBlocked(subject.id)
             asked = true
         }
     }

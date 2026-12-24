@@ -306,7 +306,15 @@ final class Shop {
                 var item = DashboardFacts.Item(severity: "warn", kind: "bnpl_unapplied", id: job.id, name: job.project)
                 item.variant = words.callIt("dash.attn_bnpl", [
                     "name": .string(job.project.isEmpty ? job.reference : job.project), "service": .string(l.service),
-                    "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency)))])
+                    "amount": .string(Self.bnplPaidText(l.amount, l.currency))])
+                return item
+            } + bnplBookedBare(job).map { l -> DashboardFacts.Item in
+                // Booked at the bare number by an older version: for the shop to check.
+                var item = DashboardFacts.Item(severity: "warn", kind: "bnpl_unapplied", id: job.id, name: job.project)
+                item.variant = words.callIt("dash.attn_bnpl_bare", [
+                    "name": .string(job.project.isEmpty ? job.reference : job.project),
+                    "service": .string(Order.payLaterService(l.provider)),
+                    "amount": .string(Self.bnplPaidText(l.got, l.gotCurrency))])
                 return item
             }
         }

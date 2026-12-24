@@ -72,15 +72,16 @@ extension Shop {
         var values = whatsAppValues(for: job)
         // The amount asked for, in the JOB's currency — the one it is owed in
         // (as its code: see `whatsAppValues`).
-        values["currency"] = job.currency.isEmpty ? currency : job.currency
-        values["price"] = Money.figure(plan.amount)
+        let code = jobMoneyCode(job)
+        values["currency"] = code
+        values["price"] = Money.figure(plan.amount, in: code)
         values["client"] = name
         values["id"] = job.id
         values["shop"] = shopName
         let template = messageTemplates.first { $0.id == "tpl-payment" }?.body
         let body = template ?? words.callIt("pay.remind_default", [
             "name": .string(name), "id": .string(job.id),
-            "amount": .string(Money.figure(plan.amount) + " " + (values["currency"] ?? currency)),
+            "amount": .string(Money.figure(plan.amount, in: code) + " " + code),
         ])
         return (try? await engine?.reminderText(body: body, values: values, payLink: plan.payLink,
                                                 payLabel: words.callIt("pay.remind_pay_here"))) ?? body

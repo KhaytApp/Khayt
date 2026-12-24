@@ -150,6 +150,26 @@ struct CustomerPrivacyTests {
         #expect(Self.ids(after, "waitingListHistory") == ["H-LINK", "H-HIND"])
     }
 
+    /// A job that names no currency is read in its customer's, so a 100 USD job became 100 SAR.
+    @Test("a job keeps its customer's currency when the customer is erased")
+    func eraseKeepsTheCurrency() async throws {
+        var book = Self.book()
+        func set(_ list: String, _ id: String, _ code: String) {
+            book[list] = .array(Shop.rows(book, list).map { row in
+                guard case .object(var o) = row, o["id"] == .string(id) else { return row }
+                o["currency"] = .string(code); return .object(o)
+            })
+        }
+        set("clients", "C1", "USD"); set("clients", "C2", "SAR"); set("printLog", "J-INV", "EUR")
+        let url = try DeleteJobsAndCustomersTests.scratch(book)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        for id in ["C1", "C2"] { _ = try #require(try await Self.erase(id, full: false, at: url)) }
+        let after = try DeleteJobsAndCustomersTests.onDisk(url)
+        #expect(try Self.job(after, "J-QUOTE")["currency"] == .string("USD"))
+        #expect(try Self.job(after, "J-INV")["currency"] == .string("EUR"), "one of its own is left alone")
+        #expect(try Self.job(after, "J-HIND")["currency"] == nil, "the shop's own needs none")
+    }
+
     @Test("full erase blanks the name only where there is no invoice and no payment")
     func fullEraseKeepsBuyersOnInvoices() async throws {
         let url = try DeleteJobsAndCustomersTests.scratch(Self.book())

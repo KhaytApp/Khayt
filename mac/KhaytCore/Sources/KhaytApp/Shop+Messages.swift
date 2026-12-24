@@ -36,8 +36,8 @@ extension Shop {
             "id": job.id,
             // No price set yet: said, never "0.00" to a customer. And the JOB's
             // currency, which its price is in, as the desktop's template has.
-            "price": job.needsPrice ? words.callIt("job.price_tbd") : Money.figure(job.price),
-            "currency": job.needsPrice ? "" : Money.mark(job.currency.isEmpty ? currency : job.currency),
+            "price": job.needsPrice ? words.callIt("job.price_tbd") : Money.figure(job.price, in: jobMoneyCode(job)),
+            "currency": job.needsPrice ? "" : Money.mark(jobMoneyCode(job)),
             "due": job.dueDate ?? "",
             "status": stage.map { words.callIt("queue." + $0.rawValue, fallback: $0.rawValue) } ?? "",
         ])
@@ -55,7 +55,8 @@ extension Shop {
             // address on it; the disclosure does not name them and they are not
             // the shop's to send on that person's behalf.
             let text = try await AiClient.draftReply(
-                order: row, clientName: job.client, intent: intent, note: note, shop: self)
+                order: row, clientName: job.client, intent: intent, note: note,
+                currency: jobMoneyCode(job), shop: self)
             Telemetry.feature(.aiReplyDrafted, in: self)
             return .drafted(text)
         } catch AiClient.Failure.notConsented {

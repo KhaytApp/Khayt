@@ -84,6 +84,8 @@ extension Shop {
         /// False when the provider gave a link but no id to follow, so this
         /// app cannot finish the payment by itself.
         var watched = false
+        /// What the customer is asked for, when that is not in the job's currency.
+        var asks: String?
     }
 
     /// Make a checkout link for job `id`, and remember it on the job so the
@@ -106,8 +108,17 @@ extension Shop {
             args = try await engine.bnplCheckoutArgs(
                 order: order, provider: provider, settings: settingsDict, clients: clientRows,
                 buyerName: Self.emailClientName(for: raw, in: clientRows), orders: orderRows)
-            if case .object(let a) = args, a["refused"] != nil {
-                return BnplLinkOutcome(problem: words.callIt("inst.nothing_owed"))
+            if case .object(let a) = args, let why = a["refused"] {
+                // Each reason in its own words: a job with no saved rate still owes its money.
+                let key = switch Self.plainString(why) {
+                case "no_rate": "bnpl.no_rate"
+                case "voided": "inv.already_voided"
+                default: "inst.nothing_owed"
+                }
+                return BnplLinkOutcome(problem: words.callIt(key, [
+                    "job": .string(Self.plainString(a["jobCurrency"]) ?? ""),
+                    "currency": .string(Self.plainString(a["currency"]) ?? ""),
+                    "service": .string(provider == "tamara" ? "Tamara" : "Tabby")]))
             }
             let key = try await bnplKey(provider)
             result = try await BnplClient.run("checkout", args: args, key: key, engine: engine, fetch: Self.bnplFetch)
@@ -120,21 +131,21 @@ extension Shop {
         // Remembered on the job, as the desktop does it — only for a link the
         // provider actually made. Not on Undo: taking the record back would
         // leave a customer's payment nobody finishes.
-        let amount: Double = {
-            if case .object(let a) = args { return Self.plainNumber(a["amount"]) ?? 0 }
-            return 0
-        }()
-        let currency = Self.plainString(bnplConfig(provider)["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? "SAR"
         var watched = false
         await writeToOneOrder(id, named: words.callIt("mac.bnpl_title"), as: .person("invoicing", "edit"),
                               undoable: false) { order, engine, _ in
             guard let next = try await engine.bnplAddLink(
-                order: order, provider: provider, created: result, amount: amount, currency: currency,
+                order: order, provider: provider, created: result, asked: args,
                 at: ISO8601DateFormatter.bnpl.string(from: Date())) else { return OneOrderEdit(order: order) }
             watched = true
             return OneOrderEdit(order: next)
         }
-        return BnplLinkOutcome(url: url, problem: nil, watched: watched)
+        var asks: String?
+        if case .object(let a) = args, let code = Self.plainString(a["currency"]),
+           code != Self.plainString(a["jobCurrency"]), let amount = Self.plainNumber(a["amount"]) {
+            asks = Self.bnplPaidText(amount, code)
+        }
+        return BnplLinkOutcome(url: url, problem: nil, watched: watched, asks: asks)
     }
 
     // MARK: - The watch
@@ -232,7 +243,9 @@ extension Shop {
         var afterVoid = false
         var unapplied = false
         var overpaid = 0.0
-        var linkAmount = 0.0
+        var got = ""
+        var heldKey: String?
+        var askedShort: Double?
         var owed: [KhaytEngine.WebhookDelivery] = []
         var mail: OrderEmail?
         // Not on Undo: putting the link back to open would have the next look
@@ -256,7 +269,9 @@ extension Shop {
             guard checked.outcome == "paid", let done = checked.recorded else {
                 return OneOrderEdit(order: checked.order)
             }
-            linkAmount = Self.bnplLinkAmount(checked.order, provider: link.provider, id: link.id)
+            got = Self.bnplPaidText(checked.got?.amount ?? 0, checked.got?.currency ?? "")
+            heldKey = Self.bnplHeldKey(checked.heldFor)
+            askedShort = checked.askedShort
             unapplied = done.unapplied == true
             overpaid = done.overpaid ?? 0
             let moved = !unapplied && done.repeat != true
@@ -277,20 +292,28 @@ extension Shop {
         guard wrote else { moveProblem = keptProblem; moveNotices = keptNotices; return }
         moveNotices = keptNotices
         guard outcome == "paid" else { return }
-        let code = link.currency.flatMap { $0.isEmpty ? nil : $0 }
-            ?? Self.plainString(raw["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? currency
-        if unapplied {
+        // What came in is said in the currency it came in; what is owed, or owed back, in the job's.
+        let jobCode = PortalPaymentQuestion.jobCurrency(.object(raw), settings: settingsDict, clients: clientRows)
+        let said: [String: JSONValue] = ["service": .string(name), "project": .string(project), "amount": .string(got)]
+        if let heldKey {
+            // How much, or what it is worth in the job's currency, is not known: nothing was
+            // recorded, and the shop checks it with the provider.
+            moveNotices.append(words.callIt(heldKey, said))
+        } else if unapplied {
             // Already paid in full: nothing moved, the link waits on the job
             // and in Needs attention for Apply or "It was the same payment".
-            moveNotices.append(words.callIt("bnpl.already_paid", [
-                "service": .string(name), "project": .string(project),
-                "amount": .string(Money.text(linkAmount, code, digits: CurrencyDigits.minor(code)))]))
+            moveNotices.append(words.callIt("bnpl.already_paid", said))
         } else {
             moveNotices.append(words.callIt("bnpl.confirmed", ["service": .string(name), "project": .string(project)]))
         }
+        if let askedShort {
+            // A link from an older Khayt asked for the job's bare number: the rest is still owed.
+            moveNotices.append(words.callIt("bnpl.asked_short", said.merging([
+                "owed": .string(Money.text(askedShort, jobCode, digits: CurrencyDigits.minor(jobCode)))]) { _, new in new }))
+        }
         if overpaid > 0.0005 {
             moveNotices.append(words.callIt("pay.overpaid", [
-                "amount": .string(Money.text(overpaid, code, digits: CurrencyDigits.minor(code)))]))
+                "amount": .string(Money.text(overpaid, jobCode, digits: CurrencyDigits.minor(jobCode)))]))
         }
         if afterVoid { moveNotices.append(words.callIt("inv.paid_after_void")) }
         if let mail { await post(mail) }
@@ -307,6 +330,8 @@ extension Shop {
         let today = Self.localDay()
         var overpaid = 0.0
         var currencyCode = currency
+        let held = orders.first { $0.id == id }
+        let project = held.map { $0.project.isEmpty ? $0.reference : $0.project } ?? id
         var owed: [KhaytEngine.WebhookDelivery] = []
         var mail: OrderEmail?
         let wrote = await writeToOneOrder(id, named: words.callIt("bnpl.apply"),
@@ -319,6 +344,15 @@ extension Shop {
             // Already applied or dismissed (another computer): nothing to do.
             // Refused (`would_lower`; `over_owed` only without overpaidWrites):
             // still held, nothing changed. Gone: applied or dismissed already.
+            // `amount` / `currency` / `no_rate`: still not known in the job's currency. Said as that,
+            // with what came in, never as a job that would be shown as paid less.
+            if out.outcome == "refused", let key = Self.bnplHeldKey(out.recorded?.refused) {
+                let provider = BnplHeld.links(order).first { JSSemantics.text($0["id"]) == linkId }?["provider"]
+                throw MoveRefused(sentence: self.words.callIt(key, [
+                    "service": .string(provider == .string("tamara") ? "Tamara" : "Tabby"),
+                    "project": .string(project),
+                    "amount": .string(Self.bnplPaidText(out.got?.amount ?? 0, out.got?.currency ?? ""))]))
+            }
             guard out.outcome == "applied", let done = out.recorded else {
                 throw MoveRefused(sentence: self.words.callIt(
                     out.outcome == "refused" ? Self.bnplRefusalKey(out.recorded?.refused) : "mac.bnpl_settled"))
@@ -353,14 +387,43 @@ extension Shop {
     func dismissHeldBnpl(_ id: Order.ID, linkId: String) async {
         guard permitted("invoicing", "edit") else { return }
         let now = ISO8601DateFormatter().string(from: Date())
-        let wrote = await writeToOneOrder(id, named: words.callIt("bnpl.same_payment"),
+        // One held because its worth was not known was never "the same payment": the shop took care
+        // of it. Its line going is the answer; the sentence for the other kind would be untrue.
+        let handled = orders.first { $0.id == id }?.heldBnpl.first { $0.id == linkId }?.heldFor != nil
+        let wrote = await writeToOneOrder(id, named: words.callIt(handled ? "bnpl.handled" : "bnpl.same_payment"),
                                           as: .person("invoicing", "edit")) { order, _, _ in
             guard let out = BnplHeld.dismiss(order, linkId: linkId, now: now) else {
                 throw MoveRefused(sentence: self.words.callIt("mac.bnpl_settled"))
             }
             return OneOrderEdit(order: out, republish: false)
         }
-        if wrote { moveNotices = [words.callIt("bnpl.dismissed")] }
+        if wrote { moveNotices = handled ? [] : [words.callIt("bnpl.dismissed")] }
+    }
+
+    /// The job's currency, the shop's and the job's saved rate, as `BnplReview` reads them.
+    func bnplMoney(_ job: Order) -> BnplReview.Money {
+        BnplReview.Money(job: jobMoneyCode(job), shop: currency, fxRate: job.payLaterRate ?? 0)
+    }
+
+    /// Payments an older version booked at the bare number, still to be checked.
+    func bnplBookedBare(_ job: Order) -> [BnplReview.Bare] {
+        job.payLater.isEmpty ? [] : BnplReview.bookedBare(job.payLater, money: bnplMoney(job))
+    }
+
+    func canApplyHeld(_ l: Order.HeldBnpl, on job: Order) -> Bool {
+        BnplReview.canApply(heldFor: l.heldFor, amount: l.amount, currency: l.currency, money: bnplMoney(job))
+    }
+
+    /// "I've checked it": the payment is not listed again. No money moves.
+    func reviewBookedBnpl(_ id: Order.ID, linkId: String) async {
+        guard permitted("invoicing", "edit") else { return }
+        let now = ISO8601DateFormatter().string(from: Date())
+        await writeToOneOrder(id, named: words.callIt("bnpl.checked"), as: .person("invoicing", "edit")) { order, _, _ in
+            guard let out = BnplReview.reviewed(order, linkId: linkId, now: now) else {
+                throw MoveRefused(sentence: self.words.callIt("mac.bnpl_settled"))
+            }
+            return OneOrderEdit(order: out, republish: false)
+        }
     }
 
     /// What a pay-later payment that MOVED money owes the world outside the
@@ -398,13 +461,21 @@ extension Shop {
     /// portal's own path stays on `overpaidWrites` until its screens are in.
     nonisolated static let bnplOverpaidWrites = true
 
-    /// A link's own amount, from the job as written.
-    nonisolated static func bnplLinkAmount(_ order: JSONValue, provider: String, id: String) -> Double {
-        guard case .object(let o) = order, case .array(let links)? = o["bnplLinks"] else { return 0 }
-        for case .object(let l) in links where l["provider"] == .string(provider) && l["id"] == .string(id) {
-            if case .number(let n)? = l["amount"] { return n }
+    /// What a pay-later customer paid, in the currency they paid in (the desktop's `bnplPaidText`).
+    /// With no readable currency it is the bare figure, never the job's symbol beside it.
+    nonisolated static func bnplPaidText(_ amount: Double, _ currency: String) -> String {
+        guard currency.wholeMatch(of: /[A-Z]{3}/) != nil else { return Words.plain(.number(amount)) }
+        return Money.text(amount, currency, digits: CurrencyDigits.minor(currency))
+    }
+
+    /// The sentence for a payment whose value in the job's currency is not known (the desktop's
+    /// `bnplHeldKey`), or nil for any other reason, `over_owed` and `would_lower` included.
+    nonisolated static func bnplHeldKey(_ reason: String?) -> String? {
+        switch reason {
+        case "amount": "bnpl.held_amount"
+        case "currency", "no_rate": "bnpl.held"
+        default: nil
         }
-        return 0
     }
 
     /// Tamara: capture each authorised order whose job has gone out

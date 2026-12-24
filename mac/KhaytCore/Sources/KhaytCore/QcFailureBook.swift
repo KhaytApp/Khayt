@@ -212,32 +212,35 @@ public enum QcFailureBook {
     /// no counter (its settings travel no outbox). Returns the new job's id, if
     /// one was made. A BILLABLE REPRINT WITH A PART NOBODY CAN PRICE WAITS, and
     /// the failure does not (Dev Hub, Dec 24): the job is scrapped all the same,
-    /// and `uncosted` names the parts for the caller to say what is missing.
+    /// and `uncosted` names the parts for the caller to say what is missing (`noRate`:
+    /// the currency there is no rate for).
     public static func applyNext(_ next: Next, failedId: String, root: inout [String: JSONValue],
                                  engine: KhaytEngine, now: Date,
                                  tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
                                  partIdBase: String, offlineIdTag: [UInt8]? = nil)
-        async throws -> (reprintId: String?, uncosted: [String]) {
+        async throws -> (reprintId: String?, uncosted: [String], noRate: String?) {
         let at = StoreWriter.iso(now)
         var orders = rows(root, "printLog")
-        guard let i = orders.firstIndex(where: { recordId($0) == failedId }) else { return (nil, []) }
+        guard let i = orders.firstIndex(where: { recordId($0) == failedId }) else { return (nil, [], nil) }
         orders[i] = try await engine.qcMarkScrapped(orders[i], at: at)
         root["printLog"] = .array(orders)
-        guard case .reprint(let cost) = next else { return (nil, []) }
+        guard case .reprint(let cost) = next else { return (nil, [], nil) }
         guard let answer = try await engine.linkedReprint(
             of: failedId, printLog: orders, settings: settings(root), now: now,
             tokens: tokens,
             inventory: rows(root, "inventory"), consumables: rows(root, "consumables"),
             clients: rows(root, "clients"), reason: "qc_fail", cost: cost,
-            partIdBase: partIdBase, offlineIdTag: offlineIdTag) else { return (nil, []) }
-        guard case .made(let made) = answer else {
-            if case .uncosted(let parts) = answer { return (nil, parts) }
-            return (nil, [])
+            partIdBase: partIdBase, offlineIdTag: offlineIdTag) else { return (nil, [], nil) }
+        let made: KhaytEngine.LinkedReprint
+        switch answer {
+        case .uncosted(let parts): return (nil, parts, nil)
+        case .noRate(let code): return (nil, [], code)
+        case .made(let done): made = done
         }
         root["printLog"] = .array(made.printLog)
         root["settings"] = .object(made.settings)
-        if case .object(let o) = made.order { return (plainString(o["id"]), []) }
-        return (nil, [])
+        if case .object(let o) = made.order { return (plainString(o["id"]), [], nil) }
+        return (nil, [], nil)
     }
 
     // MARK: - The one way in: gate, record, write, then scrap or reprint
@@ -299,6 +302,8 @@ public enum QcFailureBook {
         /// The parts a billable reprint has no cost for, by name: the failure is
         /// saved and NO reprint was made, which the caller must say.
         public var reprintUncosted: [String] = []
+        /// Or the job's currency, when nobody has a rate for it: no reprint was made either.
+        public var reprintNoRate: String? = nil
         /// The failed job for the `qc_failed` webhook: as the failure (and a
         /// scrap or reprint) left it, but BEFORE a move back to Pending, so
         /// its status is `qc` as the desktop sends it, not `pending`.
@@ -395,10 +400,11 @@ public enum QcFailureBook {
                                    ordersBefore: orders, shelfBefore: shelfBefore)
         var reprintId: String?
         var uncosted: [String] = []
+        var noRate: String?
         let failed: JSONValue?
         switch then {
         case .next(let next):
-            (reprintId, uncosted) = try await applyNext(next, failedId: jobId, root: &root, engine: engine, now: now,
+            (reprintId, uncosted, noRate) = try await applyNext(next, failedId: jobId, root: &root, engine: engine, now: now,
                                             tokens: tokens, partIdBase: partIdBase, offlineIdTag: offlineIdTag)
             failed = rows(root, "printLog").first { recordId($0) == jobId }
         case .toPending(let move):
@@ -407,7 +413,7 @@ public enum QcFailureBook {
             failed = rows(root, "printLog").first { recordId($0) == jobId }
             try await move(&root)
         }
-        return Recorded(changes: changes, reprintId: reprintId, reprintUncosted: uncosted, failed: failed,
+        return Recorded(changes: changes, reprintId: reprintId, reprintUncosted: uncosted, reprintNoRate: noRate, failed: failed,
                         usedAttempt: usesAttempt(order: o, attempt: attempt, inspected: true),
                         waste: out.waste, deducted: out.deducted)
     }

@@ -118,8 +118,13 @@ extension Shop {
     /// numbered first (`issueInvoiceNumberIfOwed`), and one still owed a
     /// number after that — this viewer could not give it one — is refused
     /// with the reason rather than drawn.
+    ///
+    /// `keep`: the paper is being given (printed, saved, shared), so its tax QR is kept on the job.
+    /// The invoice sheet draws it to be looked at, which keeps nothing, and keeps it when it is given
+    /// (`invoiceToGive`).
     func invoiceDocument(for id: Order.ID, proforma: Bool = false,
-                         milestone milestoneId: String? = nil, quiet: Bool = false) async -> InvoiceBuild {
+                         milestone milestoneId: String? = nil, quiet: Bool = false, keep keeps: Bool = true,
+                         again: Bool = false) async -> InvoiceBuild {
         guard orders.contains(where: { $0.id == id }) else {
             return .refused(words.callIt("mac.move_gone"))
         }
@@ -159,7 +164,62 @@ extension Shop {
         guard let doc = await Invoice.html(for: job, shop: self) else {
             return .refused(words.callIt("mac.no_document"))
         }
+        if keeps, let keep = doc.keepQr, await keepInvoiceQr(id, keep) == .changedElsewhere, !again {
+            return await invoiceDocument(for: id, quiet: quiet, again: true)
+        }
         return .paper(doc, number: number)
+    }
+
+    /// Keep the tax QR an invoice was drawn with (or why it had none) on the job, so printing it again
+    /// gives the same one (`invoiceQr`, lib/zatca-qr.js). The paper is given either way. One that could
+    /// not be kept is worked out again at the next print, from the shop's details of that day, so it
+    /// may differ from the paper the customer has: the shop is told it was not saved.
+    @discardableResult
+    func keepInvoiceQr(_ id: Order.ID, _ keep: JSONValue) async -> QrKept {
+        guard let build = source.build, lockAllows("orders", "edit"),
+              case .object(let row)? = orderRow(id) else { return .notKept }
+        if let had = row["invoiceQr"] { return had == keep ? .kept : .changedElsewhere }
+        do {
+            // lock: system — what the paper just drawn says, kept with it.
+            let wrote = try await StoreWriter.updateOffMain(build) { root -> Bool in
+                guard let target = Self.rows(root, "printLog").first(where: { Self.recordId($0) == id }),
+                      case .object(var job) = target, Self.sameInvoice(job, row) else { return false }
+                job["invoiceQr"] = keep
+                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
+                return true
+            }
+            await load(source)
+            return wrote ? .kept : .changedElsewhere
+        } catch {
+            moveProblem = said(error)
+            return .notKept
+        }
+    }
+
+    /// A paper the invoice sheet drew from `row`, now being given: its tax QR is kept first. The job
+    /// may have moved while the sheet was open (another price, a number, another computer's QR); then
+    /// the paper is drawn again from the job as it is. nil: give the one on screen.
+    func invoiceToGive(_ id: Order.ID, _ doc: InvoiceDocument, drawnFrom row: JSONValue?) async -> InvoiceBuild? {
+        guard let keep = doc.keepQr else { return nil }
+        if Self.asDrawn(orderRow(id)) == Self.asDrawn(row),
+           await keepInvoiceQr(id, keep) != .changedElsewhere { return nil }
+        return await invoiceDocument(for: id)
+    }
+
+    /// A job without what keeping its own QR changes on it.
+    private nonisolated static func asDrawn(_ row: JSONValue?) -> [String: JSONValue]? {
+        guard case .object(let o)? = row else { return nil }
+        return o.filter { !["invoiceQr", "updatedAt", "rev"].contains($0.key) }
+    }
+
+    /// `changedElsewhere`: another computer renumbered the invoice, or kept a QR of its own, since the
+    /// paper was drawn; it is drawn again from the job as it is now.
+    enum QrKept { case kept, notKept, changedElsewhere }
+
+    /// Is this still the invoice the paper was drawn from? Not when another computer renumbered it, or
+    /// kept its own QR first: that one is the paper already given.
+    nonisolated static func sameInvoice(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
+        ["invoiceNum", "invoiceNumber", "invoiceQr"].allSatisfy { a[$0] == b[$0] }
     }
 
     // MARK: - File ▸ Share…
@@ -374,6 +434,7 @@ extension Shop {
             seed.onceCosts = ProductOnceCosts(labour: max(0, Self.plainNumber(o["labourCost"]) ?? 0),
                                               packaging: max(0, Self.plainNumber(o["packagingCost"]) ?? 0))
         }
+        seed.noRate = DuplicateJob.noRate(input)
         return seed
     }
 
@@ -398,6 +459,10 @@ extension Shop {
         guard permitted("orders", "create") else { return }
         guard let row = orderRow(id), let seed = await duplicateSeed(of: row) else {
             moveProblem = words.callIt("mac.move_gone"); return
+        }
+        // Amounts in a currency nobody has a rate for: 10 pounds are not 10 riyals.
+        if let code = seed.noRate {
+            moveProblem = words.callIt("calc.copy_no_rate", ["currency": .string(code)]); return
         }
         // No part and no component: nothing to price a copy from.
         if seed.parts.isEmpty, PartFigures.copyRefusal(row, costed: [])?.reason == "nothing_to_price" {
