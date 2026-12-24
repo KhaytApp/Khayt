@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// Home — **Needs you** first (Figma R9W19Jakt19nKs1yM5GEde 38:3, the shared
-/// rules on the Mac's 91:1156).
-///
-/// The greeting says how many kinds of thing need the owner, and the list under
-/// it has one row per kind with the action that deals with it (`NeedsYou`).
-/// Then the figures — Owed, On the machines, the month's money — and the open
-/// jobs due this week, each opening its job. A figure the phone
-/// cannot work out is not drawn; the counts and the pipeline live in Orders.
+/// Today — one list in the order the day needs it (Figma R9W19Jakt19nKs1yM5GEde
+/// 631:161): jobs late or on hold, jobs due today, printers that wait
+/// (`TodayWork`), then customers and money, then stock and machines, and
+/// Reports. A group with nothing in it, and a figure the phone cannot work
+/// out, is not drawn.
 ///
 /// The header's **+** opens the redesign's New sheet (`NewSheet`): a new job,
 /// a file to quote, a spool, the calculator, an expense, waste, and below them
@@ -23,12 +20,17 @@ struct DashboardView: View {
     @State private var pulse: ShopPulse?
     /// Owed jobs past their payment date (C3: Owed's red line; 0 hides it).
     @State private var pastPayment = 0
-    @State private var queue: [QueueOrder] = []
+    /// The open jobs in the one order, those on hold included.
+    @State private var jobs = OpenJobs(asSent: [])
+    /// The machine whose page is open, the one whose bed is being cleared, and why one was not.
+    @State private var openMachine: String?
+    @State private var clearing: String?
+    @State private var clearProblem: [String: String] = [:]
     @State private var facts: [String: OrderFacts] = [:]
     @State private var openOrder: QueueOrder?
     /// Reports, pushed (signed frame 281:3 · A; `-KhaytOpen reports` in DEBUG).
     @State private var showReports = false
-    /// Owed, pushed for screenshots (`-KhaytOpen owed`, C1 · D; DEBUG only).
+    /// Owed, pushed (its row; `-KhaytOpen owed` in DEBUG).
     @State private var showOwed = false
     @ObservedObject private var feed = ShopFeed.shared
     @State private var spools: [InventorySpool] = []
@@ -65,8 +67,12 @@ struct DashboardView: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @State private var fold: FoldGap?
 
+    private var queue: [QueueOrder] { jobs.jobs }
+
+    /// The kinds the icon's number counts (`ShopBadge` works it out the same way from the queue,
+    /// which holds no job on hold).
     private var needs: NeedsYou.Summary {
-        NeedsYou.summary(queue: queue, spools: spools, waiting: waiting, quotes: quotes)
+        NeedsYou.summary(queue: queue.filter { $0.status != OrderStatus.on_hold.rawValue }, spools: spools, waiting: waiting, quotes: quotes)
     }
 
     var body: some View {
@@ -101,7 +107,8 @@ struct DashboardView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await load() }
             .task { await load() }
-            .watchesPrinters(when: queue.contains { $0.status == "printing" && $0.machineId != nil })
+            // A printer can wait for someone with no job on it, so any that answers is watched.
+            .watchesPrinters(when: machines.contains { $0.hasPrinterApi == true && !$0.isRetired })
             .sheet(isPresented: $showSettings) { SettingsView(showsClose: true) }
             .sheet(isPresented: $showNew, onDismiss: openNewChoice) {
                 NewSheet(holdsBook: api.holdsBook) { newChoice = $0 }
@@ -128,6 +135,9 @@ struct DashboardView: View {
             .navigationDestination(item: $scannedSpool) { SpoolDetailPage(spool: $0) { await load() } }
             .navigationDestination(isPresented: $showReports) { ReportsView() }
             .navigationDestination(isPresented: $showOwed) { OwedView() }
+            .navigationDestination(item: $openMachine) { id in
+                if let machine = machines.first(where: { $0.id == id }) { PrinterPage(machine: machine) { await load() } }
+            }
             .alert(labelProblem ?? "", isPresented: Binding(get: { labelProblem != nil }, set: { if !$0 { labelProblem = nil } })) {
                 Button(L10n.tr("common.close"), role: .cancel) {}
             }
@@ -161,33 +171,32 @@ struct DashboardView: View {
 
     // MARK: - The two halves of Home
 
-    /// What needs the owner: the list under the greeting, or one calm line.
+    /// The day's jobs and the printers that wait, most pressing first; or one calm line.
     @ViewBuilder private var attention: some View {
+        let work = work()
         if queue.isEmpty, let queueError {
             // The queue could not be read: that is not "nothing needs you".
             LoadFailedView(message: queueError) { await load() }
                 .padding(.horizontal, 16)
-        } else if needs.isCalm {
-            if loaded {
-                Text(L10n.tr("needs.calm"))
-                    .font(.khayt(14, relativeTo: .subheadline))
-                    .foregroundStyle(KhaytDesign.note)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-            }
-        } else {
-            needsList
-                .padding(.top, 12)
+        } else if loaded, work.isEmpty, needs.isCalm {
+            Text(L10n.tr("needs.calm"))
+                .font(.khayt(14, relativeTo: .subheadline))
+                .foregroundStyle(KhaytDesign.note)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
         }
+        jobs(L10n.tr("today.late_or_held"), work.lateOrHeld, isLate: work.late > 0) {
+            if work.late > 0 { ordersNav.openOverdue() } else { ordersNav.openOrders() }
+        }
+        jobs(L10n.tr("orders.group.today"), work.dueToday) { ordersNav.openOrders() }
+        atPrinters(work.atPrinters)
     }
 
-    /// The shop's figures, then the work due this week.
-    /// C3: Money and Machines, then the week, then the month and Reports.
+    /// What waits on people and money, then the shelf and the machines, then Reports.
     @ViewBuilder private var figures: some View {
-        tiles
-        dueWeek
-        money
+        group(L10n.tr("today.customers"), customerLines, counted: true)
+        group(L10n.tr("today.stock"), stockLines, counted: false)
         reportsLink
     }
 
@@ -236,7 +245,7 @@ struct DashboardView: View {
     private var greeting: String {
         let hello = L10n.tr(NeedsYou.greetingKey(hour: Calendar(identifier: .gregorian).component(.hour, from: Date())))
         guard loaded, !(queue.isEmpty && queueError != nil) else { return hello }
-        return hello + " " + (needs.isCalm ? L10n.tr("needs.none") : L10n.count("needs.count", needs.total))
+        return hello + " " + (work().sentence ?? (needs.isCalm ? L10n.tr("needs.none") : L10n.count("needs.count", needs.total)))
     }
 
     @ViewBuilder private var headerButtons: some View {
@@ -297,107 +306,132 @@ struct DashboardView: View {
         return L10n.usesArabicLayout ? date : date.uppercased()
     }
 
-    // MARK: - Needs you
+    // MARK: - Jobs
 
-    /// Steel: waiting on someone else.
-    private static let steel = Color(light: 0x5E6C84, dark: 0xA9B8CF)
-
-    private func color(_ tone: NeedsYou.Tone) -> Color {
-        switch tone {
-        case .late: return KhaytDesign.late
-        case .today: return KhaytDesign.thread
-        case .waitingOnOthers: return Self.steel
-        }
+    private func work(_ now: Date = Date()) -> TodayWork {
+        TodayWork(jobs: jobs, machines: machines, reading: { printers.reading(for: $0) },
+                  estimate: !printers.isLive, now: now)
     }
 
-    /// C3: one 44pt row per kind, its detail and a chevron; the row opens
-    /// the list it names (the action's words are its hint).
-    private var needsList: some View {
-        TodayListCard(
-            title: L10n.tr("needs.title") + " · \(needs.total)",
-            rows: needs.shown.map { row in
-                TodayRow(id: row.kind.rawValue, dot: color(row.tone), title: title(row), detail: row.detail,
-                         hint: actionTitle(row.kind)) { open(row.kind) }
-            },
-            footer: needs.more > 0
-                ? TodayRow(id: "more", title: L10n.count("needs.more", needs.more)) { ordersNav.openOrders() }
-                : nil,
-            detailBelow: true)
-        .padding(.horizontal, 16)
-    }
+    /// The most jobs one card holds; the rest are one line that opens the Jobs list.
+    private static let limit = 5
 
-    private func title(_ row: NeedsYou.Row) -> String {
-        switch row.kind {
-        case .late: return L10n.count("needs.late", row.count)
-        case .lowStock: return L10n.tr("needs.low.title")
-        case .waiting: return L10n.count("pulse.waiting", row.count)
-        case .quotes: return L10n.count("needs.quotes", row.count)
-        }
-    }
-
-    private func actionTitle(_ kind: NeedsYou.Kind) -> String {
-        switch kind {
-        case .late: return L10n.tr("needs.late.action")
-        case .lowStock: return L10n.tr("needs.low.action")
-        case .waiting: return L10n.tr("needs.waiting.action")
-        case .quotes: return L10n.tr("needs.quotes.action")
-        }
-    }
-
-    /// Where a row goes: the filtered list it names.
-    private func open(_ kind: NeedsYou.Kind) {
-        switch kind {
-        case .late: ordersNav.openOverdue()
-        case .lowStock: ordersNav.openLowStock()
-        case .waiting: showIntake = true
-        case .quotes: ordersNav.openOrders(filter: .quote)
-        }
-    }
-
-    // MARK: - Figures
-
-    /// C3: Owed to you and Machines, side by side and the same height. A
-    /// figure this phone cannot work out is not drawn (no dashes).
-    @ViewBuilder private var tiles: some View {
-        let machinesFigure = NeedsYou.onTheMachines(machines, queue: queue)
-        let running = runningJobs
-        if pulse != nil || machinesFigure != nil || !running.isEmpty {
-            TodayCardPair {
-                if let pulse {
-                    NavigationLink { OwedView() } label: {
-                        TodayFigureCard(
-                            title: L10n.tr("tile.owed"),
-                            figure: [amount(pulse.owed), currencyNote].filter { !$0.isEmpty }.joined(separator: " "),
-                            sub: L10n.format("pulse.unpaid", pulse.unpaid),
-                            alert: pastPayment > 0 ? L10n.format("today.past_payment", pastPayment) : nil)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(L10n.tr("owed.open.hint"))
+    @ViewBuilder private func jobs(_ title: String, _ all: [TodayWork.Job], isLate: Bool = false,
+                                   rest: @escaping () -> Void) -> some View {
+        if !all.isEmpty {
+            TodayGroup(title: title, count: all.count, isLate: isLate) {
+                ForEach(Array(all.prefix(Self.limit).enumerated()), id: \.element.id) { i, job in
+                    TodayLine(title: job.order.displayTitle, detail: job.detail, dot: dot(job.why), mark: job.order.level,
+                              isFirst: i == 0) { openOrder = job.order }
                 }
-                if machinesFigure != nil || !running.isEmpty {
-                    TodayMachinesCard(count: machinesFigure, jobs: running) { ordersNav.openMachines() }
+                if all.count > Self.limit {
+                    TodayLine(title: L10n.count("needs.more", all.count - Self.limit), isFirst: false, open: rest)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
         }
     }
 
-    /// The jobs printing now, on the machines this phone knows: up to three.
-    private var runningJobs: [TodayRunningJob] {
-        queue.filter { $0.status == OrderStatus.printing.rawValue && $0.machineId != nil }
-            .prefix(TodayRunningJob.limit)
-            .map(runningJob)
+    private func dot(_ why: TodayWork.Job.Why) -> Color {
+        switch why {
+        case .late: return KhaytDesign.late
+        case .onHold: return KhaytDesign.pending
+        case .dueToday: return KhaytDesign.attention
+        }
     }
 
-    private func runningJob(_ order: QueueOrder) -> TodayRunningJob {
-        let reading: MachineLiveStatus? = printers.reading(for: order.machineId)
-        let known: MachineInfo? = machines.first { $0.id == order.machineId }
-        let name: String = known?.name ?? order.machine ?? ""
-        let project: String? = order.project?.isEmpty == false ? order.project : nil
-        let progress: Double? = reading?.progress.map { Double($0) / 100 }
-        return TodayRunningJob(id: order.id, machine: name, job: project ?? order.reference,
-                               progress: progress, ends: TodayRunningJob.ends(secondsLeft: reading?.timeRemaining, estimate: !printers.isLive))
+    // MARK: - At the printers
+
+    /// The bed can be cleared from here only as on the Machines list: a role that may control
+    /// machines, with the computer in reach, never on the sample shop.
+    private var mayClear: Bool {
+        PrinterNeedsPanel.mayClear(canControl: settings.can("machines:control"), macInReach: health.macInReach,
+                                   sampleShop: settings.isSampleShop)
+    }
+
+    @ViewBuilder private func atPrinters(_ rows: [TodayWork.AtPrinter]) -> some View {
+        if !rows.isEmpty {
+            TodayGroup(title: L10n.tr("today.at_printers"), count: rows.count) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
+                    TodayLine(title: row.title, detail: clearProblem[row.id] ?? row.detail,
+                              isAlert: clearProblem[row.id] != nil, dot: KhaytDesign.done,
+                              action: mayClear ? row.clear : nil, isWorking: clearing == row.id,
+                              isFirst: i == 0, act: { Task { await clear(row.id) } }) { openMachine = row.id }
+                }
+            }
+        }
+    }
+
+    private func clear(_ machineId: String) async {
+        guard clearing == nil else { return }
+        clearing = machineId
+        clearProblem[machineId] = nil
+        let reply = await api.clearBed(machineId: machineId)
+        if reply.ok {
+            CompanionHaptics.success()
+            await printers.refresh()
+        } else {
+            clearProblem[machineId] = reply.bedClearSentence
+            CompanionHaptics.warning()
+        }
+        clearing = nil
+    }
+
+    // MARK: - Customers and money, stock and machines
+
+    private struct Line: Identifiable {
+        let id: String
+        let title: String
+        var detail = ""
+        var isAlert = false
+        var hint: String?
+        let open: () -> Void
+    }
+
+    private var customerLines: [Line] {
+        var lines: [Line] = []
+        if !waiting.isEmpty {
+            lines.append(Line(id: "waiting", title: L10n.count("pulse.waiting", waiting.count),
+                              detail: waiting.map(\.displayClient).joinedLine(), hint: L10n.tr("needs.waiting.action")) { showIntake = true })
+        }
+        let open = quotes.map { QuoteList.select($0) } ?? []
+        if !open.isEmpty {
+            lines.append(Line(id: "quotes", title: L10n.count("needs.quotes", open.count),
+                              detail: open.map(\.displayTitle).joinedLine(), hint: L10n.tr("needs.quotes.action")) { ordersNav.openOrders(filter: .quote) })
+        }
+        if let pulse, pulse.unpaid > 0 {
+            let owed = [amount(pulse.owed), currencyNote].filter { !$0.isEmpty }.joined(separator: " ")
+            lines.append(Line(id: "owed", title: L10n.format("today.owed", NeedsYou.ownOrder(owed)),
+                              detail: TodayWork.owedLine(unpaid: pulse.unpaid, past: pastPayment), isAlert: pastPayment > 0,
+                              hint: L10n.tr("owed.open.hint")) { showOwed = true })
+        }
+        return lines
+    }
+
+    private var stockLines: [Line] {
+        var lines: [Line] = []
+        let low = spools.filter(\.isLowStock)
+        if !low.isEmpty {
+            lines.append(Line(id: "low", title: L10n.count("today.low", low.count), detail: TodayWork.lowLine(low),
+                              hint: L10n.tr("needs.low.action")) { ordersNav.openLowStock() })
+        }
+        if let count = NeedsYou.onTheMachines(machines, queue: queue) {
+            let left = machines.compactMap { m in printers.reading(for: m.id).flatMap { $0.isPrinting ? $0.timeRemaining : nil } }.min()
+            let free = TodayRunningJob.ends(secondsLeft: left, estimate: !printers.isLive)
+            lines.append(Line(id: "machines", title: L10n.format("today.machines", count.busy, count.of),
+                              detail: free.map { L10n.format("today.next_free", $0) } ?? "") { ordersNav.openMachines() })
+        }
+        return lines
+    }
+
+    @ViewBuilder private func group(_ title: String, _ lines: [Line], counted: Bool) -> some View {
+        if !lines.isEmpty {
+            TodayGroup(title: title, count: counted ? lines.count : nil) {
+                ForEach(Array(lines.enumerated()), id: \.element.id) { i, line in
+                    TodayLine(title: line.title, detail: line.detail, isAlert: line.isAlert, hint: line.hint,
+                              isFirst: i == 0, open: line.open)
+                }
+            }
+        }
     }
 
     private func amount(_ value: Double) -> String {
@@ -405,55 +439,6 @@ struct DashboardView: View {
     }
 
     private var currencyNote: String { pulse?.currency.map(Money.mark) ?? "" }
-
-    /// The money, compact: this month large, then the year and what is owed on
-    /// one line that opens who owes it. Not drawn when the phone has no pulse.
-    @ViewBuilder private var money: some View {
-        if let pulse {
-            NavigationLink { OwedView() } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L10n.usesArabicLayout ? L10n.tr("pulse.this_month") : L10n.tr("pulse.this_month").uppercased())
-                        .font(L10n.usesArabicLayout ? .khayt(12, .semibold, relativeTo: .caption) : .khaytMono(11, .medium))
-                        .khaytTracking(0.8)
-                        .foregroundStyle(KhaytDesign.onBrand.opacity(0.75))
-                    if let month = pulse.thisMonth {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(amount(month))
-                                .font(.khaytDisplay(36, .bold, relativeTo: .largeTitle).monospacedDigit())
-                                .tracking(-1)
-                                .lineLimit(1).minimumScaleFactor(0.5)
-                            Text(currencyNote).font(.khaytMono(13, .medium))
-                        }
-                        .environment(\.layoutDirection, .leftToRight)
-                        .frame(maxWidth: .infinity, alignment: L10n.usesArabicLayout ? .trailing : .leading)
-                    } else {
-                        // Older than this phone's window: the Mac has it.
-                        Text(L10n.tr("pulse.on_the_mac"))
-                            .font(.khayt(17, .semibold, relativeTo: .headline))
-                    }
-                    HStack(spacing: 4) {
-                        Text(moneyLine(pulse))
-                            .font(.khayt(13, relativeTo: .footnote))
-                            .lineLimit(2)
-                        Image(systemName: "chevron.forward").font(.system(size: 10, weight: .bold))
-                            .accessibilityHidden(true)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(KhaytDesign.onBrand.opacity(0.85))
-                }
-                .foregroundStyle(KhaytDesign.onBrand)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(L10n.tr("owed.open.hint"))
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-        }
-    }
 
     /// Reports (signed frame 281:3 · A): profit, cash and the outlook, under
     /// the money it explains. Where the money card is, and never on a floor phone.
@@ -487,54 +472,11 @@ struct DashboardView: View {
         }
     }
 
-    /// "550 this year · 515 owed · 5 unpaid" — the year only when the phone
-    /// holds all of it.
-    private func moneyLine(_ pulse: ShopPulse) -> String {
-        var parts: [String] = []
-        if let year = pulse.thisYear { parts.append(L10n.format("needs.this_year", amount(year))) }
-        parts.append(L10n.format("needs.owed", amount(pulse.owed)))
-        parts.append(L10n.format("pulse.unpaid", pulse.unpaid))
-        return parts.joined(separator: " · ")
-    }
-
-    // MARK: - Due this week
-
-    /// C3: three rows, each opening its job, then "All jobs ›".
-    @ViewBuilder private var dueWeek: some View {
-        let due = NeedsYou.dueThisWeek(queue)
-        if !due.isEmpty {
-            TodayListCard(
-                title: L10n.tr("needs.due_week"),
-                rows: due.prefix(3).map { order in
-                    TodayRow(id: order.id, dot: order.isOverdue ? KhaytDesign.late : KhaytDesign.note,
-                             title: (order.project?.isEmpty == false ? order.project : nil) ?? order.reference,
-                             detail: DueDateParser.parse(order.dueDate ?? "").map {
-                                 $0.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale).gregorian())
-                             } ?? "") { openOrder = order }
-                },
-                footer: TodayRow(id: "all", title: L10n.tr("today.all_jobs")) { ordersNav.openOrders() })
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-        }
-    }
-
-    private func section(_ title: String) -> some View {
-        Text(L10n.usesArabicLayout ? title : title.uppercased())
-            .font(L10n.usesArabicLayout ? .khayt(12, .bold, relativeTo: .caption2) : .khaytMono(11, .medium, relativeTo: .caption2))
-            .khaytTracking(0.9)
-            .foregroundStyle(KhaytDesign.note)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.top, 18)
-            .padding(.bottom, 8)
-            .accessibilityAddTraits(.isHeader)
-    }
-
     // MARK: - Loading and advancing
 
     private func load() async {
-        async let queueTask: Result<[QueueOrder], Error> = {
-            do { return .success(try await api.fetchQueue()) } catch { return .failure(error) }
+        async let queueTask: Result<OpenJobs, Error> = {
+            do { return .success(try await api.fetchOpenJobs()) } catch { return .failure(error) }
         }()
         async let inventoryTask = try? api.fetchInventory()
         async let waitingTask = try? api.fetchWaitingList()
@@ -545,8 +487,8 @@ struct DashboardView: View {
         // `/api/orders`, and an unknown is not "no quotes".
         async let quotesTask = openQuotes()
         switch await queueTask {
-        case .success(let jobs):
-            queue = jobs
+        case .success(let open):
+            jobs = open
             queueError = nil
         case .failure(let error):
             // Keep what was last shown; say why it is not fresh.

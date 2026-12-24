@@ -1640,5 +1640,101 @@
 			<string>%d دفعة متأخرة</string>
 		</dict>
 	</dict>
+	<key>today.due</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا طلبات اليوم</string>
+			<key>one</key>
+			<string>طلب واحد موعده اليوم</string>
+			<key>two</key>
+			<string>طلبان موعدهما اليوم</string>
+			<key>few</key>
+			<string>%d طلبات موعدها اليوم</string>
+			<key>many</key>
+			<string>%d طلبًا موعدها اليوم</string>
+			<key>other</key>
+			<string>%d طلب موعدها اليوم</string>
+		</dict>
+	</dict>
+	<key>today.printers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا طابعات تنتظرك</string>
+			<key>one</key>
+			<string>طابعة واحدة تنتظرك</string>
+			<key>two</key>
+			<string>طابعتان تنتظرانك</string>
+			<key>few</key>
+			<string>%d طابعات تنتظرك</string>
+			<key>many</key>
+			<string>%d طابعة تنتظرك</string>
+			<key>other</key>
+			<string>%d طابعة تنتظرك</string>
+		</dict>
+	</dict>
+	<key>today.low</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا بكرات منخفضة</string>
+			<key>one</key>
+			<string>بكرة واحدة على وشك النفاد</string>
+			<key>two</key>
+			<string>بكرتان على وشك النفاد</string>
+			<key>few</key>
+			<string>%d بكرات على وشك النفاد</string>
+			<key>many</key>
+			<string>%d بكرة على وشك النفاد</string>
+			<key>other</key>
+			<string>%d بكرة على وشك النفاد</string>
+		</dict>
+	</dict>
+	<key>today.low.more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>ولا غيرها</string>
+			<key>one</key>
+			<string>وبكرة أخرى</string>
+			<key>two</key>
+			<string>وبكرتان أخريان</string>
+			<key>few</key>
+			<string>و%d بكرات أخرى</string>
+			<key>many</key>
+			<string>و%d بكرة أخرى</string>
+			<key>other</key>
+			<string>و%d بكرة أخرى</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

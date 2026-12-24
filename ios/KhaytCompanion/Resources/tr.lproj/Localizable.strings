@@ -456,7 +456,6 @@
 "pulse.done_today" = "Bugün biten";
 "pulse.owed" = "Alacak";
 "pulse.unpaid" = "%d ödenmemiş";
-"pulse.this_month" = "Bu ay";
 "pulse.this_year" = "Bu yıl";
 "pulse.on_the_mac" = "Mac’te";
 "pulse.move_to" = "Taşı:";
@@ -1644,13 +1643,9 @@
 "needs.low.action" = "Envantere bak";
 "needs.waiting.action" = "Talepleri aç";
 "needs.quotes.action" = "Teklifleri aç";
-"tile.owed" = "Alacağınız";
 "tile.machines" = "Makinelerde";
 "tile.machines.value" = "%2$d makineden %1$d";
 "tile.machines.sub" = "şu an basıyor";
-"needs.due_week" = "Bu hafta teslim";
-"needs.this_year" = "bu yıl %@";
-"needs.owed" = "%@ alacak";
 "needs.count" = "%d şey sizi bekliyor.";
 "needs.late" = "%d iş gecikti";
 "needs.low.count" = "%d makara azaldı";
@@ -2564,8 +2559,24 @@
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
 "today.past_payment" = "%d ödeme gecikti";
 "today.next_up" = "Sıradaki";
-"today.all_jobs" = "Tüm işler";
 "today.on_the_floor" = "Atölyede";
+"today.due" = "%d işin teslimi bugün";
+"today.printers" = "%d yazıcı sizi bekliyor";
+"today.low" = "%d makara azaldı";
+"today.low.more" = "ve %d tane daha";
+"today.at_printers" = "Yazıcılarda";
+"today.customers" = "Müşteriler ve para";
+"today.late_or_held" = "Geciken veya askıda";
+"today.machines" = "Baskı yapan makineler: %1$d / %2$d";
+"today.next_free" = "İlk boşalacak: %@";
+"today.owed" = "Alacağınız: %@";
+"today.owed.all_past" = "%@, hepsinin ödeme tarihi geçti";
+"today.printer.bed" = "%@: temizlenecek tabla";
+"today.printer.bed.sub" = "Önce tablaya bakın";
+"today.printer.finished" = "%@ bitirdi";
+"today.printer.other" = "%1$@: %2$@";
+"today.sentence" = "%@.";
+"today.stock" = "Envanter ve makineler";
 /* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
 "sync.title" = "Eşitle";
 

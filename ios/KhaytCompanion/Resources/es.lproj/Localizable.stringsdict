@@ -690,5 +690,69 @@
 			<string>%d tareas más están bien</string>
 		</dict>
 	</dict>
+	<key>today.due</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d trabajo vence hoy</string>
+			<key>other</key>
+			<string>%d trabajos vencen hoy</string>
+		</dict>
+	</dict>
+	<key>today.printers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d impresora te espera</string>
+			<key>other</key>
+			<string>%d impresoras te esperan</string>
+		</dict>
+	</dict>
+	<key>today.low</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Queda poco en %d bobina</string>
+			<key>other</key>
+			<string>Queda poco en %d bobinas</string>
+		</dict>
+	</dict>
+	<key>today.low.more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>y %d más</string>
+			<key>other</key>
+			<string>y %d más</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -456,7 +456,6 @@
 "pulse.done_today" = "本日完了";
 "pulse.owed" = "未収金";
 "pulse.unpaid" = "未払い%d件";
-"pulse.this_month" = "今月";
 "pulse.this_year" = "今年";
 "pulse.on_the_mac" = "Macで";
 "pulse.move_to" = "移動先";
@@ -1644,13 +1643,9 @@
 "needs.low.action" = "在庫を見る";
 "needs.waiting.action" = "受付を開く";
 "needs.quotes.action" = "見積もりを開く";
-"tile.owed" = "未回収";
 "tile.machines" = "稼働中のマシン";
 "tile.machines.value" = "%2$d台中%1$d台";
 "tile.machines.sub" = "印刷中";
-"needs.due_week" = "今週が期日";
-"needs.this_year" = "今年 %@";
-"needs.owed" = "未回収 %@";
 "needs.count" = "対応が必要なことが%d件あります。";
 "needs.late" = "%d件のジョブが遅れています";
 "needs.low.count" = "残り少ないスプール %d個";
@@ -2564,8 +2559,24 @@
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
 "today.past_payment" = "%d件の支払いが遅れています";
 "today.next_up" = "次の予定";
-"today.all_jobs" = "すべてのジョブ";
 "today.on_the_floor" = "作業場";
+"today.due" = "今日が期限の注文が%d件";
+"today.printers" = "対応待ちのプリンターが%d台";
+"today.low" = "残り少ないスプール %d個";
+"today.low.more" = "ほか%d個";
+"today.at_printers" = "プリンター";
+"today.customers" = "顧客とお金";
+"today.late_or_held" = "遅れ・一時停止";
+"today.machines" = "印刷中の装置：%2$d台中%1$d台";
+"today.next_free" = "次に空く時刻：%@";
+"today.owed" = "未回収 %@";
+"today.owed.all_past" = "%@、すべて支払期日を過ぎています";
+"today.printer.bed" = "%@：ベッドの片付け待ち";
+"today.printer.bed.sub" = "先にベッドを確認してください";
+"today.printer.finished" = "%@ の印刷が終わりました";
+"today.printer.other" = "%1$@：%2$@";
+"today.sentence" = "%@。";
+"today.stock" = "在庫と装置";
 /* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
 "sync.title" = "同期";
 

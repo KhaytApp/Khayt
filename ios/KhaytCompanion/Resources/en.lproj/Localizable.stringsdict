@@ -690,5 +690,69 @@
 			<string>%d more tasks are fine</string>
 		</dict>
 	</dict>
+	<key>today.due</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d job is due today</string>
+			<key>other</key>
+			<string>%d jobs are due today</string>
+		</dict>
+	</dict>
+	<key>today.printers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d printer waits for you</string>
+			<key>other</key>
+			<string>%d printers wait for you</string>
+		</dict>
+	</dict>
+	<key>today.low</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d spool is running low</string>
+			<key>other</key>
+			<string>%d spools are running low</string>
+		</dict>
+	</dict>
+	<key>today.low.more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>and %d more</string>
+			<key>other</key>
+			<string>and %d more</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

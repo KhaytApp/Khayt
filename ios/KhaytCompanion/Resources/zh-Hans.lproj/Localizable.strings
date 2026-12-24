@@ -456,7 +456,6 @@
 "pulse.done_today" = "今日完成";
 "pulse.owed" = "待收款";
 "pulse.unpaid" = "%d 笔未付款";
-"pulse.this_month" = "本月";
 "pulse.this_year" = "今年";
 "pulse.on_the_mac" = "在 Mac 上";
 "pulse.move_to" = "移至";
@@ -1644,13 +1643,9 @@
 "needs.low.action" = "查看库存";
 "needs.waiting.action" = "打开请求";
 "needs.quotes.action" = "打开报价";
-"tile.owed" = "应收款";
 "tile.machines" = "机器上";
 "tile.machines.value" = "%1$d / %2$d";
 "tile.machines.sub" = "正在打印";
-"needs.due_week" = "本周到期";
-"needs.this_year" = "今年 %@";
-"needs.owed" = "应收 %@";
 "needs.count" = "有 %d 件事需要你处理。";
 "needs.late" = "%d 个订单已逾期";
 "needs.low.count" = "%d 卷线材不足";
@@ -2564,8 +2559,24 @@
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
 "today.past_payment" = "%d 笔付款已逾期";
 "today.next_up" = "下一个";
-"today.all_jobs" = "全部订单";
 "today.on_the_floor" = "车间里";
+"today.due" = "%d 个订单今天到期";
+"today.printers" = "%d 台打印机等待你处理";
+"today.low" = "%d 卷耗材不足";
+"today.low.more" = "另有 %d 卷";
+"today.at_printers" = "打印机旁";
+"today.customers" = "客户与款项";
+"today.late_or_held" = "已逾期或暂停";
+"today.machines" = "正在打印的设备：%1$d / %2$d";
+"today.next_free" = "下一台空闲：%@";
+"today.owed" = "应收款 %@";
+"today.owed.all_past" = "%@，均已超过付款日期";
+"today.printer.bed" = "%@：热床待清理";
+"today.printer.bed.sub" = "请先查看热床";
+"today.printer.finished" = "%@ 已完成打印";
+"today.printer.other" = "%1$@：%2$@";
+"today.sentence" = "%@。";
+"today.stock" = "库存与设备";
 /* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
 "sync.title" = "同步";
 

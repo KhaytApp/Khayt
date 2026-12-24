@@ -640,5 +640,69 @@
 			<string>Diğer %d görevde sorun yok</string>
 		</dict>
 	</dict>
+	<key>today.due</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d işin teslimi bugün</string>
+			<key>other</key>
+			<string>%d işin teslimi bugün</string>
+		</dict>
+	</dict>
+	<key>today.printers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d yazıcı sizi bekliyor</string>
+			<key>other</key>
+			<string>%d yazıcı sizi bekliyor</string>
+		</dict>
+	</dict>
+	<key>today.low</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d makara azaldı</string>
+			<key>other</key>
+			<string>%d makara azaldı</string>
+		</dict>
+	</dict>
+	<key>today.low.more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>ve %d tane daha</string>
+			<key>other</key>
+			<string>ve %d tane daha</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

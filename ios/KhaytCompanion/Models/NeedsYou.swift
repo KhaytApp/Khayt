@@ -59,7 +59,7 @@ enum NeedsYou {
     static let limit = 5
 
     /// A name inside an Arabic sentence keeps its own order ("eSun · ABS").
-    private static func ownOrder(_ name: String) -> String {
+    static func ownOrder(_ name: String) -> String {
         L10n.usesArabicLayout ? PrintedOutside.isolated(name) : name
     }
 
@@ -126,22 +126,6 @@ enum NeedsYou {
         case 12..<17: return "home.greeting.afternoon"
         default: return "home.greeting.evening"
         }
-    }
-
-    /// Open jobs due from today through the next six days, soonest first. A
-    /// late job is not here: it is already the first row of Needs you.
-    static func dueThisWeek(_ queue: [QueueOrder], now: Date = Date()) -> [QueueOrder] {
-        let calendar = Calendar(identifier: .gregorian)
-        let today = calendar.startOfDay(for: now)
-        guard let end = calendar.date(byAdding: .day, value: 7, to: today) else { return [] }
-        let dated: [(QueueOrder, Date)] = queue.compactMap { order in
-            guard OrderOpenness.isOpen(status: order.status, voided: order.voided),
-                  let raw = order.dueDate, !raw.isEmpty,
-                  let due = DueDateParser.parse(raw) else { return nil }
-            let day = calendar.startOfDay(for: due)
-            return (day >= today && day < end) ? (order, day) : nil
-        }
-        return dated.sorted { ($0.1, $0.0.id) < ($1.1, $1.0.id) }.map(\.0)
     }
 
     /// "2 of 3": machines with a printing job on them, of the machines that

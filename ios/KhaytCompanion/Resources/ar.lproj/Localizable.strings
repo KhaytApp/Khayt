@@ -456,7 +456,6 @@
 "pulse.done_today" = "أُنجز اليوم";
 "pulse.owed" = "مستحق";
 "pulse.unpaid" = "%d غير مدفوع";
-"pulse.this_month" = "هذا الشهر";
 "pulse.this_year" = "هذه السنة";
 "pulse.on_the_mac" = "على الماك";
 "pulse.move_to" = "انقل إلى";
@@ -1644,13 +1643,9 @@
 "needs.low.action" = "عرض المخزون";
 "needs.waiting.action" = "فتح الطلبات الواردة";
 "needs.quotes.action" = "فتح عروض الأسعار";
-"tile.owed" = "مستحق لك";
 "tile.machines" = "على الآلات";
 "tile.machines.value" = "%1$d من %2$d";
 "tile.machines.sub" = "تطبع الآن";
-"needs.due_week" = "للتسليم هذا الأسبوع";
-"needs.this_year" = "%@ هذه السنة";
-"needs.owed" = "%@ مستحق";
 "needs.count" = "%d أمر يحتاجك.";
 "needs.late" = "%d طلب متأخر";
 "needs.low.count" = "%d بكرة منخفضة";
@@ -2564,8 +2559,24 @@
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
 "today.past_payment" = "%d دفعة متأخرة";
 "today.next_up" = "التالي";
-"today.all_jobs" = "كل الطلبات";
 "today.on_the_floor" = "في الورشة";
+"today.due" = "%d طلب موعدها اليوم";
+"today.printers" = "%d طابعة تنتظرك";
+"today.low" = "%d بكرة على وشك النفاد";
+"today.low.more" = "و%d بكرة أخرى";
+"today.at_printers" = "عند الطابعات";
+"today.customers" = "العملاء والمال";
+"today.late_or_held" = "متأخرة أو متوقفة";
+"today.machines" = "الآلات التي تطبع الآن: %1$d من %2$d";
+"today.next_free" = "أول آلة تفرغ: %@";
+"today.owed" = "مستحق لك %@";
+"today.owed.all_past" = "%@، كلها تجاوزت موعد الدفع";
+"today.printer.bed" = "لوح %@ يحتاج إلى إفراغ";
+"today.printer.bed.sub" = "انظر إلى اللوح أولًا";
+"today.printer.finished" = "انتهت طباعة %@";
+"today.printer.other" = "%1$@: %2$@";
+"today.sentence" = "%@.";
+"today.stock" = "المخزون والآلات";
 /* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
 "sync.title" = "مزامنة";
 

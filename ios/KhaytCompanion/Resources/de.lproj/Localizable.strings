@@ -456,7 +456,6 @@
 "pulse.done_today" = "Heute fertig";
 "pulse.owed" = "Offen";
 "pulse.unpaid" = "%d unbezahlt";
-"pulse.this_month" = "Dieser Monat";
 "pulse.this_year" = "Dieses Jahr";
 "pulse.on_the_mac" = "Auf dem Mac";
 "pulse.move_to" = "Verschieben nach";
@@ -1644,13 +1643,9 @@
 "needs.low.action" = "Lager ansehen";
 "needs.waiting.action" = "Anfragen öffnen";
 "needs.quotes.action" = "Angebote öffnen";
-"tile.owed" = "Dir geschuldet";
 "tile.machines" = "Auf den Maschinen";
 "tile.machines.value" = "%1$d von %2$d";
 "tile.machines.sub" = "drucken gerade";
-"needs.due_week" = "Diese Woche fällig";
-"needs.this_year" = "%@ dieses Jahr";
-"needs.owed" = "%@ offen";
 "needs.count" = "%d Dinge brauchen dich.";
 "needs.late" = "%d Aufträge sind verspätet";
 "needs.low.count" = "%d Spulen fast leer";
@@ -2564,8 +2559,24 @@
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
 "today.past_payment" = "%d Zahlungen überfällig";
 "today.next_up" = "Als Nächstes";
-"today.all_jobs" = "Alle Aufträge";
 "today.on_the_floor" = "In der Werkstatt";
+"today.due" = "%d Aufträge sind heute fällig";
+"today.printers" = "%d Drucker warten auf Sie";
+"today.low" = "%d Spulen sind fast leer";
+"today.low.more" = "und %d weitere";
+"today.at_printers" = "An den Druckern";
+"today.customers" = "Kunden und Geld";
+"today.late_or_held" = "Zu spät oder angehalten";
+"today.machines" = "Maschinen am Drucken: %1$d von %2$d";
+"today.next_free" = "Nächste frei: %@";
+"today.owed" = "Offen: %@";
+"today.owed.all_past" = "%@, alle nach dem Zahlungstermin";
+"today.printer.bed" = "%@: Bett räumen";
+"today.printer.bed.sub" = "Zuerst das Bett ansehen";
+"today.printer.finished" = "%@ ist fertig";
+"today.printer.other" = "%1$@: %2$@";
+"today.sentence" = "%@.";
+"today.stock" = "Lager und Maschinen";
 /* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
 "sync.title" = "Sync";
 

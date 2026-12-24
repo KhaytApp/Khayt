@@ -130,14 +130,6 @@ final class NeedsYouTests: XCTestCase {
         XCTAssertEqual(L10n.count("needs.count", 2), "أمران يحتاجانك.")
     }
 
-    func testDueThisWeekIsOpenJobsInTheNextSevenDaysSoonestFirst() {
-        let due = NeedsYou.dueThisWeek([
-            job("late", due: -1), job("in6", due: 6), job("today", due: 0),
-            job("in7", due: 7), job("done", "completed", due: 1), job("undated"), job("tomorrow", "printing", due: 1),
-        ])
-        XCTAssertEqual(due.map(\.id), ["today", "tomorrow", "in6"])
-    }
-
     func testOnTheMachinesCountsWorkingMachinesWithAPrintingJob() {
         let machines = [machine("M1"), machine("M2"), machine("M3"), machine("down", offline: true), machine("old", retired: true)]
         let figure = NeedsYou.onTheMachines(machines, queue: [
