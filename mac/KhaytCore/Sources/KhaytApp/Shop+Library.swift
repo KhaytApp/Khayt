@@ -1413,7 +1413,7 @@ extension Shop {
         } else { options["mode"] = .string("normalize") }
 
         do {
-            try await runConversion(source, into: destination, options: options, engine: engine)
+            try await runConversion(source, into: destination, options: options, engine: engine, asks: true)
 
             // AND INTO THE LIBRARY.
             //
@@ -1466,6 +1466,8 @@ extension Shop {
                 "name": .string(destination.lastPathComponent),
                 "target": .string(target?.name ?? words.callIt("mac.standard_3mf")),
             ])
+        } catch is CancellationError {
+            // "Leave this out?" was answered no: nothing was written, and there is nothing to say.
         } catch let refusal as Converter.Failure {
             convertProblem = refusal.said(words)
         } catch {

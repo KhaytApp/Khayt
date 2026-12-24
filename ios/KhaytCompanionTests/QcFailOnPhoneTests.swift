@@ -34,7 +34,7 @@ final class QcFailOnPhoneTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    /// J-1 in QC on a 1000 g spool of PLA; J-2 already Pending.
+    /// J-1 in QC on a 1000 g spool of PLA, its price on the part as a saved part has it; J-2 already Pending.
     private func shop(qc: Bool, requireInspector: Bool = false, pendingLimit: Int? = nil,
                       j1: [String: JSONValue] = [:]) -> [String: JSONValue] {
         var settings: [String: JSONValue] = ["autoDeduct": .bool(true), "currency": .string("SAR"), "elecRate": .number(0.25),
@@ -48,7 +48,7 @@ final class QcFailOnPhoneTests: XCTestCase {
             "client": .string("Acme Studio"), "date": .string("2026-12-01"), "price": .number(164.04),
             "material": .string("PLA"), "machineId": .string("M-1"), "printTime": .number(3), "rev": .number(2),
             "parts": .array([.object(["filamentId": .string("S-1"), "printWeight": .number(40), "qty": .number(1),
-                                      "baseCost": .number(30)])]),
+                                      "spoolCost": .number(90), "spoolWeight": .number(1000), "baseCost": .number(30)])]),
         ]
         for (k, v) in j1 { job[k] = v }
         return [
