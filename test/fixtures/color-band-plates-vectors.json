@@ -12,6 +12,7 @@
   {"name": "each change from the plate that has it lowest", "plates": [[10, 19.94, 30, 40], [9.95, 20, 30, 39.95]], "top": 50, "starts": [9.95, 19.94, 30, 39.95], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
   {"name": "three plates, the lowest last", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.96], [10, 20, 30, 39.92]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
   {"name": "the same heights", "plates": [[10, 20, 30, 40], [10, 20, 30, 40]], "top": 50, "starts": [10, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1},
+  {"name": "one a hair above the first and one a hair below: 0.18 apart, no shared swaps", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.91], [10, 20, 30, 40.09]], "top": 50, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null},
   {"name": "0.5 apart: no shared swaps", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.5]], "top": 50, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null}
  ]
 }
