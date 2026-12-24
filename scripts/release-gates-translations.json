@@ -187,6 +187,17 @@
    "pt-BR": "O Khayt não envia mais faturas à ZATCA (Fase 2). As faturas do Khayt ainda não cumprem as regras da Fase 2, então, se você tinha ativado o envio, não conte com que elas tenham sido informadas e consulte a ZATCA ou seu contador. As Configurações mostram as faturas que o Khayt tentou enviar. As novas faturas têm o código QR da Fase 1. Uma fatura emitida inicialmente com um código QR da Fase 2 é reimpressa com o da Fase 1.",
    "tr": "Khayt artık ZATCA’ya fatura göndermiyor (2. Aşama). Khayt’ın faturaları henüz 2. Aşama kurallarını karşılamıyor; göndermeyi açtıysanız bildirildiklerine güvenmeyin ve ZATCA’ya veya mali müşavirinize danışın. Ayarlar, Khayt’ın göndermeyi denediği faturaları gösterir. Yeni faturalarda 1. Aşama QR kodu bulunur. İlk olarak 2. Aşama QR koduyla kesilen bir fatura, yeniden yazdırıldığında 1. Aşama QR koduyla çıkar.",
    "zh": "Khayt 不再向 ZATCA 发送发票（第二阶段）。Khayt 的发票尚不符合第二阶段的要求；如果您曾开启发送，请不要认为它们已经上报，并向 ZATCA 或您的税务顾问确认。设置中会列出 Khayt 曾尝试发送的发票。新发票带有第一阶段二维码。最初以第二阶段二维码开具的发票，重新打印时会带有第一阶段二维码。"
+  },
+  "84d5f11ba5a30542": {
+   "en": "If an earlier Khayt converted a file with several filaments for a Bambu Lab printer, don't print that copy. It can come out in one filament, or Bambu Studio can open it without its settings. After the update, convert the original file again, and slice it again.",
+   "ar": "إذا حوّل إصدار أقدم من خيط ملفًا فيه أكثر من خيط طباعة إلى طابعة Bambu Lab، فلا تطبع تلك النسخة. فقد تُطبع كلها بخيط واحد، أو يفتحها Bambu Studio دون إعداداتها. بعد التحديث، حوّل الملف الأصلي من جديد، ثم قطّعه من جديد.",
+   "de": "Wenn ein älteres Khayt eine Datei mit mehreren Filamenten für einen Drucker von Bambu Lab umgewandelt hat, drucken Sie diese Kopie nicht. Sie kann mit nur einem Filament gedruckt werden, oder Bambu Studio öffnet sie ohne ihre Einstellungen. Wandeln Sie nach dem Update die Originaldatei noch einmal um und slicen Sie sie neu.",
+   "es": "Si una versión anterior de Khayt convirtió un archivo con varios filamentos para una impresora Bambu Lab, no imprimas esa copia. Puede salir con un solo filamento, o Bambu Studio puede abrirla sin sus ajustes. Después de actualizar, vuelve a convertir el archivo original y vuelve a laminarlo.",
+   "fr": "Si une version antérieure de Khayt a converti un fichier à plusieurs filaments pour une imprimante Bambu Lab, n'imprimez pas cette copie. Elle peut sortir avec un seul filament, ou Bambu Studio peut l'ouvrir sans ses réglages. Après la mise à jour, convertissez à nouveau le fichier d'origine, puis tranchez-le à nouveau.",
+   "ja": "以前の Khayt で、複数のフィラメントを使うファイルを Bambu Lab のプリンター用に変換した場合は、そのコピーを印刷しないでください。1 種類のフィラメントだけで印刷されたり、Bambu Studio で開いたときに設定が失われたりすることがあります。更新後に、元のファイルをもう一度変換し、スライスもやり直してください。",
+   "pt-BR": "Se uma versão anterior do Khayt converteu um arquivo com vários filamentos para uma impressora Bambu Lab, não imprima essa cópia. Ela pode sair com um só filamento, ou o Bambu Studio pode abri-la sem os ajustes. Depois de atualizar, converta o arquivo original de novo e fatie-o de novo.",
+   "tr": "Eski bir Khayt sürümü, birden çok filamentli bir dosyayı Bambu Lab yazıcısı için dönüştürdüyse o kopyayı yazdırmayın. Tek filamentle basılabilir ya da Bambu Studio onu ayarları olmadan açabilir. Güncellemeden sonra özgün dosyayı yeniden dönüştürün ve yeniden dilimleyin.",
+   "zh": "如果旧版 Khayt 曾把使用多种耗材的文件转换给 Bambu Lab 打印机，请不要打印那份副本。它可能只用一种耗材打印，或者在 Bambu Studio 中打开时没有原来的设置。更新后，请重新转换原始文件，并重新切片。"
   }
  }
 }

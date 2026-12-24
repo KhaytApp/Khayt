@@ -76,8 +76,10 @@ test('a file that does not say whose the values are: nothing is converted, whate
     const r = to(six, { targetId: 'snapmaker-u1', ...opts });
     assert.deepEqual([r.ok, r.code, r.members], [false, 'unclear_filaments', undefined], JSON.stringify(opts));
   }
-  // A Bambu printer reads the file itself; its colours are left where they were, and the maker is told.
-  const kept = to(six, { targetId: 'bambu-p1s', slotMap: [1, 0, 2, 3, 4, 5] });
+  // For a Bambu printer too: its window wouldn't take these lists, and new ones would be a guess.
+  assert.equal(to(six, { targetId: 'bambu-p1s' }).code, 'unclear_filaments');
+  // Lists it does take, whose variants have no names to choose by: left where they were, and the maker is told.
+  const kept = to({ ...SIX, filament_extruder_variant: Array(12).fill('Direct Drive Standard') }, { targetId: 'bambu-p1s', slotMap: [1, 0, 2, 3, 4, 5] });
   assert.deepEqual(kept.cfg.filament_colour, SIX.filament_colour);
   assert.ok(kept.report.warnings.some((w) => /several values per filament/.test(w)));
 });
@@ -103,7 +105,8 @@ test('split into plates for a Bambu printer: each slot keeps the temperature of 
 });
 
 test('eleven values that do not say whose they are: a Bambu printer\'s colours are not moved, split or merged', () => {
-  const unclear = { ...ELEVEN, filament_self_index: undefined };
+  // Lists Bambu Studio's window takes (long enough, equally long), but every entry has the same name.
+  const unclear = { ...ELEVEN, filament_extruder_variant: Array(11).fill('Direct Drive Standard') };
   for (const opts of [{ slotMap: [1, 0, 2, 3, 4, 5] }, { plateColours: [0, 1, 2, 3, 4, 5] }, { mergeToSlots: true }]) {
     const { cfg, report } = to(unclear, { targetId: 'bambu-p1s', ...opts });
     assert.deepEqual(cfg.filament_colour, SIX.filament_colour, JSON.stringify(opts));

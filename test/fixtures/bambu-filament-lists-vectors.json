@@ -1,0 +1,800 @@
+{
+ "about": "What a project converted for a one-nozzle Bambu Lab printer must hold so that Bambu Studio 2.9.2 opens it with its settings (check_project_config, PresetBundle.cpp at v02.09.02.65): filament_self_index and filament_extruder_variant equally long and at least one entry per filament_colour; a missing list counts as one entry. `config` is the source's project_settings.config, `application` its Application tag, `opts` the slots the person chose (assign: source filament -> slot, 0-based). `expect` holds the result's values, null for a key that isn't there, or the error code when the conversion stops. The rule is bedready.io's (src/lib/convert.ts).",
+ "cases": [
+  {
+   "name": "Snapmaker U1, 4 filaments, neither list",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "Bambu Studio 1.x, 4 filaments, neither list",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ]
+   },
+   "target": "bambu-a1",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "1.x for the same printer",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "one filament, neither list: Studio counts a missing list as one, nothing is added",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "filament_colour": [
+     "#000000"
+    ],
+    "filament_type": [
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000"
+    ],
+    "filament_self_index": null,
+    "filament_extruder_variant": null,
+    "nozzle_temperature": [
+     "220"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "6 filaments merged into 4",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00",
+     "#0000FF",
+     "#FFFF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215",
+     "225",
+     "240"
+    ]
+   },
+   "target": "bambu-x1c",
+   "opts": {
+    "slots": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "assign": [
+     0,
+     1,
+     2,
+     3,
+     0,
+     1
+    ]
+   },
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "slots 1 and 2 swapped",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ]
+   },
+   "target": "bambu-p1s",
+   "opts": {
+    "slots": [
+     "#FFFFFF",
+     "#000000",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "assign": [
+     1,
+     0,
+     2,
+     3
+    ]
+   },
+   "expect": {
+    "filament_colour": [
+     "#FFFFFF",
+     "#000000",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "245",
+     "220",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "an index but no variant names",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "variant names but no index",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "Bambu Studio 2.x, nothing moved: its own lists stay whole",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "261",
+     "245",
+     "262",
+     "230",
+     "215"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "261",
+     "245",
+     "262",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "Bambu Studio 2.x, slots 1 and 2 swapped: one entry per filament",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "261",
+     "245",
+     "262",
+     "230",
+     "215"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ]
+   },
+   "target": "bambu-p1s",
+   "opts": {
+    "slots": [
+     "#FFFFFF",
+     "#000000",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "assign": [
+     1,
+     0,
+     2,
+     3
+    ]
+   },
+   "expect": {
+    "filament_colour": [
+     "#FFFFFF",
+     "#000000",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "245",
+     "220",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "values that don't say whose they are",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "261",
+     "245",
+     "262",
+     "230",
+     "263",
+     "215",
+     "264"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "error": "unclear_filaments"
+   }
+  },
+  {
+   "name": "not a Bambu printer: nothing is added",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ]
+   },
+   "target": "anycubic-kobra-s1",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": null,
+    "filament_extruder_variant": null,
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "wall_filament": null,
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  },
+  {
+   "name": "a file by Bambu Studio for the U1, back to a Bambu: the U1's own choices go",
+   "application": "BambuStudio-02.09.02.65",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "wall_filament": "1",
+    "sparse_infill_filament": "1",
+    "solid_infill_filament": "1",
+    "ooze_prevention": "1"
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "wall_filament": "0",
+    "sparse_infill_filament": "0",
+    "solid_infill_filament": "0",
+    "ooze_prevention": "0"
+   }
+  },
+  {
+   "name": "a file by Bambu Studio for a Bambu keeps the filament it chose for walls",
+   "application": "BambuStudio-02.09.02.65",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "wall_filament": "2"
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "wall_filament": "2",
+    "sparse_infill_filament": null,
+    "solid_infill_filament": null,
+    "ooze_prevention": null
+   }
+  }
+ ]
+}

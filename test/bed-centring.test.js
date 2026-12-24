@@ -91,10 +91,13 @@ test('a host that keeps the mesh: a bigger bed needs no measuring; a smaller one
   assert.deepEqual(xyz(go(byName(down, [[105, 105, 165, 165]]), 'bambu-a1-mini')), xyz(go(down, 'bambu-a1-mini')));
 });
 
+/** Without the signature a file for a Bambu gets: Bambu Studio reads the settings of its own files only. */
+const unsigned = (xml) => xml.replace('<metadata name="Application">BambuStudio-02.01.01.52</metadata>', '');
+
 test('the same bed size changes no item, no tower and says nothing', () => {
   const src = project(256, [[0, 40, 40, 20, 20], [1, 40, 40, 20, 20]], { wipe_tower_x: ['200'], wipe_tower_y: ['250'] });
   const r = go(src, 'bambu-x1c');
-  assert.equal(text(r, /3dmodel\.model$/), String(src[0].data));
+  assert.equal(unsigned(text(r, /3dmodel\.model$/)), String(src[0].data));
   assert.deepEqual([cfg(r).wipe_tower_x, cfg(r).wipe_tower_y, r.report.centred, codes(r)], [['200'], ['250'], undefined, []]);
 });
 

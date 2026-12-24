@@ -1576,6 +1576,83 @@
     return { config: Object.keys(o).some((k) => o[k] !== config[k]) ? o : config };
   }
 
+  // ── WHAT A ONE-NOZZLE BAMBU LAB PRINTER'S SLICER NEEDS ─────────────────────────────────────────
+  // Shared with bedready.io (its bambuCompat, PR 244): test/fixtures/bambu-filament-lists-vectors.json.
+
+  /**
+   * Does Bambu Studio take the settings of a project with these filaments? From 2.9.2 its window opens one
+   * as bare shapes unless the two lists are equally long and cover every filament; a missing one counts as
+   * one entry (check_project_config, PresetBundle.cpp at v02.09.02.65). Its command line doesn't check this.
+   */
+  function filamentListsCover(o) {
+    const len = (k, without) => (Array.isArray(o[k]) ? o[k].length : without);
+    const entries = len('filament_extruder_variant', 1);
+    return entries === len('filament_self_index', 1) && entries >= len('filament_colour', 0);
+  }
+  /** The two lists as Bambu Studio 2.x saves them, for settings that hold one entry per filament. */
+  function nameFilamentEntries(o) {
+    if (filamentListsCover(o)) return false;
+    o.filament_extruder_variant = o.filament_colour.map(() => DIRECT_STANDARD);
+    o.filament_self_index = o.filament_colour.map((_, i) => String(i + 1));
+    return true;
+  }
+  /**
+   * Orca writes 1 on these, for the whole project, for "the object's own filament"; Bambu Studio 2.9
+   * reads any number as "print it all with that one", so a file of four colours came out in one. 0 is
+   * Bambu's word for the object's own. On an object or a part a number is a choice in both, and stays.
+   */
+  const BAMBU_OWN_FILAMENT = ['wall_filament', 'sparse_infill_filament', 'solid_infill_filament'];
+  /** The patterns Bambu Studio 2.9 takes at 100% sparse infill; it refuses the whole file over any other. */
+  const BAMBU_SOLID_PATTERNS = new Set(['concentric', 'zig-zag', 'monotonic', 'monotonicline', 'globalmonotonicline', 'alignedrectilinear', 'hilbertcurve', 'archimedeanchords', 'octagramspiral']);
+  /**
+   * Settings in Bambu Studio's meaning, of a project, an object, a part or a height range (`o`: key →
+   * value). Orca may give a line width as a percentage of the nozzle, Bambu reads millimetres.
+   */
+  function orcaValuesInBambu(o, nozzle) {
+    for (const k of Object.keys(o)) {
+      if (!/(^|_)line_width$/.test(k)) continue;
+      const mm = (v) => { const m = /^\s*(\d+(?:\.\d+)?)\s*%\s*$/.exec(String(v)); return m ? String(Math.round(m[1] * nozzle * 10) / 1000) : v; };
+      o[k] = Array.isArray(o[k]) ? o[k].map(mm) : mm(o[k]);
+    }
+    if (/^\s*100(\.0+)?\s*%?\s*$/.test(String(o.sparse_infill_density)) && o.sparse_infill_pattern != null && !BAMBU_SOLID_PATTERNS.has(String(o.sparse_infill_pattern))) o.sparse_infill_pattern = 'zig-zag';
+    return o;
+  }
+  /**
+   * An Orca family project's settings in Bambu Studio's meaning; true when something changed. `chosen`:
+   * the file is Bambu Studio's own, so a number in it was chosen there. The U1 keeps its idle heads warm
+   * (ooze_prevention), which a printer with one nozzle refuses beside a prime tower.
+   */
+  function inBambuWords(o, chosen) {
+    const before = JSON.stringify(o);
+    if (!chosen) for (const k of BAMBU_OWN_FILAMENT) if (o[k] != null) o[k] = '0';
+    if (o.ooze_prevention != null && !/^(0|false)$/i.test(String(o.ooze_prevention))) o.ooze_prevention = '0';
+    return before !== JSON.stringify(o);
+  }
+  /** The widths and patterns of objects, parts and height ranges, in their XML. */
+  function xmlInBambuWords(text, nozzle) {
+    const ONE = /(<metadata\b[^>]*\bkey="([^"]+)"[^>]*\bvalue="|<option\b[^>]*\bopt_key="([^"]+)"[^>]*>)([^"<]*)/g;
+    // One owner at a time: a part's infill pattern is judged by that part's own density.
+    return text.replace(/<(object|part|range)\b[^>]*>[\s\S]*?(?=<\/(?:object|part|range)>|<part\b)/g, (block) => {
+      const o = {};
+      for (const m of block.matchAll(ONE)) o[m[2] || m[3]] = m[4];
+      const was = JSON.stringify(o);
+      if (JSON.stringify(orcaValuesInBambu(o, nozzle)) === was) return block;
+      return block.replace(ONE, (all, pre, a, b) => pre + o[a || b]);
+    });
+  }
+  /**
+   * Is a filament number in this project a choice? Only when Bambu Studio 2.4.0 or later certainly wrote it: until then
+   * 1 was its default for the object's own too. OrcaSlicer signs as Bambu Studio as well, up to 2.3.1
+   * as "BambuStudio-2.3.0" and later with a tag of its own beside it; Bambu's own number has four parts.
+   */
+  function chosenInBambuStudio(members, model) {
+    const root = members.find((m) => /(^|\/)3D\/3dmodel\.model$/i.test(m.name) && m.data != null);
+    const head = root ? root.data.slice(0, 65536).toString('utf8') : '', app = APPLICATION_RE.exec(head);
+    const v = app && /^BambuStudio-(\d+)\.(\d+)\.\d+\.\d+$/.exec(app[2].trim());
+    return !!v && (+v[1] > 2 || (+v[1] === 2 && +v[2] >= 4)) && !/<metadata\b[^>]*\bname="OrcaSlicer"/i.test(head)
+      && /^Bambu ?Lab\b/i.test(String(model || '').trim());
+  }
+
   // ── MOVING A FILAMENT MEANS MOVING EVERYTHING THAT BELONGS TO IT ─────────────────────────────
   //
   // A slot map, a merge, Full Spectrum and band-swap all move filaments between positions. Each
@@ -1771,6 +1848,14 @@
       for (const [k, v] of [['nozzle_volume_type', 'Standard'], ['extruder_nozzle_stats', 'Standard#1']]) {
         if (obj[k] != null) obj[k] = new Array(bambu ? want : [].concat(obj[k]).length).fill(v);
       }
+    }
+    // Two nozzles left in these on a printer with one and Bambu Studio 2.9 crashes as it slices
+    // (Dec 24 2026: an H2-family file taken to a U1 and then to a P1S).
+    if (bambu && want === 1) {
+      for (const [k, v] of [['physical_extruder_map', '0'], ['extruder_max_nozzle_count', '1'], ['extruder_nozzle_stats_new', 'Standard#1']]) {
+        if (Array.isArray(obj[k]) && obj[k].length > 1) obj[k] = [v];
+      }
+      if (obj.master_extruder_id != null) obj.master_extruder_id = Array.isArray(obj.master_extruder_id) ? ['1'] : '1';
     }
     return { changed: seen() !== before, flow };
   }
@@ -3434,6 +3519,20 @@
     return { text: text.replace(APPLICATION_RE, (_a, open, _old, close) => open + ORCA_GENERATOR + close), from: m[2].trim() };
   }
 
+  // Bambu Studio trusts fewer: only "BambuStudio-…". From any other producer it reads the shapes and drops
+  // the settings and the filaments (Dec 24 2026: a U1 file signed SnapmakerOrca came out in one filament).
+  // An older number, so that it doesn't warn of a file from a newer release. As bedready.io.
+  const BAMBU_GENERATOR = 'BambuStudio-02.01.01.52';
+  function forceBambuGenerator(member) {
+    if (!member || member.data == null) return null;
+    const head = member.data.slice(0, 65536).toString('utf8'), m = APPLICATION_RE.exec(head);
+    if (m && /^BambuStudio-/.test(m[2].trim())) return null;
+    let text;
+    try { text = member.data.toString('utf8'); } catch (_) { return null; } // past V8's string limit: leave it
+    return { text: m ? text.replace(APPLICATION_RE, (_a, open, _old, close) => open + BAMBU_GENERATOR + close)
+      : text.replace(/<model\b[^>]*>/, (tag) => `${tag}<metadata name="Application">${BAMBU_GENERATOR}</metadata>`), from: m ? m[2].trim() : '' };
+  }
+
   // ── VARIABLE LAYER HEIGHT ON THE U1 ─────────────────────────────────────────────────────────
   /**
    * A layer_config_ranges.xml without each range's own layer height: the ranges and their other
@@ -3872,8 +3971,10 @@
       const count = proj && Array.isArray(proj.filament_colour) ? proj.filament_colour.length : 0;
       const moves = (Array.isArray(opts.slotMap) && opts.slotMap.some((s, i) => s !== i))
         || ((opts.mergeToSlots || Array.isArray(opts.plateColours)) && target.maxColors >= 1 && count > target.maxColors); // as planMerge
+      // A Bambu's slicer reads its own long lists, unless its window would refuse them as they are.
+      const bambu = target.flavour === 'bambu', covered = !!proj && filamentListsCover(proj), keepLists = bambu && !moves && covered;
       // Refused on the file as it came, before anything below changes it.
-      if (count && oneValuePerFilament(proj, target.flavour === 'bambu' && !moves).unclear && target.flavour === 'orca') {
+      if (count && oneValuePerFilament(proj, keepLists).unclear && !(bambu && covered)) {
         return {
           ok: false,
           code: 'unclear_filaments',
@@ -3881,6 +3982,9 @@
         };
       }
       if (proj) {
+        // Before any filament moves: a number that means "its own" must not follow its filament to another slot.
+        const chosen = chosenInBambuStudio(members, proj.printer_model), oneNozzle = bambu && !heldTarget(target);
+        const words = oneNozzle && inBambuWords(proj, chosen);
         const purge = fitPurgeTables(proj, target);
         const nozzles = fitNozzles(proj, target);
         const gcode = dropForeignGcode(proj, target);
@@ -3889,13 +3993,22 @@
         if (purge.defaulted) say.add('purge_default');
         // The new printer's own filament code (its side fan, its air filter) isn't known here. The U1's is blank.
         if (foreign && !isU1Target(target)) say.add('filament_again');
-        if (nozzles.changed || gcode.changed || purge.changed) {
+        if (words || nozzles.changed || gcode.changed || purge.changed) {
           members = members.slice();
           members[at] = { name: members[at].name, data: JSON.stringify(proj, null, 4) };
         }
       }
+      if (proj && bambu && !heldTarget(target)) {
+        const nozzle = Number(target.nozzle) || parseFloat([].concat(proj.nozzle_diameter)[0]) || 0.4;
+        members = members.map((m) => {
+          if (!/(model_settings\.config|layer_config_ranges\.xml)$/i.test(m.name) || m.data == null) return m;
+          const was = m.data.toString('utf8');
+          const now = xmlInBambuWords(was, nozzle);
+          return now === was ? m : { name: m.name, data: now };
+        });
+      }
       if (count) {
-        const one = oneValuePerFilament(proj, target.flavour === 'bambu' && !moves);
+        const one = oneValuePerFilament(proj, keepLists);
         if (one.config && one.config !== proj) {
           members = members.slice();
           members[at] = { name: members[at].name, data: JSON.stringify(one.config, null, 4) };
@@ -4233,13 +4346,27 @@
       }
 
       // A foreign producer string makes Orca load geometry only — see forceOrcaGenerator.
-      if (reprofile && target.flavour === 'orca') {
+      const signs = target.flavour === 'orca' ? forceOrcaGenerator : target.flavour === 'bambu' && !heldTarget(target) ? forceBambuGenerator : null;
+      if (reprofile && signs) {
         const ri = out.findIndex((mm) => /(^|\/)3D\/3dmodel\.model$/i.test(mm.name));
-        const fixed = ri >= 0 ? forceOrcaGenerator(out[ri]) : null;
+        const fixed = ri >= 0 ? signs(out[ri]) : null;
         if (fixed) {
           out[ri] = { name: out[ri].name, data: fixed.text };
           report.producerRewritten = fixed.from;
           report.fieldsChanged.push('Application');
+        }
+      }
+
+      // The last word: on the filaments, after they were merged, moved or grown, and on the widths, now
+      // that the nozzle is the target's.
+      if (reprofile && target.flavour === 'bambu' && !heldTarget(target)) {
+        const at = out.findIndex((mm) => /(^|\/)project_settings\.config$/i.test(mm.name));
+        const cfg = at >= 0 && out[at].data != null ? tryJson(out[at].data.toString('utf8')) : null;
+        if (cfg) {
+          const was = JSON.stringify(cfg);
+          if (Array.isArray(cfg.filament_colour)) nameFilamentEntries(cfg);
+          orcaValuesInBambu(cfg, parseFloat([].concat(cfg.nozzle_diameter)[0]) || 0.4);
+          if (JSON.stringify(cfg) !== was) out[at] = { name: out[at].name, data: JSON.stringify(cfg, null, 4) };
         }
       }
 
@@ -4579,7 +4706,7 @@
     });
   }
 
-  const api = { heightsByPlace, UNCLEAR_HEIGHTS, analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, planCentring, excludedAreas, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
+  const api = { heightsByPlace, UNCLEAR_HEIGHTS, analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, planCentring, excludedAreas, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament, filamentListsCover, UNIT_MM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

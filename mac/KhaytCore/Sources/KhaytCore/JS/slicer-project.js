@@ -211,7 +211,9 @@
    * A project for a Bambu with more than one nozzle, whose lists are too short for them: an older
    * Khayt converted it from a printer with one. Bambu Studio's window throws its settings away; its
    * command line does not. Real projects have one extruder_variant_list entry per nozzle, and every
-   * nozzle's number in printer_extruder_id. One nozzle is never judged: Bambu Studio opens those.
+   * nozzle's number in printer_extruder_id. One nozzle isn't judged here: the command
+   * line slices it as the file says. The window can still drop a file's settings (from 2.9.2, when its two
+   * filament lists are short: mf-convert.js filamentListsCover), which matters only to a person who opens it.
    */
   function nozzleListsWrong(c) {
     const model = String(c.printer_model || '');

@@ -46,7 +46,8 @@ test('retarget rewrites printer profile and preserves geometry byte-for-byte', (
   assert.equal(r.report.mode, 'retarget');
   const zip = openZip(r.buffer);
   // Geometry + thumbnail unchanged.
-  assert.equal(zip.file('3D/3dmodel.model').toString('utf8'), MODEL);
+  // Geometry: all but the signature Bambu Studio wants before it reads the settings.
+  assert.equal(zip.file('3D/3dmodel.model').toString('utf8').replace('<metadata name="Application">BambuStudio-02.01.01.52</metadata>', ''), MODEL);
   assert.deepEqual(zip.file('Metadata/plate_1.png'), PNG);
   // Printer re-profiled.
   const proj = JSON.parse(zip.file('Metadata/project_settings.config').toString('utf8'));

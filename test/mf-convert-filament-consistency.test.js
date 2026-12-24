@@ -62,9 +62,11 @@ const OBJ_SETTINGS = (n) => '<?xml version="1.0"?><config><object id="1"><metada
   + `<metadata key="support_filament" value="${n}"/>`
   + '<part id="1" subtype="normal_part"><metadata key="extruder" value="2"/></part></object></config>';
 
+/** Saved by Bambu Studio itself: only there is a filament number of the project a choice that is kept. */
+const byBambu = (xml) => xml.replace(/<model\b[^>]*>/, '$&<metadata name="Application">BambuStudio-02.09.02.65</metadata>');
 function bambu(colours, states, extra) {
   return writeZip([
-    { name: '3D/3dmodel.model', data: meshXml(states) },
+    { name: '3D/3dmodel.model', data: byBambu(meshXml(states)) },
     { name: 'Metadata/project_settings.config', data: JSON.stringify(bambuSettings(colours, extra)) },
     { name: 'Metadata/model_settings.config', data: OBJ_SETTINGS(colours.length) },
     { name: 'Metadata/custom_gcode_per_layer.xml', data: '<custom_gcodes_per_layer><plate><layer top_z="5" type="2" extruder="2" color="" extra="" gcode="tool_change"/></plate></custom_gcodes_per_layer>' },
@@ -210,10 +212,14 @@ test('per-nozzle-variant arrays (n × k) refuse the slot map and the merge inste
   // Several values per filament and nothing that says whose (oneValuePerFilament): refuse.
   const colours = ['#FF0000', '#00FF00', '#0000FF', '#FFFFFF', '#000000', '#888888'];
   const extra = { nozzle_temperature: colours.flatMap((_, i) => [String(200 + i), String(300 + i)]) };
-  const r = convert(bambu(colours.slice(0, 2), [1, 2], { nozzle_temperature: ['200', '300', '201', '301'] }), { targetId: 'bambu-x1c', slotMap: [1, 0] });
+  const r = convert(bambu(colours.slice(0, 2), [1, 2], { nozzle_temperature: ['200', '300', '201', '301'],
+    filament_self_index: ['1', '1', '2', '2'], filament_extruder_variant: Array(4).fill('Direct Drive Standard') }), { targetId: 'bambu-x1c', slotMap: [1, 0] });
   assert.deepEqual(cfgOf(r.buffer).filament_colour, ['#FF0000', '#00FF00']);
   assert.deepEqual(statesOf(zipText(r.buffer, '3D/3dmodel.model')), [1, 2]);
   assert.ok(r.report.warnings.some((w) => /several values per filament/.test(w)));
+  // Without the two lists Bambu Studio's window drops every setting, and here they'd be a guess: refused.
+  const none = convert(bambu(colours.slice(0, 2), [1, 2], { nozzle_temperature: ['200', '300', '201', '301'] }), { targetId: 'bambu-x1c' });
+  assert.deepEqual([none.ok, none.code], [false, 'unclear_filaments']);
   // For an Orca-based slicer nothing is written at all: it would read them by position.
   const m = convert(bambu(colours, [1, 2, 3, 4, 5, 6], extra), { targetId: 'snapmaker-u1', mergeToSlots: true });
   assert.deepEqual([m.ok, m.code], [false, 'unclear_filaments']);

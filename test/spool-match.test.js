@@ -187,9 +187,11 @@ function settings(colours, types) {
 }
 const OBJ = '<?xml version="1.0"?><config><object id="1"><metadata key="extruder" value="1"/>'
   + '<part id="1" subtype="normal_part"><metadata key="extruder" value="2"/></part></object></config>';
+/** Saved by Bambu Studio itself: only there is a filament number of the project a choice that is kept. */
+const byBambu = (xml) => xml.replace(/<model\b[^>]*>/, '$&<metadata name="Application">BambuStudio-02.09.02.65</metadata>');
 function bambu(colours, states, types) {
   return writeZip([
-    { name: '3D/3dmodel.model', data: meshXml(states) },
+    { name: '3D/3dmodel.model', data: byBambu(meshXml(states)) },
     { name: 'Metadata/project_settings.config', data: JSON.stringify(settings(colours, types)) },
     { name: 'Metadata/model_settings.config', data: OBJ },
   ]);
@@ -306,6 +308,8 @@ test('strict: a slot past the file\'s filaments refuses the match', () => {
 test('strict: k×n per-variant arrays refuse the match', () => {
   const s = settings(['#FF0000', '#00FF00']);
   s.filament_flow_ratio = ['0.98', '0.98', '0.95', '0.95']; // two values per filament
+  // Named, but not whose: without the two lists a Bambu target is refused before the match is tried.
+  Object.assign(s, { filament_self_index: ['1', '1', '2', '2'], filament_extruder_variant: Array(4).fill('Direct Drive Standard') });
   const buf = writeZip([
     { name: '3D/3dmodel.model', data: meshXml([1, 2]) },
     { name: 'Metadata/project_settings.config', data: JSON.stringify(s) },

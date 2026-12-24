@@ -80,17 +80,20 @@ test('a slot map moves each object\'s and part\'s extruder too', () => {
   assert.deepEqual(extrudersOut(r.buffer), [3, 1], 'object extruder 1 → 3, part extruder 2 → 1');
 });
 
+// All but the signature a file for a Bambu gets: Bambu Studio reads the settings of its own files only.
+const unsigned = (xml) => xml.replace('<metadata name="Application">BambuStudio-02.01.01.52</metadata>', '');
+
 test('without a slot map, a painted mesh is left byte-identical', () => {
   const src = painted(['#FF0000', '#00FF00'], [1, 2]);
   const r = convert(src, { targetId: 'bambu-p1s' });
-  assert.equal(openZip(r.buffer).file('3D/3dmodel.model').toString('utf8'), meshXml([1, 2]));
+  assert.equal(unsigned(openZip(r.buffer).file('3D/3dmodel.model').toString('utf8')), meshXml([1, 2]));
   assert.deepEqual(extrudersOut(r.buffer), [1, 2]);
 });
 
 test('an unpainted mesh under a slot map is left byte-identical', () => {
   const src = painted(['#FF0000', '#00FF00'], [0, 0]);
   const r = convert(src, { targetId: 'bambu-p1s', slotMap: [1, 0] });
-  assert.equal(openZip(r.buffer).file('3D/3dmodel.model').toString('utf8'), meshXml([0, 0]));
+  assert.equal(unsigned(openZip(r.buffer).file('3D/3dmodel.model').toString('utf8')), meshXml([0, 0]));
   assert.deepEqual(extrudersOut(r.buffer), [2, 1], 'the extruders still follow the map');
 });
 
@@ -138,7 +141,7 @@ test('without mergeToSlots, extra colours are only warned about — as before', 
 test('mergeToSlots on a file that already fits changes nothing', () => {
   const r = convert(painted(['#FF0000', '#00FF00'], [1, 2]), { targetId: 'snapmaker-u1', mergeToSlots: true });
   assert.equal(r.report.colorsMerged, undefined);
-  assert.equal(openZip(r.buffer).file('3D/3dmodel.model').toString('utf8'), meshXml([1, 2]));
+  assert.equal(unsigned(openZip(r.buffer).file('3D/3dmodel.model').toString('utf8')), meshXml([1, 2]));
 });
 
 test('the analysis of a merged file reads four colours back', () => {
