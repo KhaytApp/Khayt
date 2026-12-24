@@ -255,6 +255,12 @@ extension Shop {
         return true
     }
 
+    /// Asked again inside the write, on the job as it is on disk: a slow look's merge can land after the look.
+    nonisolated static func stillAQuote(_ found: JSONValue?) throws {
+        guard let job = found.flatMap(asObject), plainString(job["status"]) != "quote" else { return }
+        throw MoveRefused(sentence: "", code: "quote_moved_on")
+    }
+
     /// One notice for all the quotes pressed together that had moved on: each move clears the last one's notices.
     func sayMovedOn(_ id: Order.ID) {
         if !quotesMovedOn.contains(id) { quotesMovedOn.append(id) }

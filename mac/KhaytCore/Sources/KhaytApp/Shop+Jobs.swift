@@ -2359,7 +2359,7 @@ extension Shop {
                  byPersonHere: Bool = true,
                  // Who asks for the invoice number a quote is owed (`askForInvoiceNumber`).
                  numberFor road: NumberRoad = .accepted) async {
-        // A person's decision about a quote. Pressed again while the first press still looks: nothing.
+        // Pressed again while the first press still looks (`quoteStillWaits`): nothing.
         let quote = road == .accepted && stage != .quote && stage != .cancelled && isQuote(id)
         if quote, quotesLooking.contains(id) { return }
         if quotesLooking.isEmpty { quotesMovedOn = [] }
@@ -2398,9 +2398,7 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 wasOrder = Self.rows(root, "printLog").first(where: { Self.recordId($0) == id })
-                if quote, let found = wasOrder.flatMap(Self.asObject), Self.plainString(found["status"]) != "quote" {
-                    throw MoveRefused(sentence: self.words.callIt("mac.quote_moved_on"), code: "quote_moved_on")
-                }
+                if quote { try Self.stillAQuote(wasOrder) }
                 let out = try await Self.applyMove(
                     to: &root, id: id, stage: stage, engine: engine, words: self.words,
                     holdReason: holdReason, qcNotes: qcNotes, qcInspector: qcInspector, actuals: actuals,
