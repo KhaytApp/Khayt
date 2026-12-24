@@ -49,7 +49,7 @@ enum Invoice {
                             milestone: Milestone? = nil) async -> Ingredients? {
         guard let engine = shop.engine else { return nil }
         let row = shop.orderRow(job.id) ?? .object([:])
-        let live = shop.settingsDict
+        let live = ShopSetup.withZatcaSaid(shop.settingsDict)
         let issued = proforma ? nil : InvoiceTaxStamp.issuedSettings(order: row, settings: live)
         let drawn = issued ?? live
         // The tax split, by the rule the invoice is drawn with. A shop with no

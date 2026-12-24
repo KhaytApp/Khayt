@@ -672,11 +672,14 @@ private struct DueDate: View {
     var body: some View {
         if let due = Order.day(job.dueDate) {
             let late = job.isOverdue()
-            Text(words.say(due, .dateTime.day().month(.abbreviated)))
-                .monospacedDigit()
-                .foregroundStyle(late ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(words.say(due, .dateTime.day().month(.abbreviated)))
+                    .monospacedDigit()
+                    .foregroundStyle(late ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
+                if late { Text(words.callIt("mac.late_tile")).font(TypeScale.caption(weight: .medium)) }
+            }
                 .help(late
-                      ? words.callIt("mac.overdue_unpaid")
+                      ? words.callIt("mac.late_help")
                       : words.callIt("mac.due_on",
                                      ["date": .string(words.say(due, Date.FormatStyle(date: .abbreviated, time: .omitted)))]))
         } else {

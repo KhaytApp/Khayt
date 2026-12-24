@@ -384,7 +384,8 @@ extension Shop {
                                              language: words.language, walkIn: words.callIt("inv.walk_in"))
         // The invoice's seller AS ISSUED (#3119): its stamp's name, VAT number
         // and address over today's, as `Invoice.ingredients` draws the invoice.
-        let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: settingsDict) ?? settingsDict
+        let live = ShopSetup.withZatcaSaid(settingsDict)
+        let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: live) ?? live
         let seller = await Self.shopName(from: issued, engine: engine, language: words.language) ?? shopName
         // The address as the invoice prints it (`Invoice.ingredients`).
         let address = ShopFields.value("addr", issued)

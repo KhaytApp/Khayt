@@ -526,7 +526,7 @@ private struct OwedSummary: View {
                     .monospacedDigit()
             }
             if shop.overdueCount > 0 {
-                Label("\(shop.overdueCount) \(shop.words.callIt("mac.late"))",
+                Label(shop.words.counting(shop.overdueCount, "mac.jobs_late"),
                       systemImage: "exclamationmark.triangle.fill")
                     .font(TypeScale.caption(weight: .medium))
                     .foregroundStyle(Khayt.attention)

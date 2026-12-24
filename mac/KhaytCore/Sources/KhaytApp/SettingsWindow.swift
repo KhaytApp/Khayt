@@ -218,6 +218,14 @@ struct SettingsReader {
     /// A flag whose absence means ON — Khayt reads `settings.x !== false`.
     func onUnlessOff(_ key: String) -> Bool { Shop.plainBool(settings[key]) ?? true }
     func flag(_ key: String) -> Bool { Shop.plainBool(settings[key]) ?? false }
+    /// Whether the shop charges VAT. A book with a tax profile and no `enableVat` is charged by the
+    /// profile (`profileFromSettings`), so it is read here too: the switch said Off over papers with VAT.
+    var chargesVat: Bool { Shop.plainBool(settings["enableVat"]) ?? ((profileRate ?? 0) > 0) }
+    /// The first rate of the tax profile, when there is one.
+    var profileRate: Double? {
+        guard case .array(let rates)? = object("tax")["rates"], case .object(let first)? = rates.first else { return nil }
+        return Shop.plainNumber(first["percent"])
+    }
     func object(_ key: String) -> [String: JSONValue] {
         if case .object(let o)? = settings[key] { return o }
         return [:]
@@ -599,11 +607,11 @@ struct PricingPane: View {
             var d = Draft(
                 currency: r.text("currency", "SAR"),
                 taxCountry: Shop.taxCountry(settings),
-                enableVat: r.flag("enableVat"),
-                vatRate: r.number("vatRate", 15),
+                enableVat: r.chargesVat,
+                vatRate: r.number("vatRate", r.profileRate ?? 15),
                 taxMode: Shop.taxMode(settings),
                 vatFilingFrequency: r.text("vatFilingFrequency", "quarterly") == "monthly" ? "monthly" : "quarterly",
-                enableZatca: r.onUnlessOff("enableZatca"),
+                enableZatca: ShopSetup.zatcaReading(settings),
                 // Only a figure the field can show. Junk (`"abc"`, `"inf"`,
                 // `"nan"`) shows empty — and saving the pane untouched still
                 // leaves it byte-identical: the form sends "" both as edited and
@@ -722,6 +730,16 @@ struct PricingPane: View {
                     // other app hides it from a Simple shop.
                     if shop.has("zatca") {
                         Toggle(shop.words.callIt("set.enable_zatca"), isOn: $draft.enableZatca)
+                        if draft.enableZatca {
+                            if !draft.enableVat {
+                                Label(shop.words.callIt("mac.zatca_needs_vat"), systemImage: "exclamationmark.triangle")
+                                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            // Khayt prints the Phase 1 code and sends nothing: said where it is switched on.
+                            Text(shop.words.callIt("zatca2.off")).font(TypeScale.body()).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 // Its own Save, like the desktop's: settings-edit keeps the
@@ -976,7 +994,7 @@ struct InvoicesPane: View {
 
     /// ZATCA's switch is in Pricing & Tax now; the documents section only
     /// needs to know whether it is on, as saved.
-    private var zatcaOn: Bool { SettingsReader(settings: shop.settingsDict).onUnlessOff("enableZatca") }
+    private var zatcaOn: Bool { ShopSetup.zatcaReading(shop.settingsDict) }
 
     var body: some View {
         VStack(spacing: 0) {

@@ -150,6 +150,14 @@ struct ShopSetup: Equatable {
         return true
     }
 
+    /// The settings a paper is drawn with, the switch written out where an older book left it out
+    /// (`zatcaReading`), as the desktop does on load. Settings said On and the paper printed no code.
+    /// No settings at all (lost) stay as they are: nothing is known, and no code is printed.
+    static func withZatcaSaid(_ settings: [String: JSONValue]) -> [String: JSONValue] {
+        guard !settings.isEmpty, settings["enableZatca"] == nil else { return settings }
+        return settings.merging(["enableZatca": .bool(true)]) { old, _ in old }
+    }
+
     /// The machine exactly as the Machine sheet would send it for a new
     /// printer with these fields filled and everything else left alone: the
     /// sheet's own `Form`, as a new machine opens it, through the sheet's own
