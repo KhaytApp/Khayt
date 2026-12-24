@@ -22,9 +22,10 @@
   {"name": "a copy is an object of its own", "project": {"print_sequence": "by object"}, "objects": [{}], "plates": [{"objects": [1, 1]}], "bands": 5, "blocked": "band_by_object"},
   {"name": "the plate prints object by object, the project layer by layer", "project": {"print_sequence": "by layer"}, "objects": [{}, {}], "plates": [{"objects": [1, 2], "print_sequence": "by object"}], "bands": 5, "blocked": "band_by_object"},
   {"name": "the plate prints layer by layer, the project object by object", "project": {"print_sequence": "by object"}, "objects": [{}, {}], "plates": [{"objects": [1, 2], "print_sequence": "by layer"}], "bands": 5, "blocked": null},
-  {"name": "a raft and object by object: the raft is said", "project": {"print_sequence": "by object", "raft_layers": "2"}, "objects": [{}, {}], "plates": [], "bands": 5, "blocked": "band_raft"},
+  {"name": "a raft and object by object: the order is said, for there the pause is left out", "project": {"print_sequence": "by object", "raft_layers": "2"}, "objects": [{}, {}], "plates": [], "bands": 5, "blocked": "band_by_object"},
   {"name": "one plate of two prints object by object, only that plate says so", "project": {}, "objects": [{}, {}], "plates": [{"objects": [1]}, {"objects": [2], "print_sequence": "by object"}], "bands": 5, "blocked": "band_by_object"},
   {"name": "the plate leaves the order to the project, object by object", "project": {"print_sequence": "by object"}, "objects": [{}], "plates": [{"objects": [1], "print_sequence": "by default"}], "bands": 5, "blocked": "band_by_object"},
-  {"name": "a plate with nothing on it prints object by object", "project": {}, "objects": [{}], "plates": [{"objects": [1]}, {"objects": [], "print_sequence": "by object"}], "bands": 5, "blocked": null}
+  {"name": "a plate with nothing on it prints object by object", "project": {}, "objects": [{}], "plates": [{"objects": [1]}, {"objects": [], "print_sequence": "by object"}], "bands": 5, "blocked": null},
+  {"name": "one plate by layer, the other as the project says", "project": {"print_sequence": "by object"}, "objects": [{}, {}], "plates": [{"objects": [1], "print_sequence": "by layer"}, {"objects": [2]}], "bands": 5, "blocked": "band_by_object"}
  ]
 }
