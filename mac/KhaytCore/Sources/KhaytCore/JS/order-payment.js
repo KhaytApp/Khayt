@@ -1482,10 +1482,16 @@
       withReversals(order, op, receipts, reversals);
       log(paid, o.day, 'credit_undone', 'undone:' + o.ref);
     }
-    order.paymentStatus = statusOf(order, {});
     // Tax on top is not known here: a job that gave money back is never stored as paid.
-    if (order.paymentStatus === 'paid' && paid < before) order.paymentStatus = 'partial';
+    order.paymentStatus = paid < before && paid > 0 ? 'partial' : liveStatus(order, o.room);
     return true;
+  }
+  /** The stored status of a job live again, from the job alone (no book, no settings): readers ask statusOf.
+   *  `room` as in liveAgain, so a gift card or a carry that covers a part makes it partial. */
+  function liveStatus(order, room) {
+    const paid = numberOf(order.paidAmount);
+    if (paid >= numberOf(room) - 0.0005) return 'paid';
+    return paid > 0 || numberOf(order.giftCardDiscount) > 0 || numberOf(order.carriedFrom && order.carriedFrom.amount) > 0 ? 'partial' : 'unpaid';
   }
   /** The day a correction is made: the ctx's `today`, else this computer's day. */
   function correctionDay(c) {
@@ -2022,7 +2028,7 @@
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, applyStorePayment, storeAsksFirst, storePaymentAnswer, storePaidWaits, storePaidOffer, storePaidDay, storeNotPaid, paymentDelta, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
-    logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, keepRepeatedAsk, answerAboveBill, aboveBillNow, planFloorOf, settingsAreTheShops, liveAgain, reverseKeptReceipt, correctionDay, resolvePaidAboveBill, minorDigitsOf };
+    logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, keepRepeatedAsk, answerAboveBill, aboveBillNow, planFloorOf, settingsAreTheShops, liveAgain, liveStatus, reverseKeptReceipt, correctionDay, resolvePaidAboveBill, minorDigitsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
