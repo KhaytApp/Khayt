@@ -7796,6 +7796,8 @@
   "store.reserved_hint": "Laut Shop ist der Betrag auf der Karte des Kunden reserviert, aber noch nicht eingezogen. Bis Sie die Zahlung erfassen oder angeben, dass nicht bezahlt wurde, sendet Khayt keinen Zahlungslink und keine Erinnerung.",
   "store.paid_record": "{amount} als bezahlt erfassen",
   "store.paid_not": "Nicht bezahlt",
+  "store.paid_not_q": "Diese Bestellung als nicht bezahlt angeben?",
+  "store.paid_not_body": "Khayt behandelt den Auftrag als unbezahlt und bietet Erinnerungen, den Zahlungslink und die Rechnung wieder an.",
   "store.paid_set_price": "Legen Sie den Preis des Auftrags fest, um die Zahlung zu erfassen.",
   "store.paid_lines": "Aus den Positionen der Bestellung berechnet, weil der Shop keine Summe gesendet hat.",
   "store.partly_paid": "Im Shop teilweise bezahlt. Prüfen Sie dort, wie viel bezahlt wurde, und erfassen Sie es hier selbst.",

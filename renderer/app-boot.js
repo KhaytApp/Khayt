@@ -1132,7 +1132,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const names = Array.isArray(payload && payload.collections) ? payload.collections.filter((n) => typeof n === 'string') : [];
     if (!names.length) return;
     try {
+      const pages = typeof publishedPages === 'function' ? publishedPages() : null;
       if (await mergeCollectionsFromDisk(names)) renderAfterBookUpdate(names);
+      // The customer's pages the phone's change moved are published again (renderer/integrations.js).
+      if (pages) republishMovedPages(pages).catch((e) => console.error('republishMovedPages:', e));
       // Jobs main numbered (or kept the number of) in a phone's fold, at the phone's rev: stamped as
       // changed here so this save gives them a new rev and the cloud hears of the number (#3446).
       const numbered = Array.isArray(payload && payload.numbered) ? payload.numbered.filter((x) => typeof x === 'string') : [];

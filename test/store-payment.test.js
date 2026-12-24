@@ -9,7 +9,7 @@ const W = require('../lib/webstore-order.js');
 const J = require('../lib/store-order-job.js');
 const P = require('../lib/order-payment.js');
 const M = require('../lib/order-money.js');
-const { products, cases, answers, asks } = require('./fixtures/store-payment-vectors.json');
+const { products, cases, answers, asks, notPaid } = require('./fixtures/store-payment-vectors.json');
 
 for (const c of cases) test(c.why, () => {
   const ctx = { settings: c.settings, clients: [], orders: [] };
@@ -53,6 +53,19 @@ for (const a of answers) test('answer: ' + a.why, () => {
   const r = P.storeNotPaid(o);
   assert.equal(r.ok, a.want.waits);
   if (a.want.notPaid) { assert.deepEqual(marks(o), a.want.notPaid); assert.equal(o.paidAmount, 0); assert.equal(P.storePaidWaits(o), false); }
+});
+
+for (const c of notPaid) test('it wasn\'t paid: ' + c.why, () => {
+  const o = JSON.parse(JSON.stringify(c.order));
+  const r = P.storeNotPaid(o);
+  assert.equal(r.ok, c.want.ok);
+  assert.deepEqual(o, c.want.after);
+  assert.deepEqual(r.effects.map((e) => e.type), c.want.effects);
+  if (r.ok) for (const k of ['storePaidUnknown', 'storePaidReserved', 'storePaidAt']) assert.equal(k in o, false);
+  else assert.deepEqual(o, c.order, 'not touched');
+});
+test('it wasn\'t paid: by hand, only a job that waits is answered', () => {
+  assert.deepEqual(notPaid.map((c) => c.want.ok), [true, true, true, true, true, false, false, false, false, false, false, false, false]);
 });
 
 // ── the desktop's import, screens and copies ──────────────────────────────

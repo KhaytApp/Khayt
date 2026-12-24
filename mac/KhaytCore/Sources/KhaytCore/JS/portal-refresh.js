@@ -606,6 +606,16 @@
   }
 
   /**
+   * The job's page as it would be published now, as text; '' when nothing is published. Compared before
+   * and after a change that came from a phone: a phone publishes nothing itself, so the computer that
+   * takes its change publishes the page again when this differs (renderer/integrations.js).
+   */
+  function pageOf(order, ctx) {
+    const req = requestFor(order, ctx);
+    return req ? JSON.stringify(req) : '';
+  }
+
+  /**
    * The path the request is PUT to, under the shop's cloud base URL.
    *
    * Spelled here rather than in each host because it is the one part of the
@@ -622,7 +632,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, REPUBLISH_GIVE_UP_AFTER, requestFor, pathFor, shippingFor,
+    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, REPUBLISH_GIVE_UP_AFTER, requestFor, pageOf, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -7801,6 +7801,8 @@
   "store.reserved_hint": "The store says the money is reserved on the customer’s card, but not collected yet. Until you record the payment or say it wasn’t paid, Khayt sends no payment link or reminder.",
   "store.paid_record": "Record {amount} as paid",
   "store.paid_not": "It wasn’t paid",
+  "store.paid_not_q": "Say this order wasn’t paid?",
+  "store.paid_not_body": "Khayt will treat the job as unpaid, and offer reminders, the payment link and the invoice again.",
   "store.paid_set_price": "Set the job’s price to record the payment.",
   "store.paid_lines": "Worked out from the order’s lines, because the store sent no total.",
   "store.partly_paid": "Partly paid at the store. Check there how much was paid, and record it here yourself.",

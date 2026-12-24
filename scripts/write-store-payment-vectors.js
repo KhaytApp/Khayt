@@ -17,6 +17,8 @@
  *
  * `asks`: for each act, storePaymentAnswer(order, act) as [answer, key]. `state` is storeAsksFirst or the wait's
  * own ('paid', 'reserved'), and is in every answer.
+ *
+ * `notPaid`: "It wasn't paid", storeNotPaid(order): `ok`, the whole job `after` it, and the `effects` asked for.
  */
 'use strict';
 const fs = require('node:fs');
@@ -168,6 +170,30 @@ const asks = [
   S('a deposit on a quote: still followed up', { status: 'quote', paidAmount: 40, paymentStatus: 'partial' }, '', free),
 ];
 
+// "It wasn't paid": storeNotPaid(order) run on the job. `ok`, and the whole job afterwards: the three marks
+// go, everything else stays; a job that isn't waiting is not touched.
+const Pay = require('../lib/order-payment.js');
+const N = (why, order) => {
+  const before = job(order), after = JSON.parse(JSON.stringify(before));
+  const r = Pay.storeNotPaid(after);
+  return { why, order: before, want: { ok: r.ok, after, effects: r.effects.map((e) => e.type) } };
+};
+const notPaid = [
+  N('paid at the store, amount unknown', {}),
+  N('the day it was paid there goes too', { storePaidAt: '2026-12-22T10:00:00Z' }),
+  N('reserved on the card', { storePaidReserved: true }),
+  N('a quote too', { status: 'quote' }),
+  N('no price yet: that mark stays', { price: 0, priceToSet: true }),
+  N('nothing is waiting', { storePaidUnknown: undefined }),
+  N('a state of the store without the wait stays', { storePaidUnknown: undefined, storePaymentState: 'refunded' }),
+  N('a payment was recorded already', { paidAmount: 100, paymentStatus: 'paid' }),
+  N('part of it was recorded already', { paidAmount: 40, paymentStatus: 'partial' }),
+  N('the job is cancelled', { status: 'cancelled' }),
+  N('split: its parts are asked', { status: 'split' }),
+  N('voided', { voidedAt: '2026-12-20' }),
+  N('credited in full', { creditedAt: '2026-12-20' }),
+];
+
 const file = path.join(__dirname, '..', 'test', 'fixtures', 'store-payment-vectors.json');
-fs.writeFileSync(file, JSON.stringify({ products, cases, answers, asks }, null, 1) + '\n');
-console.log(`${cases.length} cases, ${answers.length} answers, ${asks.length} asks`);
+fs.writeFileSync(file, JSON.stringify({ products, cases, answers, asks, notPaid }, null, 1) + '\n');
+console.log(`${cases.length} cases, ${answers.length} answers, ${asks.length} asks, ${notPaid.length} notPaid`);

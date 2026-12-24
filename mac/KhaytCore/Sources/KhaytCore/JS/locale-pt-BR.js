@@ -7796,6 +7796,8 @@
   "store.reserved_hint": "A loja informa que o valor está reservado no cartão do cliente, mas ainda não foi cobrado. Até você registrar o pagamento ou dizer que não foi pago, o Khayt não envia link de pagamento nem lembrete.",
   "store.paid_record": "Registrar {amount} como pago",
   "store.paid_not": "Não foi pago",
+  "store.paid_not_q": "Informar que este pedido não foi pago?",
+  "store.paid_not_body": "O Khayt tratará o trabalho como não pago e voltará a oferecer lembretes, o link de pagamento e a fatura.",
   "store.paid_set_price": "Defina o preço do trabalho para registrar o pagamento.",
   "store.paid_lines": "Calculado a partir dos itens do pedido, porque a loja não enviou o total.",
   "store.partly_paid": "Pago em parte na loja. Confira lá quanto foi pago e registre aqui manualmente.",

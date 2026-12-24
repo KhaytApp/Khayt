@@ -734,9 +734,15 @@
 
   /** The shop's answer to "paid at the store, amount unknown": all that is owed was paid, or nothing was. */
   async function answerStorePaid(id, wasPaid) {
-    const o = byId(id);
     const P = global.KhaytOrderPayment;
-    if (!o || !P || !mayEditInvoicing()) return;
+    if (!byId(id) || !P || !mayEditInvoicing()) return;
+    // Asked once: "it wasn't paid" can't be taken back.
+    if (!wasPaid && !(await global.confirmModal(t('store.paid_not_body'), { title: t('store.paid_not_q'), okText: t('store.paid_not') }))) return;
+    // Read AFTER the question: a merge may have replaced the job, or another device answered it. Then
+    // nothing is written, and the page shows the job as it is now.
+    const o = byId(id);
+    if (!o || !mayEditInvoicing()) return;
+    if (!P.storePaidWaits(o)) { render(); return; }
     const today = global.localDateStr();
     const ctx = { settings: global.settings, clients: global.clients, orders: global.printLog || [], today, computer: typeof global.knownComputer === 'function' ? global.knownComputer() : undefined };
     const amount = wasPaid ? P.storePaidOffer(o, ctx) : null;
