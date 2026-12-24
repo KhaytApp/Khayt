@@ -4087,6 +4087,8 @@
  "mac.reprint_waits": "Guardado, pero la reimpresión aún no se ha creado. También puedes crearla más tarde desde este trabajo.",
  "mac.reprint_no_cost": "No se conoce el coste de {parts}, así que Khayt no puede calcular un precio. Escribe uno.",
  "mac.reprint_was": "Total del original: {price}",
+ "mac.job_no_rate": "No hay tipo de cambio para {currency} en Ajustes, así que este trabajo está en {shop}.",
+ "mac.job_other_currency": "Este trabajo está en {job}. La moneda del cliente es {customer}.",
  "mac.reprint_price": "Total de todo el trabajo ({currency})",
  "mac.reprint_hint": "Se crea un trabajo nuevo con las mismas piezas, vinculado a este. Su precio se puede cambiar después.",
  "mac.timeline_current": "ahora",

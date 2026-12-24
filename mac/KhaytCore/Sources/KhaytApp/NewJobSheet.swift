@@ -141,6 +141,8 @@ struct NewJobSheet: View {
     /// The typed total as typed. Text, because a `Double?` behind a field
     /// reformats under the cursor and cannot be cleared back to "auto".
     @State private var overrideText = ""
+    /// The product's own price, kept in the shop's currency, while the box still shows it.
+    @State private var productPrice = ProductPriceFill()
     /// Charges that are not printing: a design fee, painting, a marketplace's
     /// cut. Empty for most jobs, which is why the row only appears once there
     /// is one.
@@ -337,7 +339,10 @@ struct NewJobSheet: View {
                 // The product's own price — typed, or rounded to a step —
                 // is the job's, so the total that opens is the catalogue's.
                 rule = Shop.priceRule(of: taken)
-                if let typed = rule.override { overrideText = Money.fieldValue(typed) }
+                if let own = rule.override {
+                    productPrice.own = own
+                    fillProductPrice()
+                }
                 shop.jobFromProduct = nil
                 // COSTED, not just measured: see `Shop.jobParts`. The engine
                 // is asked once per part, so the cart fills in a beat later
@@ -393,6 +398,38 @@ struct NewJobSheet: View {
             }
         }
         .onChange(of: clientId) { _, chosen in Task { await customerChosen(chosen) } }
+        // The customer, or a rate in Settings, moved the job to another currency.
+        .onChange(of: jobMoney) { fillProductPrice() }
+    }
+
+    /// The currency this job is priced in, and the rate to it (`JobCurrency`).
+    private var jobMoney: JobCurrency {
+        JobCurrency.of(clientId: clientId, settings: shop.settingsDict, clients: shop.clientRows)
+    }
+
+    /// The product's own price in the job's currency. The box is read in that currency, and the
+    /// product's price is the shop's money: unconverted, a 50 SAR product was a 50 USD job.
+    private func fillProductPrice() {
+        guard let price = productPrice.fill(over: overrideText, in: jobMoney) else { return }
+        overrideText = productPrice.shown
+        rule.override = price
+    }
+
+    /// What the price box was filled with from a product, so it is converted again from the
+    /// product's own figure, and a price somebody typed is left alone.
+    struct ProductPriceFill: Equatable {
+        /// The product's price, in the shop's currency. Nil: no product, or it has none.
+        var own: Double?
+        /// What this last put in the box.
+        private(set) var shown = ""
+
+        /// The price to put in the box (`shown` is its text), or nil to leave the box as it is.
+        mutating func fill(over text: String, in money: JobCurrency) -> Double? {
+            guard let own, text == shown else { return nil }
+            let price = money.price(ofShopPrice: own)
+            shown = Money.fieldValue(price)
+            return price
+        }
     }
 
     // MARK: - The screen
@@ -812,6 +849,14 @@ struct NewJobSheet: View {
                         if cleaned.isEmpty { rule.override = nil }
                         else if let n = TypedNumber.parse(cleaned) { rule.override = n }
                     }
+            }
+            if let theirs = jobMoney.withoutRate {
+                GridRow {
+                    Color.clear.frame(height: 0)
+                    Text(shop.words.callIt("mac.job_no_rate", ["currency": .string(theirs), "shop": .string(jobMoney.code)]))
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             // ── WHAT THIS SHOP HAS ACTUALLY MADE ON WORK LIKE THIS ────────
             //

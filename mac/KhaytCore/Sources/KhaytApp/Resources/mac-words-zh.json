@@ -4087,6 +4087,8 @@
  "mac.reprint_waits": "已保存，但尚未创建重印。您也可以稍后从此订单创建。",
  "mac.reprint_no_cost": "{parts} 的成本未知，因此 Khayt 无法计算价格。请输入一个价格。",
  "mac.reprint_was": "原订单总价：{price}",
+ "mac.job_no_rate": "设置中没有 {currency} 的汇率，因此此订单以 {shop} 计价。",
+ "mac.job_other_currency": "此订单以 {job} 计价。客户的货币是 {customer}。",
  "mac.reprint_price": "整个订单的总价（{currency}）",
  "mac.reprint_hint": "将用相同的零件新建一个订单，并与此订单关联。之后可以修改其价格。",
  "mac.timeline_current": "当前",

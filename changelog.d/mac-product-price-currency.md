@@ -1,0 +1,2 @@
+- **Mac: a product's own price is converted for a customer who pays in another currency.** A 50 SAR product became a 50 USD job; it now uses your exchange rate from Settings. A price you type stays as typed. With no rate for that currency, the job stays in your shop's currency and says so.
+- **Mac: a web store order stays in the currency your store showed.** If the buyer matched a customer you keep in another currency, the order's total was read as that currency. The job now says when its currency is not the customer's.

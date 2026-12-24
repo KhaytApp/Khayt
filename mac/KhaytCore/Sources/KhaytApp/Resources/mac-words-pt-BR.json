@@ -4087,6 +4087,8 @@
  "mac.reprint_waits": "Salvo, mas a reimpressão ainda não foi criada. Você também pode criá-la depois, a partir deste pedido.",
  "mac.reprint_no_cost": "Não há custo conhecido para {parts}, então o Khayt não consegue calcular um preço. Digite um.",
  "mac.reprint_was": "Total do original: {price}",
+ "mac.job_no_rate": "Não há taxa de câmbio para {currency} nos ajustes, então este pedido está em {shop}.",
+ "mac.job_other_currency": "Este pedido está em {job}. A moeda do cliente é {customer}.",
  "mac.reprint_price": "Total do pedido inteiro ({currency})",
  "mac.reprint_hint": "Um novo pedido é criado com as mesmas peças e vinculado a este. O preço pode ser alterado depois.",
  "mac.timeline_current": "agora",

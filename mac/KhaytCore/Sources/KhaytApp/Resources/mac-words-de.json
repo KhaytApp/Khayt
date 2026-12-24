@@ -4087,6 +4087,8 @@
  "mac.reprint_waits": "Gespeichert, aber der Nachdruck ist noch nicht angelegt. Sie können ihn auch später aus diesem Auftrag anlegen.",
  "mac.reprint_no_cost": "Für {parts} sind keine Kosten bekannt, daher kann Khayt keinen Preis berechnen. Geben Sie einen ein.",
  "mac.reprint_was": "Gesamtpreis des Originals: {price}",
+ "mac.job_no_rate": "In den Einstellungen fehlt ein Wechselkurs für {currency}, daher ist dieser Auftrag in {shop}.",
+ "mac.job_other_currency": "Dieser Auftrag ist in {job}. Die Währung des Kunden ist {customer}.",
  "mac.reprint_price": "Gesamtpreis des Auftrags ({currency})",
  "mac.reprint_hint": "Ein neuer Auftrag mit denselben Teilen wird angelegt und mit diesem verknüpft. Sein Preis lässt sich danach ändern.",
  "mac.timeline_current": "jetzt",
