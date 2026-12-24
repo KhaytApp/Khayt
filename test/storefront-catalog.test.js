@@ -106,10 +106,13 @@ test('review: what a customer would find wrong, per listing, hidden ones left ou
   assert.deepEqual(r.listings[1].issues, ['file_name']);
 });
 
-test('review: a storefront price or category counts, and 0 is a price', () => {
-  const p = { id: 'p', nameEn: 'Vase', nameAr: 'مزهرية', descriptionEn: 'd', price: 0, images: [{ id: 'i', thumbnail: 'data:image/png;base64,AA' }] };
+test('review: a storefront price or category counts, and a typed 0 is a price', () => {
+  const p = { id: 'p', nameEn: 'Vase', nameAr: 'مزهرية', descriptionEn: 'd', price: 0, priceOverride: 0, images: [{ id: 'i', thumbnail: 'data:image/png;base64,AA' }] };
   const s = settings({ categories: { p: 'Home' } });
   assert.deepEqual(SC.review([p], s, 'en').listings, []);
+  delete p.priceOverride;
+  assert.deepEqual(SC.review([p], s, 'en').listings.map((l) => l.issues), [['zero_unconfirmed']], 'nobody typed it');
+  assert.deepEqual(SC.review([p], settings({ categories: { p: 'Home' }, prices: { p: '0' } }), 'en').listings, [], 'typed in the store field');
 });
 
 test('a screen that lists products to edit can still see the hidden ones', () => {

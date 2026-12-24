@@ -303,13 +303,13 @@ function calculatorContext(settings, form, extra = {}) {
     clampPositive: (v) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.max(0, n) : 0; },
     fmtMoney: (n) => (+n).toFixed(2), escapeHtml: (s) => String(s), t: (k) => k,
     localDateStr: () => '2026-10-15',
-    KhaytPricing: P, KhaytOrderNew: N, KhaytOverheadRate: OH,
+    KhaytPricing: P, KhaytOrderNew: N, KhaytOverheadRate: OH, KhaytPartFromPrintFile: require('../lib/part-from-print-file.js'),
     ...extra,
   };
   vm.createContext(ctx);
   vm.runInContext(fnSource('renderer/build.js', 'clearOverheadCache'), ctx);
   vm.runInContext(fnSource('renderer/build.js', 'shopOverheadPerHour'), ctx);
-  vm.runInContext(fnSource('renderer/build.js', 'updateGrandTotal'), ctx);
+  for (const f of ['uncostedInForm', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
   vm.runInContext(fnSource('renderer/app-helpers.js', 'marginToneOf'), ctx);
   return { ctx, els };
 }
@@ -412,6 +412,16 @@ test('the Electron settings card shows the rate and where it comes from, from th
   assert.match(few, /set\.overhead_few_hours\{"min":20,"hours":"5"\}/);
   // And the card is drawn by the fixed-costs section, which Settings renders.
   assert.match(fnSource('renderer/settings.js', 'renderFixedCostSettings'), /\$\{overheadSettingsHtml\(\)\}`;\n\s+wireOverheadSettings\(el\);/);
+});
+
+test('a copied part with no cost: the screen shows no price, until one is typed', () => {
+  const cart = [PART({ baseCost: 10 }), { name: 'Lantern', printFileId: 'PF1', uncosted: true }];
+  const { ctx, els } = calculatorContext({ mode: 'professional' }, FORM, { currentBuild: cart });
+  ctx.updateGrandTotal();
+  assert.deepEqual([els.finalPrice.textContent, els.calcNoCostLine.textContent, els.marginWarning.style.display], ['—', 'calc.no_part_cost', 'none']);
+  els.priceOverride.value = '90';
+  ctx.updateGrandTotal();
+  assert.deepEqual([els.finalPrice.textContent, els.calcNoCostLine.style.display], ['90.00', 'none']);
 });
 
 test('a price-tier part carries no overhead — on screen, in the cart, and in the saved job', () => {
