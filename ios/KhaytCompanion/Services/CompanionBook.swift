@@ -76,19 +76,12 @@ struct CompanionBook {
     /// it can be listed while it waits to send, and undone (B2).
     private func storeUpdate(recordingDeletes: Bool = true, journal: BookEdit? = nil,
                              _ change: (inout [String: JSONValue]) throws -> Void) throws {
-        // The customer's page of a published job is owed after a person's edit.
-        let mutate: (inout [String: JSONValue]) throws -> Void = { root in
-            guard let journal, PortalMark.owes(journal) else { return try change(&root) }
-            let before = root
-            try change(&root)
-            PortalMark.mark(from: before, to: &root)
-        }
         var entry: EditJournal.Entry?
         let keep = journal.flatMap { EditJournal.journals($0) ? $0 : nil }
         try ShopGate.write(requiring: url) {
             guard let edit = keep else {
                 try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
-                                       recordingDeletes: recordingDeletes, mutate: mutate)
+                                       recordingDeletes: recordingDeletes, mutate: { try Self.apply(change, for: journal, to: &$0) })
                 return
             }
             try StoreWriter.updateNoting(storeURL: url, owns: { true }, whoHasIt: { nil },
@@ -97,7 +90,7 @@ struct CompanionBook {
                                              entry = EditJournal.entry(for: edit, before: before, after: after,
                                                                        seq: EditJournal.nextSeq(self))
                                          },
-                                         mutate: mutate)
+                                         mutate: { try Self.apply(change, for: journal, to: &$0) })
             // After the book, and still inside the gate (release review,
             // Dec 18): a send that measures the book now also sees the entry,
             // so it is marked attempted and never offered for Undo once sent.
@@ -105,6 +98,15 @@ struct CompanionBook {
             // listed with the earlier changes and never undone.
             if let entry { EditJournal.append(entry, to: self) }
         }
+    }
+
+    /// The change, and for a person's edit the customer's page it owes (`PortalMark`), in one write.
+    private static func apply(_ change: (inout [String: JSONValue]) throws -> Void, for edit: BookEdit?,
+                              to root: inout [String: JSONValue]) throws {
+        guard let edit, PortalMark.owes(edit) else { return try change(&root) }
+        let before = root
+        try change(&root)
+        PortalMark.mark(from: before, to: &root)
     }
 
     /// The folder this book lives in.
