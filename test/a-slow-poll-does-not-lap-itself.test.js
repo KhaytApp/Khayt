@@ -65,7 +65,7 @@ function loadGuardedPoll(onceImpl) {
   assert.ok(b > a, 'pollOnce is gone');
   const body = main.slice(a, b);
   return new Function('pollOnce',
-    `let printerPollInFlight = false; const printerPollGeneration = 1, generation = 1; ${body}; return poll;`)(onceImpl);
+    `let printerPollInFlight = false, printerPollRound = null; const printerPollGeneration = 1, generation = 1; ${body}; return poll;`)(onceImpl);
 }
 
 test('a second tick during a slow poll is skipped, not queued', async () => {
@@ -104,4 +104,48 @@ test('a throwing poll still releases the guard', async () => {
   await assert.rejects(() => poll());
   await assert.rejects(() => poll());
   assert.equal(calls, 2, 'a failed poll left the guard set and polling never resumed');
+});
+
+/** `hub:start-printer-polling` itself, lifted out of main.js, over a printer that answers when told. */
+function loadStart(fetchPrinterStatus) {
+  const main = read('main.js');
+  const a = main.indexOf("ipcMain.handle('hub:start-printer-polling'");
+  const b = main.indexOf("ipcMain.handle('hub:stop-printer-polling'", a);
+  assert.ok(a > 0 && b > a, 'the polling handlers moved');
+  const cache = {};
+  const start = new Function('fetchPrinterStatus', 'printerStatusCache', `
+    let handler, printerPollGeneration = 0, printerPollInFlight = false, printerPollRound = null, printerPollInterval = null, printerFullPollOn = null;
+    const ipcMain = { handle: (_n, f) => { handler = f; } };
+    const setInterval = () => 1, clearInterval = () => {};
+    const rehydrateCompletions = () => {}, persistCompletions = async () => {}, diagnoseMovedPrinters = async () => {};
+    const pollYield = { yielding: () => false, seq: () => 0 }, printerSoonPolling = new Set();
+    const printerMemory = { before: () => undefined }, printerHolds = { of: () => null };
+    const mergePollSuccess = (_b, s) => s, mergePollFailure = (_b, m) => ({ error: m }), failureCode = () => '';
+    const completionIsNew = () => false, noteHeadActuals = () => {};
+    const BrowserWindow = { getAllWindows: () => [] }, livePrinterPublisher = { tick() {} };
+    ${main.slice(a, b)}
+    return (list) => handler(null, list);`)(fetchPrinterStatus, cache);
+  return { start, cache };
+}
+
+test('a start while a round runs: the old round\'s answer is thrown away and the new list is asked at once', async () => {
+  const asked = [];
+  let answerOld;
+  const { start, cache } = loadStart((m) => {
+    asked.push(m.printerApi.host);
+    return m.printerApi.host === 'old' ? new Promise((r, no) => { answerOld = { r, no }; }) : { from: m.printerApi.host };
+  });
+  const at = (host, id = 'M1') => ({ id, printerApi: { type: 'moonraker', host } });
+  for (const how of ['r', 'no']) {
+    asked.length = 0;
+    delete cache.M1;
+    const first = start([at('old'), at('old2', 'M2')]);
+    const second = start([at('new')]);
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(asked, ['old'], 'one printer is asked at a time');
+    answerOld[how](how === 'r' ? { from: 'old' } : new Error('off'));
+    await Promise.all([first, second]);
+    assert.deepEqual(asked, ['old', 'new']);
+    assert.deepEqual(cache, { M1: { from: 'new' } });
+  }
 });

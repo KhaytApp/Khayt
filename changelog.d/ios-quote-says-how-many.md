@@ -1,0 +1,1 @@
+- **iPhone: a quote made for several pieces now says how many**, for example "Lantern × 5". It held the price for all of them under the name alone, from the library and from a customer's file.

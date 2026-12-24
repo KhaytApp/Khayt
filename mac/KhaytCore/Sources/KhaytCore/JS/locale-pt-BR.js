@@ -1659,6 +1659,7 @@
   "mach.scan_none": "Nenhuma impressora encontrada nesta rede.",
   "mach.scan_use": "Usar",
   "mach.scan_applied": "Preenchido a partir da impressora encontrada.",
+  "mach.code_needed": "Digite o código de acesso ou a chave da nova impressora: o da impressora antiga foi removido.",
   "mach.scan_no_adapter": "Encontrada, mas o Khayt ainda não consegue se conectar a este modelo",
   "mach.scan_moved": "A mesma impressora, novo endereço",
   "mach.moved_found": "Encontrada em {host} — o endereço mudou",

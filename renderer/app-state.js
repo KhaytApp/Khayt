@@ -808,6 +808,8 @@ function applyStoreFromSnapshot(store) {
       }
     }
   }
+  // A printer given another address on another computer is polled there, not at the old one (machines.js).
+  if (store.machines && typeof printerPollingMayHaveChanged === 'function') printerPollingMayHaveChanged();
 }
 
 /** Write the store snapshot to disk; serializes concurrent saves (last snapshot wins). */
