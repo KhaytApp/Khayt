@@ -1,8 +1,12 @@
 import SwiftUI
 
 /// The shop's orders, as `design/ios-v2/` draws them: Active and History as a
-/// segmented pair, stage chips beneath, and a list of cards — each swiped
-/// forward to move the job on, and tapped to open its page.
+/// segmented pair, stage chips beneath, and the jobs — each swiped forward to
+/// move the job on, and tapped to open its page.
+///
+/// Active is in the one order every app works jobs in (Figma page 630:2): late,
+/// due today, next and no date, each a card of rows. The sort menu groups them
+/// by machine or customer instead, or lists the newest first.
 ///
 /// Quotes are a third segment, between the two. A quote is in neither of the
 /// others — it is not work yet, so the queue leaves it out, and it is not
@@ -45,6 +49,7 @@ struct OrdersView: View {
         case all
         case stage(OrderStatus)
         case overdue
+        /// Urgent and high priority jobs together.
         case rush
         /// One of Simple's four stages (`SimpleBoard`).
         case column(SimpleBoard.Column)
@@ -55,6 +60,9 @@ struct OrdersView: View {
     /// The system search field's words (C4, Figma 455:249).
     @State private var query = ""
     @State private var queue: [QueueOrder] = []
+    /// Where each open job stands in the one order; nil when this phone can't know (`OpenJobs`).
+    @State private var places: [String: OpenJobs.Place]?
+    @AppStorage("khayt.jobs.sort") private var storedSort = JobSort.due.rawValue
     @State private var history: [OrderLogEntry] = []
     @State private var quotes: [OrderLogEntry] = []
     /// False when this phone holds no book, so has no quotes to list.
@@ -100,6 +108,8 @@ struct OrdersView: View {
             return ids
         case .active:
             var ids: [Chip] = [.all] + [OrderStatus.pending, .printing, .post, .qc].map(Chip.stage)
+            // Only when a job is held: most shops hold none.
+            if chip == .stage(.on_hold) || queue.contains(where: { Self.isAt($0, .on_hold) }) { ids.append(.stage(.on_hold)) }
             if chip == .overdue { ids.append(.overdue) }
             // Only when there is a rush job to find.
             if chip == .rush || queue.contains(where: \.isRush) { ids.append(.rush) }
@@ -122,12 +132,23 @@ struct OrdersView: View {
         let picked: [QueueOrder]
         switch chip {
         case .all: picked = pool
-        case .stage(let st): picked = pool.filter { $0.status == st.rawValue }
+        case .stage(let st): picked = pool.filter { Self.isAt($0, st) }
         case .overdue: picked = pool.filter(\.isOverdue)
         case .rush: picked = pool.filter(\.isRush)
         case .column: picked = []
         }
         return picked.filter { Self.found($0, query, hidesClients: hidesClients) }
+    }
+
+    /// At that stage. "queued" is an older word for pending.
+    nonisolated static func isAt(_ order: QueueOrder, _ stage: OrderStatus) -> Bool {
+        order.status == stage.rawValue || (stage == .pending && order.status == "queued")
+    }
+
+    /// The sorts this phone offers: none by customer where customers are hidden.
+    private var sorts: [JobSort] { JobSort.allCases.filter { $0 != .customer || !hidesClients } }
+    private var sort: JobSort {
+        JobSort(rawValue: storedSort).flatMap { sorts.contains($0) ? $0 : nil } ?? .due
     }
 
     /// Simple's cards under the chosen chip.
@@ -159,7 +180,7 @@ struct OrdersView: View {
         switch c {
         case .all: return true
         case .column(let column): return row.filing.column == column
-        case .stage(let st): return row.order.status == st.rawValue
+        case .stage(let st): return Self.isAt(row.order, st)
         case .overdue: return row.order.isOverdue
         case .rush: return row.order.isRush
         }
@@ -217,6 +238,8 @@ struct OrdersView: View {
             }
         }
         .listStyle(.plain)
+        // A heading is shorter than the system's 44 pt row.
+        .environment(\.defaultMinListRowHeight, 1)
         .scrollIndicators(.hidden)
         // The system field, under the large title until the list is pulled
         // down, as Mail and Settings have it. `.always` collapsed the English
@@ -233,6 +256,7 @@ struct OrdersView: View {
                     Button { showIntake = true } label: { Image(systemName: "tray.and.arrow.down") }
                         .accessibilityLabel(L10n.tr("intake.title"))
                 }
+                if segment == .active, places != nil { ToolbarItem(placement: .topBarTrailing) { sortMenu } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showNewOrder = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel(L10n.tr("order.new.title"))
@@ -243,6 +267,8 @@ struct OrdersView: View {
                             .accessibilityLabel(L10n.tr("portfolio.title"))
                     }
                 }
+            } else if segment == .active, places != nil {
+                ToolbarItem(placement: .topBarTrailing) { sortMenu }
             }
         }
         .navigationDestination(isPresented: $showPortfolio) { PortfolioView() }
@@ -359,6 +385,19 @@ struct OrdersView: View {
         }
     }
 
+    private var sortMenu: some View {
+        Menu {
+            Picker(L10n.tr("orders.sort"), selection: Binding(get: { sort }, set: { storedSort = $0.rawValue })) {
+                ForEach(sorts, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+        }
+        .accessibilityLabel(L10n.tr("orders.sort"))
+        .accessibilityValue(sort.title)
+    }
+
     private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7) {
@@ -403,7 +442,7 @@ struct OrdersView: View {
             .filter { Self.found($0, query, hidesClients: hides) }
         switch c {
         case .all: return pool.count
-        case .stage(let st): return pool.filter { $0.status == st.rawValue }.count
+        case .stage(let st): return pool.filter { Self.isAt($0, st) }.count
         case .overdue: return pool.filter(\.isOverdue).count
         case .rush: return pool.filter(\.isRush).count
         case .column: return 0
@@ -415,7 +454,7 @@ struct OrdersView: View {
         case .all: return L10n.tr("orders.filter.all")
         case .stage(let st): return st.localizedLabel
         case .overdue: return L10n.tr("orders.overdue")
-        case .rush: return L10n.tr("orders.rush")
+        case .rush: return L10n.tr("edit.priority")
         case .column(let column): return SimpleBoard.title(column)
         }
     }
@@ -455,32 +494,86 @@ struct OrdersView: View {
             .cardRow()
         } else if simpleBoard && segment == .active {
             if api.canWrite { SwipeHint().cardRow(edges: 0, bottom: 8) }
-            ForEach(boardRows) { row in
-                jobRow(row.order, filing: row.filing)
-            }
+            let shown = boardRows
+            sections(Self.boardSections(shown, places: places, sort: sort), of: shown.map(\.order),
+                     filings: Dictionary(shown.map { ($0.id, $0.filing) }, uniquingKeysWith: { a, _ in a }))
+        } else if segment == .active {
+            if api.canWrite { SwipeHint().cardRow(edges: 0, bottom: 8) }
+            let shown = rows
+            sections(JobSection.make(shown, places: places, sort: sort), of: shown, filings: [:])
         } else {
-            if segment == .active, api.canWrite { SwipeHint().cardRow(edges: 0, bottom: 8) }
             ForEach(rows) { order in
-                jobRow(order, filing: nil)
+                moving(order) { busy in
+                    JobCard(order: order, facts: facts[order.id], live: nil, layout: .full,
+                            isUpdating: busy, swipes: false) {
+                        Task { await advance(order) }
+                    } onOpen: {
+                        openOrder = order
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
+                        .strokeBorder(KhaytDesign.brand, lineWidth: 2)
+                        .opacity(isSplit && openOrder?.id == order.id ? 1 : 0))
+                }
+                .cardRow(top: 4, bottom: 4)
             }
         }
     }
 
-    /// One job in the list: its card, the system swipe that moves it on, and
-    /// the same move in its long-press menu (C4, Figma 455:249).
-    private func jobRow(_ order: QueueOrder, filing: SimpleBoard.Filing?) -> some View {
+    /// Simple's list: the open jobs in the one order, as Professional has them, then the finished
+    /// ones, newest first, under "Ready".
+    static func boardSections(_ rows: [SimpleBoard.Row], places: [String: OpenJobs.Place]?, sort: JobSort) -> [JobSection] {
+        let ready = rows.filter { $0.filing.column == .ready }.map(\.id)
+        let open = rows.filter { $0.filing.column != .ready }.map(\.order)
+        return JobSection.make(open, places: places, sort: sort)
+            + (ready.isEmpty ? [] : [JobSection(id: "ready", title: SimpleBoard.title(.ready), isLate: false, ids: ready)])
+    }
+
+    /// The cards of the Active list, each under its heading.
+    @ViewBuilder
+    private func sections(_ sections: [JobSection], of orders: [QueueOrder],
+                          filings: [String: SimpleBoard.Filing]) -> some View {
+        let byId = Dictionary(orders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        ForEach(sections) { section in
+            if section.title != nil {
+                JobSectionHeader(section: section).cardRow(top: 2, bottom: 10)
+            }
+            ForEach(section.ids, id: \.self) { id in
+                if let order = byId[id] {
+                    let last = id == section.ids.last
+                    jobRow(order, filing: filings[id],
+                           piece: JobCardPiece(isFirst: id == section.ids.first, isLast: last, isLate: section.isLate))
+                        .cardRow(bottom: last ? 14 : 0)
+                }
+            }
+        }
+    }
+
+    /// One open job, a row of its card. A finished one in Simple says no day.
+    private func jobRow(_ order: QueueOrder, filing: SimpleBoard.Filing?, piece: JobCardPiece) -> some View {
+        let place = places?[order.id]
+        let finished = filing?.column == .ready
+        return moving(order) { busy in
+            Button { openOrder = order } label: {
+                JobRow(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId),
+                       liveIsEstimate: !printers.isLive,
+                       day: finished ? nil : JobDay.say(due: order.dueDate, place: place),
+                       isLate: !finished && (place.map { $0.group == .late } ?? order.isOverdue),
+                       filing: filing, isUpdating: busy)
+                    // In the split view the open order is beside the list; say which.
+                    .background(isSplit && openOrder?.id == order.id ? KhaytDesign.accentSoft : .clear)
+                    .modifier(piece)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// The system swipe that moves a job on, and the same move in its
+    /// long-press menu (C4, Figma 455:249).
+    private func moving(_ order: QueueOrder, @ViewBuilder row: (Bool) -> some View) -> some View {
         let next = OrderStatus(rawValue: order.status)?.nextInQueue
         let busy = updatingId == order.id || moves.pending?.orderId == order.id
-        return JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), layout: .full,
-                       filing: filing, isUpdating: busy, swipes: false) {
-            Task { await advance(order) }
-        } onOpen: {
-            openOrder = order
-        }
-        // In the split view the open order is beside the list; say which.
-        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
-            .strokeBorder(KhaytDesign.brand, lineWidth: 2)
-            .opacity(isSplit && openOrder?.id == order.id ? 1 : 0))
+        return row(busy)
         // FORWARD, as the card's own drag was: trailing in English, leading
         // in Arabic, so the swipe hint stays true.
         // Only a phone that may write moves a job (week-52 review: a viewer
@@ -507,7 +600,6 @@ struct OrdersView: View {
                 Label(L10n.tr("job.copy_reference"), systemImage: "doc.on.doc")
             }
         }
-        .cardRow(top: 4, bottom: 4)
     }
 
     /// The Quotes segment: the book's open quotes, newest first.
@@ -558,7 +650,7 @@ struct OrdersView: View {
     /// The design's window line: a count, then where the rest of it is.
     private func windowLine(_ window: HeldWindow) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.format("orders.window.count", window.sent.formatted(.number.locale(L10n.locale)), window.available.formatted(.number.locale(L10n.locale))))
+            Text(L10n.format("orders.window.count", window.sent, window.available))
                 .font(.khayt(12.5, .semibold, relativeTo: .footnote).monospacedDigit())
                 .foregroundStyle(KhaytDesign.ink)
             Text(L10n.format("orders.window.body", window.sent.formatted(.number.locale(L10n.locale))))
@@ -588,11 +680,13 @@ struct OrdersView: View {
             case .active where simpleBoard:
                 // Active in Simple: the queue's live work, and from the book the
                 // jobs on hold and the finished ones. Quotes are their segment's.
-                let data = try await api.fetchQueue()
+                let open = try await api.fetchOpenJobs()
+                let data = open.jobs
                 let held = try await api.fetchRecentOrders(limit: 100_000)
                 currency = await api.shopCurrency()
                 guard generation == loadGeneration else { return }
                 queue = data
+                places = open.places
                 quotes = QuoteList.select(held)
                 board = SimpleBoard.rows(queue: data, book: held).filter { $0.filing.column != .quote }
                 #if DEBUG
@@ -600,9 +694,11 @@ struct OrdersView: View {
                 if let id = KhaytCompanionApp.ScreenshotOpen.take("pick:") { openOrder = board.first { $0.id == id }?.order }
                 #endif
             case .active:
-                let data = try await api.fetchQueue()
+                let open = try await api.fetchOpenJobs()
+                let data = open.jobs
                 guard generation == loadGeneration else { return }
                 queue = data
+                places = open.places
                 board = []
                 #if DEBUG
                 if KhaytCompanionApp.ScreenshotOpen.take("neworder") != nil { showNewOrder = true }

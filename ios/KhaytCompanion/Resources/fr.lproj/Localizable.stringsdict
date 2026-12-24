@@ -45,9 +45,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d personne attend</string>
+			<string>%d personne sur la liste d’attente</string>
 			<key>other</key>
-			<string>%d personnes attendent</string>
+			<string>%d personnes sur la liste d’attente</string>
 		</dict>
 	</dict>
 	<key>spool.add.n</key>
@@ -592,6 +592,102 @@
 			<string>1 modification refusée par le Mac.</string>
 			<key>other</key>
 			<string>%d modifications refusées par le Mac.</string>
+		</dict>
+	</dict>
+	<key>job.money.days_overdue</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Paiement en retard de %d jour</string>
+			<key>other</key>
+			<string>Paiement en retard de %d jours</string>
+		</dict>
+	</dict>
+	<key>today.past_payment</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d paiement en retard</string>
+			<key>other</key>
+			<string>%d paiements en retard</string>
+		</dict>
+	</dict>
+	<key>care.days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d jour</string>
+			<key>other</key>
+			<string>%d jours</string>
+		</dict>
+	</dict>
+	<key>care.days_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>encore %d jour</string>
+			<key>other</key>
+			<string>encore %d jours</string>
+		</dict>
+	</dict>
+	<key>care.days_over</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d jour de retard</string>
+			<key>other</key>
+			<string>%d jours de retard</string>
+		</dict>
+	</dict>
+	<key>printer.care.fine</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d autre tâche est à jour</string>
+			<key>other</key>
+			<string>%d autres tâches sont à jour</string>
 		</dict>
 	</dict>
 </dict>

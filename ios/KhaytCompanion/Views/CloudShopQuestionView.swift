@@ -47,9 +47,8 @@ struct CloudShopQuestionView: View {
                         .font(.khayt(13, relativeTo: .footnote))
                         .foregroundStyle(KhaytDesign.text)
                 }
-                answer(question.yes, leads: question.lesser == nil && !question.isBlocked, action: yes)
+                answer(question.yes, leads: question.lesser == nil && !question.isBlocked, off: question.isBlocked, action: yes)
                     .disabled(question.isBlocked)
-                    .opacity(question.isBlocked ? 0.45 : 1)
                 answer(L10n.tr("cloud.ask.not_mine"), leads: false, action: notMine)
                 if let problem {
                     Text(problem).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.danger)
@@ -86,7 +85,7 @@ struct CloudShopQuestionView: View {
     }
 
     @ViewBuilder
-    private func answer(_ words: String, leads: Bool, action: @escaping () -> Void) -> some View {
+    private func answer(_ words: String, leads: Bool, off: Bool = false, action: @escaping () -> Void) -> some View {
         let label = Text(words)
             .font(.khayt(15, .semibold, relativeTo: .body))
             .multilineTextAlignment(.center)
@@ -97,6 +96,9 @@ struct CloudShopQuestionView: View {
                 label.foregroundStyle(KhaytDesign.onBrand).background(KhaytDesign.brand, in: .rect(cornerRadius: KhaytDesign.radiusCard))
             }
             .buttonStyle(.plain)
+        } else if off {
+            Button(action: action) { label.primaryFill(off: true, radius: KhaytDesign.radiusCard) }
+                .buttonStyle(.plain)
         } else {
             Button(action: action) { label.foregroundStyle(KhaytDesign.brand).card() }
                 .buttonStyle(.plain)

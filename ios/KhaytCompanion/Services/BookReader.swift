@@ -767,6 +767,39 @@ actor BookReader {
         return orders.map { $0.namingMachine(from: machines) }
     }
 
+    /// The open jobs in the one order every app works them in, those on hold included
+    /// (`JobOrder`). Straight from the records: the queue's own answer has no priority word, no day
+    /// it was made and no held job.
+    func openJobs(now: Date = Date(), zone: TimeZone = .current) throws -> OpenJobs {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"] else { return OpenJobs(printLog: [], machines: [], now: now, zone: zone) }
+        return OpenJobs(printLog: rows, machines: (try? machinesUnsafe(from: store)) ?? [], now: now, zone: zone)
+    }
+
+    /// What the shop says is on a printer (the machine's own `loaded` rows, kept clean by
+    /// `lib/machine-edit.js`), each colour by its everyday name. Not a reading of the printer.
+    func loadedFilament(machineId: String, lang: String) async throws -> [LoadedFilament] {
+        guard case .array(let machines)? = try book.read()["machines"] else { return [] }
+        let row = machines.lazy.compactMap { v -> [String: JSONValue]? in
+            guard case .object(let o) = v, o["id"] == .string(machineId) else { return nil }
+            return o
+        }.first
+        guard case .array(let loaded)? = row?["loaded"] else { return [] }
+        var out: [LoadedFilament] = []
+        for case .object(let o) in loaded {
+            func text(_ key: String) -> String {
+                if case .string(let s)? = o[key] { return s.trimmingCharacters(in: .whitespacesAndNewlines) }
+                return ""
+            }
+            let hex = PrinterTray.isPlainHex(text("hex").uppercased()) ? text("hex").uppercased() : nil
+            guard hex != nil || !text("material").isEmpty else { continue }
+            var name: String?
+            if let hex { name = try? await engine().colourName(hex: hex, lang: lang) }
+            out.append(LoadedFilament(id: out.count, hex: hex, name: [text("material"), name ?? ""].filter { !$0.isEmpty }.joined(separator: " ")))
+        }
+        return out
+    }
+
     /// The machines out of an already-read store, so `queue()` does not read the
     /// book from disk twice for one screen.
     private func machinesUnsafe(from store: [String: JSONValue]) throws -> [MachineInfo] {
@@ -1271,6 +1304,13 @@ struct PairingSummary: Equatable, Sendable {
     var inventory: Int
     var machines: Int
     var omittedAnything: Bool
+}
+
+/// See `BookReader.loadedFilament(machineId:lang:)`: "PETG Black" and its colour.
+struct LoadedFilament: Identifiable, Equatable, Sendable {
+    let id: Int
+    let hex: String?
+    let name: String
 }
 
 /// See `BookReader.orderFacts()`.

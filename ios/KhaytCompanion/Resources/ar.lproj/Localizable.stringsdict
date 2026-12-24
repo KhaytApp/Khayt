@@ -60,18 +60,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>few</key>
-			<string>%d أشخاص ينتظرون</string>
-			<key>many</key>
-			<string>%d شخصاً ينتظرون</string>
-			<key>one</key>
-			<string>شخص واحد ينتظر</string>
-			<key>other</key>
-			<string>%d شخص ينتظرون</string>
-			<key>two</key>
-			<string>شخصان ينتظران</string>
 			<key>zero</key>
-			<string>لا أحد ينتظر</string>
+			<string>لا أحد في قائمة الانتظار</string>
+			<key>one</key>
+			<string>شخص واحد في قائمة الانتظار</string>
+			<key>two</key>
+			<string>شخصان في قائمة الانتظار</string>
+			<key>few</key>
+			<string>%d أشخاص في قائمة الانتظار</string>
+			<key>many</key>
+			<string>%d شخصًا في قائمة الانتظار</string>
+			<key>other</key>
+			<string>%d شخص في قائمة الانتظار</string>
 		</dict>
 	</dict>
 	<key>spool.add.n</key>
@@ -888,6 +888,756 @@
 			<string>%d تغييرًا رفضه الماك.</string>
 			<key>other</key>
 			<string>%d تغيير رفضه الماك.</string>
+		</dict>
+	</dict>
+	<key>notify.overdue.body</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>طلب واحد متأخر</string>
+			<key>two</key>
+			<string>طلبان متأخران</string>
+			<key>few</key>
+			<string>%d طلبات متأخرة</string>
+			<key>many</key>
+			<string>%d طلبًا متأخرًا</string>
+			<key>other</key>
+			<string>%d طلب متأخر</string>
+		</dict>
+	</dict>
+	<key>notify.low_stock.body</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ أقل من 200غ</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>بكرة واحدة</string>
+			<key>two</key>
+			<string>بكرتان</string>
+			<key>few</key>
+			<string>%d بكرات</string>
+			<key>many</key>
+			<string>%d بكرة</string>
+			<key>other</key>
+			<string>%d بكرة</string>
+		</dict>
+	</dict>
+	<key>error.partial_add</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>أُضيفت %1$d من %2$#@n@، ثم: %3$@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>بكرة واحدة</string>
+			<key>two</key>
+			<string>بكرتين</string>
+			<key>few</key>
+			<string>%d بكرات</string>
+			<key>many</key>
+			<string>%d بكرة</string>
+			<key>other</key>
+			<string>%d بكرة</string>
+		</dict>
+	</dict>
+	<key>orders.window.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$d / %2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d</string>
+			<key>two</key>
+			<string>%d</string>
+			<key>few</key>
+			<string>%d طلبات</string>
+			<key>many</key>
+			<string>%d طلبًا</string>
+			<key>other</key>
+			<string>%d طلب</string>
+		</dict>
+	</dict>
+	<key>inventory.whole.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>بكرة واحدة</string>
+			<key>two</key>
+			<string>بكرتان</string>
+			<key>few</key>
+			<string>%d بكرات</string>
+			<key>many</key>
+			<string>%d بكرة</string>
+			<key>other</key>
+			<string>%d بكرة</string>
+		</dict>
+	</dict>
+	<key>clients.window.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>عميل واحد</string>
+			<key>two</key>
+			<string>عميلان</string>
+			<key>few</key>
+			<string>%d عملاء</string>
+			<key>many</key>
+			<string>%d عميلًا</string>
+			<key>other</key>
+			<string>%d عميل</string>
+		</dict>
+	</dict>
+	<key>move.note.due_extended</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>تم تمديد تاريخ التسليم %1$#@n@ بسبب الإيقاف: الآن %2$@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>يومًا واحدًا</string>
+			<key>two</key>
+			<string>يومين</string>
+			<key>few</key>
+			<string>%d أيام</string>
+			<key>many</key>
+			<string>%d يومًا</string>
+			<key>other</key>
+			<string>%d يوم</string>
+		</dict>
+	</dict>
+	<key>move.note.filament_deducted</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>تم خصم %1$@ من %2$#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>بكرة واحدة</string>
+			<key>two</key>
+			<string>بكرتين</string>
+			<key>few</key>
+			<string>%d بكرات</string>
+			<key>many</key>
+			<string>%d بكرة</string>
+			<key>other</key>
+			<string>%d بكرة</string>
+		</dict>
+	</dict>
+	<key>move.note.filament_deducted_low</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>تم خصم %1$@ من %2$#@n@؛ %3$lld على وشك النفاد.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>بكرة واحدة</string>
+			<key>two</key>
+			<string>بكرتين</string>
+			<key>few</key>
+			<string>%d بكرات</string>
+			<key>many</key>
+			<string>%d بكرة</string>
+			<key>other</key>
+			<string>%d بكرة</string>
+		</dict>
+	</dict>
+	<key>intent.filament.one</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>متبقٍّ %1$@ من %2$@، على %3$#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>بكرة واحدة</string>
+			<key>two</key>
+			<string>بكرتين</string>
+			<key>few</key>
+			<string>%d بكرات</string>
+			<key>many</key>
+			<string>%d بكرة</string>
+			<key>other</key>
+			<string>%d بكرة</string>
+		</dict>
+	</dict>
+	<key>photos.err.full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>لهذا الطلب %#@n@ بالفعل. أزل واحدة لإضافة أخرى.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>صورة واحدة</string>
+			<key>two</key>
+			<string>صورتان</string>
+			<key>few</key>
+			<string>%d صور</string>
+			<key>many</key>
+			<string>%d صورة</string>
+			<key>other</key>
+			<string>%d صورة</string>
+		</dict>
+	</dict>
+	<key>calc.share.each</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ — %2$@ للقطعة</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>لقطعة واحدة</string>
+			<key>two</key>
+			<string>لقطعتين</string>
+			<key>few</key>
+			<string>لعدد %d قطع</string>
+			<key>many</key>
+			<string>لعدد %d قطعة</string>
+			<key>other</key>
+			<string>لعدد %d قطعة</string>
+		</dict>
+	</dict>
+	<key>library.printed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>طُبع %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>مرة واحدة</string>
+			<key>two</key>
+			<string>مرتين</string>
+			<key>few</key>
+			<string>%d مرات</string>
+			<key>many</key>
+			<string>%d مرة</string>
+			<key>other</key>
+			<string>%d مرة</string>
+		</dict>
+	</dict>
+	<key>library.found</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>نتيجة واحدة</string>
+			<key>two</key>
+			<string>نتيجتان</string>
+			<key>few</key>
+			<string>%d نتائج</string>
+			<key>many</key>
+			<string>%d نتيجة</string>
+			<key>other</key>
+			<string>%d نتيجة</string>
+		</dict>
+	</dict>
+	<key>library.swaps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>تبديل واحد</string>
+			<key>two</key>
+			<string>تبديلان</string>
+			<key>few</key>
+			<string>%d تبديلات</string>
+			<key>many</key>
+			<string>%d تبديلًا</string>
+			<key>other</key>
+			<string>%d تبديل</string>
+		</dict>
+	</dict>
+	<key>library.reason.several-files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>تحتوي هذه الطباعة على %#@n@، ولا يستطيع خيط جمعها بعد. أدخل الوزن والوقت لها كلها.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>ملف واحد</string>
+			<key>two</key>
+			<string>ملفين</string>
+			<key>few</key>
+			<string>%d ملفات</string>
+			<key>many</key>
+			<string>%d ملفًا</string>
+			<key>other</key>
+			<string>%d ملف</string>
+		</dict>
+	</dict>
+	<key>catalogue.partial</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>تُعرض %1$lld من %2$#@n@. ابحث عن البقية على الماك.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>منتج واحد</string>
+			<key>two</key>
+			<string>منتجين</string>
+			<key>few</key>
+			<string>%d منتجات</string>
+			<key>many</key>
+			<string>%d منتجًا</string>
+			<key>other</key>
+			<string>%d منتج</string>
+		</dict>
+	</dict>
+	<key>owed.total</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@ مستحقة على %2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>طلب واحد</string>
+			<key>two</key>
+			<string>طلبين</string>
+			<key>few</key>
+			<string>%d طلبات</string>
+			<key>many</key>
+			<string>%d طلبًا</string>
+			<key>other</key>
+			<string>%d طلب</string>
+		</dict>
+	</dict>
+	<key>customer.terms</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>يدفع خلال %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>يوم واحد</string>
+			<key>two</key>
+			<string>يومين</string>
+			<key>few</key>
+			<string>%d أيام</string>
+			<key>many</key>
+			<string>%d يومًا</string>
+			<key>other</key>
+			<string>%d يوم</string>
+		</dict>
+	</dict>
+	<key>printer.care.fine</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا مهام أخرى</string>
+			<key>one</key>
+			<string>مهمة أخرى لا تحتاج شيئًا الآن</string>
+			<key>two</key>
+			<string>مهمتان أخريان لا تحتاجان شيئًا الآن</string>
+			<key>few</key>
+			<string>%d مهام أخرى لا تحتاج شيئًا الآن</string>
+			<key>many</key>
+			<string>%d مهمة أخرى لا تحتاج شيئًا الآن</string>
+			<key>other</key>
+			<string>%d مهمة أخرى لا تحتاج شيئًا الآن</string>
+		</dict>
+	</dict>
+	<key>job.days_late</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>متأخر %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>يومًا واحدًا</string>
+			<key>two</key>
+			<string>يومين</string>
+			<key>few</key>
+			<string>%d أيام</string>
+			<key>many</key>
+			<string>%d يومًا</string>
+			<key>other</key>
+			<string>%d يوم</string>
+		</dict>
+	</dict>
+	<key>job.money.days_overdue</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>الدفعة متأخرة يومًا واحدًا</string>
+			<key>two</key>
+			<string>الدفعة متأخرة يومين</string>
+			<key>few</key>
+			<string>الدفعة متأخرة %d أيام</string>
+			<key>many</key>
+			<string>الدفعة متأخرة %d يومًا</string>
+			<key>other</key>
+			<string>الدفعة متأخرة %d يوم</string>
+		</dict>
+	</dict>
+	<key>care.days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>يوم واحد</string>
+			<key>two</key>
+			<string>يومين</string>
+			<key>few</key>
+			<string>%d أيام</string>
+			<key>many</key>
+			<string>%d يومًا</string>
+			<key>other</key>
+			<string>%d يوم</string>
+		</dict>
+	</dict>
+	<key>care.days_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>باقٍ %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>يوم واحد</string>
+			<key>two</key>
+			<string>يومان</string>
+			<key>few</key>
+			<string>%d أيام</string>
+			<key>many</key>
+			<string>%d يومًا</string>
+			<key>other</key>
+			<string>%d يوم</string>
+		</dict>
+	</dict>
+	<key>care.days_over</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>متأخرة %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>يومًا واحدًا</string>
+			<key>two</key>
+			<string>يومين</string>
+			<key>few</key>
+			<string>%d أيام</string>
+			<key>many</key>
+			<string>%d يومًا</string>
+			<key>other</key>
+			<string>%d يوم</string>
+		</dict>
+	</dict>
+	<key>beta.err.rate</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>بلاغات كثيرة الآن. حاول مرة أخرى بعد %#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>دقيقة واحدة</string>
+			<key>two</key>
+			<string>دقيقتين</string>
+			<key>few</key>
+			<string>%d دقائق</string>
+			<key>many</key>
+			<string>%d دقيقة</string>
+			<key>other</key>
+			<string>%d دقيقة</string>
+		</dict>
+	</dict>
+	<key>problems.count.other</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@ · %2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>مشكلة واحدة</string>
+			<key>two</key>
+			<string>مشكلتان</string>
+			<key>few</key>
+			<string>%d مشكلات</string>
+			<key>many</key>
+			<string>%d مشكلة</string>
+			<key>other</key>
+			<string>%d مشكلة</string>
+		</dict>
+	</dict>
+	<key>vault.usage</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@ من %2$@ · %3$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>ملف واحد</string>
+			<key>two</key>
+			<string>ملفان</string>
+			<key>few</key>
+			<string>%d ملفات</string>
+			<key>many</key>
+			<string>%d ملفًا</string>
+			<key>other</key>
+			<string>%d ملف</string>
+		</dict>
+	</dict>
+	<key>vault.versions</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>إصدار واحد</string>
+			<key>two</key>
+			<string>إصداران</string>
+			<key>few</key>
+			<string>%d إصدارات</string>
+			<key>many</key>
+			<string>%d إصدارًا</string>
+			<key>other</key>
+			<string>%d إصدار</string>
+		</dict>
+	</dict>
+	<key>vault.versions.one</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>إصدار واحد</string>
+			<key>two</key>
+			<string>إصداران</string>
+			<key>few</key>
+			<string>%d إصدارات</string>
+			<key>many</key>
+			<string>%d إصدارًا</string>
+			<key>other</key>
+			<string>%d إصدار</string>
+		</dict>
+	</dict>
+	<key>vault.links.used</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>تنزيل واحد</string>
+			<key>two</key>
+			<string>تنزيلان</string>
+			<key>few</key>
+			<string>%d تنزيلات</string>
+			<key>many</key>
+			<string>%d تنزيلًا</string>
+			<key>other</key>
+			<string>%d تنزيل</string>
+		</dict>
+	</dict>
+	<key>vault.links.used_of</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$d من %2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>تنزيل واحد</string>
+			<key>two</key>
+			<string>تنزيلين</string>
+			<key>few</key>
+			<string>%d تنزيلات</string>
+			<key>many</key>
+			<string>%d تنزيلًا</string>
+			<key>other</key>
+			<string>%d تنزيل</string>
+		</dict>
+	</dict>
+	<key>vault.err.weak_password</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>اختر كلمة مرور أطول: %#@n@ على الأقل.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>حرف واحد</string>
+			<key>two</key>
+			<string>حرفان</string>
+			<key>few</key>
+			<string>%d أحرف</string>
+			<key>many</key>
+			<string>%d حرفًا</string>
+			<key>other</key>
+			<string>%d حرف</string>
+		</dict>
+	</dict>
+	<key>today.past_payment</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>دفعة واحدة متأخرة</string>
+			<key>two</key>
+			<string>دفعتان متأخرتان</string>
+			<key>few</key>
+			<string>%d دفعات متأخرة</string>
+			<key>many</key>
+			<string>%d دفعة متأخرة</string>
+			<key>other</key>
+			<string>%d دفعة متأخرة</string>
 		</dict>
 	</dict>
 </dict>

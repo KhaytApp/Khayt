@@ -451,7 +451,6 @@
 "pulse.title" = "店铺动态";
 "pulse.money" = "资金";
 "pulse.tap_to_filter" = "轻点筛选";
-"pulse.jobs" = "%d 个作业";
 "pulse.swipe_hint" = "向前滑动作业可推进一步。轻点可打开。";
 "pulse.printing" = "打印中";
 "pulse.done_today" = "今日完成";
@@ -464,7 +463,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "历史";
-"orders.window.count" = "%1$@ / %2$@ 个订单";
+"orders.window.count" = "%1$d / %2$d 个订单";
 "orders.window.body" = "所有未完成的订单，以及最新的 %@ 个已完成订单。更早的历史保留在 Mac 上。";
 "order.field.filament" = "耗材";
 "order.field.quantity" = "数量";
@@ -504,7 +503,7 @@
 "spool.detail.g_remaining" = "克 剩余";
 "spool.detail.low_warn" = "库存不足——建议订购补货";
 "inventory.search.v2" = "搜索品牌、材料、颜色…";
-"inventory.whole.count" = "%@ 卷线轴";
+"inventory.whole.count" = "%d 卷线轴";
 "inventory.whole.body" = "iPhone 保存了店铺的所有线轴。";
 "po.amount" = "金额";
 "po.ap_matched" = "应付账款已匹配";
@@ -575,7 +574,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ 个进行中";
 "clients.orders" = "订单";
-"clients.window.count" = "%@ 位客户";
+"clients.window.count" = "%d 位客户";
 "clients.window.body" = "所有客户都会同步，但其订单总额不会——那需要手机上没有的历史数据。";
 "clients.call" = "致电";
 "clients.whatsapp" = "WhatsApp";
@@ -984,6 +983,7 @@
 "status.cancelled" = "已取消";
 "stage.short.quote" = "报价";
 "stage.short.cancelled" = "已取消";
+"stage.short.unknown" = "未知阶段";
 "quote.made_on" = "创建于 %@";
 "quote.valid_until" = "有效期至 %@";
 "quote.expired" = "已过期";
@@ -1113,6 +1113,20 @@
 /* Rush, machine job */
 "orders.rush" = "加急";
 "orders.no_match" = "没有“%@”的结果";
+"orders.group.late" = "已逾期";
+"orders.group.today" = "今天到期";
+"orders.group.next" = "接下来";
+"orders.group.no_date" = "无日期";
+"orders.due.today" = "今天";
+"orders.no_machine" = "尚未分配设备";
+"orders.no_customer" = "无客户";
+"orders.mark.urgent" = "紧急";
+"orders.mark.high" = "高优先级";
+"orders.sort" = "排序";
+"orders.sort.due" = "交付日期";
+"orders.sort.machine" = "设备";
+"orders.sort.customer" = "客户";
+"orders.sort.newest" = "最新优先";
 "machines.job" = "作业：%@";
 
 /* The New sheet (redesign phase 2). */
@@ -1192,12 +1206,12 @@
 "care.not_needed.help" = "已检查，暂无问题：将任务推迟半个间隔，不标记为已完成。";
 "care.deferred" = "已检查，暂不需要";
 "care.hours" = "%@ 小时";
-"care.days" = "%@ 天";
+"care.days" = "%d 天";
 "care.every" = "每 %@";
 "care.hours_left" = "剩余 %@ 小时";
 "care.hours_over" = "超出 %@ 小时";
-"care.days_left" = "剩余 %@ 天";
-"care.days_over" = "超出 %@ 天";
+"care.days_left" = "剩余 %d 天";
+"care.days_over" = "超出 %d 天";
 "care.hours_unknown" = "这部手机只保存了最新的作业，无法统计这台打印机的时长。在 Mac 上更新 Khayt 后即可在此查看；按天计算的任务仍会显示。";
 "care.needs" = "需要保养 · %d";
 "care.unnamed" = "未命名任务";
@@ -1439,6 +1453,7 @@
 "order.new.hint.client" = "选择或输入名称";
 "order.new.hint.project" = "做什么？例如零件名称";
 "order.new.hint.material" = "例如 PLA，黑色";
+"order.new.needs_project" = "请先输入项目名称。";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "无法加载";
@@ -1529,7 +1544,7 @@
 "settings.group.about" = "关于";
 "settings.appearance" = "外观与语言";
 "settings.shop_details" = "店铺信息";
-"settings.shop.readonly" = "在 Mac 上设置 · 此处只读";
+"settings.shop.readonly" = "此处只读。请在 Mac 上编辑。";
 "settings.phones_wifi" = "手机与 Wi-Fi";
 "settings.cloud.sub" = "同步与客户页面";
 "settings.help" = "帮助";
@@ -1624,7 +1639,7 @@
 "needs.calm" = "没有逾期订单，库存充足，也没有人在等待。";
 "needs.late.one" = "%1$@ 应于 %2$@ 交付";
 "needs.late.action" = "打开逾期订单";
-"needs.low.title" = "库存不足";
+"needs.low.title" = "耗材快用完了";
 "needs.low.left" = "%1$@ 剩余 %2$@";
 "needs.low.action" = "查看库存";
 "needs.waiting.action" = "打开请求";
@@ -1772,7 +1787,7 @@
 "floor.printers.banner.viewer" = "查看者手机：你可以看到车间的一切，但不能更改任何内容。";
 "floor.printers.no_controls" = "没有暂停、停止或摄像头控制：查看者没有 machines:control。";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt 已设置为不进行任何联网请求。此操作需要%@。";
+"outbound.blocked.offline" = "Khayt 已设置为不连接互联网。此操作需要%@。";
 "outbound.blocked.settings-unknown" = "Khayt 正在启动。请稍后重试。";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "查询";
@@ -1810,7 +1825,7 @@
 "intake.remind.alert.hidden" = "有一个客户请求在等待你的答复。";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "互联网使用";
-"internet.switch" = "不进行任何联网请求";
+"internet.switch" = "不连接互联网";
 "internet.state.allowed" = "允许";
 "internet.state.kept" = "保留";
 "internet.state.blocked" = "已阻止";
@@ -1821,7 +1836,7 @@
 "internet.uses" = "这部手机使用的内容";
 "internet.cloud.kept" = "已在 Mac 上保留：照片和同步继续工作。";
 "internet.cloud.allowed" = "登录、同步和订单照片。";
-"internet.cloud.blocked" = "照片和同步将等待，直到店铺再次允许联网。";
+"internet.cloud.blocked" = "照片和同步将等待，直到店铺再次允许连接互联网。";
 "internet.lookups" = "查询";
 "internet.lookups.sub" = "扫描料盘时查询条形码。";
 "internet.lookups.blocked" = "开关打开时，条形码查询不可用。";
@@ -1834,7 +1849,7 @@
 "internet.confirm.off.title" = "为整个店铺关闭此开关？";
 "internet.confirm.off.body" = "更新、Khayt Cloud 和消息将在每台电脑和手机上恢复正常。更改由你的 Mac 签名。";
 "internet.confirm.on.title" = "为整个店铺打开此开关？";
-"internet.confirm.on.body" = "除店铺保留的项目外，Khayt 将在每台电脑和手机上停止联网。更改由你的 Mac 签名。";
+"internet.confirm.on.body" = "除店铺保留的项目外，Khayt 将在每台电脑和手机上停止连接互联网。更改由你的 Mac 签名。";
 "internet.turn_off" = "关闭";
 "internet.turn_on" = "打开";
 "internet.result.changed" = "期间有人更改了它，因此未作任何更改。这是当前的设置。";
@@ -1855,6 +1870,13 @@
 "printer.why.stop_late" = "打印机没有停止。停止指令到得太晚。如果仍需停止，请再次按“停止”。";
 "printer.why.stop_no_answer" = "没有回应。打印机可能仍在运行。请查看打印机，或再次按“停止”。";
 "printer.why.resume_no_answer" = "打印机没有回应，因此没有继续打印。";
+"printer.next.title" = "这台打印机的下一单";
+"printer.next.none" = "没有订单在等这台打印机。";
+"printer.next.due" = "交期：%@";
+"printer.loaded.title" = "已装耗材";
+"printer.loaded.note" = "这是在 Khayt 中为这台打印机设置的内容，并非从打印机读取。";
+"printer.care.all" = "所有保养任务";
+"printer.success.window" = "最近 30 天";
 "send.title" = "发送到打印机";
 "send.printer" = "打印机";
 "send.file" = "文件";
@@ -2494,6 +2516,7 @@
 "pay.store_state_refunded" = "已在商店退款";
 "pay.store_state_cancelled" = "已在商店取消";
 "pay.store_state_unknown" = "商店付款状态未知";
+"pay.enter_amount" = "输入金额后才能保存。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "选择其他 Mac";
@@ -2533,13 +2556,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "合计（含）";
-"job.money.days_overdue" = "已逾期 %@ 天";
+"job.money.days_overdue" = "付款已逾期 %d 天";
 "job.money.remind" = "发送提醒";
 "job.money.paid_so_far" = "已付金额";
 "job.money.owed_after" = "本次后待付";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d 笔已过付款日期";
+"today.past_payment" = "%d 笔付款已逾期";
 "today.next_up" = "下一个";
 "today.all_jobs" = "全部订单";
 "today.on_the_floor" = "车间里";

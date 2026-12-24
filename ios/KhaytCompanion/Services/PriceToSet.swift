@@ -19,11 +19,15 @@ enum PriceToSet {
     static func isNeeded(_ order: [String: JSONValue]) -> Bool { parts(order) != nil }
 
     /// What the job page says, naming the parts when there are any.
+    /// Each name stands by itself: in an Arabic sentence the "#1" of a part
+    /// otherwise moves away from its name.
     static func sentence(project: String, parts: [String]) -> String {
-        guard !parts.isEmpty else { return L10n.format("job.price_to_set_bare", project) }
+        let job = PrintedOutside.isolated(project)
+        guard !parts.isEmpty else { return L10n.format("job.price_to_set_bare", job) }
         let list = ListFormatter()
         list.locale = L10n.locale
-        return L10n.format("job.price_to_set", project, list.string(from: parts) ?? parts.joined(separator: ", "))
+        let names = parts.map(PrintedOutside.isolated)
+        return L10n.format("job.price_to_set", job, list.string(from: names) ?? names.joined(separator: ", "))
     }
 
     /// A job's price as typed: 0 is a price ("free"), an empty box is none.

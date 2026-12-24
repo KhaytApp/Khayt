@@ -451,7 +451,6 @@
 "pulse.title" = "Pulso da oficina";
 "pulse.money" = "Dinheiro";
 "pulse.tap_to_filter" = "toque para filtrar";
-"pulse.jobs" = "%d trabalhos";
 "pulse.swipe_hint" = "Deslize um trabalho para a frente para avançá-lo. Toque para abrir.";
 "pulse.printing" = "Imprimindo";
 "pulse.done_today" = "Concluídos hoje";
@@ -464,7 +463,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Histórico";
-"orders.window.count" = "%1$@ / %2$@ trabalhos";
+"orders.window.count" = "%1$d / %2$d trabalhos";
 "orders.window.body" = "Todos os não concluídos e os %@ concluídos mais recentes. O histórico mais antigo fica no Mac.";
 "order.field.filament" = "Filamento";
 "order.field.quantity" = "Quantidade";
@@ -504,7 +503,7 @@
 "spool.detail.g_remaining" = "g restantes";
 "spool.detail.low_warn" = "Estoque baixo — vale pedir um carretel de reposição";
 "inventory.search.v2" = "Buscar marca, material, cor…";
-"inventory.whole.count" = "%@ carretéis";
+"inventory.whole.count" = "%d carretéis";
 "inventory.whole.body" = "O iPhone guarda todos os carretéis da oficina.";
 "po.amount" = "Valor";
 "po.ap_matched" = "Conciliado";
@@ -575,7 +574,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ abertos";
 "clients.orders" = "trabalhos";
-"clients.window.count" = "%@ clientes";
+"clients.window.count" = "%d clientes";
 "clients.window.body" = "Todos os clientes são transferidos. Os totais de trabalhos deles não — esses exigem um histórico que o iPhone não guarda.";
 "clients.call" = "Ligar";
 "clients.whatsapp" = "WhatsApp";
@@ -984,6 +983,7 @@
 "status.cancelled" = "Cancelado";
 "stage.short.quote" = "Orçamento";
 "stage.short.cancelled" = "Cancelado";
+"stage.short.unknown" = "Etapa desconhecida";
 "quote.made_on" = "Feito em %@";
 "quote.valid_until" = "Válido até %@";
 "quote.expired" = "EXPIRADO";
@@ -1113,6 +1113,20 @@
 /* Rush, machine job */
 "orders.rush" = "Urgente";
 "orders.no_match" = "Nenhum resultado para “%@”";
+"orders.group.late" = "Atrasados";
+"orders.group.today" = "Para hoje";
+"orders.group.next" = "Próximos";
+"orders.group.no_date" = "Sem data";
+"orders.due.today" = "Hoje";
+"orders.no_machine" = "Ainda sem máquina";
+"orders.no_customer" = "Sem cliente";
+"orders.mark.urgent" = "Urgente";
+"orders.mark.high" = "Prioridade alta";
+"orders.sort" = "Ordenar";
+"orders.sort.due" = "Data de entrega";
+"orders.sort.machine" = "Máquina";
+"orders.sort.customer" = "Cliente";
+"orders.sort.newest" = "Mais recentes primeiro";
 "machines.job" = "Trabalho: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1192,12 +1206,12 @@
 "care.not_needed.help" = "Inspecionado e em bom estado: adia a tarefa em meio intervalo sem marcá-la como feita.";
 "care.deferred" = "Inspecionado, ainda não necessário";
 "care.hours" = "%@ h";
-"care.days" = "%@ dias";
+"care.days" = "%d dias";
 "care.every" = "A cada %@";
 "care.hours_left" = "faltam %@ h";
 "care.hours_over" = "%@ h de atraso";
-"care.days_left" = "faltam %@ dias";
-"care.days_over" = "%@ dias de atraso";
+"care.days_left" = "faltam %d dias";
+"care.days_over" = "%d dias de atraso";
 "care.hours_unknown" = "Este telefone tem só os trabalhos mais recentes, então não consegue contar as horas desta impressora. Atualize o Khayt no Mac para vê-las aqui; as tarefas por dias continuam aparecendo.";
 "care.needs" = "Precisa de cuidado · %d";
 "care.unnamed" = "Tarefa sem nome";
@@ -1439,6 +1453,7 @@
 "order.new.hint.client" = "Escolha ou digite um nome";
 "order.new.hint.project" = "O que é? ex.: o nome da peça";
 "order.new.hint.material" = "ex.: PLA, preto";
+"order.new.needs_project" = "Digite primeiro o nome do projeto.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Não foi possível carregar";
@@ -1529,7 +1544,7 @@
 "settings.group.about" = "Sobre";
 "settings.appearance" = "Aparência e idioma";
 "settings.shop_details" = "Dados da oficina";
-"settings.shop.readonly" = "Definido no Mac · aqui só leitura";
+"settings.shop.readonly" = "Aqui só leitura. Edite no Mac.";
 "settings.phones_wifi" = "Telefones e Wi-Fi";
 "settings.cloud.sub" = "Sincronização e páginas de clientes";
 "settings.help" = "Ajuda";
@@ -1624,7 +1639,7 @@
 "needs.calm" = "Nenhum trabalho atrasado, a prateleira está cheia e ninguém está esperando.";
 "needs.late.one" = "%1$@ vencia em %2$@";
 "needs.late.action" = "Abrir atrasados";
-"needs.low.title" = "A prateleira está vazia";
+"needs.low.title" = "O filamento está acabando";
 "needs.low.left" = "%1$@ restam %2$@";
 "needs.low.action" = "Ver estoque";
 "needs.waiting.action" = "Abrir solicitações";
@@ -1772,7 +1787,7 @@
 "floor.printers.banner.viewer" = "Telefone de leitor: você vê tudo na oficina e não muda nada.";
 "floor.printers.no_controls" = "Sem pausar, parar ou câmera: um leitor não tem machines:control.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "O Khayt está configurado para não fazer conexões com a internet. Isto requer %@.";
+"outbound.blocked.offline" = "O Khayt está configurado para não se conectar à internet. Isto requer %@.";
 "outbound.blocked.settings-unknown" = "O Khayt está iniciando. Tente de novo em instantes.";
 "outbound.purpose.cloud" = "o Khayt Cloud";
 "outbound.purpose.lookups" = "consultas";
@@ -1810,7 +1825,7 @@
 "intake.remind.alert.hidden" = "Um pedido de cliente aguarda sua resposta.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Uso da internet";
-"internet.switch" = "Não fazer conexões com a internet";
+"internet.switch" = "Não se conectar à internet";
 "internet.state.allowed" = "Permitido";
 "internet.state.kept" = "Mantido";
 "internet.state.blocked" = "Bloqueado";
@@ -1821,7 +1836,7 @@
 "internet.uses" = "O que este telefone usa";
 "internet.cloud.kept" = "Mantido no Mac: fotos e sincronização continuam funcionando.";
 "internet.cloud.allowed" = "Login, sincronização e fotos dos trabalhos.";
-"internet.cloud.blocked" = "Fotos e sincronização aguardam até a loja permitir chamadas à internet de novo.";
+"internet.cloud.blocked" = "Fotos e sincronização aguardam até a oficina permitir conexões com a internet de novo.";
 "internet.lookups" = "Consultas";
 "internet.lookups.sub" = "Consulta do código de barras ao escanear um carretel.";
 "internet.lookups.blocked" = "As consultas de código de barras ficam desativadas enquanto o interruptor estiver ligado.";
@@ -1834,7 +1849,7 @@
 "internet.confirm.off.title" = "Desligar o interruptor para a loja inteira?";
 "internet.confirm.off.body" = "Atualizações, Khayt Cloud e mensagens voltam ao normal em todos os computadores e telefones. Seu Mac assina a mudança.";
 "internet.confirm.on.title" = "Ligar o interruptor para a loja inteira?";
-"internet.confirm.on.body" = "O Khayt deixa de fazer chamadas à internet em todos os computadores e telefones, exceto o que a loja mantém. Seu Mac assina a mudança.";
+"internet.confirm.on.body" = "O Khayt deixa de se conectar à internet em todos os computadores e telefones, exceto para o que a oficina mantém. Seu Mac assina a mudança.";
 "internet.turn_off" = "Desligar";
 "internet.turn_on" = "Ligar";
 "internet.result.changed" = "Alguém mudou nesse meio-tempo, então nada foi alterado. Este é o ajuste agora.";
@@ -1855,6 +1870,13 @@
 "printer.why.stop_late" = "A impressora NÃO foi parada. Seu comando chegou tarde demais. Se ela ainda precisar parar, toque em “Parar” de novo.";
 "printer.why.stop_no_answer" = "Sem resposta. A impressora ainda pode estar funcionando. Verifique-a ou toque em “Parar” de novo.";
 "printer.why.resume_no_answer" = "A impressora não respondeu, então a impressão não foi retomada.";
+"printer.next.title" = "A seguir nesta impressora";
+"printer.next.none" = "Nenhum trabalho aguarda esta impressora.";
+"printer.next.due" = "Entrega: %@";
+"printer.loaded.title" = "Filamento carregado";
+"printer.loaded.note" = "Conforme definido no Khayt para esta impressora, não lido da impressora.";
+"printer.care.all" = "Todas as tarefas de cuidado";
+"printer.success.window" = "Últimos 30 dias";
 "send.title" = "Enviar para a impressora";
 "send.printer" = "Impressora";
 "send.file" = "Arquivo";
@@ -2494,6 +2516,7 @@
 "pay.store_state_refunded" = "Reembolsado na loja";
 "pay.store_state_cancelled" = "Cancelado na loja";
 "pay.store_state_unknown" = "Status do pagamento na loja desconhecido";
+"pay.enter_amount" = "Digite um valor para salvar.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Escolher outro Mac";
@@ -2533,13 +2556,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Total (incl.)";
-"job.money.days_overdue" = "Atrasado em %@d";
+"job.money.days_overdue" = "Pagamento atrasado há %d dias";
 "job.money.remind" = "Enviar lembrete";
 "job.money.paid_so_far" = "Pago até agora";
 "job.money.owed_after" = "Restante depois";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d com a data de pagamento vencida";
+"today.past_payment" = "%d pagamentos atrasados";
 "today.next_up" = "A seguir";
 "today.all_jobs" = "Todos os trabalhos";
 "today.on_the_floor" = "Na oficina";
