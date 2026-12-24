@@ -242,3 +242,13 @@ test('"Clear all" takes every page down, and leaves a job that came in meanwhile
   assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokQ1']);
   assert.equal(s.said.at(-1), 'log.cleared');
 });
+test('"Prune archived jobs": a job sync changed or un-archived while the cloud was asked stays, page and all', async () => {
+  const list = ['A', 'B', 'C'].map((id) => quote({ id, archived: true, trackingToken: 'tok' + id }));
+  const s = asking({ orders: list }, (x) => {
+    x.w.printLog = x.w.printLog.map((o) => (o.id === 'A' ? { ...o, notes: 'edited on another computer' } : o.id === 'B' ? { ...o, archived: false } : o));
+    return { ok: true, items: [] };
+  });
+  await s.w.pruneArchivedOrders(); for (let i = 0; i < 6; i++) await tick();
+  assert.deepEqual(s.w.printLog.map((o) => o.id), ['A', 'B']);
+  assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokC']);
+});
