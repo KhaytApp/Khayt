@@ -19,6 +19,11 @@ extension LibraryEditPerfTests {
             Self.paidJob("QUO-2026-0007", ["quoteAcceptedAt": .string("2026-12-02T09:00:00.000Z")]),
             Self.paidJob("QUO-2026-0008", ["status": .string("quote")]),
             Self.paidJob("INV-2026-0003", [:]),
+            // Held while it was a quote, then cancelled: it has no invoice to send.
+            Self.paidJob("QUO-2026-0009", ["status": .string("cancelled"),
+                                           "accountingPushFailedAt": .string("2026-12-02T09:00:00.000Z"),
+                                           "accountingPushError": .string(Shop.noInvoiceNumberYet)]),
+            Self.paidJob("QUO-2026-0010", ["status": .string("cancelled"), "invoiceNumber": .string("INV-2026-0002")]),
         ])
         try await withPerfBook(root) { shop, _ in
             func field(_ id: String, _ key: String) -> String {
@@ -40,6 +45,10 @@ extension LibraryEditPerfTests {
             // Nothing goes out while it still waits, whatever asks.
             await shop.sendHeldInvoice("QUO-2026-0008")
             #expect(field("QUO-2026-0008", "accountingPushFailedAt") == failedAt)
+
+            #expect(await shop.orderForAccounts("QUO-2026-0009") == nil, "never sent under the quote's number")
+            #expect(field("QUO-2026-0009", "invoiceNumber").isEmpty, "a cancelled quote spends no number")
+            #expect(await shop.orderForAccounts("QUO-2026-0010") != nil, "one whose invoice exists still goes")
 
             // A job that never was a quote is its own number.
             #expect(await shop.orderForAccounts("INV-2026-0003") != nil)

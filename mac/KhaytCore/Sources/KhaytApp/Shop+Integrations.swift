@@ -689,7 +689,9 @@ extension Shop {
 
     /// Whether this job's invoice was held back for want of a number.
     private func holdsInvoice(_ id: Order.ID) -> Bool {
-        let o = orderRow(id).flatMap(Self.asObject)
+        guard let row = orderRow(id), !InvoiceNumberOwed.hasNoInvoiceForAccounts(row, settings: settingsDict)
+        else { return false }
+        let o = Self.asObject(row)
         return Self.plainString(o?["accountingPushError"]) == Self.noInvoiceNumberYet
             && (Self.plainString(o?["accountingPushedAt"]) ?? "").isEmpty
     }
@@ -739,11 +741,13 @@ extension Shop {
     /// When it can't be, or the quote is not accepted yet, the push is marked as failed so
     /// the next pass (`retryFailedAccountingPushes`) sends it. As the desktop does.
     func orderForAccounts(_ id: Order.ID) async -> JSONValue? {
-        guard let order = orderRow(id) else { return nil }
+        guard let order = orderRow(id),
+              !InvoiceNumberOwed.hasNoInvoiceForAccounts(order, settings: settingsDict) else { return nil }
         guard InvoiceNumberOwed.accountsWait(order, settings: settingsDict) else { return order }
         // Asked quietly: the pass runs by itself, and must not tell a locked screen to sign in.
         if lockAllows("orders", "edit") { await issueInvoiceNumberIfOwed(id) }
-        guard let now = orderRow(id) else { return nil }
+        guard let now = orderRow(id),
+              !InvoiceNumberOwed.hasNoInvoiceForAccounts(now, settings: settingsDict) else { return nil }
         guard InvoiceNumberOwed.accountsWait(now, settings: settingsDict) else { return now }
         // Said once: each launch would write the same mark again.
         if Self.plainString(Self.asObject(now)?["accountingPushError"]) != Self.noInvoiceNumberYet {
@@ -818,11 +822,13 @@ extension Shop {
     }
 
     var stuckAccountingPushes: [StuckInvoice] {
-        orderRows.compactMap { row in
+        let settings = settingsDict
+        return orderRows.compactMap { row in
             guard case .object(let o) = row, let id = Self.recordId(row),
                   Self.plainString(o["paymentStatus"]) == "paid",
                   (Self.plainString(o["accountingPushedAt"]) ?? "").isEmpty,
-                  let failed = Self.plainString(o["accountingPushFailedAt"]), !failed.isEmpty else { return nil }
+                  let failed = Self.plainString(o["accountingPushFailedAt"]), !failed.isEmpty,
+                  !InvoiceNumberOwed.hasNoInvoiceForAccounts(row, settings: settings) else { return nil }
             let error = Self.plainString(o["accountingPushError"]) ?? ""
             return StuckInvoice(id: id, failedAt: failed,
                                 error: error == Self.noInvoiceNumberYet ? words.callIt("mac.acct_no_number") : error)

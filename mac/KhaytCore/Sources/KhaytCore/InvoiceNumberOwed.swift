@@ -68,6 +68,13 @@ public enum InvoiceNumberOwed {
         return (awaitingApproval(o) && !hasNumber(o)) || owed(order, settings: settings)
     }
 
+    /// A cancelled job that began as a quote and never got its invoice number: it has no invoice,
+    /// so the accounts never get it. It is neither waiting nor sent.
+    public static func hasNoInvoiceForAccounts(_ order: JSONValue, settings: [String: JSONValue]) -> Bool {
+        guard case .object(let o) = order, o["status"] == .string("cancelled"), !hasNumber(o) else { return false }
+        return beganAsQuote(o, settings: settings)
+    }
+
     // MARK: - On arrival
 
     /// What gives one job its number: `KhaytOrderNew.ensureInvoiceNumber` with this
