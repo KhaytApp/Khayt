@@ -217,6 +217,49 @@ struct WebStoreFollowTests {
         #expect(shop.webStoreLive == false)
     }
 
+    @Test("a product never leaves a live store by itself; hidden or deleted, it does")
+    func leavingIsHeld() async throws {
+        let engine = try KhaytEngine()
+        let shop = Shop()
+        await shop.load(.sample, asOf: Self.day)
+        let catalog = try await engine.storefrontCatalog(products: shop.productRows, settings: shop.settingsValue,
+                                                         lang: "en", withPhotos: false, heroes: [:])
+        let published = CatalogPublisher.prices(of: catalog)
+        let id = try #require(published.keys.sorted().first)
+        guard case .object(let sending) = catalog, case .array(let items)? = sending["items"] else {
+            Issue.record("shape"); return
+        }
+        // What the rule sends once its price is a 0 nobody typed: every other product.
+        var less = sending
+        less["items"] = .array(items.filter { Shop.recordId($0) != id })
+        let live = CatalogPublisher.Held(live: true, prices: published)
+        let notices = shop.moveNotices.count
+        #expect(shop.automaticGate(sending: .object(less), sent: items.count - 1, published: live) == .held)
+        // `webStoreLeaving`, not `webStoreLeavingHeld`: the sample book is no file of its own to hold it for.
+        #expect(shop.webStoreLeaving.map(\.id) == [id])
+        #expect(shop.webStoreLeaving.first?.was == published[id])
+        #expect(shop.webStoreLeaving.first?.name != id, "the shop reads a name, not an id")
+        #expect(shop.moveNotices.count == notices + 1)
+        // Once, not on every edit that follows.
+        #expect(shop.automaticGate(sending: .object(less), sent: items.count - 1, published: live) == .held)
+        #expect(shop.moveNotices.count == notices + 1)
+        // The last ones to go are named too, rather than "nothing to list".
+        #expect(shop.automaticGate(sending: .object(["items": .array([])]), sent: 0, published: live) == .held)
+        // Priced again: nothing is held any more.
+        #expect(shop.automaticGate(sending: catalog, sent: items.count, published: live) == .send)
+        #expect(shop.webStoreLeavingHeld.isEmpty)
+
+        // The shop's own choice is not held.
+        var hidden = shop.productRows
+        let at = try #require(hidden.firstIndex { Shop.recordId($0) == id })
+        guard case .object(var p) = hidden[at] else { Issue.record("shape"); return }
+        p["storefrontHidden"] = .bool(true)
+        hidden[at] = .object(p)
+        #expect(CatalogPublisher.leaving(sending: .object(less), published: published, products: hidden).isEmpty)
+        hidden.remove(at: at)
+        #expect(CatalogPublisher.leaving(sending: .object(less), published: published, products: hidden).isEmpty)
+    }
+
     @Test("an automatic publish that finds nothing to list keeps the store up and tells the shop")
     func emptyIsHeldNotUnpublished() async throws {
         let shop = Shop()

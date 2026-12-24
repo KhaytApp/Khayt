@@ -3684,6 +3684,9 @@ final class Shop {
     /// did not set: held, and shown for review instead (`heldPrices`). Kept
     /// across re-reads of the same book, which `resetWebStore` is not.
     var webStorePriceHold: [WebStorePriceChange] = []
+    /// Products the live store shows that an automatic publish would have taken out of it
+    /// (`leaving`): held, and shown for review. `now` is empty.
+    var webStoreLeaving: [WebStorePriceChange] = []
     var webStoreHoldBook: URL?
     /// Product id → the listed price the shop itself saved (product sheet, or
     /// a reviewed repair) since the store was last published.
