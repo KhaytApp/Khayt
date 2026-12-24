@@ -15,7 +15,7 @@ import KhaytCore
 
     // MARK: - The stand-in cloud
 
-    final class Cloud {
+    @MainActor final class Cloud {
         enum Chain { case open, closed, full }
         var base: (rev: Int, blob: SyncCrypto.Blob)
         var chain: [(rev: Int, blob: SyncCrypto.Blob)] = []
@@ -69,7 +69,7 @@ import KhaytCore
     }
 
     /// Another computer, or a phone sending through the cloud: pulls, then sends, by the shared rule.
-    final class Other {
+    @MainActor final class Other {
         var book: Book
         let cloud: Cloud, engine: KhaytEngine
         init(_ book: Book, _ cloud: Cloud, _ engine: KhaytEngine) { self.book = book; self.cloud = cloud; self.engine = engine }
