@@ -49,4 +49,27 @@ extension SendMergesFirstTests {
             #expect(!Self.job(mine, "INV-2026-0044").isEmpty && Self.job(mine, "INV-2026-0043").isEmpty)
         }
     }
+
+    @Test("restored by the guide, which raises every revision by a million: no question, and all of it goes up again")
+    func restoredCloudWithRaisedRevisions() async throws {
+        try await Self.bench { b in
+            let backup = (base: b.cloud.base, chain: b.cloud.chain)
+            try await b.edit("after the backup")
+            #expect(await b.sync() == nil)
+            try await b.edit("INV-2026-0043") { $0["notes"] = .string("this too") }
+            #expect(await b.sync() == nil)
+
+            b.cloud.base = (backup.base.rev + 1_000_000, backup.base.blob)
+            b.cloud.chain = backup.chain.map { ($0.rev + 1_000_000, $0.blob) }
+            // The same app, still open, with its memory of the cloud as it was.
+            #expect(b.shop.cloudSeen != nil)
+            #expect(await b.sync() == nil)
+            #expect(b.shop.cloudRollbackRefused == nil)
+            let now = try await b.cloud.book(b.engine)
+            #expect(Self.job(now)["notes"] == .string("after the backup"))
+            #expect(Self.job(now, "INV-2026-0043")["notes"] == .string("this too"))
+            #expect(Self.job(await b.book)["notes"] == .string("after the backup"))
+            #expect(b.kept.isEmpty)
+        }
+    }
 }
