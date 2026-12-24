@@ -127,7 +127,10 @@ private struct WebStoreJobRow: View {
             if let stage = job.stage {
                 Text(shop.words.callIt(stage.key)).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
-            if job.paid {
+            if job.needsPrice {
+                Text(shop.words.callIt("job.price_tbd")).font(TypeScale.caption())
+                    .foregroundStyle(Khayt.attention)
+            } else if job.paid {
                 Text(shop.words.callIt("mac.webstore_paid")).font(TypeScale.caption())
                     .foregroundStyle(Khayt.done)
             }

@@ -374,7 +374,7 @@ extension Shop {
         guard case .store(let build) = source, let engine else {
             return .failure(OnlineWriteFailure(words.callIt("mac.move_sample")))
         }
-        let input = await onlineJobInput(order)
+        let (input, unpriced) = await onlineJob(order)
         var outcome: Recorded = .alreadyThere
         var owed: [KhaytEngine.WebhookDelivery] = []
         do {
@@ -396,6 +396,11 @@ extension Shop {
         // After the write, like a payment's: a delivery that went out for a
         // payment the book then refused to keep would be a lie told outward.
         if !owed.isEmpty { await fire(owed) }
+        if !unpriced.isEmpty, outcome != .alreadyThere {
+            let said = onlineNoPrice(unpriced)
+            // On the sheet itself when it is open: a notice behind it goes by unread.
+            if showingOnlineOrders { onlineNotice = said } else { moveNotices.append(said) }
+        }
         return .success(outcome)
     }
 
@@ -535,13 +540,28 @@ extension Shop {
         // name, and a line it could not place is noted and left for the shop
         // to pick in the job inspector. A quote-form request is one model, not
         // a basket, and is left as it was.
+        var toSet: [Int]?
+        if case .array(let places)? = input[Self.unpricedKey] {
+            toSet = places.compactMap { Self.plainNumber($0).map { Int($0) } }
+        }
         if !order.item.isQuoteForm, let lines = try? await engine.storeOrderLines(reading: fresh.reading),
            case .array(let rows) = lines.storeLines, !rows.isEmpty {
-            record["storeLines"] = lines.storeLines
+            record["storeLines"] = .array(rows.enumerated().map { place, row in
+                guard toSet?.contains(place) == true, case .object(var line) = row else { return row }
+                line["unpriced"] = .bool(true)
+                return .object(line)
+            })
             if !lines.notes.isEmpty {
                 let was = Shop.plainString(record["notes"]) ?? ""
                 record["notes"] = .string(([was] + lines.notes).filter { !$0.isEmpty }.joined(separator: "\n"))
             }
+        }
+        // NOBODY HAS PRICED IT: no invoice, link or approval goes out at 0 until somebody does
+        // (`PartFigures.priceNeeded`). A request without a cost is the same.
+        if toSet != nil || (order.item.isQuoteForm && (Self.plainNumber(record["price"]) ?? 0) <= 0) {
+            record["price"] = .number(0)
+            record["priceToSet"] = .bool(true)
+            for key in ["priceSource", "priceOverride"] { record.removeValue(forKey: key) }
         }
         if allFromShelf {
             // Nothing about this waits on a machine. A shelf sale under
@@ -723,18 +743,21 @@ extension Shop {
         // product the storefront was never given a price for. Only a real
         // figure: a product with nothing to price it is not free.
         var computed: [String: Double] = [:]
-        for row in catalogueRows where row.final > 0 && computed[row.id] == nil {
+        // Nor one whose cost would leave its filament or its figures out.
+        let unknown = Set(productRows.filter(AskingPrice.costUnknown).compactMap(Self.recordId))
+        for row in catalogueRows where row.final > 0 && computed[row.id] == nil && !unknown.contains(row.id) {
             computed[row.id] = row.final
         }
         // A price of 0 nobody typed has no published price any more, but the store that sent
         // this order showed 0 for it (#3581 review, S2), and the calculated price would
         // charge for what was shown as free. What the store lists comes first, so it is read
-        // when this Mac has not yet; a product it does not name keeps the 0.
+        // when this Mac has not yet. If it can't be read, or does not list the product, nobody here
+        // knows what was shown: no price is made up, a 0 included, and the job waits for one.
         let zero = Set((await webStoreReview())?.listings.filter { $0.issues.contains("zero_unconfirmed") }.map(\.id) ?? [])
             .intersection(order.lines.compactMap(\.productId))
         if !zero.isEmpty, webStoreHeld == nil { await refreshWebStore() }
-        var listed = webStoreListedPrices
-        for id in zero where listed[id] == nil { listed[id] = 0 }
+        let listed = webStoreListedPrices
+        for id in zero where listed[id] == nil { computed[id] = nil }
         return try? await engine.webStoreLinePrices(lines: lines, products: productRows,
                                                     settings: settingsValue, computed: computed,
                                                     listed: listed)
@@ -772,6 +795,24 @@ extension Shop {
     /// because it genuinely is not priced yet, and the screen said so before
     /// the shop pressed the button.
     func onlineJobInput(_ order: OnlineOrder) async -> [String: JSONValue] {
+        await onlineJob(order).input
+    }
+
+    /// What the order is asked for, whole or not at all (`AskingPrice`). nil for a quote-form
+    /// request, which is priced from its model's figures.
+    func onlineAsking(_ order: OnlineOrder) async -> AskingPrice.Asked? {
+        guard !order.item.isQuoteForm, let pricing = await onlinePricing(order) else { return nil }
+        return AskingPrice.of(pricing.lines.map { ($0.unit, $0.total) },
+                              anyPaid: order.lines.contains { $0.unitPrice != nil },
+                              paid: AskingPrice.paidTotal(order.item.payload,
+                                                          saysPaid: order.decision?.paid ?? false))
+    }
+
+    /// What `putOnlineOrder` reads off the input: the price waits, and for which lines.
+    static let unpricedKey = "unpricedLines"
+
+    /// `onlineJobInput`, and the lines on the order no price is known for.
+    func onlineJob(_ order: OnlineOrder) async -> (input: [String: JSONValue], unpriced: [String]) {
         var drafts: [NewJobSheet.Draft] = []
         var onceCosts = ProductOnceCosts.none
         // For each draft: the line it came from and its count per ONE piece,
@@ -809,13 +850,9 @@ extension Shop {
                     // A new part, as the desktop's intake makes it
                     // (`intakeQuotePart`): on the new quantity rule.
                     for (key, value) in Shop.newPartMark { unpriced.raw[key] = value }
-                    if let costed = await costedPart(spoolId: sheetSpool, grams: shown.grams, hours: shown.hours,
-                                                     qty: unpriced.qty, presetId: sheetPreset,
-                                                     extra: Shop.newPartMark) {
-                        unpriced.cost = costed.cost
-                        unpriced.parts = costed.parts
-                        unpriced.rates = costed.rates
-                    }
+                    unpriced.take(await costedPart(spoolId: sheetSpool, grams: shown.grams, hours: shown.hours,
+                                                   qty: unpriced.qty, presetId: sheetPreset,
+                                                   extra: Shop.newPartMark))
                 }
                 drafts.append(unpriced)
                 origin.append(nil)
@@ -874,8 +911,16 @@ extension Shop {
         // line's quantity. The job's total is their sum, and travels as the
         // job's typed price so nothing re-derives it from a margin.
         var rule = onlyProduct.map(Self.priceRule(of:)) ?? PriceRule()
-        if let pricing = await onlinePricing(order), pricing.priced {
-            rule = PriceRule(override: pricing.total)
+        var unpriced: [String] = []
+        let asked = await onlineAsking(order)
+        if let asked {
+            unpriced = asked.unpriced.filter(order.lines.indices.contains).map { order.lines[$0].name }
+            rule = PriceRule(override: asked.price ?? 0)
+        }
+        var noPrice = unpriced.isEmpty ? "" : onlineNoPrice(unpriced)
+        // Paid, and nobody said how much: no payment of 0 is recorded, and the job says why it is open.
+        if let asked, asked.price == nil, order.decision?.paid == true {
+            noPrice = [noPrice, words.callIt("mac.online_paid_unknown")].filter { !$0.isEmpty }.joined(separator: "\n")
         }
 
         var input = newJobInput(
@@ -903,6 +948,9 @@ extension Shop {
             }
         }
 
+        if let asked, asked.price == nil {
+            input[Self.unpricedKey] = .array(asked.unpriced.map { .number(Double($0)) })
+        }
         input["source"] = .string(order.source.isEmpty ? "online" : order.source)
         // WHAT THE CUSTOMER CHOSE, where the person at the printer reads. A
         // product's parts say what to print; only the order says it was the
@@ -922,6 +970,8 @@ extension Shop {
                 reach.append(words.callIt("mac.qfe_note_contact", ["contact": .string(contact)]))
             }
         }
+        // The shop's own to-do. `notes` prints on the packing slip the customer opens.
+        if !noPrice.isEmpty { input["internalNotes"] = .string(noPrice) }
         input["notes"] = .string(([order.item.text("description") ?? ""] + chosen + reach + [shownNote])
             .filter { !$0.isEmpty }.joined(separator: "\n"))
         // The platform's own reference, structured rather than only quoted in
@@ -945,7 +995,11 @@ extension Shop {
             }
             input["parts"] = .array(rows)
         }
-        return input
+        return (input, unpriced)
+    }
+
+    private func onlineNoPrice(_ products: [String]) -> String {
+        words.callIt("mac.online_no_price", ["products": .string(products.joined(separator: ", "))])
     }
 
     /// How many pieces of a product line the job makes: all of them when

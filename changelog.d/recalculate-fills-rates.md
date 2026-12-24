@@ -1,0 +1,7 @@
+- Recalculate no longer prices a job on filament alone when its parts were saved without labour, machine wear, power or failure rates. It uses today's shop rates for the missing ones, and names those parts before you accept. Nothing on the job changes until you do.
+- Recalculate also names the parts whose filament has no known price; they keep their saved cost.
+- Recalculate on an online order no longer prices only the pieces that were printed. When some pieces came off the shelf, all of them are priced. When a line has no price to go by, Recalculate says which one and changes nothing, and the job still waits for a price.
+- Copying a job after Recalculate no longer charges the labour twice for the parts it had left alone.
+- Recalculate on an online order gives the same price whether or not pieces came off the shelf, and the order's discount counts.
+- A second colour from a partly used spool was priced too high, because Khayt divided the spool's price by what was left on it. This has been so in the calculator since 3.11.5, in the colour planner since 3.1.0, and in extra materials for longer. All now use the spool's full size and, where your shop gets tax back, its price without tax. Saved quotes and jobs don't change.
+- **A product with extra materials and no typed price can show a lower price after the update, in your online store too.** The lower price is the right one. A price you typed doesn't move.

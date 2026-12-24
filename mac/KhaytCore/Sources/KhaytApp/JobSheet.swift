@@ -438,6 +438,11 @@ struct JobSheet: View {
                 Label(refusal, systemImage: "exclamationmark.circle")
                     .font(TypeScale.caption()).foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if let why = shop.priceNotSet(subject.id) {
+                // First: nothing can be sent for this job until a price is typed.
+                Label(why, systemImage: "exclamationmark.circle")
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if !labourOnly.isEmpty {
                 Label(shop.words.callIt("js.labour_only", ["parts": .string(labourOnly.joined(separator: ", "))]),
                       systemImage: "exclamationmark.circle")
@@ -499,7 +504,7 @@ struct JobSheet: View {
     }
 
     private func readKeptHint() async {
-        guard case .ready(_, let was, let now, let used)? = await shop.previewReprice(subject.id, marginPct: nil),
+        guard case .ready(_, let was, let now, let used, _)? = await shop.previewReprice(subject.id, marginPct: nil),
               let used else { keptHint = nil; return }
         keptHint = shop.words.callIt("mac.rc_kept_hint", [
             "kept": .string(Money.text(was, currency)), "price": .string(Money.text(now, currency)),
@@ -592,8 +597,12 @@ struct JobSheet: View {
         save.printingOn = Self.printer(was: opened.printingOn, chosen: form.printingOn,
                                        printing: job?.status == "printing")
         if partsChanged {
-            save.parts = await shop.partsForSave(subject.id, drafts: parts,
-                                                 clientId: form.customerId.isEmpty ? nil : form.customerId)
+            let costed = await shop.costedPartsForSave(subject.id, drafts: parts,
+                                                       clientId: form.customerId.isEmpty ? nil : form.customerId,
+                                                       priceTyped: shop.standsWithoutCosts(subject.id, save.fields))
+            save.parts = costed.parts
+            save.notCosted = costed.notCosted
+            save.notCostedText = costed.why
         }
         save.keepPrice = keepPrice
         save.priceSeenOk = priceSeenOk

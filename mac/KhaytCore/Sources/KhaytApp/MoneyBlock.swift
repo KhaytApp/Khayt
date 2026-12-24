@@ -36,6 +36,8 @@ struct MoneyBlock: View {
         /// Voided, credited or cancelled, with nothing owed back: the total,
         /// and no bar, because there is nothing to settle.
         case closed(billed: Double)
+        /// Nobody has set the price yet: the headline says so in words, never 0 or "paid in full".
+        case toSet
     }
 
     static func state(of job: Order) -> State {
@@ -45,6 +47,7 @@ struct MoneyBlock: View {
             if let back = job.paidAfterVoid, back > 0.0005 { return .paidAfterVoid(amount: back) }
             return .closed(billed: billed)
         }
+        if job.needsPrice, job.status != "cancelled" { return .toSet }
         if job.status == "quote" { return .quote(total: billed, paid: job.paidAmount) }
         if job.status == "cancelled" { return .closed(billed: billed) }
         if let back = job.paidAfterVoid, back > 0.0005 {
@@ -71,7 +74,7 @@ struct MoneyBlock: View {
                     Text(Self.headlineLabel(state, words: words))
                         .font(TypeScale.caption())
                         .foregroundStyle(.secondary)
-                    Text(Money.text(Self.headlineFigure(state), job.currency))
+                    Text(state == .toSet ? words.callIt("job.price_tbd") : Money.text(Self.headlineFigure(state), job.currency))
                         .font(TypeScale.hero())
                         .tracking(TypeScale.tracking(.hero))
                         .monospacedDigit()
@@ -143,7 +146,7 @@ struct MoneyBlock: View {
                 }
                 .buttonStyle(.bordered)
             }
-        case .paidInFull, .paidAfterVoid, .closed:
+        case .paidInFull, .paidAfterVoid, .closed, .toSet:
             EmptyView()
         }
     }
@@ -155,7 +158,7 @@ struct MoneyBlock: View {
         case .quote: words.callIt("mac.money_quote_total")
         case .owedBack: words.callIt("jp.owed_back")
         case .paidAfterVoid: words.callIt("mac.money_paid_after_void")
-        case .closed: words.callIt("common.total")
+        case .closed, .toSet: words.callIt("common.total")
         }
     }
 
@@ -165,6 +168,7 @@ struct MoneyBlock: View {
         case .paidInFull(let billed), .closed(let billed): billed
         case .quote(let total, _): total
         case .owedBack(let amount, _, _), .paidAfterVoid(let amount): amount
+        case .toSet: 0
         }
     }
 
@@ -185,7 +189,7 @@ struct MoneyBlock: View {
         case .paidInFull: (1, 0)
         case .owedBack(_, let received, let billed):
             billed > 0 ? (1, max(0, received - billed) / billed) : nil
-        case .quote, .paidAfterVoid, .closed: nil
+        case .quote, .paidAfterVoid, .closed, .toSet: nil
         }
     }
 
@@ -208,7 +212,7 @@ struct MoneyBlock: View {
         case .owedBack(_, let received, let billed):
             return words.callIt("mac.money_received_for", ["received": .string(money(received)),
                                                            "total": .string(money(billed))])
-        case .paidAfterVoid, .closed:
+        case .paidAfterVoid, .closed, .toSet:
             return nil
         }
     }

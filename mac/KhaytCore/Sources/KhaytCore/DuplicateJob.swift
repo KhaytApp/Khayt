@@ -144,11 +144,13 @@ public enum DuplicateJob {
         public var clients: [JSONValue]
         /// The shop's overhead per print hour today; nil or 0 charges none.
         public var overheadPerHour: Double?
+        /// The rates a new job in this app gets, when it has others than Khayt's.
+        public var rates: [String: JSONValue]?
 
         public init(settings: [String: JSONValue], inventory: [JSONValue], consumables: [JSONValue],
-                    clients: [JSONValue], overheadPerHour: Double?) {
+                    clients: [JSONValue], overheadPerHour: Double?, rates: [String: JSONValue]? = nil) {
             self.settings = settings; self.inventory = inventory; self.consumables = consumables
-            self.clients = clients; self.overheadPerHour = overheadPerHour
+            self.clients = clients; self.overheadPerHour = overheadPerHour; self.rates = rates
         }
 
         public init(_ book: [String: JSONValue], overheadPerHour: Double?) {
@@ -186,7 +188,9 @@ public enum DuplicateJob {
         }
         var costed: [JSONValue] = []
         for part in parts {
-            guard case .object(var copy) = part else { continue }
+            guard case .object(let said) = part else { continue }
+            // Rates the part does not say are filled first, and stay on the copy.
+            var copy = PrintRates.forCopy(said, settings: book.settings, preset: book.rates, inventory: book.inventory)
             if unmarked { copy["orderLevelCosts"] = .bool(true) }
             copy["baseCost"] = .number(try await money.partTotalCost(.object(copy), book.inventory,
                                                                      book.settings, book.consumables))

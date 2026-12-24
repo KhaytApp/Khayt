@@ -212,7 +212,8 @@ struct ColourPlanSheet: View {
 
     private func recompute() async {
         guard let engine = shop.engine, !plan.isEmpty else { return }
-        guard let s = try? await engine.summariseColourPlan(plan, inventory: shop.inventoryRows) else { return }
+        guard let s = try? await engine.summariseColourPlan(plan, inventory: shop.inventoryRows,
+                                                             settings: shop.settingsDict) else { return }
         var bands: [String] = []
         for row in s.rows { bands.append((try? await engine.colourCloseness(row.deltaE)) ?? "") }
         summary = s

@@ -299,13 +299,26 @@
     const RATES = ['spoolCost', 'wearRate', 'powerDraw', 'elecRate', 'laborRate'];
 
     /**
+     * Would a cost worked out for this part leave its material out? `p` as saved, `costed` as costed again.
+     * A weight without a price for its filament (a saved 0 is one; the book's counts, print-rates forCopy),
+     * or a print time alone on a part that says no rate either: filling its rates in would price it
+     * without a material nobody knows.
+     */
+    function materialUnknown(p, costed) {
+      if (above0(p.printWeight) || above0(p.supportWeight)) return real(p.spoolCost) === null && !above0(isObj(costed) ? costed.spoolCost : null);
+      return figures(p) === 'no_weight' && !RATES.some((k) => k !== 'spoolCost' && real(p[k]) !== null);
+    }
+
+    /**
      * The same question for a COPY, whose parts are costed again (`costedParts`,
      * lib/record-duplicate.js jobInput: one for each part record of the original,
      * in its order). The copy is PRICED from that fresh cost, so the fresh cost
      * decides, never the one the original was sold at: a part with 50 g, 3 h and
-     * a stored cost of 20 but no rates comes out at 0, and turned 120 into 17.
+     * a stored cost of 20 but no price and no rates came out at 0, and turned 120 into 17.
      *   above 0   counts, except on a printed part with neither figure: that is
      *             labour alone, and counts only if the original was sold at a cost
+     *             nor on one with a weight that says no price for its filament,
+     *             whatever rates it has: no price without its material (Dev Hub, Dec 24)
      *   0         counts when the part says a rate it was worked out from, or
      *             was 0 in the original too; never on a printed part without figures
      */
@@ -318,7 +331,8 @@
         const f = fresh[n++];
         const cost = isObj(f) ? real(f.baseCost) : null;
         const bare = figures(p) === 'none';
-        const counts = cost > 0 ? !bare || above0(p.baseCost)
+        const noFilament = materialUnknown(p, f);
+        const counts = cost > 0 ? (!bare || above0(p.baseCost)) && !noFilament
           : cost === 0 && !bare && (RATES.some((k) => real(p[k]) !== null) || real(p.baseCost) === 0);
         return Object.assign({}, p, { baseCost: counts ? cost : null });
       });
@@ -336,6 +350,27 @@
       const judged = judgedCopy(original, costedParts).parts.filter(isObj);
       return (Array.isArray(costedParts) ? costedParts : []).map((p, i) => {
         if (!judged[i] || !uncosted([judged[i]]).length) return p;
+        const { baseCost, unitCost, ...rest } = p;
+        return Object.assign(rest, { uncosted: true });
+      });
+    }
+
+    /**
+     * A PRODUCT's parts with a weight and no price saved for their filament (a saved 0 is one), by name:
+     * what they cost isn't known, for the catalogue to say. An agreed price needs none.
+     */
+    const noMaterialPrice = (p) => !agreed(p) && (above0(p.printWeight) || above0(p.supportWeight)) && real(p.spoolCost) === null;
+    const withoutMaterialPrice = (parts) => named(parts, noMaterialPrice);
+
+    /**
+     * Parts just costed from a PRODUCT, for a cart: a printed part with neither
+     * figure was costed at labour alone, and one with a weight and no price for its
+     * filament at everything but its material (Dev Hub, Dec 24), so it carries no
+     * cost and is marked `uncosted`. An agreed price needs neither.
+     */
+    function bareMarked(parts) {
+      return (Array.isArray(parts) ? parts : []).map((p) => {
+        if (!isObj(p) || agreed(p) || (figures(p) !== 'none' && !noMaterialPrice(p))) return p;
         const { baseCost, unitCost, ...rest } = p;
         return Object.assign(rest, { uncosted: true });
       });
@@ -373,7 +408,25 @@
       return named(o.parts, (p) => !agreed(p) && figures(p) === 'none' && above0(p.baseCost));
     }
 
-    return { figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, missing, typedPrice, labourOnly, labourOnlyParts };
+    /**
+     * A JOB WHOSE PRICE NOBODY HAS SET: null, or { parts: [names without a cost] }.
+     * A phone's job comes in with the price it gave; without one, and with a part
+     * no cost can be made of, it was booked at 0, which reads as "free" (Dev Hub,
+     * Dec 24). It now carries `priceToSet` until somebody types a price (0 is one,
+     * lib/order-edit.js applyEdit) or it is priced from its parts. Until then no
+     * invoice, link or quote goes out. A total above 0 typed in an app that doesn't
+     * know the mark counts too.
+     */
+    function priceNeeded(order) {
+      const o = isObj(order) ? order : {};
+      if (o.priceToSet !== true || (o.priceSource === 'override' && above0(o.price))) return null;
+      // A store order's lines nothing could price (lib/store-order-job.js askingPrice), as the shop knows them.
+      const lines = (Array.isArray(o.storeLines) ? o.storeLines : []).filter((l) => isObj(l) && l.unpriced === true)
+        .map((l) => String(l.name || '').trim()).filter(Boolean);
+      return { parts: lines.length ? lines : uncosted(o.parts) };
+    }
+
+    return { priceNeeded, materialUnknown, withoutMaterialPrice, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
   })();
 
   const api = { partPatch, describe, autoFill, severalFiles };

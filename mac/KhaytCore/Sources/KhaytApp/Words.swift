@@ -370,6 +370,7 @@ final class Words {
         case "wip_blocked":             return callIt("wip.limit_blocked", block.params)
         case "assembly_not_assembled":  return callIt("asm.gate_not_assembled")
         case "assembly_parts":          return callIt("asm.gate_parts", block.params)
+        case "price_to_set":            return callIt("jp.blocked.price_to_set")
         default:                        return block.code
         }
     }
@@ -1050,6 +1051,8 @@ final class Words {
         "mac.what_is_it":    ["en": "What is it?",    "ar": "ما هو؟"],
         "mac.walk_in":       ["en": "No customer",    "ar": "بلا عميل"],
         "mac.a_part":        ["en": "A part",         "ar": "قطعة"],
+        "mac.part_not_costed": ["en": "Nothing was saved: the cost of {parts} could not be worked out. Check its figures and try again.",
+                                "ar": "لم يُحفظ شيء: تعذّر حساب تكلفة {parts}. تحقق من بياناتها وحاول مرة أخرى."],
         "mac.add_part":      ["en": "Add part",       "ar": "إضافة قطعة"],
         "mac.pay_total_note": ["en": "This is everything paid so far ({amount} recorded), not only this payment.", "ar": "هذا مجموع ما دُفع حتى الآن (المسجَّل {amount})، وليس هذه الدفعة فقط."],
         "mac.pay_over_bill": ["en": "More than the bill. {amount} will be recorded.", "ar": "أكثر من قيمة الفاتورة. سيُسجَّل {amount}."],
@@ -2794,6 +2797,14 @@ final class Words {
         "mac.sold_from_shelf": ["en": "Sold from the shelf", "ar": "بيع من الرف"],
         "mac.sell_from_shelf_q": ["en": "Sell one {name} from the shelf?",
                                   "ar": "بيع قطعة {name} من الرف؟"],
+        "mac.sell_set_price": ["en": "To sell it from the shelf, set a price on the product first.",
+            "ar": "لبيعه من الرف، حدِّد سعراً للمنتج أولاً."],
+        "mac.webstore_price_to_set": ["en": "price to be set: {n}",
+            "ar": "بانتظار تحديد السعر: {n}"],
+        "mac.online_paid_unknown": ["en": "The store says this order was paid, but not how much. Record the payment once the price is set.",
+            "ar": "يقول المتجر إن هذا الطلب مدفوع، لكنه لم يذكر المبلغ. سجّل الدفعة بعد تحديد السعر."],
+        "mac.online_no_price": ["en": "No price is known for {products}. Type the job’s price.",
+            "ar": "لا يوجد سعر معروف لـ {products}. اكتب سعر الطلب."],
         "mac.not_enough_on_shelf": ["en": "There are not that many on the shelf.",
                                     "ar": "لا يوجد هذا العدد على الرف."],
         "mac.sell_from_shelf_hint": [
@@ -7885,6 +7896,8 @@ final class Words {
         "store.zero_out", "store.issue_zero_unconfirmed", "store.issue_labour_only",
         // A part with nothing to price it from: Recalculate, a copy, the product sheet.
         "js.reprice_nothing", "js.reprice_uncosted", "calc.no_part_cost", "oe.dup_nothing",
+        "js.reprice_rates", "js.reprice_kept", "js.reprice_lines", "calc.spool_no_price", "js.no_spool_price", "cat.no_material_price",
+        "calc.price_product_ended", "job.price_tbd", "jp.blocked.price_to_set", "oe.price_negative",
         "pe.no_figures", "pe.one_figure",
         // Slice-and-send and the converter sheet, in the desktop's own words
         // (`renderer/machines.js`, `renderer/converter.js`, `converter-spools.js`).

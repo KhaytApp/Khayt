@@ -116,12 +116,13 @@ public enum PartFigures {
         var next = 0
         o["parts"] = .array(list(o["parts"]).map { row in
             guard var p = object(row) else { return row }
-            let cost = costed.indices.contains(next) ? real(object(costed[next])?["baseCost"]) : nil
+            let fresh = costed.indices.contains(next) ? object(costed[next]) : nil
+            let cost = real(fresh?["baseCost"])
             next += 1
             let bare = figures(p) == .none
             let counts: Bool
             if let cost, cost > 0 {
-                counts = !bare || above0(p["baseCost"])
+                counts = (!bare || above0(p["baseCost"])) && !materialUnknown(p, costed: fresh)
             } else {
                 counts = cost == 0 && !bare && (rates.contains { real(p[$0]) != nil } || real(p["baseCost"]) == 0)
             }
@@ -129,6 +130,32 @@ public enum PartFigures {
             return .object(p)
         })
         return o
+    }
+
+    /// Would a cost worked out for this part leave its material out (`materialUnknown`)? `p` as saved,
+    /// `costed` as costed again. A weight without a price for its filament (a saved 0 is one, the
+    /// book's counts), or a print time alone on a part that says no rate either.
+    static func materialUnknown(_ p: [String: JSONValue], costed: [String: JSONValue]?) -> Bool {
+        if above0(p["printWeight"]) || above0(p["supportWeight"]) {
+            return real(p["spoolCost"]) == nil && !above0(costed?["spoolCost"])
+        }
+        return figures(p) == .noWeight && !rates.contains { $0 != "spoolCost" && real(p[$0]) != nil }
+    }
+
+    /// A PRODUCT's (or a cart's) part with a weight and no price saved for its filament.
+    private static func noMaterialPrice(_ p: [String: JSONValue]) -> Bool {
+        !agreed(p) && (above0(p["printWeight"]) || above0(p["supportWeight"])) && real(p["spoolCost"]) == nil
+    }
+
+    /// The parts whose cost isn't known because their filament has no price, by name, for the
+    /// catalogue to say (`withoutMaterialPrice`).
+    public static func withoutMaterialPrice(_ parts: [JSONValue]) -> [String] { named(parts, where: noMaterialPrice) }
+
+    /// A part just costed from a PRODUCT that carries no cost (`bareMarked`): printed without either
+    /// figure, or a weight without a price for its filament. An agreed price needs neither.
+    public static func isBare(_ part: JSONValue) -> Bool {
+        guard let p = object(part), !agreed(p) else { return false }
+        return figures(p) == .none || noMaterialPrice(p)
     }
 
     /// Why `original` can't be copied at a price; nil when it can.
@@ -166,5 +193,19 @@ public enum PartFigures {
         let o = object(order) ?? [:]
         if o["priceSource"] == .string("override") || typedPrice(order) { return [] }
         return named(list(o["parts"])) { !agreed($0) && figures($0) == .none && above0($0["baseCost"]) }
+    }
+
+    /// A job whose price nobody has set (`priceNeeded`): the parts without a cost, possibly none
+    /// of them; nil when it has a price, 0 included. A job from the phone with neither a price nor
+    /// a cost carries `priceToSet` until somebody types one or it is priced from its parts. Until
+    /// then no invoice, link or quote goes out.
+    public static func priceNeeded(_ order: JSONValue) -> [String]? {
+        guard let o = object(order), o["priceToSet"] == .bool(true) else { return nil }
+        if o["priceSource"] == .string("override"), above0(o["price"]) { return nil }
+        // A store order's lines nothing could price, as the shop knows them.
+        let lines = list(o["storeLines"]).compactMap(object).filter { $0["unpriced"] == .bool(true) }
+            .map { JSSemantics.truthy($0["name"]) ? DuplicateJob.trimJS(JSSemantics.text($0["name"])) : "" }
+            .filter { !$0.isEmpty }
+        return lines.isEmpty ? uncosted(list(o["parts"])) : lines
     }
 }

@@ -88,9 +88,9 @@ test('both apps build the QR from riyals, not from the job-currency figures', ()
   // The desktop through lib/zatca-qr.js invoiceQr (test/invoice-qr.test.js), which asks qrAmounts.
   assert.match(inv, /ZatcaQr\(\)\.invoiceQr\(order, \{[\s\S]{0,160}total: _tax\.total, vatAmount: vatAmt \}\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/Invoice.swift');
-  assert.match(mac, /engine\.zatcaAmounts\(/);
-  assert.match(mac, /total: Self\.amount\(total\),\s+vatAmount: Self\.amount\(vat\)\)/);
-  assert.match(read('mac/KhaytCore/Sources/KhaytCore/KhaytEngine.swift'), /KhaytZatcaQr\.qrAmounts\(ARG0, ARG1/);
+  // The Mac asks the same rule for the whole code; the figures it hands over are the job's.
+  assert.match(mac, /engine\.invoiceQr\([\s\S]{0,260}total: paper\.subtotal \+ paper\.taxTotal, vatAmount: paper\.taxTotal\)/);
+  assert.match(read('mac/KhaytCore/Sources/KhaytCore/KhaytEngine.swift'), /KhaytZatcaQr\.invoiceQr\(ARG0, \{settings: ARG1/);
 });
 
 test('the refusal reads in every desktop language', () => {
@@ -225,9 +225,11 @@ test('the reminder, the credit-note reference and the change-price dialog wear t
   assert.match(inv, /<strong>\$\{escapeHtml\(jobRef\(order\)\)\}<\/strong> · \$\{fmtOrderPrice\(order\.price, order\)\}\n/);
   assert.match(inv, /cn\.credit_amount'\)\)\} \(\$\{escapeHtml\(orderCurrencySymbol\(order\)\)\}\)/);
   assert.match(read('renderer/order-flows.js'), /Current Price:<\/strong> \$\{fmtOrderPrice\(order\.price, order\)\}/);
-  assert.match(read('renderer/app-state.js'), /currency: \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
+  assert.match(read('renderer/app-state.js'), /currency: unpriced \? '' : \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/WhatsApp.swift');
-  assert.match(mac, /"currency": job\.currency\.isEmpty \? currency : job\.currency/);
+  // Its own currency, else its customer's, else the shop's.
+  assert.match(mac, /if !job\.currency\.isEmpty \{ return job\.currency \}[\s\S]{0,160}PortalPaymentQuestion\.jobCurrency\(/);
+  assert.match(mac, /let code = jobMoneyCode\(job\)\s+return \["price": Money\.figure\(job\.price, in: code\), "currency": code,/);
   assert.match(read('mac/KhaytCore/Sources/KhaytApp/EditJobSheet.swift'),
     /Money\.text\(job\.price, job\.currency\.isEmpty \? shop\.currency : job\.currency\)/);
 });

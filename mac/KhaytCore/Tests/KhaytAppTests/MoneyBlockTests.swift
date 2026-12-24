@@ -13,6 +13,17 @@ struct MoneyBlockTests {
         try JSONDecoder().decode(Order.self, from: Data(json.utf8))
     }
 
+    @Test("no price set yet: said in words; a price typed later, or a free job's 0, is a price")
+    func priceToBeSet() throws {
+        let waits = try Self.job(#"{"id":"J1","status":"pending","price":0,"priceToSet":true}"#)
+        #expect(waits.needsPrice && MoneyBlock.state(of: waits) == .toSet)
+        let quote = try Self.job(#"{"id":"J1","status":"quote","price":0,"priceToSet":true}"#)
+        #expect(MoneyBlock.state(of: quote) == .toSet)
+        let typed = try Self.job(#"{"id":"J1","status":"pending","price":50,"priceToSet":true,"priceSource":"override"}"#)
+        #expect(!typed.needsPrice)
+        #expect(try !Self.job(#"{"id":"J1","status":"pending","price":0}"#).needsPrice)
+    }
+
     /// The frame's sample: a 468.52 job, half paid.
     @Test("part paid: Owed is the headline, the bar is half, the line says paid of total")
     func partPaid() async throws {

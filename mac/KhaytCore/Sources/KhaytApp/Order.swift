@@ -52,6 +52,8 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     let client: String
     let currency: String
     let price: Double
+    /// Nobody has set its price yet (`PartFigures.priceNeeded`): said in words, never drawn as 0.
+    let needsPrice: Bool
     /// A test, a gift, something for the shop itself: out of revenue, order
     /// counts and reports, still in nozzle wear and capacity. See
     /// `lib/business-scope.js`. Absent is the ordinary case, a real job.
@@ -293,6 +295,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
         case nonBusiness
+        case priceToSet, priceSource
         case voidedAt, creditedAt, paidAfterVoid
         case overpaid, portalPayments, bnplLinks, fxRate
         case instalments, instalmentBase
@@ -467,6 +470,8 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             mismatches = PortalMismatches.unresolved(.object(o))
         }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
+        let typed = ((try? c.decodeIfPresent(String.self, forKey: .priceSource)) ?? nil) == "override" && price > 0
+        needsPrice = ((try? c.decodeIfPresent(Bool.self, forKey: .priceToSet)) ?? nil) == true && !typed
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0
         costBasis = try c.decodeIfPresent(Double.self, forKey: .costBasis) ?? 0
         // Lenient and finite: a stray value must not take the job list down,
