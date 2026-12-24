@@ -1,5 +1,324 @@
 {
- "about": "jobs: leftUnpriced(given, order) of lib/part-from-print-file.js, null when the job has a price, else the parts without a cost. connectors: payloadFor of lib/plugin-payload.js for each trigger, null when it goes out, else the reason. Written by scripts/write-new-job-price-vectors.js; do not edit by hand.",
+ "about": "prices: what is sent as a new job's price: given = givenPrice(sent) of lib/part-from-print-file.js, posted = POST /api/orders, imported = a phone's job. webhook: the order_created body of lib/webhook-bus.js. jobs: leftUnpriced(given, order) of lib/part-from-print-file.js, null when the job has a price, else the parts without a cost. connectors: payloadFor of lib/plugin-payload.js for each trigger, null when it goes out, else the reason. Written by scripts/write-new-job-price-vectors.js; do not edit by hand.",
+ "prices": [
+  {
+   "sent": null,
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": 0,
+   "given": 0,
+   "posted": {
+    "price": 0,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": 40,
+   "given": 40,
+   "posted": {
+    "price": 40,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 40,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": 12.5,
+   "given": 12.5,
+   "posted": {
+    "price": 12.5,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 12.5,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": -5,
+   "given": -5,
+   "posted": {
+    "refused": "bad_price"
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": "0",
+   "given": 0,
+   "posted": {
+    "price": 0,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": "40",
+   "given": 40,
+   "posted": {
+    "price": 40,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 40,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": " 40 ",
+   "given": 40,
+   "posted": {
+    "price": 40,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 40,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": "12.5",
+   "given": 12.5,
+   "posted": {
+    "price": 12.5,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 12.5,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": "1e3",
+   "given": 1000,
+   "posted": {
+    "price": 1000,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 1000,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": "-5",
+   "given": -5,
+   "posted": {
+    "refused": "bad_price"
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": "",
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": " ",
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": "abc",
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": "40 SAR",
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": "0x10",
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": "1,5",
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": "Infinity",
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": false,
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": true,
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": [],
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": [
+    40
+   ],
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": {},
+   "given": null,
+   "posted": {
+    "price": 0,
+    "priceToSet": true
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  }
+ ],
+ "webhook": [
+  {
+   "why": "still to be set",
+   "order": {
+    "id": "J",
+    "price": 0,
+    "priceToSet": true,
+    "parts": []
+   },
+   "body": {
+    "orderId": "J",
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "why": "free on purpose",
+   "order": {
+    "id": "J",
+    "price": 0,
+    "parts": []
+   },
+   "body": {
+    "orderId": "J",
+    "price": 0
+   }
+  },
+  {
+   "why": "priced",
+   "order": {
+    "id": "J",
+    "price": 80,
+    "priceSource": "override",
+    "parts": []
+   },
+   "body": {
+    "orderId": "J",
+    "price": 80
+   }
+  }
+ ],
  "jobs": [
   {
    "why": "nothing given, no parts",

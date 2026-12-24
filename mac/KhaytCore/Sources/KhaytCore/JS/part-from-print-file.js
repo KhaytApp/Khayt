@@ -402,6 +402,18 @@
     }
 
     /**
+     * The price a device or a script sent with a new job: the number, or null for none. Text counts when it
+     * is plainly a number ("40"). An empty or blank text, false, a list and any other text are no price, never
+     * a 0: a form's empty field used to make a free job. A number below 0 comes back as it is; the caller
+     * refuses it or takes it as none.
+     */
+    function givenPrice(v) {
+      const n = typeof v === 'number' ? v
+        : typeof v === 'string' && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(v.trim()) ? Number(v) : NaN;
+      return Number.isFinite(n) ? n + 0 : null;
+    }
+
+    /**
      * A job that has just been made, and what the sender gave as its price (null = nothing): null when it
      * HAS a price, else the names of the parts without a cost ([] when it simply has none). No price
      * given and nothing worth one in it is "still to be set", never a job for free: a phone without its
@@ -417,7 +429,7 @@
       return (real(o.price) || 0) - (real(o.shippingCost) || 0) > 0 ? null : [];
     }
 
-    return { priceNeeded, leftUnpriced, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
+    return { priceNeeded, givenPrice, leftUnpriced, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
   })();
 
   const api = { partPatch, describe, autoFill, severalFiles };

@@ -42,6 +42,14 @@ test('a price that was sent stays as sent, 0 included, and says nothing new', ()
   }
 });
 
+test('POST /api/orders: a price below 0 is refused with its reason, and nothing is saved', () => {
+  for (const price of [-5, '-5']) {
+    const r = create({ project: 'Lamp', price });
+    assert.deepEqual([r.status, r.body.code, r.store], [400, 'bad_price', undefined]);
+    assert.ok(r.body.error);
+  }
+});
+
 test('money taken before there is a price never makes the job paid', () => {
   const c = { settings, clients: [], orders: [], today: '2026-12-24', now, refuseOverCap: true, askOverCap: true, overpaidWrites: true, opening: { paid: 0, kept: 0 } };
   const pay = { amount: 50, method: 'cash', paidAt: '2026-12-24', key: 'manual:1' };
