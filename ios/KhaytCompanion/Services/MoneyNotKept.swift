@@ -174,7 +174,8 @@ extension KhaytAPIClient {
     /// it). While the computer's copy of a refused job is being taken over
     /// this phone's, a payment written into it would go with the old copy: it
     /// waits, and is refused if the job came back different, so the sheet
-    /// shows the new figures first.
+    /// shows the new figures first. The engine is loaded inside `body`: a copy
+    /// that lands while it loads would otherwise go unnoticed.
     func recordingMoney<T>(_ orderId: String, changed: Error = BookWriter.Refusal.paymentRefused("changed", L10n.tr("above.changed")),
                            _ body: () async throws -> T) async throws -> T {
         if takingTheComputersCopy > 0 {

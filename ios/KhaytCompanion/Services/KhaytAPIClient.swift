@@ -3958,10 +3958,9 @@ final class KhaytAPIClient: ObservableObject {
                        answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
         let outcome = try await recordingMoney(orderId) {
             try await BookWriter(book: book).recordPayment(orderId: orderId, totalPaid: totalPaid, method: method,
-                                                           engine: engine, sheetKey: sheetKey, answer: answer)
+                                                           engine: try await reader.sharedEngine(), sheetKey: sheetKey, answer: answer)
         }
         if case .asked = outcome { return outcome }   // nothing written, nothing to send
         await refreshPendingCount()
@@ -3975,10 +3974,9 @@ final class KhaytAPIClient: ObservableObject {
                            sheetKey: String, answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
         let outcome = try await recordingMoney(orderId) {
             try await BookWriter(book: book).recordThisPayment(orderId: orderId, thisPayment: thisPayment, shown: shown,
-                                                               method: method, engine: engine, sheetKey: sheetKey,
+                                                               method: method, engine: try await reader.sharedEngine(), sheetKey: sheetKey,
                                                                answer: answer)
         }
         if case .asked = outcome { return outcome }   // nothing written, nothing to send
@@ -4004,11 +4002,10 @@ final class KhaytAPIClient: ObservableObject {
                         sheetKey: String) async throws -> BookWriter.PaymentOutcome? {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
         let outcome = try await recordingMoney(orderId) {
             // The job's own method is kept (MED 2); cash only without one.
             try await BookWriter(book: book).answerPriceCut(orderId: orderId, fresh: fresh, shown: shown, choice: choice,
-                                                            method: "cash", engine: engine, sheetKey: sheetKey)
+                                                            method: "cash", engine: try await reader.sharedEngine(), sheetKey: sheetKey)
         }
         guard outcome != nil else { return nil }   // no question: nothing written
         await refreshPendingCount()
@@ -4046,13 +4043,12 @@ final class KhaytAPIClient: ObservableObject {
                          shown: (key: String, amount: Double)) async throws {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
         // A refused answer may still have written (the question asked again,
         // the job settled): sent either way, never left for the next sync.
         do {
             try await recordingMoney(orderId) {
                 try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method,
-                                                                 shown: shown, engine: engine,
+                                                                 shown: shown, engine: try await reader.sharedEngine(),
                                                                  settles: settlesAboveBillHere)
             }
         } catch {
@@ -4074,9 +4070,8 @@ final class KhaytAPIClient: ObservableObject {
     func recordRefund(orderId: String, amount: Double, method: String) async throws {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
         try await recordingMoney(orderId) {
-            try await BookWriter(book: book).recordRefund(orderId: orderId, amount: amount, method: method, engine: engine)
+            try await BookWriter(book: book).recordRefund(orderId: orderId, amount: amount, method: method, engine: try await reader.sharedEngine())
         }
         await refreshPendingCount()
         await deliverPending()
