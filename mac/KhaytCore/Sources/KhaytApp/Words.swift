@@ -5518,6 +5518,8 @@ final class Words {
                                  "ar": "ما أخذته المزامنة من هذا الدفتر"],
         "mac.losses_body": ["en": "Another device's copy won each of these. Put one back to keep this Mac's version — the next sync carries it everywhere.",
                                  "ar": "فازت نسخة جهاز آخر في كل منها. أعِد أيًا منها للإبقاء على نسخة هذا الماك — وستنقلها المزامنة التالية إلى كل الأجهزة."],
+        "mac.losses_more": ["en": "{n} more aren't shown here. Show in Finder has them all.",
+                            "ar": "غير معروض هنا: {n}. تجدها كلها عبر «إظهار النسخ في Finder»."],
         "mac.losses_removed": ["en": "Deleted on another device", "ar": "حُذف على جهاز آخر"],
         "mac.losses_replaced": ["en": "Changed here, replaced by another device's copy",
                                    "ar": "عُدّل هنا، واستُبدل بنسخة جهاز آخر"],

@@ -1596,6 +1596,7 @@
  "mac.losses_put_back": "Geri Koy",
  "mac.losses_put_back_done": "Geri konuldu",
  "mac.losses_put_back_failed": "Geri konulamadı:",
+ "mac.losses_more": "Burada gösterilmeyen {n} kayıt daha var. Hepsi “Kopyaları Finder'da göster” ile açılır.",
  "mac.losses_removed": "Başka bir cihazda silindi",
  "mac.losses_removed_n": "{n} kayıt kaldırıldı",
  "mac.losses_removed_n_one": "{n} kayıt kaldırıldı",

@@ -1596,6 +1596,7 @@
  "mac.losses_put_back": "Zurücklegen",
  "mac.losses_put_back_done": "Zurückgelegt",
  "mac.losses_put_back_failed": "Zurücklegen nicht möglich:",
+ "mac.losses_more": "Nicht angezeigt: {n} weitere. Über „Kopien im Finder zeigen“ finden Sie alle.",
  "mac.losses_removed": "Auf einem anderen Gerät gelöscht",
  "mac.losses_removed_n": "{n} Datensätze entfernt",
  "mac.losses_removed_n_one": "{n} Datensatz entfernt",

@@ -54,7 +54,7 @@ struct Alpha58ReviewTests {
     @Test("the notice is rebuilt on every load, and the ✕ asks while records are still out")
     func syncLossesWired() {
         let shop = Self.source("Shop.swift")
-        #expect(shop.contains("reloadSyncLosses(for: next.build)"), "load does not rebuild the notice")
+        #expect(shop.contains("await reloadSyncLosses(for: next.build)"), "load does not rebuild the notice")
         let banners = Self.source("Banners.swift")
         #expect(banners.contains("SyncLossBanner(shop: shop, lost: lost)"))
         #expect(!banners.contains("shop.dismissSyncLosses()"), "the ✕ still drops the notice in one click")

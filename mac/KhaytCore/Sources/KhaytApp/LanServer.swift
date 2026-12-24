@@ -4977,14 +4977,16 @@ extension Shop {
             // the later one, whole, and the payment is gone — correctly by the
             // rule, and silently until now. Only what was REPLACED is kept
             // here: a delete made on the phone is the phone's to make.
-            losses = SyncLosses.compute(before: before, after: folded.store, conflicts: folded.conflicts)
+            var after = folded.store
+            // The phone's copy of a model does not hold what this Mac read out of its file.
+            ModelReadings.keep(from: before, in: &after)
+            losses = SyncLosses.compute(before: before, after: after, conflicts: folded.conflicts)
                 .filter { $0.kind == .replaced }
-            losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
+            losses += SyncLosses.staleReplacements(before: before, after: after, payload: guarded,
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
             // And the other way: the phone's payment on a job this book holds a newer copy of.
             losses += SyncLosses.overWifi(book: folded.store, payload: guarded, kept: SyncLosses.keptKeys(for: build.storeURL))
-            losses = SyncLosses.ownMoney(losses, before: before, after: folded.store)
-            var after = folded.store
+            losses = SyncLosses.ownMoney(losses, before: before, after: after)
             // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): a number the book held is never
             // dropped by the phone's stale copy, and a job a phone made offline naming THIS Mac is
             // numbered here, on arrival, from this Mac's counter, inside this write.

@@ -11,7 +11,7 @@ import KhaytCore
 
     typealias Book = [String: JSONValue]
     nonisolated static let dek = Data(repeating: 7, count: 32)
-    static let made = "2026-12-01T08:00:00.000Z"
+    nonisolated static let made = "2026-12-01T08:00:00.000Z"
 
     // MARK: - The stand-in cloud
 
@@ -146,8 +146,9 @@ import KhaytCore
     }
 
     /// Both sides agreed on rev 5 first, as after any ordinary sync.
-    static func bench(_ body: (Bench) async throws -> Void) async throws {
-        let book = start("shop_" + UUID().uuidString)
+    static func bench(_ shape: (inout Book) -> Void = { _ in }, _ body: (Bench) async throws -> Void) async throws {
+        var book = start("shop_" + UUID().uuidString)
+        shape(&book)
         try await withPerfBook(book) { shop, url in
             let engine = try KhaytEngine()
             let cloud = try Cloud(try await engine.storeForCloud(book))

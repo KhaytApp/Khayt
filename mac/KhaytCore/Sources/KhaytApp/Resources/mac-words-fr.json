@@ -1596,6 +1596,7 @@
  "mac.losses_put_back": "Remettre",
  "mac.losses_put_back_done": "Remis",
  "mac.losses_put_back_failed": "Impossible de le remettre :",
+ "mac.losses_more": "Non affichés ici : {n} de plus. « Afficher les copies dans le Finder » vous les montre tous.",
  "mac.losses_removed": "Supprimé sur un autre appareil",
  "mac.losses_removed_n": "{n} enregistrements supprimés",
  "mac.losses_removed_n_one": "{n} enregistrement supprimé",

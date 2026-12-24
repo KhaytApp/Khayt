@@ -1596,6 +1596,7 @@
  "mac.losses_put_back": "Recolocar",
  "mac.losses_put_back_done": "Recolocado",
  "mac.losses_put_back_failed": "Não foi possível recolocar:",
+ "mac.losses_more": "Não mostrados aqui: mais {n}. Em “Mostrar as cópias no Finder” estão todos.",
  "mac.losses_removed": "Excluído em outro dispositivo",
  "mac.losses_removed_n": "{n} registros removidos",
  "mac.losses_removed_n_one": "{n} registro removido",

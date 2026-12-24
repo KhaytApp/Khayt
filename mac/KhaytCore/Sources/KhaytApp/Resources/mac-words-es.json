@@ -1596,6 +1596,7 @@
  "mac.losses_put_back": "Recuperar",
  "mac.losses_put_back_done": "Recuperado",
  "mac.losses_put_back_failed": "No se pudo recuperar:",
+ "mac.losses_more": "No se muestran aquí: {n} más. Con «Mostrar las copias en el Finder» las verás todas.",
  "mac.losses_removed": "Eliminado en otro dispositivo",
  "mac.losses_removed_n": "eliminó {n} registros",
  "mac.losses_removed_n_one": "eliminó {n} registro",

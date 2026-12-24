@@ -1892,7 +1892,8 @@ final class Shop {
                 ? Self.spoolRepairCount(products: productRows, sizes: spoolSizes) : 0
             // What sync took and nobody has reviewed, from the copies on
             // disk — a relaunch does not count as having looked.
-            reloadSyncLosses(for: next.build)
+            await reloadSyncLosses(for: next.build)
+            if overtaken() { return }
             refreshPortalQuestions()
             refreshImportRequests()
             await readSlicers()

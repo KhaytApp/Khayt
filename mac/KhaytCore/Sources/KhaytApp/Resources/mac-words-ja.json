@@ -1596,6 +1596,7 @@
  "mac.losses_put_back": "元に戻す",
  "mac.losses_put_back_done": "元に戻しました",
  "mac.losses_put_back_failed": "元に戻せませんでした：",
+ "mac.losses_more": "ほかに{n}件はここに表示されていません。「コピーをFinderに表示」ですべて確認できます。",
  "mac.losses_removed": "別のデバイスで削除",
  "mac.losses_removed_n": "{n} 件のレコードを削除",
  "mac.losses_removed_n_one": "{n} 件のレコードを削除",

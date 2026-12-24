@@ -1596,6 +1596,7 @@
  "mac.losses_put_back": "放回",
  "mac.losses_put_back_done": "已放回",
  "mac.losses_put_back_failed": "无法放回：",
+ "mac.losses_more": "另有 {n} 条未在此显示。点按“在‘访达’中显示副本”可查看全部。",
  "mac.losses_removed": "已在另一台设备上删除",
  "mac.losses_removed_n": "已移除 {n} 条记录",
  "mac.losses_removed_n_one": "已移除 {n} 条记录",
