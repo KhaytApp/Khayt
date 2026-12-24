@@ -141,6 +141,10 @@ struct NewJobSheet: View {
     /// The typed total as typed. Text, because a `Double?` behind a field
     /// reformats under the cursor and cannot be cleared back to "auto".
     @State private var overrideText = ""
+    /// The typed total is the product's own, for the parts it put on the job (`ProductPriceKept`).
+    @State private var productPrice: (text: String, taken: [ProductPriceKept.Piece])?
+    /// It was, until the parts changed: said under the parts.
+    @State private var productPriceEnded = false
     /// Charges that are not printing: a design fee, painting, a marketplace's
     /// cut. Empty for most jobs, which is why the row only appears once there
     /// is one.
@@ -355,6 +359,9 @@ struct NewJobSheet: View {
                     let built = await shop.jobFrom(taken)
                     parts = built.parts
                     onceCosts = built.once
+                    if rule.override != nil, !overrideText.isEmpty {
+                        productPrice = (overrideText, Self.pieces(built.parts))
+                    }
                 }
                 assemblyQty = Shop.assemblyQty(of: taken)
                 Task { componentsCost = await shop.jobComponentsCost(of: taken, assemblyQty: Double(assemblyQty)) }
@@ -586,12 +593,19 @@ struct NewJobSheet: View {
                     }
                     Button {
                         parts.removeAll { $0.id == part.id }
+                        checkProductPrice()
                     } label: { Image(systemName: "minus.circle") }
                         .buttonStyle(.plain)
                         .help(shop.words.callIt("common.delete"))
                         .accessibilityLabel(IconLabel.naming(shop.words.callIt("common.delete"), part.name))
                 }
                 .padding(.vertical, 2)
+            }
+
+            if productPriceEnded, rule.override == nil {
+                Text(shop.words.callIt("calc.price_product_ended"))
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if hasComponents { componentsLine }
@@ -1248,6 +1262,7 @@ struct NewJobSheet: View {
         if copied, !draft.isComplete {
             draft = Draft()
             parts.append(next)
+            checkProductPrice()
             return
         }
         draft = Draft()
@@ -1283,6 +1298,25 @@ struct NewJobSheet: View {
             next.agreedPrice = agreed
         }
         parts.append(next)
+        checkProductPrice()
+    }
+
+    private static func pieces(_ parts: [Draft]) -> [ProductPriceKept.Piece] {
+        parts.map { .init(id: $0.id.uuidString, qty: Double($0.qty)) }
+    }
+
+    /// After a part was added or taken out: the product's typed price is the job's only while the job
+    /// is just that product. A part back in the fields to be completed still counts as it was. A price
+    /// the shop typed over it is the shop's, and stays.
+    private func checkProductPrice() {
+        guard let was = productPrice else { return }
+        guard overrideText == was.text else { productPrice = nil; return }
+        let editing = was.taken.filter { $0.id == draft.id.uuidString }
+        guard !ProductPriceKept.stillProducts(taken: was.taken, parts: Self.pieces(parts) + editing) else { return }
+        productPrice = nil
+        overrideText = ""
+        rule.override = nil
+        productPriceEnded = !parts.isEmpty
     }
 
     /// What choosing a customer brings with it: their discount, and the

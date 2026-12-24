@@ -1398,6 +1398,7 @@ extension Shop {
          "no_parts": words.callIt("mac.parts_last"),
          "missing": words.callIt("mac.move_gone"),
          "not_costed": words.callIt("mac.part_not_costed"),
+         "bad_price": words.callIt("oe.price_negative"),
          "no_filament_price": words.callIt("calc.spool_no_price"),
          "unknown": words.callIt("mac.move_refused")]
     }
