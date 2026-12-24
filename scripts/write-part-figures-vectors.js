@@ -57,6 +57,16 @@ const COPIES = [
   ['a damaged entry is no part: the costs are of the others', { parts: [null, costed, { ...link, name: 'Lid', printWeight: 5 }] }, [20, 0]],
   ['no parts', { parts: [] }, []],
 ];
+// A job whose price is still to be set (priceNeeded): the mark, and what clears it.
+const NEEDED = [
+  ['no mark: a price of 0 is a price', { price: 0, parts: [link] }],
+  ['the mark: the part without a cost is named', { price: 0, priceToSet: true, parts: [costed, { ...link, name: 'Lid' }] }],
+  ['the mark, a cost added since: still no price', { price: 0, priceToSet: true, parts: [costed] }],
+  ['the mark, a total above 0 typed by an app that does not know it', { price: 80, priceSource: 'override', priceOverride: 80, priceToSet: true, parts: [link] }],
+  ['the mark, only shipping in the price', { price: 5, shippingCost: 5, priceToSet: true, parts: [link] }],
+  ['a mark that is not true is none', { price: 0, priceToSet: 'yes', parts: [link] }],
+  ['not a record', null],
+];
 const PRODUCTS = [
   ['figures', { parts: [costed] }],
   ['neither figure', { parts: [costed, { ...link, name: 'Lid' }] }],
@@ -68,13 +78,14 @@ const PRODUCTS = [
   ['no parts', {}],
 ];
 const out = {
-  about: 'lib/part-from-print-file.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, its part records costed again at `fresh`, one each, null entries left out); marked: which of them copyMarked marks for a screen. products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.',
+  about: 'lib/part-from-print-file.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, its part records costed again at `fresh`, one each, null entries left out); marked: which of them copyMarked marks for a screen. needed: priceNeeded(job), null when its price is set. products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.',
   parts: PARTS.map(([why, part]) => ({ why, part, figures: F.figures(part) })),
   jobs: JOBS.map(([why, job]) => ({ why, job, refusal: F.repriceRefusal(job), labourOnly: F.labourOnlyParts(job) })),
   copies: COPIES.map(([why, job, fresh]) => {
     const costedParts = job.parts.filter(Boolean).map((p, i) => ({ ...p, baseCost: fresh[i] }));
     return { why, job, fresh, refusal: F.copyRefusal(job, costedParts), marked: F.copyMarked(job, costedParts).map((p) => p.uncosted === true) };
   }),
+  needed: NEEDED.map(([why, job]) => ({ why, job, needed: F.priceNeeded(job) })),
   products: PRODUCTS.map(([why, product]) => ({ why, product, labourOnly: F.labourOnly(product), missing: F.missing(product.parts) })),
 };
 fs.writeFileSync(path.join(__dirname, '../test/fixtures/part-figures-vectors.json'), JSON.stringify(out, null, 1) + '\n');

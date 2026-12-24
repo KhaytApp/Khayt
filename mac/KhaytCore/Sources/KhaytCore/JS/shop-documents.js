@@ -724,6 +724,9 @@
     const outstanding = L.closing;
     const logo = logoOf(ctx);
     const td = 'padding:6px 8px; font-size:12px;';
+    // A job whose price nobody has set says so in place of a charge.
+    const F = global.KhaytPartFromPrintFile;
+    const unpriced = (l) => l.kind === 'invoice' && !!(F && F.priceNeeded(l.order));
     const what = (l) => (l.kind === 'invoice' ? (l.order.project || '')
       : l.kind === 'carry' ? t('cl.stmt_line_carry', { ref: l.from ? jobRef(l.from) : '' })
       : t(l.kind === 'payment' && l.lowered ? 'cl.stmt_line_payment_' + l.lowered
@@ -737,7 +740,7 @@
       <td style="${td} white-space:nowrap;">${escapeHtml(l.date || '')}</td>
       <td style="${td}">${escapeHtml(jobRef(l.order))}</td>
       <td style="${td}">${escapeHtml(what(l))}</td>
-      <td style="${td} text-align:end;">${l.amount > 0 ? fmtPrice(l.amount) : ''}</td>
+      <td style="${td} text-align:end;">${l.amount > 0 ? fmtPrice(l.amount) : unpriced(l) ? escapeHtml(t('job.price_tbd')) : ''}</td>
       <td style="${td} text-align:end; color:#2a9d8f;">${l.amount < 0 ? fmtPrice(-l.amount) : ''}</td>
       <td style="${td} text-align:end; color:${l.balance > 0 ? '#e63946' : '#2a9d8f'};">${fmtPrice(l.balance)}</td>
     </tr>`).join('');
