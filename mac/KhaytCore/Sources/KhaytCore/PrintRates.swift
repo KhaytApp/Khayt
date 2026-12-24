@@ -77,6 +77,14 @@ public enum PrintRates {
         return ["spoolCost": .number(price), "spoolWeight": .number(size.isFinite && size != 0 ? max(1, size) : 1000)]
     }
 
+    /// What one gram of a spool costs a job (`gramPrice`): its price, without a tax the shop gets back,
+    /// over the spool's SIZE, never what is left on it; 0 without a price.
+    public static func gramPrice(_ spool: [String: JSONValue], settings: [String: JSONValue]) -> Double {
+        let p = spoolPrice(spool, settings: settings)
+        guard case .number(let cost)? = p["spoolCost"], case .number(let size)? = p["spoolWeight"] else { return 0 }
+        return cost / size
+    }
+
     /// The spools that leave these parts without a filament price, by name, each once: the part's own
     /// when the part says no price, and each extra colour's.
     public static func unpricedSpools(_ parts: [JSONValue], inventory: [JSONValue],

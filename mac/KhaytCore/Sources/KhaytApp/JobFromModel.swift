@@ -136,7 +136,7 @@ extension CalculatorModel {
         guard let costed, hasInput else { return nil }
         var draft = Self.jobDraft(input: partInput(shop), costed: costed, qty: qty,
                                   name: filled?.name ?? "", fill: filled, source: figureSource)
-        if !shop.spoolsWithoutPrice(draft).isEmpty { draft.uncosted = true }
+        if shop.lacksFilamentPrice(draft) { draft.uncosted = true }
         return draft
     }
 

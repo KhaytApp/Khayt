@@ -602,7 +602,7 @@ struct JobSheet: View {
                                                        priceTyped: shop.standsWithoutCosts(subject.id, save.fields))
             save.parts = costed.parts
             save.notCosted = costed.notCosted
-            save.unpricedSpools = costed.unpricedSpools
+            save.notCostedText = costed.why
         }
         save.keepPrice = keepPrice
         save.priceSeenOk = priceSeenOk

@@ -526,7 +526,9 @@ struct NewJobSheet: View {
     }
 
     private var withoutCostText: String {
-        shop.noCostText(withoutCost, spools: (parts + [draft]).filter(\.uncosted).flatMap(shop.spoolsWithoutPrice))
+        shop.noCostText((parts + [draft]).filter { $0.uncosted && $0.agreedPrice == nil }.map {
+            shop.withoutCost($0.name, spoolId: $0.spoolId, grams: $0.grams, raw: $0.raw)
+        })
     }
 
     private var cart: some View {
@@ -1286,8 +1288,8 @@ struct NewJobSheet: View {
         next.uncosted = false
         next.take(costed)
         // A copied part that still says no price for its filament stays named, not priced without it.
-        // So does any part made with a spool the book has no price for.
-        if !shop.spoolsWithoutPrice(next).isEmpty || (copied && (next.cost <= 0 || (!shop.spools.contains { $0.id == next.spoolId }
+        // So does any part made with a spool the book has no price for, or with no spool chosen.
+        if shop.lacksFilamentPrice(next) || (copied && (next.cost <= 0 || (!shop.spools.contains { $0.id == next.spoolId }
             && PartFigures.isBare(.object(next.raw.merging(["printWeight": .number(TypedNumber.parse(next.grams) ?? 0)]) { $1 }))))) {
             next.uncosted = true
         }

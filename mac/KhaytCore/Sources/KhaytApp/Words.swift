@@ -7892,7 +7892,7 @@ final class Words {
         "store.zero_out", "store.issue_zero_unconfirmed", "store.issue_labour_only",
         // A part with nothing to price it from: Recalculate, a copy, the product sheet.
         "js.reprice_nothing", "js.reprice_uncosted", "calc.no_part_cost", "oe.dup_nothing",
-        "js.reprice_rates", "js.reprice_kept", "js.reprice_lines", "calc.spool_no_price", "cat.no_material_price",
+        "js.reprice_rates", "js.reprice_kept", "js.reprice_lines", "calc.spool_no_price", "js.no_spool_price", "cat.no_material_price",
         "calc.price_product_ended", "job.price_tbd", "jp.blocked.price_to_set", "oe.price_negative",
         "pe.no_figures", "pe.one_figure",
         // Slice-and-send and the converter sheet, in the desktop's own words

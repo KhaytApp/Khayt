@@ -27,6 +27,32 @@ struct SpoolPriceVectorTests {
         }
     }
 
+    /// The shared rule, and the native calculator's second colour: the same price per gram.
+    @Test("one gram of a spool: its price without the tax the shop gets back, over its size")
+    func grams() throws {
+        let rows = V.rows(try Self.file("spool-price-vectors.json")["grams"]).map { V.obj($0) }
+        #expect(rows.count >= 5)
+        for c in rows {
+            guard case .number(let want)? = c["want"] else { Issue.record("no want"); continue }
+            let spool = V.obj(c["spool"]), settings = V.obj(c["settings"]), why = V.str(c["why"])
+            #expect(abs(PrintRates.gramPrice(spool, settings: settings) - want) < 1e-9, "\(why)")
+            func n(_ key: String) -> Double? { if case .number(let v)? = spool[key] { v } else { nil } }
+            let net = CalculatorPart.netCost(paid: n("cost"), vatAmount: n("vatAmount"),
+                                             reclaims: !OrderFigures.profileFromSettings(settings).rates.isEmpty)
+            let second = CalculatorPart.Spool(id: "S", material: "PLA", cost: net, spoolWeight: n("spoolWeight"), color: nil)
+            let first = CalculatorPart.Spool(id: "F", material: "PLA", cost: 0, spoolWeight: 1000, color: nil)
+            let part = V.obj(CalculatorPart.input(lines: [.init(spool: first, grams: 10), .init(spool: second, grams: 20)],
+                                                  purge: 0, hours: 1, qty: 1))
+            guard case .number(let cost)? = part["spoolCost"] else { Issue.record("no cost"); continue }
+            #expect(abs(cost - want * 20) < 1e-9, "\(why)")
+        }
+        // A size of 0 is not one gram.
+        let none = CalculatorPart.Spool(id: "Z", material: "PLA", cost: 50, spoolWeight: 0, color: nil)
+        var part: [String: JSONValue] = [:]
+        CalculatorPart.put(none, on: &part, was: [:])
+        #expect(part["spoolWeight"] == .number(1000))
+    }
+
     @Test("choosing a spool: its price, else the one the part says for that same spool, never a 0 made up")
     func put() {
         let bare = CalculatorPart.Spool(id: "B", material: "PLA", cost: nil, spoolWeight: 1000, color: nil)

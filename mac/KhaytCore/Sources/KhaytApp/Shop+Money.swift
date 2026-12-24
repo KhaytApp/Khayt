@@ -1303,15 +1303,16 @@ extension Shop {
         let (spool, costed): (Spool?, KhaytEngine.CostedPart?) = recost
             ? await partEditCost(raw: rawPart(orderId, partId: partId), now, opened: opened)
             : (nil, nil)
-        // The new figures beside the old cost would be saved as if they agreed.
-        if recost, costed == nil {
-            let name = now.name.isEmpty ? words.callIt("mac.a_part") : now.name
-            let spools = spoolsWithoutPrice(spoolId: now.spoolId, grams: now.grams,
-                                            raw: rawPart(orderId, partId: partId) ?? [:])
-            moveProblem = spools.isEmpty
-                ? words.callIt("mac.part_not_costed").replacingOccurrences(of: "{parts}", with: name)
-                : noCostText([name], spools: spools)
-            return false
+        // The new figures beside the old cost would be saved as if they agreed. With a price typed for
+        // the job, a part whose filament has no price stands without a cost of its own instead.
+        let uncost = recost && costed == nil
+        if uncost {
+            let why = withoutCost(now.name, spoolId: now.spoolId, grams: now.grams,
+                                  raw: rawPart(orderId, partId: partId) ?? [:])
+            guard !why.spools.isEmpty || why.noSpool, standsWithoutCosts(orderId, [:]) else {
+                moveProblem = noCostText([why], other: "mac.part_not_costed")
+                return false
+            }
         }
 
         let refusals = Self.partsRefusalWords(words)
@@ -1329,11 +1330,23 @@ extension Shop {
             var edited = Self.orderWithPartEdited(
                 found, partId: partId, now, opened: opened, spool: spool, costed: costed,
                 reclaimsTax: reclaims)
+            if uncost { edited = Self.withoutCost(edited, partId: partId) }
             if lent { edited = Self.returningLentId(edited, partId: partId) }
             return try await Self.jobWithParts(of: edited, on: order, keepPrice: keepPrice,
                                                clients: Self.rows(root, "clients"),
                                                settings: Self.settings(root), engine: engine, refusals: refusals)
         }
+    }
+
+    /// `order` with this part's own cost taken off: its new figures have none.
+    nonisolated static func withoutCost(_ order: JSONValue, partId: String) -> JSONValue {
+        guard case .object(var record) = order, case .array(let rows)? = record["parts"] else { return order }
+        record["parts"] = .array(rows.map { row in
+            guard recordId(row) == partId, case .object(var part) = row else { return row }
+            part["baseCost"] = nil; part["unitCost"] = nil
+            return .object(part)
+        })
+        return .object(record)
     }
 
     /// Take a part off a job, through the same rule: the price follows (or is
@@ -1399,7 +1412,6 @@ extension Shop {
          "missing": words.callIt("mac.move_gone"),
          "not_costed": words.callIt("mac.part_not_costed"),
          "bad_price": words.callIt("oe.price_negative"),
-         "no_filament_price": words.callIt("calc.spool_no_price"),
          "unknown": words.callIt("mac.move_refused")]
     }
 
@@ -1536,8 +1548,8 @@ extension Shop {
                       opened: EditPartSheet.Opened?) async -> (spool: Spool?, costed: KhaytEngine.CostedPart?) {
         let spool = Self.partCostSpool(now, opened: opened, raw: raw, spools: spools)
         if let raw, !PartFigures.uncosted([.object(raw)]).isEmpty, !Self.hasFigure(now) { return (spool, nil) }
-        // A spool without a price: no cost, rather than one without the filament.
-        guard spoolsWithoutPrice(spoolId: now.spoolId, grams: now.grams, raw: raw ?? [:]).isEmpty else { return (spool, nil) }
+        // A spool without a price, or none chosen: no cost, rather than one without the filament.
+        guard !lacksFilamentPrice(spoolId: now.spoolId, grams: now.grams, raw: raw ?? [:]) else { return (spool, nil) }
         let costed = await costedPart(spoolId: spool?.id, grams: TypedNumber.parse(now.grams) ?? 0,
                                       hours: TypedNumber.parse(now.hours) ?? 0, qty: now.qty,
                                       extra: raw ?? [:])
