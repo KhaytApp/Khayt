@@ -1,0 +1,1414 @@
+{
+ "about": "lib/print-rates.js KhaytReportNotes. ctx: { settings, clients, inventory, preset }. parts: filled(part) with ctx, and with `preset`; null = costed as saved. orders: estimated(order), unconverted(order), unpriced(order). notes: notesOf(input.orders). reports: the four reports over `input` with noteCtx = ctx (break-even, profit by product, best use of the printer; period = pnlByPeriod's rows, some fields). Amounts to 6 places. Written by scripts/write-report-notes-vectors.js. unasked: the period report and the KPI rows without noteCtx, as they were before. asked: what else takes noteCtx.",
+ "ctx": {
+  "settings": {
+   "currency": "SAR",
+   "exchangeRates": {
+    "EUR": 4
+   }
+  },
+  "clients": [
+   {
+    "id": "C1",
+    "name": "Berlin",
+    "currency": "GBP"
+   }
+  ],
+  "inventory": [
+   {
+    "id": "S1",
+    "material": "PLA",
+    "cost": 60,
+    "weight": 700,
+    "spoolWeight": 1000
+   },
+   {
+    "id": "S2",
+    "material": "PLA",
+    "cost": 0,
+    "weight": 900,
+    "spoolWeight": 1000
+   }
+  ],
+  "preset": null
+ },
+ "preset": {
+  "id": "PR1",
+  "name": "Shop",
+  "wearRate": 1,
+  "powerDraw": 150,
+  "elecRate": 0.2,
+  "prepTime": 0.1,
+  "postTime": 0.1,
+  "laborRate": 30,
+  "failureRate": 5
+ },
+ "parts": [
+  {
+   "why": "saved without its rates: today's are filled in",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20
+   },
+   "filled": {
+    "wearRate": 0.75,
+    "powerDraw": 150,
+    "elecRate": 0.18,
+    "prepTime": 0.25,
+    "postTime": 0.5,
+    "laborRate": 90,
+    "failureRate": 10,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20
+   },
+   "preset": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 30,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20
+   }
+  },
+  {
+   "why": "every rate its own: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 21,
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "one rate missing",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 21,
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": null
+   },
+   "filled": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 10,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 21
+   },
+   "preset": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 21
+   }
+  },
+  {
+   "why": "a rate of 0 is a rate",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 21,
+    "wearRate": 0,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 0,
+    "failureRate": 5
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "no price for its filament, the spool in the book has one",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 20,
+    "filamentId": "S1"
+   },
+   "filled": {
+    "wearRate": 0.75,
+    "powerDraw": 150,
+    "elecRate": 0.18,
+    "prepTime": 0.25,
+    "postTime": 0.5,
+    "laborRate": 90,
+    "failureRate": 10,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 20,
+    "filamentId": "S1",
+    "spoolCost": 60,
+    "spoolWeight": 1000
+   },
+   "preset": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 30,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 20,
+    "filamentId": "S1",
+    "spoolCost": 60,
+    "spoolWeight": 1000
+   }
+  },
+  {
+   "why": "no price for its filament anywhere: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 20
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "every rate its own, and only the book knows the price of its filament",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 17,
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "filamentId": "S1"
+   },
+   "filled": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 17,
+    "filamentId": "S1",
+    "spoolCost": 60,
+    "spoolWeight": 1000
+   },
+   "preset": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 17,
+    "filamentId": "S1",
+    "spoolCost": 60,
+    "spoolWeight": 1000
+   }
+  },
+  {
+   "why": "every rate its own, and its spool has no price: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "baseCost": 17,
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "filamentId": "S2"
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "a filament price of 0 it says itself: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 0,
+    "spoolWeight": 1000,
+    "baseCost": 21,
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 60,
+    "failureRate": 5,
+    "filamentId": "S1"
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "neither weight nor time: as saved",
+   "part": {
+    "name": "Shade",
+    "printFileId": "F1",
+    "baseCost": 20
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "an agreed price: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": 90
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "an agreed price saved as text: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": "30"
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "an empty agreed price is none",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": ""
+   },
+   "filled": {
+    "wearRate": 0.75,
+    "powerDraw": 150,
+    "elecRate": 0.18,
+    "prepTime": 0.25,
+    "postTime": 0.5,
+    "laborRate": 90,
+    "failureRate": 10,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": ""
+   },
+   "preset": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 30,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": ""
+   }
+  },
+  {
+   "why": "a time and no weight, no rate: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 0,
+    "printTime": 3,
+    "spoolCost": null,
+    "spoolWeight": 1000,
+    "baseCost": 20
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "not a record",
+   "part": null,
+   "filled": null,
+   "preset": null
+  }
+ ],
+ "orders": [
+  {
+   "why": "costed with its own rates",
+   "order": {
+    "id": "Lamp",
+    "project": "Lamp",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ]
+   },
+   "estimated": false,
+   "unconverted": null,
+   "unpriced": false
+  },
+  {
+   "why": "one part without rates",
+   "order": {
+    "id": "Lamp",
+    "project": "Lamp",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     },
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 20
+     }
+    ]
+   },
+   "estimated": true,
+   "unconverted": null,
+   "unpriced": false
+  },
+  {
+   "why": "a dollar job and no dollar rate",
+   "order": {
+    "id": "Desk sign",
+    "project": "Desk sign",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ],
+    "currency": "USD"
+   },
+   "estimated": false,
+   "unconverted": "USD",
+   "unpriced": false
+  },
+  {
+   "why": "a dollar job with the rate it was taken at",
+   "order": {
+    "id": "Desk sign",
+    "project": "Desk sign",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ],
+    "currency": "USD",
+    "fxRate": 3.75
+   },
+   "estimated": false,
+   "unconverted": null,
+   "unpriced": false
+  },
+  {
+   "why": "a euro job: the rate is in Settings",
+   "order": {
+    "id": "Gear set",
+    "project": "Gear set",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ],
+    "currency": "EUR"
+   },
+   "estimated": false,
+   "unconverted": null,
+   "unpriced": false
+  },
+  {
+   "why": "the customer's currency has no rate",
+   "order": {
+    "id": "Gear set",
+    "project": "Gear set",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ],
+    "clientId": "C1"
+   },
+   "estimated": false,
+   "unconverted": "GBP",
+   "unpriced": false
+  },
+  {
+   "why": "nobody has set its price",
+   "order": {
+    "id": "Phone job",
+    "project": "Phone job",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 0,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": null
+     }
+    ],
+    "priceToSet": true
+   },
+   "estimated": false,
+   "unconverted": null,
+   "unpriced": true
+  },
+  {
+   "why": "a free job: a typed 0 is a price",
+   "order": {
+    "id": "Gift",
+    "project": "Gift",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 0,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ],
+    "priceSource": "override"
+   },
+   "estimated": false,
+   "unconverted": null,
+   "unpriced": false
+  },
+  {
+   "why": "no project: its number",
+   "order": {
+    "id": "JOB-7",
+    "project": " ",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 20
+     }
+    ],
+    "currency": "USD"
+   },
+   "estimated": true,
+   "unconverted": "USD",
+   "unpriced": false
+  }
+ ],
+ "input": {
+  "fixedCosts": [
+   {
+    "name": "Rent",
+    "amount": 500
+   }
+  ],
+  "since": "2026-09-25",
+  "month": "2026-12",
+  "now": "2026-12-24",
+  "orders": [
+   {
+    "id": "Lamp",
+    "project": "Lamp",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ]
+   },
+   {
+    "id": "Bare lamp",
+    "project": "Bare lamp",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 20
+     }
+    ]
+   },
+   {
+    "id": "Desk sign",
+    "project": "Desk sign",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 40,
+    "costBasis": 20,
+    "productId": "P2",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ],
+    "currency": "USD"
+   },
+   {
+    "id": "Phone job",
+    "project": "Phone job",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 0,
+    "costBasis": 30,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": null
+     }
+    ],
+    "priceToSet": true
+   },
+   {
+    "id": "Last quarter",
+    "project": "Last quarter",
+    "status": "completed",
+    "date": "2026-08-11",
+    "price": 120,
+    "costBasis": 20,
+    "productId": "P1",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 20
+     }
+    ]
+   },
+   {
+    "id": "Shelf price",
+    "project": "Shelf price",
+    "status": "completed",
+    "date": "2026-12-02",
+    "price": 120,
+    "costBasis": 17,
+    "productId": "P3",
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 17,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5,
+      "filamentId": "S1"
+     }
+    ]
+   }
+  ],
+  "products": [
+   {
+    "id": "P1",
+    "name": "Lamp",
+    "price": 120,
+    "basePrice": 120,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ]
+   },
+   {
+    "id": "P2",
+    "name": "Sign",
+    "price": 40,
+    "basePrice": 40,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ]
+   },
+   {
+    "id": "P3",
+    "name": "Vase",
+    "price": 120,
+    "basePrice": 120,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 21,
+      "wearRate": 1,
+      "powerDraw": 150,
+      "elecRate": 0.2,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 60,
+      "failureRate": 5
+     }
+    ]
+   }
+  ]
+ },
+ "notes": {
+  "estimated": 3,
+  "unconverted": [
+   {
+    "id": "Desk sign",
+    "name": "Desk sign",
+    "currency": "USD"
+   }
+  ],
+  "unpriced": [
+   {
+    "id": "Phone job",
+    "name": "Phone job"
+   }
+  ]
+ },
+ "reports": {
+  "breakEven": {
+   "totalFixed": 500,
+   "breakEvenRevenue": 770.112252,
+   "marginPct": 0.649256,
+   "avgRevenuePerJob": 100,
+   "jobsCounted": 4,
+   "billedThisMonth": 400,
+   "surplus": -370.112252,
+   "progressPct": 51.94048,
+   "costs": [
+    {
+     "name": "Rent",
+     "amount": 500
+    }
+   ],
+   "notes": {
+    "estimated": 2,
+    "unconverted": [
+     {
+      "id": "Desk sign",
+      "name": "Desk sign",
+      "currency": "USD"
+     }
+    ],
+    "unpriced": [
+     {
+      "id": "Phone job",
+      "name": "Phone job"
+     }
+    ]
+   }
+  },
+  "productProfit": {
+   "rows": [
+    {
+     "productId": "P1",
+     "name": "Lamp",
+     "jobs": 3,
+     "revenue": 360,
+     "cost": 182.4727,
+     "hours": 9,
+     "profit": 177.5273,
+     "marginPct": 49.313139,
+     "profitPerHour": 19.725256,
+     "estimated": true
+    },
+    {
+     "productId": "P3",
+     "name": "Vase",
+     "jobs": 1,
+     "revenue": 120,
+     "cost": 18.9945,
+     "hours": 3,
+     "profit": 101.0055,
+     "marginPct": 84.17125,
+     "profitPerHour": 33.6685,
+     "estimated": true
+    },
+    {
+     "productId": "P2",
+     "name": "Sign",
+     "jobs": 1,
+     "revenue": 40,
+     "cost": 20.0445,
+     "hours": 3,
+     "profit": 19.9555,
+     "marginPct": 49.88875,
+     "profitPerHour": 6.651833
+    }
+   ],
+   "notes": {
+    "estimated": 3,
+    "unconverted": [
+     {
+      "id": "Desk sign",
+      "name": "Desk sign",
+      "currency": "USD"
+     }
+    ],
+    "unpriced": [
+     {
+      "id": "Phone job",
+      "name": "Phone job"
+     }
+    ]
+   },
+   "totals": {
+    "revenue": 520,
+    "cost": 221.5117,
+    "hours": 15,
+    "profit": 298.4883,
+    "jobs": 5,
+    "marginPct": 57.401596,
+    "profitPerHour": 19.89922,
+    "bestPerHour": {
+     "productId": "P3",
+     "name": "Vase",
+     "jobs": 1,
+     "revenue": 120,
+     "cost": 18.9945,
+     "hours": 3,
+     "profit": 101.0055,
+     "marginPct": 84.17125,
+     "profitPerHour": 33.6685,
+     "estimated": true
+    }
+   }
+  },
+  "productRates": {
+   "rows": [
+    {
+     "productId": "P3",
+     "name": "Vase",
+     "price": 120,
+     "cost": 0,
+     "hours": 3,
+     "profit": 120,
+     "perHour": 40,
+     "missing": null,
+     "actual": {
+      "jobs": 1,
+      "estimated": true,
+      "revenue": 120,
+      "cost": 18.99,
+      "hours": 3,
+      "profit": 101.01,
+      "perHour": 33.67,
+      "measured": 0,
+      "hoursDriftPct": null,
+      "confidence": null
+     },
+     "underpriced": false,
+     "suggestedPrice": null
+    },
+    {
+     "productId": "P1",
+     "name": "Lamp",
+     "price": 120,
+     "cost": 0,
+     "hours": 3,
+     "profit": 120,
+     "perHour": 40,
+     "missing": null,
+     "actual": {
+      "jobs": 3,
+      "estimated": true,
+      "revenue": 360,
+      "cost": 182.47,
+      "hours": 9,
+      "profit": 177.53,
+      "perHour": 19.73,
+      "measured": 0,
+      "hoursDriftPct": null,
+      "confidence": null
+     },
+     "underpriced": false,
+     "suggestedPrice": null
+    },
+    {
+     "productId": "P2",
+     "name": "Sign",
+     "price": 40,
+     "cost": 0,
+     "hours": 3,
+     "profit": 40,
+     "perHour": 13.33,
+     "missing": null,
+     "actual": {
+      "jobs": 1,
+      "revenue": 40,
+      "cost": 20.04,
+      "hours": 3,
+      "profit": 19.96,
+      "perHour": 6.65,
+      "measured": 0,
+      "hoursDriftPct": null,
+      "confidence": null
+     },
+     "underpriced": true,
+     "suggestedPrice": 93.33
+    }
+   ],
+   "notes": {
+    "estimated": 3,
+    "unconverted": [
+     {
+      "id": "Desk sign",
+      "name": "Desk sign",
+      "currency": "USD"
+     }
+    ],
+    "unpriced": [
+     {
+      "id": "Phone job",
+      "name": "Phone job"
+     }
+    ]
+   },
+   "totals": {
+    "ranked": 3,
+    "noHours": 0,
+    "noPrice": 0,
+    "averagePerHour": 31.11,
+    "actualPerHour": 19.9,
+    "actualEstimated": true,
+    "best": "P3",
+    "underpriced": 1
+   }
+  },
+  "period": [
+   {
+    "period": "2026-Q4",
+    "orders": 4,
+    "revenue": 400,
+    "cogs": 14.98,
+    "net": 385.02,
+    "marginPct": 96.3,
+    "unpriced": 0,
+    "notes": {
+     "estimated": 2,
+     "unconverted": [
+      {
+       "id": "Desk sign",
+       "name": "Desk sign",
+       "currency": "USD"
+      }
+     ],
+     "unpriced": [
+      {
+       "id": "Phone job",
+       "name": "Phone job"
+      }
+     ]
+    }
+   },
+   {
+    "period": "2026-Q3",
+    "orders": 1,
+    "revenue": 120,
+    "cogs": 4,
+    "net": 116,
+    "marginPct": 96.7,
+    "unpriced": 0,
+    "notes": {
+     "estimated": 1,
+     "unconverted": [],
+     "unpriced": []
+    }
+   }
+  ]
+ },
+ "unasked": {
+  "period": [
+   {
+    "period": "2026-Q4",
+    "orders": 5,
+    "revenue": 400,
+    "cogs": 57.98,
+    "net": 342.02,
+    "marginPct": 85.5,
+    "unpriced": 1
+   },
+   {
+    "period": "2026-Q3",
+    "orders": 1,
+    "revenue": 120,
+    "cogs": 20,
+    "net": 100,
+    "marginPct": 83.3,
+    "unpriced": 0
+   }
+  ],
+  "kpiCosts": [
+   4,
+   4,
+   4,
+   0,
+   4,
+   0
+  ],
+  "kpiRows": 6
+ },
+ "asked": {
+  "stocked": [
+   3.99112,
+   4,
+   3.99112,
+   30,
+   4,
+   3
+  ],
+  "kpiCosts": [
+   4,
+   4,
+   4,
+   0,
+   4,
+   3
+  ],
+  "kpiRows": [
+   {
+    "productName": "Lamp",
+    "revenue": 120,
+    "cost": 4
+   },
+   {
+    "productName": "Bare lamp",
+    "revenue": 120,
+    "cost": 4
+   },
+   {
+    "productName": "Desk sign",
+    "revenue": 40,
+    "cost": 4
+   },
+   {
+    "productName": "Last quarter",
+    "revenue": 120,
+    "cost": 4
+   },
+   {
+    "productName": "Shelf price",
+    "revenue": 120,
+    "cost": 3
+   }
+  ],
+  "kpiNotes": {
+   "estimated": 3,
+   "unconverted": [
+    {
+     "id": "Desk sign",
+     "name": "Desk sign",
+     "currency": "USD"
+    }
+   ],
+   "unpriced": [
+    {
+     "id": "Phone job",
+     "name": "Phone job"
+    }
+   ]
+  },
+  "location": {
+   "rows": [
+    {
+     "locationId": "L1",
+     "orders": 0,
+     "revenue": 0,
+     "cogs": 0,
+     "expenses": 0,
+     "waste": 0,
+     "depreciation": 0,
+     "labour": 0,
+     "costs": 0,
+     "net": 0,
+     "marginPct": null
+    },
+    {
+     "locationId": "",
+     "orders": 5,
+     "revenue": 520,
+     "cogs": 18.98,
+     "expenses": 0,
+     "waste": 0,
+     "depreciation": 0,
+     "labour": 0,
+     "costs": 18.98,
+     "net": 501.02,
+     "marginPct": 96.3,
+     "estimated": true
+    }
+   ],
+   "located": true,
+   "notes": {
+    "estimated": 3,
+    "unconverted": [
+     {
+      "id": "Desk sign",
+      "name": "Desk sign",
+      "currency": "USD"
+     }
+    ],
+    "unpriced": [
+     {
+      "id": "Phone job",
+      "name": "Phone job"
+     }
+    ]
+   }
+  },
+  "machines": [
+   {
+    "machineId": "__none__",
+    "jobs": 5,
+    "revenue": 520,
+    "materialCost": 63.9335,
+    "estimated": true
+   }
+  ],
+  "csv": [
+   "﻿\"P&L summary\",\"\"",
+   "\"Item\",\"Amount (SAR)\",\"Estimated\"",
+   "\"Orders\",\"1\",\"No\"",
+   "\"Revenue\",\"120\",\"No\"",
+   "\"Cost of goods sold\",\"-4\",\"Yes\"",
+   "\"Gross profit\",\"116\",\"Yes\"",
+   "\"Gross margin %\",\"96.7\",\"Yes\"",
+   "\"\",\"\"",
+   "\"Operating expenses\",\"0\",\"No\"",
+   "\"\",\"\"",
+   "\"VAT collected\",\"0\",\"No\"",
+   "\"Net profit\",\"116\",\"Yes\"",
+   "\"\",\"\"",
+   "\"a sentence\""
+  ],
+  "statement": [
+   "﻿\"Profit & Loss\",\"\"",
+   "",
+   "\"Period\",\"Orders\",\"Revenue\",\"Cost of goods sold\",\"Filament wasted (failed prints)\",\"Machine depreciation\",\"Labour (logged hours)\",\"Expenses\",\"Fixed overhead\",\"Net income\",\"Gross margin %\",\"VAT collected\",\"VAT reclaimed\",\"VAT to remit\",\"Estimated\"",
+   "\"2026-Q3\",1,120,4,0,0,0,0,0,116,96.7,0,0,0,\"Yes\"",
+   "\"2026-Q4\",4,400,14.98,0,0,0,0,0,385.02,96.3,0,0,0,\"Yes\"",
+   "\"Total\",5,520,18.98,0,0,0,0,0,501.02,96.3,0,0,0,\"Yes\"",
+   "",
+   "\"a sentence\"",
+   ""
+  ]
+ }
+}

@@ -211,7 +211,13 @@ function analyticsRangeSpan(dates) {
 }
 
 /** A part's cost as the P&L counts it: only what was stocked (stockShare). */
-const stockedPartCost = (p) => partTotalCost(p) * KhaytPnl.stockShare({ parts: [p] }, { inventory, settings });
+const stockedPartCost = (p) => {
+  // A filament price only the stock list knows (lib/print-rates.js onShelf) counts here as in the P&L.
+  const N = globalThis.KhaytReportNotes;
+  const full = N ? N.filled(p, reportNoteCtx()) : null;
+  const q = full && N.onShelf(p, reportNoteCtx()) ? full : p;
+  return partTotalCost(q) * KhaytPnl.stockShare({ parts: [q === p ? p : { ...q, baseCost: 1 }] }, { inventory, settings });
+};
 
 function analyticsRangeDays(range, ctx, dates) {
   const now = new Date();
@@ -260,6 +266,7 @@ function computeHandoffMachineRows() {
     // perHour machine's life, as in the shop P&L (lib/machine-pl.js).
     orders: printLog,
     recentMonthlyHours: (typeof machineRecentHours === 'function' ? machineRecentHours() : {}),
+    noteCtx: reportNoteCtx(),
   }, {
     revenueOf: orderEarnedBase,
     // Only what was stocked: wear reaches this table as depreciation, once.
@@ -279,6 +286,7 @@ function computeHandoffMachineRows() {
     profit: row.net,
     hours: row.hours,
     util: row.utilisationPct === null ? null : Math.round(row.utilisationPct),
+    estimated: row.estimated === true,
   })).filter(r => r.hours > 0 || r.profit !== 0);
 }
 
@@ -312,7 +320,8 @@ function renderHandoffAnalyticsOverview(ctx) {
   // spent. This used to be `revenue - partTotalCost` — a gross margin printed
   // under the words "Net profit", larger than the net profit in the P&L
   // section on the same screen by exactly the expenses it ignored.
-  const netProfit = KhaytPnl.computePnl(pnlInputsForRange()).netProfit;
+  const inputs = pnlInputsForRange();
+  const netProfit = KhaytPnl.computePnl(inputs).netProfit;
   const avgOrder = completed.length ? revenue / completed.length : 0;
   const repeatClients = (() => {
     const counts = {};
@@ -324,7 +333,7 @@ function renderHandoffAnalyticsOverview(ctx) {
 
   const kpis = [
     { l: t('an.revenue') || 'Revenue', v: fmtCount(Math.round(revenue)), u: cur, spark: revSpark },
-    { l: t('an.net_profit') || 'Net profit', v: fmtCount(Math.round(netProfit)), u: cur },
+    { l: t('an.net_profit') || 'Net profit', v: fmtCount(Math.round(netProfit)), u: cur, approx: inputs.notes.estimated > 0 },
     { l: t('an.avg_order') || 'Avg. order value', v: fmtCount(Math.round(avgOrder)), u: cur },
     { l: t('an.repeat_rate') || 'Repeat rate', v: repeatClients != null ? String(repeatClients) : '—', u: repeatClients != null ? '%' : '' },
   ];
@@ -350,12 +359,13 @@ function renderHandoffAnalyticsOverview(ctx) {
         <div class="card khayt-an-kpi">
           <span class="eyebrow">${escapeHtml(k.l)}</span>
           <span class="row" style="align-items:baseline;gap:4px">
-            <span class="metric" style="font-size:var(--fs-figure, 26px)">${escapeHtml(k.v)}</span>
+            <span class="metric" style="font-size:var(--fs-figure, 26px)">${approxHtml(k.v, k.approx)}</span>
             ${k.u ? `<span class="mono" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted)">${escapeHtml(k.u)}</span>` : ''}
           </span>
           ${k.spark ? `<div style="margin-top:8px">${handoffSparkSvg(k.spark, 200, 32)}</div>` : ''}
         </div>`).join('')}
     </div>
+    ${reportNotesHtml(inputs.notes, true)}
     <div class="khayt-grid khayt-an-grid-2" style="grid-template-columns:1fr 1fr;gap:var(--gap)">
       <div class="card">
         <span class="sec-title">${escapeHtml(t('an.machine_pl') || 'Machine P&L')}</span>
@@ -364,7 +374,7 @@ function renderHandoffAnalyticsOverview(ctx) {
             <div class="col gap6">
               <div class="row between">
                 <span style="font-size:var(--fs-meta, 12.5px)">${escapeHtml(m.name)}</span>
-                <span class="metric" style="font-size:var(--fs-meta, 12.5px)">${escapeHtml(fmtMoney(m.profit))}</span>
+                <span class="metric" style="font-size:var(--fs-meta, 12.5px)">${approxHtml(fmtMoney(m.profit), m.estimated)}</span>
               </div>
               <div class="row gap10" style="align-items:center">
                 <div class="meter grow"><i style="width:${Math.max(4, (m.profit / maxP) * 100)}%"></i></div>
@@ -796,6 +806,11 @@ function renderQuoteFunnelChart() {
     </div>`;
 }
 
+/** The notes of the months a chart shows (lib/pnl-report.js rows asked with `noteCtx`). */
+function monthNotes(rows, months) {
+  return KhaytReportNotes.joined(rows.filter((r) => months.includes(r.period)).map((r) => r.notes));
+}
+
 /* ── Monthly Revenue vs Expense Trend ───────────────────── */
 function renderMonthlyTrendChart() {
   const el = $('#monthlyTrendChart');
@@ -822,7 +837,10 @@ function renderMonthlyTrendChart() {
     inventory: (typeof inventory !== 'undefined' ? inventory : []),
     machines: (typeof machines !== 'undefined' ? machines : []),
     recentMonthlyHours: (typeof machineRecentHours === 'function' ? machineRecentHours() : {}),
+    noteCtx: reportNoteCtx(),
   });
+  // No cost of a job is in this chart, so nothing in it is estimated; the other two lines still hold.
+  const notes = { ...monthNotes(rows, months), estimated: 0 };
   // Which lines make the expense bar is lib/pnl-trend.js's, shared with the Mac.
   const revByMonth = {};
   const expByMonth = {};
@@ -898,6 +916,7 @@ function renderMonthlyTrendChart() {
         <line class="an-axis" x1="${axisX}" y1="${padT}" x2="${axisX}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
         <line x1="${plotL}" y1="${padT + chartH}" x2="${plotL + chartW}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
       </svg>
+      ${reportNotesHtml(notes)}
     </div>`;
 }
 
@@ -1042,7 +1061,9 @@ function renderProfitMarginChart() {
     inventory: (typeof inventory !== 'undefined' ? inventory : []),
     machines: (typeof machines !== 'undefined' ? machines : []),
     recentMonthlyHours: (typeof machineRecentHours === 'function' ? machineRecentHours() : {}),
+    noteCtx: reportNoteCtx(),
   });
+  const estimated = new Set(rows.filter((r) => r.notes && r.notes.estimated > 0).map((r) => r.period));
   const vals = KhaytPnlTrend.marginTrend(rows, months).map(r => r.marginPct);
 
   const hasData = vals.some(v => v !== null);
@@ -1050,19 +1071,21 @@ function renderProfitMarginChart() {
 
   const maxVal = Math.max(...vals.filter(v => v !== null), 1);
   const H = 120, BAR_W = 40, GAP = 28;
+  const rtl = document.documentElement.getAttribute('dir') === 'rtl';
   const total = months.length;
   const chartW = total * (BAR_W + GAP);
 
   const bars = months.map((m, i) => {
     const v = vals[i];
     if (v === null) return '';
-    const bh = Math.max(4, Math.round((v / maxVal) * (H - 30)));
-    const x = i * (BAR_W + GAP);
+    // 42: the month below the bar and the figure above it; at 30 the tallest bar's own figure was cut off.
+    const bh = Math.max(4, Math.round((v / maxVal) * (H - 42)));
+    const x = rtl ? chartW - BAR_W - i * (BAR_W + GAP) : i * (BAR_W + GAP);   // Arabic: the oldest month on the right
     const y = H - 22 - bh;
     const col = v >= 40 ? '#22c55e' : v >= 20 ? '#f59e0b' : '#ef4444';
     const label = m.slice(5);
     return `<rect x="${x}" y="${y}" width="${BAR_W}" height="${bh}" rx="3" fill="${col}" opacity="0.85"/>
-      <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="${col}">${v.toFixed(0)}%</text>
+      <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="${col}">${escapeHtml(approxText(`${v.toFixed(0)}%`, estimated.has(m)))}</text>
       <text x="${x + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(label)}</text>`;
   }).join('');
 
@@ -1076,6 +1099,7 @@ function renderProfitMarginChart() {
           ${bars}
         </svg>
       </div>
+      ${reportNotesHtml(monthNotes(rows, months), true)}
     </div>`;
 }
 
@@ -1619,7 +1643,7 @@ function renderBestUseOfPrinter() {
   const report = KhaytProfitPerHour.productRates({
     products: products || [], orders: printLog || [], expenses: expenses || [],
     inventory: inventory || [], consumables: (typeof consumables !== 'undefined' ? consumables : []) || [],
-    settings,
+    settings, noteCtx: reportNoteCtx(),
   }, {
     revenueOf: orderEarnedBase, partCostOf: partTotalCost,
     nameOf: localName, countsForBusiness: _countsForBusiness,
@@ -1632,16 +1656,18 @@ function renderBestUseOfPrinter() {
   const rate = (v) => (v == null ? '—' : t('an.pph_rate', { amount: fmtMoney(v) }));
   const ranked = report.rows.filter((r) => r.perHour != null);
   const widest = Math.max(1, ...ranked.map((r) => Math.abs(r.perHour)));
+  // The sentence is escaped first, then the figure goes in with its mark.
+  const withFigure = (text, v, on) => escapeHtml(text).split('\u0001').join(approxHtml(fmtMoney(v), on));
   const detail = (r) => {
     const parts = [];
-    if (r.hours != null) parts.push(t('an.pph_hours', { n: (Math.round(r.hours * 10) / 10).toString() }));
-    if (r.price != null) parts.push(fmtMoney(r.price));
+    if (r.hours != null) parts.push(escapeHtml(t('an.pph_hours', { n: (Math.round(r.hours * 10) / 10).toString() })));
+    if (r.price != null) parts.push(escapeHtml(fmtMoney(r.price)));
     if (r.actual && r.actual.perHour != null) {
-      parts.push(t(r.actual.jobs === 1 ? 'an.pph_actual_jobs_one' : 'an.pph_actual_jobs',
-        { amount: fmtMoney(r.actual.perHour), n: r.actual.jobs }));
+      parts.push(withFigure(t(r.actual.jobs === 1 ? 'an.pph_actual_jobs_one' : 'an.pph_actual_jobs',
+        { amount: '\u0001', n: r.actual.jobs }), r.actual.perHour, r.actual.estimated));
       const drift = r.actual.hoursDriftPct;
       if (drift != null && Math.abs(drift) >= 5) {
-        parts.push(t(drift > 0 ? 'an.pph_longer' : 'an.pph_shorter', { pct: Math.round(Math.abs(drift)) }));
+        parts.push(escapeHtml(t(drift > 0 ? 'an.pph_longer' : 'an.pph_shorter', { pct: Math.round(Math.abs(drift)) })));
       }
     }
     return parts.join(' · ');
@@ -1650,7 +1676,7 @@ function renderBestUseOfPrinter() {
   el.innerHTML = `
     ${intro}
     ${report.totals.averagePerHour != null ? `<div style="font-size:var(--fs-body, 13px);margin-bottom:4px;text-align:start;">${escapeHtml(t('an.pph_average', { amount: fmtMoney(report.totals.averagePerHour) }))}</div>` : ''}
-    ${report.totals.actualPerHour != null ? `<div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-bottom:8px;text-align:start;">${escapeHtml(t('an.pph_actual_average', { amount: fmtMoney(report.totals.actualPerHour) }))}</div>` : ''}
+    ${report.totals.actualPerHour != null ? `<div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-bottom:8px;text-align:start;">${withFigure(t('an.pph_actual_average', { amount: '\u0001' }), report.totals.actualPerHour, report.totals.actualEstimated)}</div>` : ''}
     <div class="pph-rows" style="display:flex;flex-direction:column;">
       ${ranked.slice(0, PPH_SHOWN).map((r) => {
         const neg = r.perHour < 0;
@@ -1659,7 +1685,7 @@ function renderBestUseOfPrinter() {
         <div class="pph-row" style="display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
           <div style="flex:1;min-width:0;text-align:start;">
             <div style="font-size:var(--fs-body, 13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name || t('an.untagged'))}</div>
-            <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(detail(r))}</div>
+            <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${detail(r)}</div>
             ${r.underpriced && r.suggestedPrice != null ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--warning);">↑ ${escapeHtml(t('an.pph_under', { amount: fmtMoney(r.suggestedPrice) }))}</div>` : ''}
           </div>
           <div style="text-align:end;">
@@ -1669,8 +1695,52 @@ function renderBestUseOfPrinter() {
         </div>`;
       }).join('')}
     </div>
-    ${unranked > 0 ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;text-align:start;">${escapeHtml(t('an.pph_unranked', { n: unranked }))}</div>` : ''}`;
+    ${unranked > 0 ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;text-align:start;">${escapeHtml(t('an.pph_unranked', { n: unranked }))}</div>` : ''}
+    ${reportNotesHtml(report.notes)}`;
 }
+
+/** What lib/print-rates.js KhaytReportNotes needs: today's rates, and the currencies the shop can convert. */
+function reportNoteCtx() {
+  return {
+    settings, clients: clients || [], inventory: inventory || [],
+    preset: (typeof KhaytPrintRates !== 'undefined' && typeof printers !== 'undefined') ? KhaytPrintRates.newJobPreset(printers) : null,
+    currencies: CURRENCIES,
+  };
+}
+
+/** "≈" before a figure that uses today's rates (Figma 426:151). The figure comes as text and is escaped here. */
+function approxHtml(figure, on) {
+  const html = escapeHtml(figure);
+  return on ? `<bdi dir="ltr"><span role="img" aria-label="${escapeHtml(t('rn.estimated'))}">≈</span> <bdi>${html}</bdi></bdi>` : html;
+}
+
+/**
+ * What a report says about its own figures, as sentences: what is estimated, what wasn't converted, what was
+ * left out. `ofMaterial`: the report counts only the stocked material of a job (the P&L and what agrees with
+ * it), so a part without its rates is not costed with today's there.
+ */
+function reportNoteLines(notes, ofMaterial) {
+  if (!notes) return [];
+  const lang = (typeof i18n !== 'undefined' && i18n.current) || 'en';
+  const sep = lang === 'ar' ? '، ' : (lang === 'zh' || lang === 'ja') ? '、' : ', ';
+  const named = (key, jobs, tone) => {
+    if (!jobs.length) return [];
+    const names = jobs.slice(0, 3).map((j) => `\u2068${j.name}${j.currency ? ` (${j.currency})` : ''}\u2069`).join(sep);
+    const list = jobs.length > 3 ? t('sync.and_more', { n: jobs.length - 3 }).split('{list}').join(names) : names;
+    return [{ text: countPhrase(key, jobs.length).split('{list}').join(list), tone }];
+  };
+  return (notes.estimated > 0 ? [{ text: countPhrase(ofMaterial ? 'rn.material' : 'rn.rates', notes.estimated), tone: 'muted' }] : [])
+    .concat(named('rn.unconverted', notes.unconverted, 'warning'), named('rn.unpriced', notes.unpriced, 'muted'));
+}
+
+/** Those sentences under a report on screen. */
+function reportNotesHtml(notes, ofMaterial) {
+  return reportNoteLines(notes, ofMaterial).map((l) => `<div class="report-note" style="font-size:var(--fs-meta, 11.5px);color:${
+    l.tone === 'warning' ? 'var(--warning)' : 'var(--text-muted)'};margin-top:6px;text-align:start;">${escapeHtml(l.text)}</div>`).join('');
+}
+
+/** "≈ " in a figure that is plain text; the isolate keeps the sign in front in Arabic. */
+const approxText = (figure, on) => (on ? `\u2066≈ ${figure}\u2069` : String(figure));
 
 /**
  * "What gets scrapped": which machine scraps the most of what it prints, and
@@ -1873,12 +1943,14 @@ function renderPrinterUtilizationChart() {
     // perHour machine's life, as in the shop P&L (lib/machine-pl.js).
     orders: printLog,
     recentMonthlyHours: (typeof machineRecentHours === 'function' ? machineRecentHours() : {}),
+    noteCtx: reportNoteCtx(),
   }, {
     revenueOf: orderEarnedBase,
     // Only what was stocked: wear reaches this table as depreciation, once.
     partCostOf: stockedPartCost,
   });
 
+  const notes = KhaytReportNotes.notesOf(orders, reportNoteCtx());
   const colorOf = {};
   for (const m of machines) colorOf[m.id] = m.color;
   const rows = pl.filter(r => r.hours > 0)
@@ -1889,6 +1961,7 @@ function renderPrinterUtilizationChart() {
       count: r.jobs,
       revenue: r.revenue,
       margin: r.marginPct,
+      estimated: r.estimated === true,
       utilPct: r.utilisationPct,
     }))
     .sort((a, b) => b.revenue - a.revenue);
@@ -1897,7 +1970,7 @@ function renderPrinterUtilizationChart() {
   const maxRev = Math.max(...rows.map(r => r.revenue), 1);
   el.innerHTML = rows.map(r => {
     const pct = (r.revenue / maxRev) * 100;
-    const marginStr = r.margin !== null ? `${r.margin.toFixed(1)}%` : '—';
+    const marginStr = r.margin !== null ? approxHtml(`${r.margin.toFixed(1)}%`, r.estimated) : '—';
     const marginCol = r.margin !== null ? (r.margin >= 30 ? 'var(--success)' : r.margin >= 10 ? 'var(--warning)' : 'var(--danger)') : 'var(--text-muted)';
     let utilStr = '';
     if (r.utilPct !== null) {
@@ -1915,7 +1988,7 @@ function renderPrinterUtilizationChart() {
         <div style="background:${safeCssColor(r.color||'#5b9cf0')};width:${pct.toFixed(1)}%;height:100%;border-radius:var(--r-sm, 4px);opacity:0.8;transition:width 0.4s;"></div>
       </div>
     </div>`;
-  }).join('');
+  }).join('') + reportNotesHtml(notes, true);
 
   // PNG export button
   const existingUtilBtn = el.parentElement?.querySelector('.chart-dl-btn');
@@ -1960,17 +2033,31 @@ function renderPrinterUtilizationChart() {
  * and a step is drawn only where it is not zero (a 0.00 bar is a table row
  * that wandered onto the chart).
  */
+/** A bar's whole name under it, on up to three lines; a word wider than its place is drawn narrower. */
+function barLabelSvg(label, x, y, width) {
+  const size = 9.5, wide = (w) => [...w].reduce((s, c) => s + (c > '\u2e7f' ? size : size * 0.56), 0);
+  const lines = [''];
+  for (const w of String(label).split(/(?<=\s)|(?<=[\u2e80-\u9fff])/u)) {
+    const at = lines.length - 1;
+    if (lines[at] && lines.length < 3 && wide(lines[at] + w.trimEnd()) > width) lines.push(w); else lines[at] += w;
+  }
+  return lines.map((l, i) => `<text x="${x.toFixed(1)}" y="${y + i * 11}" text-anchor="middle" font-size="${_anFs('eyebrow', size)}" fill="var(--text)"${
+    wide(l.trim()) > width ? ` textLength="${width.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''}>${escapeHtml(l.trim())}</text>`).join('');
+}
+
 function pnlWaterfallHtml(row) {
   if (!row) return '';
   const steps = [{ label: t('an.revenue'), amount: +row.revenue || 0, anchored: true }];
   const add = (label, v) => { if (+v) steps.push({ label, amount: -(+v) }); };
+  const approx = !!(row.notes && row.notes.estimated > 0);
   add(t('pnl.cogs'), row.cogs);
+  if (steps[1]) steps[1].approx = approx;
   add(t('pnlw.waste'), row.waste);
   add(t('pnlw.depreciation'), row.depreciation);
   add(t('pnlw.labour'), row.labour);
   add(t('an.pnl_expenses'), row.expenses);
   add(t('pnlw.fixed'), row.fixed);
-  steps.push({ label: t('an.pnl_net'), amount: +row.net || 0, anchored: true });
+  steps.push({ label: t('an.pnl_net'), amount: +row.net || 0, anchored: true, approx });
   // Running totals: each step floats from where the last one ended.
   let run = 0;
   const bars = steps.map((st) => {
@@ -1990,9 +2077,9 @@ function pnlWaterfallHtml(row) {
     const x = padL + i * slot + (slot - bw) / 2;
     const color = b.anchored ? (b.amount >= 0 ? 'var(--primary)' : 'var(--danger,#c23b42)') : 'var(--danger,#c23b42)';
     const h = Math.max(1, y(b.lo) - y(b.hi));
-    return `<rect x="${x.toFixed(1)}" y="${y(b.hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color}" opacity="${b.anchored ? 0.9 : 0.55}"><title>${escapeHtml(b.label)}: ${escapeHtml(fmtMoney(b.amount))}</title></rect>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${(y(b.hi) - 4).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${escapeHtml(fmtMoney(Math.abs(b.amount)))}</text>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" font-size="${_anFs('eyebrow', 9.5)}" fill="var(--text)">${escapeHtml(String(b.label).slice(0, 16))}</text>`;
+    return `<rect x="${x.toFixed(1)}" y="${y(b.hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color}" opacity="${b.anchored ? 0.9 : 0.55}"><title>${escapeHtml(b.label)}: ${b.approx ? '≈ ' : ''}${escapeHtml(fmtMoney(b.amount))}</title></rect>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${(y(b.hi) - 4).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${b.approx ? '≈ ' : ''}${escapeHtml(fmtMoney(b.anchored ? b.amount : Math.abs(b.amount)))}</text>
+      ${barLabelSvg(b.label, x + bw / 2, H - padB + 14, slot - 4)}`;
   }).join('');
   const zero = bottom < 0 ? `<line x1="${padL}" x2="${W - padL}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border)"/>` : '';
   return `<div style="margin-bottom:14px;">
@@ -2021,7 +2108,10 @@ function renderPnLSection() {
     inventory: (typeof inventory !== 'undefined' ? inventory : []),
     machines: (typeof machines !== 'undefined' ? machines : []),
     recentMonthlyHours: (typeof machineRecentHours === 'function' ? machineRecentHours() : {}),
+    noteCtx: reportNoteCtx(),
   });
+  // One line for all the periods in the table: how many jobs, and which.
+  const notes = KhaytReportNotes.joined(rows.map((r) => r.notes));
   if (rows.length === 0) { el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.pnl_empty'))}</p>`; return; }
   const hasFixed = rows.some((r) => r.fixed > 0);
   // Filament lost to failed prints: its own column, where there is any.
@@ -2035,7 +2125,7 @@ function renderPnLSection() {
   const latest = rows.slice().sort((a, b) => String(b.period).localeCompare(String(a.period)))[0];
   el.innerHTML = `
     ${pnlWaterfallHtml(latest)}
-    ${hasFixed ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:8px;">Fixed overhead: ${fmtMoney(rows.find((r) => r.fixed > 0).fixed)}/quarter included in net</div>` : ''}
+    ${hasFixed ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:8px;">${escapeHtml(t('an.pnl_fixed_note', { amount: fmtMoney(rows.find((r) => r.fixed > 0).fixed) }))}</div>` : ''}
     <div style="overflow-x:auto;">
       <table style="width:100%; border-collapse:collapse; font-size:var(--fs-body, 13px);">
         <thead>
@@ -2055,17 +2145,18 @@ function renderPnLSection() {
         <tbody>
           ${rows.map(r => {
             const netCol = r.net >= 0 ? 'var(--success)' : 'var(--danger)';
+            const est = !!(r.notes && r.notes.estimated > 0);
             return `<tr style="border-top:1px solid rgba(255,255,255,0.06);">
               <td style="padding:6px 8px; font-weight:600;">${escapeHtml(r.period)}</td>
               <td style="padding:6px 8px; text-align:end;">${r.orders}</td>
               <td style="padding:6px 8px; text-align:end; font-variant-numeric:tabular-nums;">${fmtMoney(r.revenue)}</td>
-              <td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">−${fmtMoney(r.cogs || 0)}</td>
+              <td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${approxHtml(`−${fmtMoney(r.cogs || 0)}`, est)}</td>
               <td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">−${fmtMoney(r.expenses + r.fixed)}</td>
               ${hasWaste ? `<td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.waste > 0 ? '−' + fmtMoney(r.waste) : '—'}</td>` : ''}
               ${hasDep ? `<td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.depreciation > 0 ? '−' + fmtMoney(r.depreciation) : '—'}</td>` : ''}
               ${hasLabour ? `<td style="padding:6px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.labour > 0 ? '−' + fmtMoney(r.labour) : '—'}</td>` : ''}
               <td style="padding:6px 8px; text-align:end; color:var(--text-muted); font-variant-numeric:tabular-nums;">${fmtMoney(r.vatCollected)}</td>
-              <td style="padding:6px 8px; text-align:end; font-weight:700; color:${netCol}; font-variant-numeric:tabular-nums;">${fmtMoney(r.net)}</td>
+              <td style="padding:6px 8px; text-align:end; font-weight:700; color:${netCol}; font-variant-numeric:tabular-nums;">${approxHtml(fmtMoney(r.net), est)}</td>
             </tr>`;
           }).join('')}
         </tbody>
@@ -2092,6 +2183,7 @@ function renderPnLSection() {
         // rule cannot know whether they are the same money, so it says so.
         ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--warning, var(--text-muted));margin-top:6px;">${escapeHtml(t('pnl.labour_overlap'))}</div>`
         : ''}
+      ${reportNotesHtml(notes, true)}
     </div>`;
 }
 
@@ -2117,16 +2209,17 @@ function renderProductProfitability() {
     orders: (printLog || []).filter(o => inRange(o.date, analyticsRange, 'analytics')),
     products: products || [], expenses: expenses || [], untagged: t('an.untagged'),
     settings,   // linked expenses net of reclaimable tax, as the P&L
+    noteCtx: reportNoteCtx(),
   }, {
     revenueOf: orderEarnedBase, partCostOf: partTotalCost,
     nameOf: localName, countsForBusiness: _countsForBusiness,
   });
   if (report.rows.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data'))}</p>${reportNotesHtml(report.notes)}`;
     return;
   }
   const rows = report.rows.map(r => ({
-    name: r.name, revenue: r.revenue, cost: r.cost, count: r.jobs,
+    name: r.name, revenue: r.revenue, cost: r.cost, count: r.jobs, estimated: !!r.estimated,
   }));
   const maxRev = Math.max(...rows.map(r => r.revenue), 1);
 
@@ -2153,8 +2246,8 @@ function renderProductProfitability() {
               <td style="padding:7px 8px; font-weight:500;">${escapeHtml(r.name)}</td>
               <td style="padding:7px 8px; text-align:center;">${r.count}</td>
               <td style="padding:7px 8px; text-align:end; font-variant-numeric:tabular-nums;">${fmtPrice(r.revenue)}</td>
-              <td style="padding:7px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.cost > 0 ? fmtPrice(r.cost) : '—'}</td>
-              <td style="padding:7px 8px; text-align:end; font-weight:600; color:${marginCol};">${marginStr}</td>
+              <td style="padding:7px 8px; text-align:end; color:var(--danger); font-variant-numeric:tabular-nums;">${r.cost > 0 ? approxHtml(fmtPrice(r.cost), r.estimated) : '—'}</td>
+              <td style="padding:7px 8px; text-align:end; font-weight:600; color:${marginCol};">${margin !== null ? approxHtml(marginStr, r.estimated) : marginStr}</td>
               <td style="padding:7px 8px;">
                 <div style="background:rgba(255,255,255,0.08);border-radius:3px;height:8px;">
                   <div style="background:var(--primary);width:${barPct}%;height:100%;border-radius:3px;transition:width 0.4s;"></div>
@@ -2164,7 +2257,8 @@ function renderProductProfitability() {
           }).join('')}
         </tbody>
       </table>
-    </div>`;
+    </div>
+    ${reportNotesHtml(report.notes)}`;
 }
 
 /* ============================================================
@@ -2331,6 +2425,7 @@ function renderMachinePL() {
     // perHour machine's life, as in the shop P&L (lib/machine-pl.js).
     orders: printLog,
     recentMonthlyHours: (typeof machineRecentHours === 'function' ? machineRecentHours() : {}),
+    noteCtx: reportNoteCtx(),
   }, {
     revenueOf: orderEarnedBase,
     // Only what was stocked: wear reaches this table as depreciation, once.
@@ -2423,18 +2518,18 @@ function renderMachinePL() {
               <td class="mpl-prints" style="text-align:start; padding:6px 8px; white-space:nowrap;">${escapeHtml(printsCell(success.get(r.machineId)))}</td>
               <td class="mpl-right" style="text-align:end; padding:6px 8px; font-weight:600;">${rateCell(success.get(r.machineId))}</td>
               <td style="text-align:end; padding:6px 8px; font-variant-numeric:tabular-nums;">${fmtMoney(r.revenue)}</td>
-              <td style="text-align:end; padding:6px 8px; color:var(--danger); font-variant-numeric:tabular-nums;">−${fmtMoney(r.materialCost)}</td>
+              <td style="text-align:end; padding:6px 8px; color:var(--danger); font-variant-numeric:tabular-nums;">${approxHtml('−' + fmtMoney(r.materialCost), r.estimated)}</td>
               <td style="text-align:end; padding:6px 8px; color:var(--danger); font-variant-numeric:tabular-nums;">−${fmtMoney(r.linkedExpenses)}</td>
               <td style="text-align:end; padding:6px 8px; color:var(--danger); font-variant-numeric:tabular-nums;">−${fmtMoney(r.maintenance)}</td>
               ${hasDep ? `<td style="text-align:end; padding:6px 8px; color:var(--danger); font-variant-numeric:tabular-nums;">${r.depreciation > 0 ? '−' + fmtMoney(r.depreciation) : '—'}</td>` : ''}
               ${hasLabour ? `<td style="text-align:end; padding:6px 8px; color:var(--danger); font-variant-numeric:tabular-nums;">${r.labour > 0 ? '−' + fmtMoney(r.labour) : '—'}</td>` : ''}
-              <td style="text-align:end; padding:6px 8px; font-weight:700; color:${net >= 0 ? 'var(--success)' : 'var(--danger)'}; font-variant-numeric:tabular-nums;">${fmtMoney(net)}</td>
-              <td style="text-align:end; padding:6px 8px; font-weight:600; color:${marginCol};">${margin === null ? '—' : margin.toFixed(1) + '%'}</td>
+              <td style="text-align:end; padding:6px 8px; font-weight:700; color:${net >= 0 ? 'var(--success)' : 'var(--danger)'}; font-variant-numeric:tabular-nums;">${approxHtml(fmtMoney(net), r.estimated)}</td>
+              <td style="text-align:end; padding:6px 8px; font-weight:600; color:${marginCol};">${margin === null ? '—' : approxHtml(margin.toFixed(1) + '%', r.estimated)}</td>
             </tr>`;
           }).join('')}
         </tbody>
       </table>
-    </div>`;
+    </div>${reportNotesHtml(KhaytReportNotes.notesOf(completed.filter((o) => _countsForBusiness(o)), reportNoteCtx()), true)}`;
 }
 
 /* ============================================================
@@ -2467,6 +2562,7 @@ function renderLocationPL() {
     // What each machine's depreciation is charged over: the machine P&L's
     // range, so the two cards agree about one printer.
     range: analyticsRangeSpan(printLog.map(o => o.date)),
+    noteCtx: reportNoteCtx(),
   });
 
   const nameMap = {};
@@ -2474,11 +2570,11 @@ function renderLocationPL() {
   const rows = report.rows.map(r => ({
     lid: r.locationId,
     name: r.locationId ? (nameMap[r.locationId] || r.locationId) : t('an.unassigned_location'),
-    orders: r.orders, revenue: r.revenue, costs: r.costs, net: r.net, marginPct: r.marginPct,
+    orders: r.orders, revenue: r.revenue, costs: r.costs, net: r.net, marginPct: r.marginPct, estimated: r.estimated === true,
   }));
 
   if (!rows.length) {
-    container.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);padding:12px 0;">${t('an.no_data')}</p>`;
+    container.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);padding:12px 0;">${t('an.no_data')}</p>${reportNotesHtml(report.notes, true)}`;
     return;
   }
 
@@ -2487,40 +2583,42 @@ function renderLocationPL() {
 
   // SVG grouped bar chart (revenue / net per location)
   const BAR_W = 28, GAP = 18, GRP = 2 * BAR_W + 6, H = 120, PAD = 36;
+  const rtl = document.documentElement.getAttribute('dir') === 'rtl';
   const svgW = rows.length * (GRP + GAP) + PAD * 2;
   const scale = v => H - Math.max(0, Math.min(H, (v / maxRev) * H));
 
   const bars = rows.map((r, i) => {
-    const x = PAD + i * (GRP + GAP);
+    // Arabic: the first place on the right, and revenue first in reading order, as the table below.
+    const x = rtl ? svgW - PAD - GRP - i * (GRP + GAP) : PAD + i * (GRP + GAP);
+    const revX = rtl ? x + BAR_W + 6 : x, netX = rtl ? x : x + BAR_W + 6;
     const revH = Math.max(1, (r.revenue / maxRev) * H);
     const netH = Math.max(1, (Math.max(0, r.net) / maxRev) * H);
     const netColor = r.net >= 0 ? '#22c55e' : '#ef4444';
     return `
-      <rect x="${x}" y="${H - revH}" width="${BAR_W}" height="${revH}" fill="#6366f1" opacity="0.85" rx="2">
+      <rect x="${revX}" y="${H - revH}" width="${BAR_W}" height="${revH}" fill="#6366f1" opacity="0.85" rx="2">
         <title>${escapeHtml(r.name)}: ${t('an.location_revenue')} ${cur}${fmtMoney(r.revenue)}</title>
       </rect>
-      <rect x="${x + BAR_W + 6}" y="${H - netH}" width="${BAR_W}" height="${netH}" fill="${netColor}" opacity="0.85" rx="2">
-        <title>${escapeHtml(r.name)}: ${t('an.location_profit')} ${cur}${fmtMoney(r.net)}</title>
+      <rect x="${netX}" y="${H - netH}" width="${BAR_W}" height="${netH}" fill="${netColor}" opacity="0.85" rx="2">
+        <title>${escapeHtml(r.name)}: ${t('an.location_profit')} ${approxText(cur + fmtMoney(r.net), r.estimated)}</title>
       </rect>
       <text x="${x + BAR_W + 3}" y="${H + 14}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${escapeHtml(r.name.slice(0,8))}</text>`;
   }).join('');
 
-  const legend = `<g transform="translate(${PAD},${H + 30})">
-    <rect width="10" height="10" fill="#6366f1" rx="1"/><text x="14" y="9" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${t('an.location_revenue')}</text>
-    <rect x="80" width="10" height="10" fill="#22c55e" rx="1"/><text x="94" y="9" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${t('an.location_profit')}</text>
-  </g>`;
+  // Beside the drawing, not in it: SVG text starts at its right edge in Arabic and lay over the squares.
+  const key = (color, word) => `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:${color};"></span>${escapeHtml(word)}</span>`;
+  const legend = `<div class="an-loc-legend" style="display:flex;flex-wrap:wrap;gap:14px;margin-top:6px;font-size:var(--fs-meta, 12px);color:var(--text-muted);">${key('#6366f1', t('an.location_revenue'))}${key('#22c55e', t('an.location_profit'))}</div>`;
 
-  const chart = `<svg viewBox="0 0 ${svgW} ${H + 50}" style="width:100%;max-width:${svgW}px;overflow:visible;">${bars}${legend}</svg>`;
+  const chart = `<svg viewBox="0 0 ${svgW} ${H + 20}" style="width:100%;max-width:${svgW}px;overflow:visible;">${bars}</svg>${legend}`;
 
   // Summary table
   const tableRows = rows.map(r => {
-    const margin = r.marginPct != null ? r.marginPct.toFixed(1) + '%' : '—';
-    const netCol = r.net >= 0 ? `<span style="color:var(--success)">${cur}${fmtMoney(r.net)}</span>` : `<span style="color:var(--danger)">${cur}${fmtMoney(r.net)}</span>`;
+    const margin = r.marginPct != null ? approxHtml(r.marginPct.toFixed(1) + '%', r.estimated) : '—';
+    const netCol = `<span style="color:var(--${r.net >= 0 ? 'success' : 'danger'})">${approxHtml(cur + fmtMoney(r.net), r.estimated)}</span>`;
     return `<tr>
       <td><strong>${escapeHtml(r.name)}</strong></td>
       <td style="text-align:end;">${r.orders}</td>
       <td style="text-align:end;">${cur}${fmtMoney(r.revenue)}</td>
-      <td style="text-align:end;">${cur}${fmtMoney(r.costs)}</td>
+      <td style="text-align:end;">${approxHtml(cur + fmtMoney(r.costs), r.estimated)}</td>
       <td style="text-align:end;">${netCol}</td>
       <td style="text-align:end;">${margin}</td>
     </tr>`;
@@ -2540,7 +2638,7 @@ function renderLocationPL() {
         </tr></thead>
         <tbody>${tableRows}</tbody>
       </table>
-    </div>`;
+    </div>${reportNotesHtml(report.notes, true)}`;
 }
 
 /* ============================================================
@@ -3008,9 +3106,9 @@ function openExecutiveSummary() {
    * with raw orders, and been handed a screen of zeros. Money stays here: base
    * currency needs the rates in settings and the client's own currency, which
    * is renderer/currency.js's business, so it is passed in per order. */
-  const rowsFor = (r) => {
+  const viewOf = (r) => {
     const [from, to] = KhaytKpiRows.bounds(r);
-    return KhaytKpiRows.kpiRows({
+    return {
       orders: printLog || [],
       from, to,
       // So the rows come back with revenue NET OF TAX — the module resolves the
@@ -3027,7 +3125,7 @@ function openExecutiveSummary() {
         // Only inventory and settings: since beta.2 shipping is not a cost of
         // goods, so the clients and currency table it was converted with are
         // no longer read.
-        cost: KhaytKpiRows.orderCost(o, { inventory, settings }),
+        cost: KhaytKpiRows.orderCost(o, { inventory, settings, noteCtx: reportNoteCtx() }),
         outstanding: (typeof orderOwedBase === 'function') ? orderOwedBase(o) : 0,
       }),
       clientName: (o) => {
@@ -3036,7 +3134,8 @@ function openExecutiveSummary() {
         return (typeof localName === 'function') ? localName(client) : client.name;
       },
       unassigned: t('dash.unassigned') || '—',
-    });
+      noteCtx: reportNoteCtx(),
+    };
   };
 
   const card = (label, value, sub) => `<div style="flex:1;min-width:120px;background:var(--bg-elev,#1a1d24);border:1px solid var(--border-soft);border-radius:var(--r-md, 12px);padding:12px 14px;">
@@ -3050,7 +3149,10 @@ function openExecutiveSummary() {
   </div>`;
 
   const renderBody = (modal) => {
-    const k = KhaytKpi.computeKpis(rowsFor(range));
+    const view = viewOf(range);
+    const k = KhaytKpi.computeKpis(KhaytKpiRows.kpiRows(view));
+    const notes = KhaytKpiRows.kpiNotes(view);
+    const est = notes.estimated > 0;
     const ranges = [['month', t('an.range.month')], ['last_month', t('an.range.last_month')], ['quarter', t('an.range.quarter')], ['year', t('an.range.year')], ['all', t('an.range.all')]];
     const locSelect = locList.length ? `<select id="execLoc" style="font-size:var(--fs-meta, 12px);margin-bottom:12px;margin-inline-start:8px;width:auto;">
         <option value=""${locId === '' ? ' selected' : ''}>${escapeHtml(t('loc.all') || 'All locations')}</option>
@@ -3062,11 +3164,12 @@ function openExecutiveSummary() {
       </div>${locSelect}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${card(t('an.revenue') || 'Revenue', fmtMoney(k.revenue) + ' ' + cur, k.completedCount + ' ' + (t('exec.completed') || 'completed'))}
-        ${card(t('pnl.gross') || 'Gross profit', fmtMoney(k.grossProfit) + ' ' + cur, (t('pnl.gross_margin') || 'Margin') + ' ' + k.grossMargin + '%')}
+        ${card(t('pnl.gross') || 'Gross profit', approxText(fmtMoney(k.grossProfit) + ' ' + cur, est), (t('pnl.gross_margin') || 'Margin') + ' ' + approxText(k.grossMargin + '%', est))}
         ${card(t('exec.aov') || 'Avg order', fmtMoney(k.avgOrderValue) + ' ' + cur, '')}
         ${card(t('exec.on_time') || 'On-time', k.onTimePct == null ? '—' : k.onTimePct + '%', k.onTimeTotal + ' ' + (t('exec.with_due') || 'with due date'))}
         ${card(t('exec.outstanding') || 'Outstanding', fmtMoney(k.outstanding) + ' ' + cur, '')}
       </div>
+      ${reportNotesHtml(notes, true)}
       <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:16px;">
         ${topList(t('exec.top_clients') || 'Top clients', k.topClients)}
         ${topList(t('exec.top_products') || 'Top jobs', k.topProducts)}
@@ -3203,16 +3306,22 @@ function openReportBuilder() {
  */
 function pnlInputsForRange() {
   const taxProfile = KhaytTax.profileFromSettings(settings);
-  const orders = (printLog || [])
-    .filter(o => KhaytOrderStatus.isFinished(o) && !o.voidedAt && _countsForBusiness(o) && inRange(o.date, analyticsRange, 'analytics'))
+  // As the P&L table asks for it: jobs nobody has priced are named, not counted; an estimated cost is marked.
+  const N = KhaytReportNotes, noteCtx = reportNoteCtx();
+  const inView = (printLog || [])
+    .filter(o => KhaytOrderStatus.isFinished(o) && !o.voidedAt && _countsForBusiness(o) && inRange(o.date, analyticsRange, 'analytics'));
+  const orders = inView
+    .filter((o) => !N.unpriced(o))
     .map(o => {
       const revenue = orderNetRevenueBase(o);
       // Only what was STOCKED (lib/pnl-report.js stockShare): power, wear and
       // labour reach the P&L as the bills and fixed costs the shop records.
       // Not shipping: it is charged inside the price, and the courier is an
       // expense — as pnlByPeriod and the dashboard (kpi-rows orderCost) read it.
-      const cogs = (o.parts || []).reduce((s, p) => s + partTotalCost(p), 0)
-          * KhaytPnl.stockShare(o, { inventory, settings })
+      const cogs = (+o.costBasis > 0 && N.estimated(o, noteCtx)
+        ? KhaytPnl.stockedCost(o, { inventory, settings, noteCtx })
+        : (o.parts || []).reduce((s, p) => s + partTotalCost(p), 0)
+          * KhaytPnl.stockShare(o, { inventory, settings }))
           // + a product's packaging carried once on the order (inventoried; its
           // labour is not, 2026-09-28), as pnlByPeriod and kpi-rows count it.
           + KhaytOrderMoney.jobFixedCost(o, { components: false, overhead: false, labour: false });
@@ -3270,7 +3379,7 @@ function pnlInputsForRange() {
     .filter(e => e && inRange(e.date, analyticsRange, 'analytics') && KhaytPnl.labourCounts(e, byId));
   return { orders, expenses: expenseRows, waste: wasteRows, depreciation,
            labour: labourRows, fixedCosts: (settings && settings.fixedCosts) || [],
-           machines: machines || [], recentMonthlyHours };
+           machines: machines || [], recentMonthlyHours, notes: N.notesOf(inView, noteCtx) };
 }
 
 function exportPnlCsv() {
@@ -3280,7 +3389,7 @@ function exportPnlCsv() {
     const f = customRangeFrom.analytics || '', tt = customRangeTo.analytics || '';
     if (f || tt) label = `${f || '…'} → ${tt || '…'}`;
   }
-  const { orders, expenses: exps, waste, depreciation, labour, fixedCosts, machines: kit, recentMonthlyHours } = pnlInputsForRange();
+  const { orders, expenses: exps, waste, depreciation, labour, fixedCosts, machines: kit, recentMonthlyHours, notes } = pnlInputsForRange();
 
   if (!orders.length && !exps.length) { toast(t('an.pnl_empty') || 'No data for this period', 'error'); return; }
 
@@ -3292,8 +3401,10 @@ function exportPnlCsv() {
     opex: t('pnl.opex'), vat: t('an.pnl_vat'), net: t('an.pnl_net'),
     inventory: t('pnl.inventory'), waste: t('pnl.waste'), depreciation: t('pnl.depreciation'),
     labour: t('pnl.labour'), capital: t('pnl.capital'),
+    estimated: t('rn.col_estimated'), yes: t('rn.yes'), no: t('rn.no'),
   };
-  const csv = KhaytPnl.pnlToCsv(summary, { currency: currencySymbol(), labels });
+  const csv = KhaytPnl.pnlToCsv(summary, { currency: currencySymbol(), labels, notes,
+    noteLines: reportNoteLines(notes, true).map((l) => l.text.replace(/[\u2068\u2069]/g, '')) });
   downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }),
     `pnl-${localDateStr()}.csv`);
   toast(t('pnl.exported') || 'P&L exported', 'success');
@@ -3350,7 +3461,10 @@ async function exportAnalyticsReport() {
 
   // 3. KPI summary
   const pl = printLog || [];
-  const completedOrders = pl.filter(o => KhaytOrderStatus.isFinished(o) && !o.voidedAt && _countsForBusiness(o));
+  const finished = pl.filter(o => KhaytOrderStatus.isFinished(o) && !o.voidedAt && _countsForBusiness(o));
+  const N = KhaytReportNotes, noteCtx = reportNoteCtx();
+  const reportNotes = N.notesOf(finished, noteCtx);
+  const completedOrders = finished.filter((o) => !N.unpriced(o));
   // The line below already knew both spellings and the one above did not, so
   // one report disagreed with itself about how many jobs made its own revenue.
   // The jobs that make the revenue are the ones counted above — "Not
@@ -3371,7 +3485,7 @@ async function exportAnalyticsReport() {
       if (net <= 0) continue;
       // The price converts at the job's rate; costBasis is the SHOP's figure
       // already (the parts' baseCost), so it does not (money review, Nov 19).
-      rev += toBase(net, o); cost += +o.costBasis;
+      rev += toBase(net, o); cost += N.estimated(o, noteCtx) ? o.parts.reduce((sum, p) => sum + partTotalCost(N.costed(p, noteCtx)), 0) : +o.costBasis;
       // + a product's labour and packaging carried once (0 on every older job),
       // the shop's figures too, so unconverted like costBasis.
       cost += KhaytOrderMoney.jobFixedCost(o, { components: false, overhead: false });
@@ -3447,13 +3561,14 @@ async function exportAnalyticsReport() {
     </div>
     <div class="kpi-card">
       <div class="kpi-label">${escapeHtml(t('an.avg_margin') || 'Avg Margin')}</div>
-      <div class="kpi-value">${avgMargin !== null ? avgMargin.toFixed(1) + '%' : '—'}</div>
+      <div class="kpi-value">${avgMargin !== null ? approxHtml(avgMargin.toFixed(1) + '%', reportNotes.estimated > 0) : '—'}</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">${escapeHtml(t('an.top_material') || 'Top Material')}</div>
       <div class="kpi-value" style="font-size:13pt;">${escapeHtml(topMat)}</div>
     </div>
   </div>
+  ${reportNotesHtml(reportNotes)}
 
   ${sections}
 
@@ -3763,6 +3878,7 @@ function computeBreakEven() {
     completed: printLog.filter(o => KhaytOrderStatus.isFinished(o) && !o.voidedAt && _countsForBusiness(o)),
     since: localDateStr(cutoff),
     month: localMonthStr(new Date()),
+    noteCtx: reportNoteCtx(),
   }, { revenueOf: orderEarnedBase, partCostOf: partTotalCost });
   // The callers below have always read `null` as "no fixed costs at all".
   return r.totalFixed === 0 ? null : {
@@ -3770,6 +3886,7 @@ function computeBreakEven() {
     breakEvenRevenue: r.breakEvenRevenue,
     avgMarginPct: r.marginPct,
     avgRevPerOrder: r.avgRevenuePerJob,
+    notes: r.notes,
   };
 }
 
@@ -3786,7 +3903,7 @@ function renderBreakEvenCard() {
     .reduce((s, o) => s + orderNetRevenueBase(o), 0);
 
   if (fixedCosts.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">No fixed costs configured. <a href="#" id="goToBreakEvenSettings" style="color:var(--primary);">Add fixed costs in Settings →</a></p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.be_none'))} <a href="#" id="goToBreakEvenSettings" style="color:var(--primary);">${escapeHtml(t('nav.settings'))}</a></p>`;
     el.querySelector('#goToBreakEvenSettings')?.addEventListener('click', e => {
       e.preventDefault();
       document.querySelector('[data-tab="settings-tab"]')?.click();
@@ -3796,37 +3913,39 @@ function renderBreakEvenCard() {
 
   const progress = be?.breakEvenRevenue ? Math.min(100, (monthRev / be.breakEvenRevenue) * 100) : 0;
   const surplus  = be?.breakEvenRevenue ? monthRev - be.breakEvenRevenue : null;
+  const est = !!(be?.notes && be.notes.estimated > 0);
 
   el.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Monthly Fixed Costs</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('an.be_fixed'))}</div>
         <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--danger);">${fmtPrice(be?.totalFixed || 0)}</div>
       </div>
       ${be?.breakEvenRevenue ? `
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Break-Even Revenue</div>
-        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--warning);">${fmtPrice(be.breakEvenRevenue)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('an.be_target'))}</div>
+        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--warning);">${approxHtml(fmtPrice(be.breakEvenRevenue), est)}</div>
       </div>
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:3px solid ${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">
-        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${surplus >= 0 ? 'Above Break-Even' : 'Below Break-Even'}</div>
-        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">${surplus >= 0 ? '+' : ''}${fmtPrice(surplus || 0)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t(surplus >= 0 ? 'an.be_above' : 'an.be_below'))}</div>
+        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">${approxHtml(fmtPrice(Math.abs(surplus || 0)), est)}</div>
       </div>` : ''}
     </div>
     ${be?.breakEvenRevenue ? `
     <div style="margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:4px;">
-        <span>This month: ${fmtPrice(monthRev)}</span>
-        <span>Target: ${fmtPrice(be.breakEvenRevenue)}</span>
+        <span>${escapeHtml(t('an.be_billed'))}: ${fmtPrice(monthRev)}</span>
+        <span>${escapeHtml(t('an.be_target'))}: ${approxHtml(fmtPrice(be.breakEvenRevenue), est)}</span>
       </div>
       <div style="background:var(--bg);border-radius:var(--r-sm, 6px);height:10px;overflow:hidden;">
         <div style="height:100%;width:${progress}%;background:${progress >= 100 ? 'var(--success)' : 'var(--primary)'};border-radius:var(--r-sm, 6px);transition:width .5s;"></div>
       </div>
-    </div>` : '<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin-bottom:12px;">Not enough order history to compute break-even. Add more completed orders.</p>'}
+    </div>` : '<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin-bottom:12px;">' + escapeHtml(t('an.be_no_history')) + '</p>'}
+    ${be?.notes ? reportNotesHtml(be.notes) + '<div style="height:10px;"></div>' : ''}
     <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12.5px);">
       <thead><tr style="color:var(--text-dim);">
-        <th style="text-align:start;padding:4px 6px;">Fixed Cost</th>
-        <th style="text-align:end;padding:4px 6px;">Monthly Amount</th>
+        <th style="text-align:start;padding:4px 6px;">${escapeHtml(t('an.be_fixed'))}</th>
+        <th style="text-align:end;padding:4px 6px;">${escapeHtml(t('common.amount'))}</th>
         <th style="padding:4px 6px;"></th>
       </tr></thead>
       <tbody>

@@ -413,8 +413,9 @@ test('margin figures net credit notes in the order\'s own currency', () => {
   assert.match(read('lib/pnl-report.js'), /money\.orderNetRevenueBase\(o, moneyCtx, known\)/,
     'the P&L rule nets credit notes');
   // The P&L's cost of goods is costBasis, the SHOP's figure (the parts'
-  // baseCost): it is NOT converted by the job's rate (money review, Nov 19).
-  assert.match(read('lib/pnl-report.js'), /row\.cogs \+= \(\+o\.costBasis \|\| 0\) \* stockShare\(o, c\);/,
+  // baseCost): it is NOT converted by the job's rate (money review, Nov 19;
+  // stockedCost: test/report-notes.test.js).
+  assert.match(read('lib/pnl-report.js'), /row\.cogs \+= stockedCost\(o, c\);/,
     'and counts the cost in the shop\'s currency, unconverted');
   assert.match(read('renderer/analytics.js'),
     /const net = Math\.max\(0, \(\+o\.price \|\| 0\) - orderCreditedRaw\(o\)\);/,
@@ -422,7 +423,7 @@ test('margin figures net credit notes in the order\'s own currency', () => {
   // The PRICE converts at the job's rate; costBasis is the shop's figure
   // already (the parts' baseCost), so converting it too counted a USD job's
   // cost 3.75 times (money review, Nov 19).
-  assert.match(read('renderer/analytics.js'), /rev \+= toBase\(net, o\); cost \+= \+o\.costBasis;/,
+  assert.match(read('renderer/analytics.js'), /rev \+= toBase\(net, o\); cost \+= N\.estimated\(o, noteCtx\) \? [^;]* : \+o\.costBasis;/,
     'and convert the price, not the cost, which is the shop\'s already');
   assert.match(read('renderer/logs.js'),
     /const gross = \(\+o\.price \|\| 0\) - \(\+o\.shippingCost \|\| 0\) - credited;/,

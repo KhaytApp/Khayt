@@ -158,11 +158,15 @@ function machineProfit(input, deps) {
   const jobList = Array.isArray(i.orders) ? i.orders : (Array.isArray(i.completed) ? i.completed : []);
   const jobById = new Map(jobList.filter((o) => o && o.id).map((o) => [String(o.id), o]));
 
+  const N = i.noteCtx ? (global.KhaytReportNotes || (typeof require === 'function' ? require('./print-rates.js').reportNotes : null)) : null;
   for (const o of Array.isArray(i.completed) ? i.completed : []) {
     if (!o) continue;
     const key = o.machineId && byId.has(String(o.machineId)) ? String(o.machineId) : NONE;
     const row = byId.get(key);
-    row.jobs += 1;
+    // With `noteCtx`, a job nobody has priced took the machine's time and is no sale at 0: named under the table
+    // as not counted, so not in the count either. What was spent on it was spent, as in the P&L.
+    const unpriced = !!N && N.unpriced(o);
+    if (unpriced) row.ran = true; else row.jobs += 1;
     row.hours += hoursOf(o);
     if (num(o.actualPrintTime) > 0) row.measured += 1;
     /* A job marked Not business still took the machine's time, which is what
@@ -172,6 +176,9 @@ function machineProfit(input, deps) {
      * U1 losing 262 SAR on nineteen test prints the shop had set aside. */
     const scope = global.KhaytBusinessScope;
     if (scope && typeof scope.countsForBusiness === 'function' && !scope.countsForBusiness(o)) continue;
+    if (unpriced) { row.linkedExpenses += linked.get(String(o.id)) || 0; continue; }
+    // A part saved without all its costs marks the machine's figures (lib/print-rates.js KhaytReportNotes).
+    if (N && N.estimated(o, i.noteCtx)) row.estimated = true;
     row.revenue += num(revenueOf(o));
     for (const p of Array.isArray(o.parts) ? o.parts : []) row.materialCost += num(partCostOf(p));
     row.linkedExpenses += linked.get(String(o.id)) || 0;
@@ -259,7 +266,10 @@ function machineProfit(input, deps) {
     // zeroes reads as a machine that lost nothing, which is a different claim.
     // Unless people worked on its jobs in the range: that was paid for, and a
     // row dropped for it would leave the hours on no machine at all.
-    if (row.jobs === 0 && !(row.labour > 0)) continue;
+    // So would one that only ran a job without a price (`ran`): its wear and its service were paid for.
+    const ran = row.ran === true;
+    delete row.ran;
+    if (row.jobs === 0 && !ran && !(row.labour > 0)) continue;
     const net = row.revenue - row.materialCost - row.linkedExpenses - row.labour - row.maintenance - row.depreciation;
     rows.push({
       ...row,
