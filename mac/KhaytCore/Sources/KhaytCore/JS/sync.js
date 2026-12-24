@@ -31,6 +31,9 @@
   const DERIVED = {
     printFiles: new Set(['colors', 'swapCount', 'swapsKnown', 'coloursReader', 'geometryReader', 'coloursUnreadBudget', 'coloursUnreadFile']),
   };
+  // Which computer published the customer's page last (lib/portal-refresh.js publishedBy): it travels with
+  // the job's next edit and is none itself, so it is left out of the fingerprint too. keepPublisher below.
+  const NO_EDIT = { printLog: new Set(['portalPageBy']) };
   const derivedOf = (coll) => (coll && DERIVED[coll]) || null;
 
   /**
@@ -156,9 +159,21 @@
     for (const k of Object.keys(rec)) {
       if (RESERVED.has(k)) continue;
       if (derived && derived.has(k)) continue;
+      if (NO_EDIT[coll] && NO_EDIT[coll].has(k)) continue;
       o[k] = rec[k];
     }
     return stableStringify(o);
+  }
+
+  /**
+   * The publisher of the customer's page after two copies of a job met: the newer publish, whichever copy
+   * won, and a copy without one never removes it (a phone's, an older app's). → `won` itself when it is right.
+   */
+  function keepPublisher(won, other) {
+    const at = (r) => { const v = r && r.portalPageBy; return v && typeof v === 'object' && typeof v.id === 'string' && v.id && typeof v.at === 'string' ? Date.parse(v.at) : NaN; };
+    const a = at(won), b = at(other);
+    if (!Number.isFinite(b) || (Number.isFinite(a) && (a > b || (a === b && won.portalPageBy.id >= other.portalPageBy.id)))) return won;
+    return Object.assign({}, won, { portalPageBy: other.portalPageBy });
   }
 
   /** Array collections in a snapshot, excluding meta collections (e.g. tombstones). */
@@ -1605,9 +1620,14 @@
       // re-check 2): the outbox sends a record whose rev is past the server's, so the freeze reaches the
       // server and every device, instead of sitting here while an unfrozen copy freezes again elsewhere
       // under a new date. No loop: the copy that comes back is the same content at the same rev (a skip).
+      const oursWon = arr[i] === held;
+      if (coll === 'printLog' && arr[i]) {
+        const by = keepPublisher(keepPublisher(arr[i], held), incoming);
+        if (by !== arr[i]) { arr[i] = by; result.recorded++; }   // no edit: saved, never stamped or sent
+      }
       if (coll === 'printLog' && arr[i]) {
         const before = arr[i];
-        const kept = keepFrozenCreditNotes(before, before === held ? incoming : held);
+        const kept = keepFrozenCreditNotes(before, oursWon ? incoming : held);
         if (kept !== before) {
           const rev = Math.max(revOf(before), inRev) + 1;
           arr[i] = Object.assign({}, kept, { rev });

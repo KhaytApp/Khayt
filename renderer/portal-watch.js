@@ -61,43 +61,45 @@ function portalWatchConfigured() {
   return !!(c.enabled && c.shopId);
 }
 
-/* ---- whose page is it (lib/portal-refresh.js republishTurn) ---- */
-const PORTAL_MINE_KEY = 'khayt.portalPages.v1';
-const PORTAL_MINE_MAX = 5000;
-const _portalSeenOwed = new Map();   // 'owed:' or 'expired:' and the job id → when this window first saw its page owed
+/* ---- whose page is it (lib/portal-refresh.js publishedBy, republishTurn) ---- */
+const PORTAL_WAIT_KEY = 'khayt.portalWait.v1';
+let _portalSeenOwed = null;   // 'owed:<job>' or 'expired:<date>:<job>' → when this computer first saw it (ms)
 
-/** The pages this computer published last (link tokens, oldest first), or null when no note can be kept. */
-function portalPagesMine() {
-  try { const v = JSON.parse(localStorage.getItem(PORTAL_MINE_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return null; }
+/** Kept on this computer, so a restart doesn't start the wait again. */
+function portalWaits() {
+  if (_portalSeenOwed) return _portalSeenOwed;
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(PORTAL_WAIT_KEY) || '{}'); } catch (e) { /* none readable */ }
+  _portalSeenOwed = new Map(Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {}).filter(([, at]) => Number.isFinite(at)));
+  return _portalSeenOwed;
+}
+function savePortalWaits() {
+  try { localStorage.setItem(PORTAL_WAIT_KEY, JSON.stringify(Object.fromEntries(portalWaits()))); } catch (e) { /* this window's own */ }
 }
 
-/** This computer published the page (or tried to), or another one did: noted here, never in the book. */
-function notePortalPage(token, mine) {
-  const held = portalPagesMine();
-  if (!held || !token || (mine ? held[held.length - 1] === token : !held.includes(token))) return;
-  const next = held.filter((x) => x !== token);
-  if (mine) next.push(token);
-  try { localStorage.setItem(PORTAL_MINE_KEY, JSON.stringify(next.slice(-PORTAL_MINE_MAX))); } catch (e) { /* no note: as before */ }
-}
-
-/** May this computer send the job's page now? Where no note can be kept, yes, as before. */
+/** May this computer send the job's page now? `why`: what is waited for. */
 function portalPageTurn(order, now, why) {
-  const held = portalPagesMine();
-  const mine = !held || held.includes(order.trackingToken);
+  const by = (KhaytPortalRefresh.pageBy(order) || {}).id;
+  const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  const waits = portalWaits();
   const key = (why || 'owed:') + order.id;
-  if (!mine && !_portalSeenOwed.has(key)) _portalSeenOwed.set(key, now);
-  return KhaytPortalRefresh.republishTurn({ mine, named: !!(typeof shopField === 'function' && String(shopField('biz') || '').trim()),
-    seenAt: _portalSeenOwed.get(key), now });
+  // A start in the future is a clock that was put back.
+  if (by && by !== self && !(waits.get(key) <= now)) { waits.set(key, now); savePortalWaits(); }
+  return KhaytPortalRefresh.republishTurn({ by, self, named: !!(typeof shopField === 'function' && String(shopField('biz') || '').trim()),
+    seenAt: waits.get(key), now });
 }
 
-/**
- * Jobs a merge brought in: each copy came from another device. One that only a phone marked leaves the
- * page this computer's; any other was made by a computer that publishes the page itself.
- */
-function notePortalMerge(orders) {
-  for (const o of orders) {
-    if (o && o.cloudPublished === true && !(o.portalRepublishOwed === true && !o.portalRepublishTries)) notePortalPage(o.trackingToken, false);
+/** Pages no longer owed (their own computer sent them): the next time one is, its wait starts anew. */
+function endPortalWaits() {
+  const waits = portalWaits();
+  const owed = new Set();
+  for (const o of waits.size && typeof printLog !== 'undefined' ? printLog : []) {
+    if (o && o.portalRepublishOwed === true) owed.add('owed:' + o.id);
+    if (o && o.status === 'quote' && o.portalExpiryPublished !== o.quoteExpiresAt) owed.add('expired:' + o.quoteExpiresAt + ':' + o.id);
   }
+  const over = [...waits.keys()].filter((k) => !owed.has(k));
+  for (const k of over) waits.delete(k);
+  if (over.length) savePortalWaits();
 }
 
 /**
@@ -110,6 +112,7 @@ async function republishExpiredQuotes(today) {
   if (typeof republishPortalIfPublished !== 'function') return 0;
   const due = KhaytPortalRefresh.expiredQuotesToRepublish(typeof printLog !== 'undefined' ? printLog : [],
     today || (typeof localDateStr === 'function' ? localDateStr() : ''));
+  if (due.length && typeof adoptSelf === 'function') await adoptSelf();
   const now = Date.now();
   let done = 0;
   for (const o of due) {
@@ -139,9 +142,8 @@ async function retryOwedRepublishes(now) {
   // Only those whose wait is over (lib/portal-refresh.js republishDue): a refusing cloud is not asked
   // on every look.
   const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && due(o));
-  // No longer owed (another computer sent it): the next time it is owed, the wait starts anew.
-  const still = new Set((typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.portalRepublishOwed === true).map((o) => 'owed:' + o.id));
-  for (const k of [..._portalSeenOwed.keys()]) if (k.startsWith('owed:') && !still.has(k)) _portalSeenOwed.delete(k);
+  endPortalWaits();
+  if (owed.length && typeof adoptSelf === 'function') await adoptSelf();   // this computer's id
   let done = 0;
   for (const o of owed) {
     if (!portalPageTurn(o, at)) continue;   // another computer's page: its own turn first
@@ -208,5 +210,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => startPortalWatch());
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, notePortalPage, notePortalMerge, portalPagesMine, PORTAL_WATCH_EVERY_MS };
+  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, endPortalWaits, portalPageTurn, PORTAL_WATCH_EVERY_MS };
 }
