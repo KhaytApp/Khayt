@@ -6,6 +6,7 @@
   "claimIds and answerIds: want null = no id fits the cloud's rule [A-Za-z0-9._:-]{1,64}. A claim without an id is refused as unchecked. An answer without one is posted without an id.",
   "claims: whether an answer to a send is posted as the claim. repeat = this computer already holds the sendId.",
   "outcomes: what the cloud's reply to the claim means; status 0 = no reply.",
+  "answers: what the phone is told for sendId s1 when the claim could not be checked, and over the Wi-Fi for a send another computer took: a send that ended, so phones say they couldn't tell whether it started.",
   "turns: what the computer does. uploads = files sent to the printer. posts = every event it posts to the cloud for this command, in order, stored or not: claim (under the claim's id) or own (under this computer's own id). relayStatus and wifiRetry = a later question about, or retry of, the same sendId on this computer. null = it stays quiet. A start is checked again (40 s, printer idle, bed) after the claim."
  ],
  "claimIds": [
@@ -152,9 +153,9 @@
   {
    "name": "could not check",
    "answer": {
-    "ok": false,
-    "reason": "send-failed",
-    "why": "not-claimed"
+    "ok": true,
+    "state": "failed",
+    "reason": "not-claimed"
    },
    "want": false
   },
@@ -250,6 +251,26 @@
    "want": "unchecked"
   }
  ],
+ "answers": {
+  "unchecked": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "sendId": "s1",
+    "state": "failed",
+    "reason": "not-claimed"
+   }
+  },
+  "elsewhere": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "sendId": "s1",
+    "state": "failed",
+    "reason": "elsewhere"
+   }
+  }
+ },
  "turns": [
   {
    "name": "a file, claimed",

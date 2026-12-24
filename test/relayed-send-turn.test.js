@@ -19,9 +19,16 @@ for (const c of V.answerIds) test(`answer id: ${c.name}`, () => assert.equal(CPC
 for (const c of V.claims) test(`claims: ${c.name}`, () => assert.equal(CPC.claims(c.answer, c.repeat), c.want));
 for (const c of V.outcomes) test(`the cloud says: ${c.name}`, () => assert.equal(CPC.claimOutcome(c.status, c.body), c.want));
 
+test('what the phone is told', () => {
+  assert.deepEqual(CPC.unchecked('s1'), V.answers.unchecked);
+  assert.deepEqual(CPC.elsewhere('s1'), V.answers.elsewhere);
+});
+
 const T = Date.parse('2026-12-24T10:00:00Z');
 const iso = (ms) => new Date(ms).toISOString();
 const SEND = 'send-cccccccccccccccc';
+/** An answer in one word: how the send stands, or why not. */
+const said = (b) => (b.ok ? (['not-claimed', 'elsewhere', 'start-refused', 'stale'].includes(b.reason) ? b.reason : b.state) : b.reason);
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
 /** The shop's cloud: rows in order, an event id taken once. */
@@ -104,7 +111,7 @@ for (const v of V.turns) test(`a turn: ${v.name}`, () => shop(['one'], async ({ 
   await pc.start();
   await settle();
   assert.equal(pc.uploads, v.uploads, 'uploads');
-  const kind = (e) => { const b = e.ciphertext.sealed; return b.ok ? b.state : (b.why === 'not-claimed' ? b.why : b.reason); };
+  const kind = (e) => { const b = e.ciphertext.sealed; return said(b); };
   assert.deepEqual(c.posts.map((e) => [e.id === 's.' + SEND ? 'claim' : 'own', kind(e)]), v.posts, 'posts');
   for (const e of c.posts) assert.ok(e.id === 's.' + SEND || e.id === 'r.c1.one', e.id);
 
@@ -115,7 +122,7 @@ for (const v of V.turns) test(`a turn: ${v.name}`, () => shop(['one'], async ({ 
   for (const again of [false, true]) {
     if (again) await pc.start();
     const r = (await pc.host.send('M1', body, 'device:x')).body;
-    assert.equal(r.ok ? r.state : (r.reason === 'send-failed' ? r.why : r.reason), v.wifiRetry, 'over the Wi-Fi');
+    assert.equal(said(r), v.wifiRetry, 'over the Wi-Fi');
   }
   await settle();
   assert.equal(pc.uploads, v.uploads, 'nothing more is uploaded');
@@ -188,7 +195,7 @@ test('an old phone\'s send, or one with a sendId too long to claim, sends nothin
   await pc.start();
   await settle();
   assert.equal(pc.uploads, 0);
-  assert.deepEqual(c.answers().map((a) => [a.id, a.reason, a.why]), [['c1', 'send-failed', 'not-claimed'], ['c2', 'bad-body', undefined]]);
+  assert.deepEqual(c.answers().map((a) => [a.id, a.ok, a.reason]), [['c1', true, 'not-claimed'], ['c2', false, 'bad-body']]);
 }));
 
 test('each start of the app answers under a word of its own', () => {
