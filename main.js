@@ -1815,8 +1815,12 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   // No profile that fits is no slice: the slicer's own defaults are for no printer the shop has.
   if (!r.ok) return Object.assign({ error: r.error, code: r.code, key: r.key, params: r.params, stop: true }, questionOf(r));
   // Another material's settings, chosen by hand: only with the person's yes to exactly that.
-  const unsure = (need || []).map((n, slot) => (n && n.byHand && byHand[slot].sure !== true
-    && slicerPresets.handChoiceDiffers(n.type, [].concat((r.filaments[slot] || {}).filament_type)[0] || 'PLA') ? { slot, material: n.type } : null)).filter(Boolean);
+  // And never one the send checks would stop: what the head holds is asked again here, right before the slice.
+  const unsure = (need || []).map((n, slot) => {
+    if (!n || !n.byHand) return null;
+    const type = [].concat((r.filaments[slot] || {}).filament_type)[0] || 'PLA';
+    return (byHand[slot].sure !== true && slicerPresets.handChoiceDiffers(n.type, type)) || slicerPresets.headHolds(type, heads && heads.loaded, slot) ? { slot, material: n.type } : null;
+  }).filter(Boolean);
   if (unsure.length) {
     const params = { material: unsure[0].material, printer: r.machine.name };
     return Object.assign({ stop: true, key: 'slicer.no_material_profile', params, error: `The slicer has no ${params.material} profile that fits "${params.printer}".` }, questionOf({ code: 'material-missing', missing: unsure, params }));
@@ -1842,7 +1846,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   function questionOf(x) {
     if (x.ask === 'nozzle') return { ask: 'nozzle', sizes: x.sizes };
     if (x.code !== 'material-missing' || !Array.isArray(x.missing)) return {};
-    return { ask: 'filament', lists: slicerPresets.handLists(slicerPresets.filamentChoices(io, presetRoots, x.params.printer), x.missing) };
+    return { ask: 'filament', lists: slicerPresets.handLists(slicerPresets.filamentChoices(io, presetRoots, x.params.printer), x.missing, heads && heads.loaded) };
   }
   /** `on`: the heads nobody knows the material of; [] for a printer that reports none. */
   function askMaterial(on) {

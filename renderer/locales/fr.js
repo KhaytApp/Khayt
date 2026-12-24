@@ -7454,6 +7454,7 @@
   "slice.by_hand_head": "Tête {n} · {material} · trancher avec ces réglages de filament",
   "slice.preset_temps": "{material} · buse {nozzle} °C · plateau {bed} °C",
   "slice.preset_cold": "{material} · laisse le plateau froid avec votre plaque, donc inutilisable ici",
+  "slice.preset_other_loaded": "{material} · l’imprimante signale {loaded} sur cette tête, donc inutilisable ici",
   "slice.by_hand_differs": "Commande : {job}. Réglages : {chosen}.",
   "slice.by_hand_anyway": "Utiliser quand même ces réglages",
   "slice.by_hand_foot": "Pour cette impression seulement. La note de la commande indique les réglages choisis. Si le matériau de la bobine est faux, corrigez-le là, puis choisissez de nouveau la bobine dans la pièce de la commande.",

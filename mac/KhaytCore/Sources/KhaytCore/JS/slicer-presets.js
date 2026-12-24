@@ -576,10 +576,23 @@
     return !!job && (LC.kind(chosen) || String(chosen || '').trim().toUpperCase()) !== job;
   }
 
-  /** One list per slot without a preset, from `choices` (filamentChoices). `differs`: the person has to say yes to it. */
-  function handLists(choices, missing) {
+  /** What the head in `slot` holds, when the send checks would stop a file sliced as `material` there; else null. */
+  function headHolds(material, loaded, slot) {
+    const SC = typeof require === 'function' ? require('./send-checks') : global.KhaytSendChecks;
+    return SC && Array.isArray(loaded) && loaded.length ? SC.headHoldsOther(material, loaded, slot) : null;
+  }
+
+  /**
+   * One list per slot without a preset, from `choices` (filamentChoices). `differs`: the person has to say yes to
+   * it. `holds`: what the printer says is on that head, when the send checks would stop these settings for it: shown,
+   * and not to be chosen (Dev Hub, Dec 24: a yes, a slice, and then no way to send it). `loaded`: what it reports.
+   */
+  function handLists(choices, missing, loaded) {
     return (Array.isArray(missing) ? missing : []).map((m) => ({ slot: m.slot, material: m.material,
-      choices: choices.map((c) => Object.assign({}, c, { differs: handChoiceDiffers(m.material, c.material) })) }));
+      choices: choices.map((c) => {
+        const holds = headHolds(c.material, loaded, m.slot);
+        return Object.assign({}, c, { differs: handChoiceDiffers(m.material, c.material) }, holds ? { holds } : {});
+      }) }));
   }
 
   /**
@@ -821,7 +834,7 @@
     return !!printer && fits.indexOf(printer) < 0;
   }
 
-  const api = { specialWord, saysBrand, filamentChoices, handLists, materialsOf, handChoiceDiffers, PLATES, plateFor, modelOf, bedStaysCold, presetRoots, needsPresets, foreignProject, nozzleSize, printerFor, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
+  const api = { specialWord, saysBrand, filamentChoices, handLists, materialsOf, headHolds, handChoiceDiffers, PLATES, plateFor, modelOf, bedStaysCold, presetRoots, needsPresets, foreignProject, nozzleSize, printerFor, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerPresets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

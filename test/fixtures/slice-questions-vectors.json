@@ -469,6 +469,314 @@
    ]
   }
  ],
+ "holds": [
+  {
+   "why": "settings for another material than the head holds: not to be chosen",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 0,
+     "material": "PPS-CF"
+    }
+   ],
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": "ABS"
+    }
+   ],
+   "want": [
+    {
+     "Zed PLA": "ABS",
+     "Zed PETG": "ABS"
+    }
+   ]
+  },
+  {
+   "why": "each head by what it holds itself",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 0,
+     "material": "PETG"
+    },
+    {
+     "slot": 1,
+     "material": "PLA"
+    }
+   ],
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": "PETG HF"
+    },
+    {
+     "slot": 1,
+     "hex": "#FFFFFF",
+     "material": "PLA"
+    }
+   ],
+   "want": [
+    {
+     "Zed PLA": "PETG HF",
+     "My ABS": "PETG HF"
+    },
+    {
+     "Zed PETG": "PLA",
+     "My ABS": "PLA"
+    }
+   ]
+  },
+  {
+   "why": "a material the checks can't name stops nothing",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 0,
+     "material": "PPS-CF"
+    }
+   ],
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": "PPS-CF"
+    }
+   ],
+   "want": [
+    {}
+   ]
+  },
+  {
+   "why": "a head that says nothing stops nothing",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 0,
+     "material": "PETG"
+    }
+   ],
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": ""
+    },
+    {
+     "slot": 1,
+     "hex": "#112233",
+     "material": "ABS"
+    }
+   ],
+   "want": [
+    {}
+   ]
+  },
+  {
+   "why": "a U1 head that reports NONE",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 0,
+     "material": "PETG"
+    }
+   ],
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": "NONE"
+    }
+   ],
+   "want": [
+    {}
+   ]
+  },
+  {
+   "why": "a printer that reports no heads",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 0,
+     "material": "PETG"
+    }
+   ],
+   "loaded": null,
+   "want": [
+    {}
+   ]
+  }
+ ],
  "needs": [
   {
    "why": "nobody named the material: what the head holds, never PLA",

@@ -7455,6 +7455,7 @@
   "slice.by_hand_head": "Kopf {n} · {material} · mit diesen Filament-Einstellungen slicen",
   "slice.preset_temps": "{material} · Düse {nozzle} °C · Bett {bed} °C",
   "slice.preset_cold": "{material} · lässt das Bett mit Ihrer Platte kalt und kann hier nicht verwendet werden",
+  "slice.preset_other_loaded": "{material} · der Drucker meldet {loaded} an diesem Kopf, daher hier nicht verwendbar",
   "slice.by_hand_differs": "Auftrag: {job}. Einstellungen: {chosen}.",
   "slice.by_hand_anyway": "Diese Einstellungen trotzdem verwenden",
   "slice.by_hand_foot": "Nur für diesen Druck. In der Notiz des Auftrags steht, welche Einstellungen Sie gewählt haben. Ist das Material an der Spule falsch, korrigieren Sie es dort und wählen Sie die Spule beim Teil des Auftrags erneut.",

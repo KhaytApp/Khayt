@@ -378,6 +378,84 @@
    }
   },
   {
+   "why": "corrected on the printer, without an outline of the parts: still stopped",
+   "machine": {
+    "printerModel": "bambu-p1s",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 250
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 253,
+    "source": "toolpath"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "block",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 3
+    }
+   }
+  },
+  {
+   "why": "any other printer: the file's own top stops it too",
+   "machine": {
+    "model": "Snapmaker U1",
+    "bed": {
+     "x": 270,
+     "y": 270,
+     "z": 270
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 280,
+    "source": "toolpath"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "block",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 10
+    }
+   }
+  },
+  {
+   "why": "any other printer: a model may be laid down",
+   "machine": {
+    "model": "Snapmaker U1",
+    "bed": {
+     "x": 270,
+     "y": 270,
+     "z": 270
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 280,
+    "source": "mesh"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "warn",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 10
+    }
+   }
+  },
+  {
    "why": "an A1 takes 253",
    "machine": {
     "printerModel": "bambu-a1",

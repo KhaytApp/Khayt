@@ -7454,6 +7454,7 @@
   "slice.by_hand_head": "Kafa {n} · {material} · bu filament ayarlarıyla dilimle",
   "slice.preset_temps": "{material} · nozul {nozzle} °C · tabla {bed} °C",
   "slice.preset_cold": "{material} · plakanızla tablayı soğuk bırakır, bu yüzden burada kullanılamaz",
+  "slice.preset_other_loaded": "{material} · yazıcı bu kafada {loaded} olduğunu bildiriyor, bu yüzden burada kullanılamaz",
   "slice.by_hand_differs": "İş: {job}. Ayarlar: {chosen}.",
   "slice.by_hand_anyway": "Yine de bu ayarları kullan",
   "slice.by_hand_foot": "Yalnızca bu baskı için. İşin notunda hangi ayarları seçtiğiniz yazar. Makaradaki malzeme yanlışsa orada düzeltin ve işin parçasında makarayı yeniden seçin.",

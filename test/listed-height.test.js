@@ -30,6 +30,16 @@ test('the shared cases: a file too high for the listed height', () => {
   }
 });
 
+test('"Use 250 mm" weakens nothing: a 253 mm file without outlines is stopped on every road, before and after', () => {
+  const machine = { printerModel: 'bambu-p1s', bed: { x: 256, y: 256, z: 256 } };
+  const go = () => ['window', 'phone', 'auto', 'own-slice'].map((route) => S.sendRule({ route, file: { read: true, name: 'a.gcode', bounds: { x: 50, y: 50, z: 253, source: 'toolpath' } }, machine }));
+  const stopped = (r) => r.send === false && r.start === false && r.blocked.some((f) => f.code === 'bed-height');
+  assert.ok(go().every(stopped));
+  assert.equal(C.useListedHeight(machine), true);
+  assert.equal(machine.bed.z, 250);
+  assert.ok(go().every(stopped));
+});
+
 test('the send window names both heights and the printer', () => {
   const g = {}; new Function('globalThis', 'window', read('renderer/locales/en.js'))(g, g);
   const en = g.KhaytLocales.en;

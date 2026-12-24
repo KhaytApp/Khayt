@@ -7454,6 +7454,7 @@
   "slice.by_hand_head": "Cabezal {n} · {material} · laminar con estos ajustes de filamento",
   "slice.preset_temps": "{material} · boquilla {nozzle} °C · cama {bed} °C",
   "slice.preset_cold": "{material} · deja la cama fría con tu placa, así que no se puede usar aquí",
+  "slice.preset_other_loaded": "{material} · la impresora indica {loaded} en este cabezal, así que no se puede usar aquí",
   "slice.by_hand_differs": "Trabajo: {job}. Ajustes: {chosen}.",
   "slice.by_hand_anyway": "Usar estos ajustes de todos modos",
   "slice.by_hand_foot": "Solo para esta impresión. La nota del trabajo dice qué ajustes elegiste. Si el material de la bobina está mal, corrígelo ahí y vuelve a elegir la bobina en la pieza del trabajo.",

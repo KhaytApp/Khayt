@@ -7455,6 +7455,7 @@
   "slice.by_hand_head": "Cabeça {n} · {material} · fatiar com estas configurações de filamento",
   "slice.preset_temps": "{material} · bico {nozzle} °C · mesa {bed} °C",
   "slice.preset_cold": "{material} · deixa a mesa fria com a sua placa, então não pode ser usada aqui",
+  "slice.preset_other_loaded": "{material} · a impressora informa {loaded} neste cabeçote, então não pode ser usada aqui",
   "slice.by_hand_differs": "Trabalho: {job}. Configurações: {chosen}.",
   "slice.by_hand_anyway": "Usar estas configurações mesmo assim",
   "slice.by_hand_foot": "Só para esta impressão. A nota do trabalho diz quais configurações você escolheu. Se o material do carretel estiver errado, corrija-o lá e escolha o carretel de novo na peça do trabalho.",

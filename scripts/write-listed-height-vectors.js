@@ -30,6 +30,9 @@ const files = [
   ['a height nobody can read is no refusal', p1s, { x: 50, y: 50, z: null, source: 'toolpath' }],
   ['above 256 as well', p1s, { x: 50, y: 50, z: 300, source: 'placed-extents' }],
   ['corrected on the printer: the usual finding', fixed, { x: 50, y: 50, z: 253, source: 'placed-extents' }],
+  ['corrected on the printer, without an outline of the parts: still stopped', fixed, { x: 50, y: 50, z: 253, source: 'toolpath' }],
+  ['any other printer: the file\'s own top stops it too', { model: 'Snapmaker U1', bed: { x: 270, y: 270, z: 270 } }, { x: 50, y: 50, z: 280, source: 'toolpath' }],
+  ['any other printer: a model may be laid down', { model: 'Snapmaker U1', bed: { x: 270, y: 270, z: 270 } }, { x: 50, y: 50, z: 280, source: 'mesh' }],
   ['an A1 takes 253', printers[7].machine, { x: 50, y: 50, z: 253, source: 'placed-extents' }],
 ].map(([why, machine, bounds]) => ({ why, machine, bounds, want: S.sendChecks({ name: 'a.gcode', bounds }, machine).find((f) => f.code === 'bed-height') || null }));
 const text = JSON.stringify({ printers, files }, null, 1) + '\n';

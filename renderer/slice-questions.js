@@ -36,15 +36,17 @@ function question(r) {
   return q.ask === 'filament' && Array.isArray(q.lists) && q.lists.length ? q : null;
 }
 
-/** A list nobody can choose from: every preset is missing, or would leave the bed cold. */
-const hopeless = (q) => q.lists.some((l) => !l.choices.some((c) => !c.cold));
+/** Shown and not to be chosen: it would leave the bed cold, or the send checks stop it for what the head holds. */
+const off = (c) => !!(c.cold || c.holds);
+/** A list nobody can choose from: every preset is missing, or can't be used. */
+const hopeless = (q) => q.lists.some((l) => l.choices.every(off));
 
 /** `picked`: { slot: preset name }, `yes`: { slot: true }. A yes is to one preset: another one asks again. */
 function listState(q, picked, yes) {
   const byHand = {}, differs = {};
   let open = 0;
   for (const l of q.lists) {
-    const c = l.choices.find((x) => x.name === picked[l.slot] && !x.cold);
+    const c = l.choices.find((x) => x.name === picked[l.slot] && !off(x));
     if (!c) { open++; continue; }
     if (c.differs) { differs[l.slot] = { job: l.material, chosen: c.material }; if (!yes[l.slot]) open++; }
     byHand[l.slot] = c.differs ? { name: c.name, sure: true } : { name: c.name };
@@ -59,6 +61,7 @@ const option = (name, value, title, sub, off) => `<label class="sq-opt${off ? ' 
 function presetLine(c) {
   const material = bdi(c.material) + (c.fast ? ' · ' + esc(tr('slice.preset_fast')) : '');
   const deg = (n) => bdi(n === null || n === undefined ? '?' : String(n));
+  if (c.holds && !c.cold) return say('slice.preset_other_loaded', { material: bdi(c.material), loaded: bdi(c.holds) });
   return c.cold ? say('slice.preset_cold', { material: bdi(c.material) }) : say('slice.preset_temps', { material, nozzle: deg(c.nozzle), bed: deg(c.bed) });
 }
 
@@ -103,7 +106,7 @@ function questionHtml(q, ctx) {
   return frame(c.quote ? esc(tr('slicer.slice_btn')) : say('scs.title', { printer: bdi(printer) }), (file ? `<div class="sc-file">${file}</div>` : '')
     + `<div class="scs-banner scs-warn">${stop}${none ? ' ' + say('slice.by_hand_none') : ''}</div>`,
     (none ? '' : q.lists.map((l) => `<div class="sq-label" id="sqHead${l.slot}">${many ? say('slice.by_hand_head', { n: bdi(l.slot + 1), material: bdi(held(l)) }) : say('slice.by_hand')}</div>
-      <div class="sq-opts" role="radiogroup" aria-labelledby="sqHead${l.slot}" data-slot="${l.slot}">${l.choices.map((x) => option('sq' + l.slot, x.name, bdi(x.name), presetLine(x), x.cold)).join('')}</div>`).join('') + (c.order ? note(say('slice.by_hand_foot')) : '')),
+      <div class="sq-opts" role="radiogroup" aria-labelledby="sqHead${l.slot}" data-slot="${l.slot}">${l.choices.map((x) => option('sq' + l.slot, x.name, bdi(x.name), presetLine(x), off(x))).join('')}</div>`).join('') + (c.order ? note(say('slice.by_hand_foot')) : '')),
     none ? '' : q.lists.map((l) => `<div class="sq-differs" data-differs="${l.slot}" hidden><div class="scs-banner scs-warn" data-says></div>${view().tickHtml('yes' + l.slot, say('slice.by_hand_anyway'))}</div>`).join(''), none ? '' : c.quote ? tr('fwn.continue') : tr('scs.slice_check'));
 }
 

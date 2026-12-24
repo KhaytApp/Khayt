@@ -360,9 +360,9 @@ function bedChecks(file, machine, out) {
   // no source can at most warn.
   const hard = file.bounds.source === 'placed-extents' ? 'block' : 'warn';
   if (r.footprint && !r.rotated) out.push({ code: 'bed-footprint', severity: hard, over });
-  // The file's own top counts there too, also without an outline of the parts; a mesh may still be laid down.
-  if (r.height && old) out.push({ code: 'bed-height', severity: file.bounds.source === 'toolpath' ? 'block' : hard, over, stored: old.stored, listed: old.listed });
-  else if (r.height) out.push({ code: 'bed-height', severity: hard, over });
+  // A sliced file's own top is where the head goes, also without an outline of the parts: on every printer, whether
+  // its height is Khayt's old one or the shop's own (Dev Hub, Dec 24). A mesh may still be laid down.
+  if (r.height) out.push(Object.assign({ code: 'bed-height', severity: file.bounds.source === 'toolpath' ? 'block' : hard, over }, old ? { stored: old.stored, listed: old.listed } : {}));
   if (r.footprint && r.rotated && !r.height) out.push({ code: 'bed-rotate', severity: 'warn', over });
 }
 
@@ -422,6 +422,17 @@ function filamentChecks(file, machine, loaded, out) {
       }
     }
   }
+}
+
+/**
+ * What head `head` (0 = first) holds, when these checks would stop a file sliced as `type` there for its material;
+ * else null. For the lists a person chooses filament settings from: nothing is offered that is stopped here.
+ */
+function headHoldsOther(type, loaded, head) {
+  const out = [];
+  filamentChecks({ filaments: [{ slot: head + 1, type }] }, {}, loaded, out);
+  const x = out.find((f) => f.code === 'material-mismatch');
+  return x && x.have ? x.have.material : null;
 }
 
 function bedClearChecks(machine, live, opts, out) {
@@ -619,7 +630,7 @@ function beforeSlice(projectNames, machine, q) {
   return { ok: false, code: 'not-checked', ask, says: said };
 }
 
-const api = { CODES, SEVERITIES, sendChecks, blocks, RULE_CODES, ROUTES, samePrinter, machineModels, recordedModel, fileOf, sendRule, beforeSlice };
+const api = { CODES, SEVERITIES, sendChecks, headHoldsOther, blocks, RULE_CODES, ROUTES, samePrinter, machineModels, recordedModel, fileOf, sendRule, beforeSlice };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (global) global.KhaytSendChecks = api;
 

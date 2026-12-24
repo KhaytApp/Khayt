@@ -7490,6 +7490,7 @@
   "slice.by_hand_head": "الرأس {n} · {material} · قطّع بإعدادات الخيط هذه",
   "slice.preset_temps": "{material} · الفوهة {nozzle} °م · السرير {bed} °م",
   "slice.preset_cold": "{material} · تترك السرير باردًا مع صينيتك، فلا يمكن استخدامها هنا",
+  "slice.preset_other_loaded": "{material} · تُبلّغ الطابعة أن {loaded} على هذا الرأس، فلا يمكن استخدامها هنا",
   "slice.by_hand_differs": "الطلب: {job}. الإعدادات: {chosen}.",
   "slice.by_hand_anyway": "استخدم هذه الإعدادات على أي حال",
   "slice.by_hand_foot": "لهذه الطباعة فقط. تذكر ملاحظة الطلب الإعدادات التي اخترتها. إن كانت الخامة خاطئة في البكرة فصحّحها هناك، ثم اختر البكرة من جديد في قطعة الطلب.",

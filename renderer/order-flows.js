@@ -3457,6 +3457,8 @@ async function generateOrderLabel(orderId) {
   const totalWeight = (order.parts || []).reduce((s, p) => s + (+p.printWeight || 0), 0);
   const weightStr = totalWeight > 0 ? `${Math.round(totalWeight)}g` : '';
   const materialStr = order.material || (order.parts?.[0]?.material) || '';
+  // The label can go on a parcel: a person's notes, without the lines Khayt wrote about the payment or the print.
+  const ownNotes = window.KhaytRecordDuplicate.withoutStoreNotes(order.internalNotes);
 
   // Printed output must follow the shop's own language, not default to LTR English.
   const docLang = (typeof i18n !== 'undefined' && i18n.current === 'ar') ? 'ar' : 'en';
@@ -3519,7 +3521,7 @@ async function generateOrderLabel(orderId) {
       </div>
     </div>
   </div>
-  ${order.internalNotes ? `<div style="font-size:7pt;color:#444;border-top:0.3mm solid #eee;padding-top:1.5mm;">📝 ${escapeHtml(order.internalNotes.slice(0, 120))}</div>` : ''}
+  ${ownNotes ? `<div style="font-size:7pt;color:#444;border-top:0.3mm solid #eee;padding-top:1.5mm;">📝 ${escapeHtml(ownNotes.slice(0, 120))}</div>` : ''}
   <div class="footer">${escapeHtml(new Date().toLocaleDateString(localeTag()))} · Khayt</div>
 </div>
 <script>window.onload = () => { setTimeout(() => window.print(), 250); };<\/script>

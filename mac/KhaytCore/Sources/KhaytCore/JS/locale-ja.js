@@ -7454,6 +7454,7 @@
   "slice.by_hand_head": "ヘッド {n} · {material} · このフィラメント設定でスライス",
   "slice.preset_temps": "{material} · ノズル {nozzle} °C · ベッド {bed} °C",
   "slice.preset_cold": "{material} · お使いのプレートではベッドが温まらないため、ここでは使えません",
+  "slice.preset_other_loaded": "{material} · プリンターはこのヘッドに {loaded} があると報告しているため、ここでは使えません",
   "slice.by_hand_differs": "ジョブ：{job}。設定：{chosen}。",
   "slice.by_hand_anyway": "それでもこの設定を使う",
   "slice.by_hand_foot": "今回の印刷だけに使います。選んだ設定はジョブのメモに残ります。スプールの材料が間違っている場合は、そこで直してから、ジョブのパーツでスプールを選び直してください。",

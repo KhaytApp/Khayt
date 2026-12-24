@@ -7454,6 +7454,7 @@
   "slice.by_hand_head": "打印头 {n} · {material} · 使用以下耗材设置切片",
   "slice.preset_temps": "{material} · 喷嘴 {nozzle} °C · 热床 {bed} °C",
   "slice.preset_cold": "{material} · 配合你的打印板时热床不会加热，因此这里不能使用",
+  "slice.preset_other_loaded": "{material} · 打印机报告此打印头装的是 {loaded}，因此这里不能使用",
   "slice.by_hand_differs": "订单：{job}。设置：{chosen}。",
   "slice.by_hand_anyway": "仍然使用这些设置",
   "slice.by_hand_foot": "仅用于本次打印。订单备注会写明你选择的设置。如果线盘上的材料有误，请在那里更正，然后在订单的部件中重新选择线盘。",

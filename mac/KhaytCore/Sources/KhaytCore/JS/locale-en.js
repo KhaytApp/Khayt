@@ -7460,6 +7460,7 @@
   "slice.by_hand_head": "Head {n} · {material} · slice with these filament settings",
   "slice.preset_temps": "{material} · nozzle {nozzle} °C · bed {bed} °C",
   "slice.preset_cold": "{material} · leaves the bed cold with your plate, so it can’t be used here",
+  "slice.preset_other_loaded": "{material} · the printer reports {loaded} on this head, so it can’t be used here",
   "slice.by_hand_differs": "Job: {job}. Settings: {chosen}.",
   "slice.by_hand_anyway": "Use these settings anyway",
   "slice.by_hand_foot": "For this print only. The job’s note says which settings you chose. If the material is wrong on the spool, correct it there and choose the spool again on the job’s part.",

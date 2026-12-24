@@ -5,6 +5,8 @@
  *   nozzles    the sizes to choose from when nobody knows the nozzle, null when Khayt doesn't ask
  *   materials  the materials to choose from when nobody names one, from the presets that fit (filamentChoices)
  *   lists      one list per head without a preset, and which choices need the person's yes
+ *   holds      the same lists where the printer says what its heads hold: { preset: what is there } for each choice
+ *              the send checks would stop, shown and not to be chosen
  *   needs      what each head is sliced with: { heads } from forSlice, or { verdict } / { ask }
  *   config     the nozzle Klipper's own settings name (a hint beside the question)
  * Run: node scripts/write-slice-questions-vectors.js
@@ -41,6 +43,15 @@ const lists = [
   ['one list per head', shelf, [{ slot: 1, material: 'PETG-CF' }, { slot: 3, material: 'PLA Silk' }], [['Zed PLA', 'Zed PETG', 'My ABS'], ['Zed PETG', 'My ABS']]],
 ].map(([why, choices, missing, differs]) => ({ why, choices, missing, differs }));
 
+const holds = [
+  ['settings for another material than the head holds: not to be chosen', [{ slot: 0, material: 'PPS-CF' }], [{ slot: 0, hex: '#112233', material: 'ABS' }], [{ 'Zed PLA': 'ABS', 'Zed PETG': 'ABS' }]],
+  ['each head by what it holds itself', [{ slot: 0, material: 'PETG' }, { slot: 1, material: 'PLA' }], [{ slot: 0, hex: '#112233', material: 'PETG HF' }, { slot: 1, hex: '#FFFFFF', material: 'PLA' }], [{ 'Zed PLA': 'PETG HF', 'My ABS': 'PETG HF' }, { 'Zed PETG': 'PLA', 'My ABS': 'PLA' }]],
+  ['a material the checks can\'t name stops nothing', [{ slot: 0, material: 'PPS-CF' }], [{ slot: 0, hex: '#112233', material: 'PPS-CF' }], [{}]],
+  ['a head that says nothing stops nothing', [{ slot: 0, material: 'PETG' }], [{ slot: 0, hex: '#112233', material: '' }, { slot: 1, hex: '#112233', material: 'ABS' }], [{}]],
+  ['a U1 head that reports NONE', [{ slot: 0, material: 'PETG' }], [{ slot: 0, hex: '#112233', material: 'NONE' }], [{}]],
+  ['a printer that reports no heads', [{ slot: 0, material: 'PETG' }], null, [{}]],
+].map(([why, missing, loaded, want]) => ({ why, choices: shelf, missing, loaded, want }));
+
 const head = (slot, material, more) => Object.assign({ slot, hex: '#FFFFFF', material }, more);
 const uses = (...n) => `<config><object id="1">${n.map((x) => `<metadata key="extruder" value="${x}"/>`).join('')}</object></config>`;
 const stl = (loaded, more) => Object.assign({ plan: 'stl', settingsXml: null, baseSettings: uses(1), count: loaded.length, loaded }, more);
@@ -71,6 +82,7 @@ const run = {
   nozzles: (x) => { const r = P.printerFor(io(x.files), { conf: '{}', bundled: 'app/profiles' }, x.from); return r.ask === 'nozzle' ? r.sizes : null; },
   materials: (x) => P.materialsOf(x.choices),
   lists: (x) => P.handLists(x.choices, x.missing).map((l) => l.choices.filter((y) => y.differs).map((y) => y.name)),
+  holds: (x) => P.handLists(x.choices, x.missing, x.loaded).map((l) => Object.fromEntries(l.choices.filter((y) => y.holds).map((y) => [y.name, y.holds]))),
   needs: (x) => { const r = H.forSlice(x.in); return r.ok ? { heads: r.want.filaments, substituted: r.substituted.length } : r.ask ? { ask: r.ask } : { verdict: r.verdict.key, wanted: r.verdict.wanted }; },
   without: (x) => H.needWithoutHeads(x.in),
   config: (x) => M.configNozzle(x.reply),
@@ -79,7 +91,7 @@ const wanted = (kind, x) => (kind === 'lists' ? x.differs : kind === 'needs' && 
 module.exports = { run, wanted };
 
 if (require.main === module) {
-  const V = { nozzles, materials, lists, needs, without, config };
+  const V = { nozzles, materials, lists, holds, needs, without, config };
   for (const kind of Object.keys(V)) for (const x of V[kind]) {
     const got = JSON.stringify(run[kind](x)), want = JSON.stringify(wanted(kind, x));
     if (got !== want) throw new Error(`${kind}: ${x.why}: ${got} not ${want}`);

@@ -156,3 +156,41 @@ test('the whole send: material, then settings, then the checks; the job\'s note 
   w.KhaytSendChecksView.noteByHand(order, ['Shop PETG']);
   assert.equal(order.internalNotes.match(/chosen by hand/g).length, 1);
 });
+
+test('settings the send checks would stop for what the head holds: shown greyed with the reason, never chosen', async () => {
+  const list = LIST(); list.lists[0].choices[2].holds = 'PETG HF'; list.lists[0].choices[3].holds = 'PETG HF';
+  const p = page(), Q = p.w.KhaytSliceQuestions, order = { id: 'J1', project: 'Clip' };
+  const said = Q.answer(list, { machine, order, file: 'clip.stl' });
+  const radio = [...p.w.document.querySelectorAll('input[type=radio]')].find((x) => x.value === 'Generic PLA');
+  assert.equal(radio.disabled, true);
+  assert.equal(radio.closest('.sq-opt').textContent.replace(/\s+/g, ' ').trim(), 'Generic PLA PLA · the printer reports PETG HF on this head, so it can’t be used here'.replace('Generic PLA PLA', 'Generic PLAPLA'));
+  p.pick('Generic PLA');   // forced past the disabled button: still no way on
+  assert.equal(p.go().disabled, true);
+  p.pick('Shop PETG'); p.go().click();
+  assert.deepEqual(plain(await said), { byHand: { 0: { name: 'Shop PETG' } } });
+});
+
+test('main asks what the head holds again right before the slice, whatever the window answered', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+  assert.match(main, /slicerPresets\.headHolds\(type, heads && heads\.loaded, slot\) \? \{ slot, material: n\.type \}/);
+  assert.match(main, /x\.missing, heads && heads\.loaded\)/);
+});
+
+test('the line about hand-chosen settings stays with this print: no copy, no repeat, no label', () => {
+  const D = require('../lib/record-duplicate.js');
+  const lines = fs.readdirSync(path.join(ROOT, 'renderer/locales')).filter((f) => /^[a-z-]+(BR)?\.js$/.test(f)).map((f) => [f, (/"slice\.by_hand_note": (".*"),/.exec(fs.readFileSync(path.join(ROOT, 'renderer/locales', f), 'utf8')) || [])[1]]).filter((x) => x[1]).map(([f, s]) => [f, JSON.parse(s)]);
+  assert.equal(lines.length, 9);
+  assert.equal(D.PRINT_NOTES.length, 9);
+  for (const [f, s] of lines) {
+    assert.ok(D.PRINT_NOTES.includes(s), f);
+    const internalNotes = 'Ring twice\n' + s.replace('{preset}', 'Generic PLA @U1 (0.4), Shop PETG');
+    assert.equal(D.withoutStoreNotes(internalNotes), 'Ring twice', f);
+    assert.equal(D.jobInput({ id: 'J', price: 5, parts: [], internalNotes }).internalNotes, 'Ring twice', f);
+  }
+  assert.equal(D.withoutStoreNotes('Filament settings: ask Sara'), 'Filament settings: ask Sara', 'a person\'s own line stays');
+  assert.match(fs.readFileSync(path.join(ROOT, 'lib/recurring-orders.js'), 'utf8'), /job\.internalNotes = D\.withoutStoreNotes\(job\.internalNotes\)/);
+  const label = fs.readFileSync(path.join(ROOT, 'renderer/order-flows.js'), 'utf8');
+  const body = label.slice(label.indexOf('async function generateOrderLabel('), label.indexOf("window.open('', '_blank'", label.indexOf('async function generateOrderLabel(')));
+  assert.equal((body.match(/order\.internalNotes/g) || []).length, 1);
+  assert.match(body, /const ownNotes = window\.KhaytRecordDuplicate\.withoutStoreNotes\(order\.internalNotes\)/);
+});
