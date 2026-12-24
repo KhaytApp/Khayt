@@ -12,10 +12,13 @@ extension Shop {
 
     /// Who asks.
     enum NumberRoad: String, CaseIterable, Sendable {
-        /// A quote was accepted on this Mac.
+        /// Somebody at this Mac approved a quote, or moved it on by hand.
         case accepted
-        /// The customer accepted it, on the shop's own page.
+        /// The customer accepted it: on the shop's own page, or online. Every open computer sees
+        /// an online answer, so this is nobody at this Mac, "Check response" included.
         case customerAccepted
+        /// A phone or a script moved it, over Wi-Fi.
+        case movedOverWifi
         /// Somebody prints, shares or sends the invoice.
         case drawn
         /// The shop chose this Mac to number another computer's phone jobs.
@@ -25,8 +28,15 @@ extension Shop {
         /// The accounts are about to get the job.
         case accounts
 
-        /// Nobody is waiting for the number: it can wait for the computer whose turn it is.
-        var byItself: Bool { self == .arrived || self == .accounts }
+        /// Nobody at this Mac asked: the number waits for the computer whose turn it is. A person
+        /// is only someone acting here: print, share, a payment link, Approve, a move by hand, a
+        /// payment recorded here (Dev Hub, Dec 24).
+        var byItself: Bool {
+            switch self {
+            case .accepted, .drawn, .adopted: false
+            case .customerAccepted, .movedOverWifi, .arrived, .accounts: true
+            }
+        }
     }
 
     /// Give a job the number it is owed, or nothing (`number` nil) when none is owed, or when

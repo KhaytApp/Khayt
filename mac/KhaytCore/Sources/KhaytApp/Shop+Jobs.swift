@@ -2345,7 +2345,9 @@ extension Shop {
                  actuals: Actuals? = nil,
                  // False for a move nobody at this Mac made (the portal watch
                  // acting on a customer's answer): the log credits nobody.
-                 byPersonHere: Bool = true) async {
+                 byPersonHere: Bool = true,
+                 // Who asks for the invoice number a quote is owed (`askForInvoiceNumber`).
+                 numberFor road: NumberRoad = .accepted) async {
         moveProblem = nil
         moveNotices = []
         guard permitted("orders", "edit") else { return }
@@ -2383,7 +2385,7 @@ extension Shop {
                 let out = try await Self.applyMove(
                     to: &root, id: id, stage: stage, engine: engine, words: self.words,
                     holdReason: holdReason, qcNotes: qcNotes, qcInspector: qcInspector, actuals: actuals,
-                    actor: actor)
+                    actor: actor, numberFor: road)
                 undoSnapshot = out.undo; said = out.notices
                 // A quote accepted into a job takes its models off Print
                 // next, in this same write (`clearPrintNext(acceptedFrom:)`).
@@ -2760,7 +2762,8 @@ extension Shop {
                                   actuals: Actuals? = nil,
                                   // Nil is nobody this Mac can name, the safe
                                   // answer; a person's move here passes `actorHere`.
-                                  actor: (id: String, name: String)? = nil)
+                                  actor: (id: String, name: String)? = nil,
+                                  numberFor road: NumberRoad = .accepted)
     async throws -> MoveOutcome {
 
         var orders = rows(root, "printLog")
@@ -2891,7 +2894,7 @@ extension Shop {
            stage != .quote, stage != .cancelled {
             let now = Date()
             let numbered = try await askForInvoiceNumber(
-                .accepted, order: .object(changedOrder), settings: settings, orders: Self.rows(root, "printLog"),
+                road, order: .object(changedOrder), settings: settings, orders: Self.rows(root, "printLog"),
                 clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
             if numbered.number != nil, case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {

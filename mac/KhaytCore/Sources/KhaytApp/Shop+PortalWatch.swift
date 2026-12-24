@@ -129,7 +129,7 @@ extension Shop {
             if said.advance, cloudRoleCanWrite, lockAllows("orders", "edit") {
                 let kept = moveNotices
                 // The customer's answer moved it, not whoever is at this Mac.
-                await moveJob(job.id, to: .pending, byPersonHere: false)
+                await moveJob(job.id, to: .pending, byPersonHere: false, numberFor: .customerAccepted)
                 if orders.first(where: { $0.id == job.id })?.status == "pending" {
                     moveNotices = kept + [words.callIt("cloud.portal_approved_advanced")]
                 }

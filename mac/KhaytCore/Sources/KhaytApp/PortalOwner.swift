@@ -307,7 +307,7 @@ extension Shop {
             let deposit = said.paid ? await recordPortalDeposit(id, items: items, token: tok, quiet: false) : nil
             var moved = false
             if said.advance, cloudRoleCanWrite {
-                await moveJob(id, to: .pending)
+                await moveJob(id, to: .pending, numberFor: .customerAccepted)
                 moved = orders.first(where: { $0.id == id })?.status == "pending"
             }
             // The words for it come from the shared rule, after the move, so
