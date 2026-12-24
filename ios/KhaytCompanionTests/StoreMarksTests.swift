@@ -49,6 +49,61 @@ final class StoreMarksTests: XCTestCase {
         XCTAssertEqual(invoice, .refuse("Record what was paid at the store first, then share the invoice."))
     }
 
+    private func row(_ api: KhaytAPIClient) throws -> [String: JSONValue] {
+        try XCTUnwrap(ImportHold.row(try XCTUnwrap(api.book).read(), "printLog/J-1"))
+    }
+
+    /// Figma 613:3. The mark goes and nothing else: an ordinary unpaid job.
+    func testItWasntPaidLeavesAnOrdinaryUnpaidJob() async throws {
+        for marks in [["storePaidUnknown": JSONValue.bool(true), "storePaidAt": .string("2026-12-20")],
+                      ["storePaidUnknown": .bool(true), "storePaidReserved": .bool(true)]] {
+            let api = try api(job(marks))
+            XCTAssertEqual(api.storeSaid(orderId: "J-1")?.waits, true)
+            try await api.storeNotPaid(orderId: "J-1")
+            XCTAssertNil(api.storeSaid(orderId: "J-1"))
+            let gate = await api.storeGate(orderId: "J-1", act: .reminder)
+            XCTAssertEqual(gate, .allow)
+            let after = try row(api)
+            for key in ["storePaidUnknown", "storePaidReserved", "storePaidAt"] { XCTAssertNil(after[key], key) }
+            for (key, value) in job([:]) { XCTAssertEqual(after[key], value, key) }
+        }
+    }
+
+    /// A payment recorded since, or an answer given on a computer, stands: the
+    /// tap writes nothing, not even a new revision, and is no error.
+    func testItWasntPaidWritesNothingOnAJobThatChanged() async throws {
+        let paid = try api(job(["storePaidUnknown": .bool(true)]).merging(["paidAmount": .number(40), "paymentStatus": .string("partial")]) { $1 })
+        let before = try row(paid)
+        try await paid.storeNotPaid(orderId: "J-1")
+        XCTAssertEqual(try row(paid), before)
+
+        let answered = try api(job([:]))
+        let same = try row(answered)
+        try await answered.storeNotPaid(orderId: "J-1")
+        XCTAssertEqual(try row(answered), same)
+    }
+
+    /// Nobody knows yet what a paid or reserved order owes: it is never late,
+    /// until the shop says it wasn't paid.
+    func testAnOrderPaidAtTheStoreIsNeverOverdue() async throws {
+        let old: [String: JSONValue] = ["date": .string("2026-01-01"), "dueDate": .string("2026-01-02"), "status": .string("completed")]
+        for marks in [["storePaidUnknown": JSONValue.bool(true)],
+                      ["storePaidUnknown": .bool(true), "storePaidReserved": .bool(true)]] {
+            let api = try api(job(marks).merging(old) { $1 })
+            let state = await api.paymentState(orderId: "J-1")
+            XCTAssertEqual(state?.pastPaymentDate, false)
+            XCTAssertNil(state?.daysPastPayment)
+            let line = try XCTUnwrap(await api.fetchOwing()?.first)
+            XCTAssertFalse(line.overdue, "Today's count")
+            XCTAssertNotNil(line.store, "still in Owed, with its words")
+            try await api.storeNotPaid(orderId: "J-1")
+            let now = await api.paymentState(orderId: "J-1")
+            XCTAssertEqual(now?.pastPaymentDate, true)
+            let owing = await api.fetchOwing()
+            XCTAssertEqual(owing?.first?.overdue, true)
+        }
+    }
+
     func testAReservedOrderIsNotRemindedButItsInvoiceAsks() async throws {
         let api = try api(job(["storePaidUnknown": .bool(true), "storePaidReserved": .bool(true)]))
         XCTAssertEqual(api.storeSaid(orderId: "J-1")?.words, "Reserved at the store, not collected yet")

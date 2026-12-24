@@ -1274,6 +1274,9 @@ struct BookWriter {
         if let who = order["clientId"], who != .null {
             for case .object(let c) in clients where c["id"] == who { client = c; break }
         }
+        // Paid or reserved at the store, amount unknown: nobody knows what is owed
+        // yet, so nothing is late (Dev Hub, Dec 24, on all three apps).
+        if StorePaymentAnswer.paidWaits(order) { return false }
         let places = PaymentPlanRules.digitsFor(order, settings: settings, clients: clients)
         return PastPaymentDate.isPast(order, owed: owed, client: client, today: today, places: places)
     }

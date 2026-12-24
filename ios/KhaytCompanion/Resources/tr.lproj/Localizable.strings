@@ -1433,6 +1433,9 @@
 "store.ask_go" = "Yine de iste";
 "store.message_price" = "Mağaza bu siparişin ödendiğini bildiriyor ama tutarı belirtmiyor. Göndermek için fiyatı mesajdan çıkarın ya da önce ödemeyi kaydedin.";
 "store.message_price_reserved" = "Mağaza, tutarın müşterinin kartında bloke edildiğini ama henüz tahsil edilmediğini bildiriyor. Göndermek için fiyatı mesajdan çıkarın ya da önce ödemeyi kaydedin.";
+"store.paid_not" = "Ödenmedi";
+"store.paid_not_q" = "Bu sipariş ödenmedi olarak işaretlensin mi?";
+"store.paid_not_body" = "Khayt işi ödenmemiş sayar; hatırlatmaları, ödeme bağlantısını ve faturayı yeniden sunar.";
 "order.new.hint.client" = "Seçin ya da bir ad yazın";
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";

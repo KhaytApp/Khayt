@@ -1,0 +1,1 @@
+- iPhone: an order the store says is paid or reserved is never called overdue, and "It wasn't paid" on the job answers the store when no money came in.
