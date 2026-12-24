@@ -1675,6 +1675,8 @@
   "exp.sum.profit": "純利益",
   "set.enable_vat": "請求書にVATを有効にする",
   "set.vat_rate": "VAT税率（%）",
+  "set.vat_bills_carry": "請求書には{n}%のVATが含まれています。",
+  "set.vat_bills_none": "請求書にVATは含まれていません。{n}%を請求するにはオンにしてください。",
   "set.vat_rate_hint": "価格はVAT込みとして処理されます。VATは表示用に抽出されます。",
   "set.tax_country": "税ルールの国",
   "set.tax_country_hint": "名称・税率・価格表示の慣習を設定します。後から変更できます。",

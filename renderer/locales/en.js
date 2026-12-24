@@ -1675,6 +1675,8 @@
   "exp.sum.profit": "Net profit",
   "set.enable_vat": "Enable VAT on invoices",
   "set.vat_rate": "VAT rate (%)",
+  "set.vat_bills_carry": "Your bills carry {n}% VAT.",
+  "set.vat_bills_none": "Your bills carry no VAT. Turn it on to charge {n}%.",
   "set.vat_rate_hint": "Prices are treated as VAT-inclusive. VAT is extracted for display.",
   "set.tax_country": "Tax rules for",
   "set.tax_country_hint": "Sets the name, rate and pricing convention. You can still change them.",

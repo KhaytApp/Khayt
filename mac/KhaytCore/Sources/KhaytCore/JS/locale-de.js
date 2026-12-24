@@ -1675,6 +1675,8 @@
   "exp.sum.profit": "Nettogewinn",
   "set.enable_vat": "MwSt. auf Rechnungen aktivieren",
   "set.vat_rate": "MwSt.-Satz (%)",
+  "set.vat_bills_carry": "Ihre Rechnungen enthalten {n} % MwSt.",
+  "set.vat_bills_none": "Ihre Rechnungen enthalten keine MwSt. Schalten Sie sie ein, um {n} % zu berechnen.",
   "set.vat_rate_hint": "Preise werden als MwSt.-inklusiv behandelt. Die MwSt. wird zur Anzeige herausgerechnet.",
   "set.tax_country": "Steuerregeln für",
   "set.tax_country_hint": "Legt Bezeichnung, Satz und Preiskonvention fest. Änderbar.",

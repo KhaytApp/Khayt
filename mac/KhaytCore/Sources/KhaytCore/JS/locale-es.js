@@ -1675,6 +1675,8 @@
   "exp.sum.profit": "Beneficio neto",
   "set.enable_vat": "Activar VAT en facturas",
   "set.vat_rate": "Tasa de VAT (%)",
+  "set.vat_bills_carry": "Tus facturas llevan un {n} % de IVA.",
+  "set.vat_bills_none": "Tus facturas no llevan IVA. Actívalo para cobrar el {n} %.",
   "set.vat_rate_hint": "Los precios se tratan como IVA incluido. El VAT se extrae para su visualización.",
   "set.tax_country": "Reglas fiscales de",
   "set.tax_country_hint": "Define el nombre, el tipo y la convención de precios. Puede cambiarlos.",

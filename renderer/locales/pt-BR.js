@@ -1676,6 +1676,8 @@
   "exp.sum.profit": "Lucro líquido",
   "set.enable_vat": "Ativar imposto nas notas",
   "set.vat_rate": "Alíquota (%)",
+  "set.vat_bills_carry": "Suas faturas incluem {n}% de IVA.",
+  "set.vat_bills_none": "Suas faturas não incluem IVA. Ative-o para cobrar {n}%.",
   "set.vat_rate_hint": "Os preços são tratados como já incluindo o imposto. O imposto é destacado para exibição.",
   "set.tax_country": "Regras fiscais de",
   "set.tax_country_hint": "Define o nome, a alíquota e a convenção de preços. Você pode alterar.",

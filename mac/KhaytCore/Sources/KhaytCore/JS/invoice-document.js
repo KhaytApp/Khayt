@@ -524,11 +524,12 @@ function issuedSettings(order, settings) {
 /**
  * VAT is off: the switch is off and the shop lists no rate. A rate of 0% is not "off", that sale is still taxed, at
  * zero: lib/tax.js profileFromSettings leaves such a rate out, and Settings keeps it as the switch on with no rate
- * listed (lib/settings-edit.js), so both are read here.
+ * listed (lib/settings-edit.js), so both are read here. A rate stored as text ("15") counts, as in lib/tax.js.
  */
 function chargesNoTax(settings) {
   const s = settings || {}, rates = s.tax && typeof s.tax === 'object' && Array.isArray(s.tax.rates) ? s.tax.rates : [];
-  return !s.enableVat && !rates.some((r) => r && typeof r === 'object' && typeof r.percent === 'number' && r.percent >= 0);
+  const listed = (v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+  return !s.enableVat && !rates.some((r) => r && typeof r === 'object' && listed(r.percent));
 }
 
 /**
@@ -1579,7 +1580,7 @@ function invoiceHtml(order, ctx) {
            selector: NUMERAL_SELECTOR };
 }
 const api = { invoiceTaxOf, stampInvoiceTax, taxWordsOf, ownTaxLine, ownTaxLineHtml, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, invoicePaidRows, payQrAmount, groupDigits, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
-  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, sayZatca };
+  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, sayZatca, chargesNoTax };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

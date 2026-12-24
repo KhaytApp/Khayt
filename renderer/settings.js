@@ -6055,7 +6055,7 @@ function renderTelemetrySettings() {
       });
       if (tmNow.usageOptIn) sample.usage = Scrub.buildUsageEvent({
         feature: 'quote_created', count: 1, mode: settings.mode, businessType: settings.businessType,
-        vatEnabled: !!settings.enableVat, zatcaEnabled: !!settings.zatcaEnabled,
+        vatEnabled: KhaytSettingsEdit.vatShown(settings).on, zatcaEnabled: !!settings.zatcaEnabled,
         onlineEnabled: !!settings.onlineEnabled, lanEnabled: !!(settings.lanApi || {}).enabled,
         sessions: 1, appVersion: (window.KHAYT_VERSION || ''),
         locale: (typeof i18n !== 'undefined' ? i18n.current : 'en'), channel: settings.betaUpdates ? 'beta' : 'stable',
@@ -6375,6 +6375,12 @@ const TAX_COUNTRY_NAMES = {
  */
 function syncTaxControls() {
   const profile = KhaytTax.profileFromSettings(settings);
+  const bills = $('#vatBillsLine');
+  if (bills) {
+    const v = KhaytSettingsEdit.vatShown(settings);
+    bills.textContent = v.line ? t(v.line === 'carry' ? 'set.vat_bills_carry' : 'set.vat_bills_none', { n: v.percent }) : '';
+    bills.hidden = !v.line;
+  }
   const sel = $('#set_taxCountry');
   if (sel && !sel.options.length) {
     const codes = Object.keys(KhaytTax.PRESETS).sort((a, b) =>
@@ -6430,8 +6436,10 @@ function loadSettingsIntoForm() {
   $('#set_autoBackup').checked  = settings.autoBackup !== false;
   renderPrintLibLocation();
   if ($('#set_coachTips')) $('#set_coachTips').checked = settings.coachTips !== false;
-  $('#set_enableVat').checked   = !!settings.enableVat;
-  $('#set_vatRate').value       = settings.vatRate ?? 15;
+  // What the bills do, not the switch alone (lib/settings-edit.js vatShown).
+  const vatNow = KhaytSettingsEdit.vatShown(settings);
+  $('#set_enableVat').checked   = vatNow.on;
+  $('#set_vatRate').value       = vatNow.rate;
   $('#set_quotePrefix').value   = settings.quotePrefix || 'QUO';
   $('#set_useIcloud').checked   = !!settings.useIcloud;
   $('#set_invAccent').value     = safeCssColor(settings.invAccentColor, '#5E2E14');
@@ -7027,6 +7035,7 @@ function saveSettingsFromForm() {
   refreshCurrencyLabels();
   if (typeof renderBuild === 'function') renderBuild();
   if (typeof applyCoachTips === 'function') applyCoachTips(document);
+  syncTaxControls();
   toast(t('set.saved'), 'success');
   askVatRegisteredIfNowSaudi(currencyBefore);
 }
@@ -7041,8 +7050,7 @@ async function askVatRegisteredIfNowSaudi(currencyBefore) {
   if (typeof confirmModal !== 'function') return;
   const yes = await confirmModal(t('set.vat_registered_q'), { okText: t('set.vat_registered_yes'), cancelText: t('set.vat_registered_no') });
   if (!yes) return;
-  settings.enableVat = true;
-  if (!(+settings.vatRate > 0)) settings.vatRate = 15;
+  settings = KhaytSettingsEdit.setVat(settings, true);
   settings.enableZatca = true;
   saveAll();
   if (typeof loadSettingsIntoForm === 'function') loadSettingsIntoForm();

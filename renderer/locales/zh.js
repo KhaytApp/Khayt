@@ -1675,6 +1675,8 @@
   "exp.sum.profit": "净利润",
   "set.enable_vat": "在发票上启用 VAT",
   "set.vat_rate": "VAT 税率（%）",
+  "set.vat_bills_carry": "你的发票含 {n}% 增值税。",
+  "set.vat_bills_none": "你的发票不含增值税。开启后将收取 {n}% 的增值税。",
   "set.vat_rate_hint": "价格视为含税价，VAT 将被单独提取显示。",
   "set.tax_country": "税务规则适用于",
   "set.tax_country_hint": "设置名称、税率和定价惯例。之后仍可修改。",

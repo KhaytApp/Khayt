@@ -1,0 +1,3 @@
+- Settings shows the VAT your bills really carry. In a book where the VAT switch and the listed rate disagreed, the switch could say Off while every bill carried 15%, and saving any setting then took VAT off new bills. Now Settings shows it and says so in one line, and nothing changes until you decide.
+- A shop that changed its currency to SAR and answered that it is VAT-registered got invoices with the ZATCA code but without VAT. VAT is now really turned on. If this happened to you, open Settings: it says "Your bills carry no VAT."
+- A nozzle size written with a comma in a printer's name ("0,6 nozzle") is read as 0.6 mm, and a number that can't be a nozzle, as in "Voron 2.4 nozzle kit", isn't taken for one.

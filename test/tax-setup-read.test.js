@@ -60,7 +60,7 @@ test('D1: Arabic + SAR, clicking straight through setup: the VAT box is never ti
 
 test('D2: enthusiast mode clears VAT and its rate along with ZATCA', () => {
   const boot = read('renderer/app-boot.js');
-  assert.match(boot, /if \(selectedMode === 'enthusiast'\) \{\n\s+settings\.enableZatca = false;\n\s+settings\.onlineEnabled = false;[\s\S]{0,160}settings\.enableVat = false;\n\s+settings\.vatRate = 0;/);
+  assert.match(boot, /if \(selectedMode === 'enthusiast'\) \{\n\s+settings\.enableZatca = false;\n\s+settings\.onlineEnabled = false;[\s\S]{0,160}settings = KhaytSettingsEdit\.setVat\(settings, false\);/);
   assert.doesNotMatch(boot, /zatcaDefaultFor\(/, 'no auto-tick left in the wizard');
 });
 
@@ -130,5 +130,5 @@ test('D4c: switching the currency to SAR later asks the same VAT question; yes t
   assert.match(src, /const currencyBefore = settings\.currency;/);
   assert.match(src, /askVatRegisteredIfNowSaudi\(currencyBefore\);\n\}/);
   assert.match(src, /if \(currencyBefore === 'SAR' \|\| settings\.currency !== 'SAR' \|\| settings\.enableZatca\) return;/);
-  assert.match(src, /settings\.enableVat = true;\n\s+if \(!\(\+settings\.vatRate > 0\)\) settings\.vatRate = 15;\n\s+settings\.enableZatca = true;/);
+  assert.match(src, /settings = KhaytSettingsEdit\.setVat\(settings, true\);\n\s+settings\.enableZatca = true;/);
 });

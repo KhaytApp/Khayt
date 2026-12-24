@@ -36,7 +36,7 @@ test('a book saved before the change, which never stored enableZatca, is on when
 test('setup: only a Saudi shop that says it is VAT-registered gets ZATCA invoices, and VAT at 15% with them', () => {
   const boot = read('renderer/app-boot.js');
   assert.match(boot, /const vatRegistered = \(\$\('#wizCurrency'\)\?\.value \|\| settings\.currency\) === 'SAR' && \$\('#wizEnableZatca'\)\?\.checked === true;/);
-  assert.match(boot, /settings\.enableZatca = vatRegistered;\n\s+if \(vatRegistered\) \{\n\s+settings\.enableVat = true;\n\s+if \(!\(\+settings\.vatRate > 0\)\) settings\.vatRate = 15;/);
+  assert.match(boot, /settings\.enableZatca = vatRegistered;[\s\S]{0,160}if \(vatRegistered\) settings = KhaytSettingsEdit\.setVat\(settings, true\);/);
   assert.match(boot, /row\.style\.display = \(\$\('#wizCurrency'\)\?\.value === 'SAR'\) \? 'flex' : 'none';/, 'asked of a Saudi shop only');
   const html = read('renderer/index.html');
   assert.match(html, /<input type="checkbox" id="wizEnableZatca" style="width:auto;margin:3px 0 0;">/, 'unticked');

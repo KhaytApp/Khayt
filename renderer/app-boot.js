@@ -259,10 +259,8 @@ function initWizard() {
     // gets ZATCA invoices, and it gets VAT with them; every other new shop gets neither.
     const vatRegistered = ($('#wizCurrency')?.value || settings.currency) === 'SAR' && $('#wizEnableZatca')?.checked === true;
     settings.enableZatca = vatRegistered;
-    if (vatRegistered) {
-      settings.enableVat = true;
-      if (!(+settings.vatRate > 0)) settings.vatRate = 15;
-    }
+    // The switch and the tax profile together: the bills go by the profile (lib/settings-edit.js setVat).
+    if (vatRegistered) settings = KhaytSettingsEdit.setVat(settings, true);
     const enableOnline = $('#wizEnableOnline')?.checked === true;
     settings.onlineEnabled = enableOnline;
     if (enableOnline && typeof applyOnlineLanPrefs === 'function') {
@@ -273,8 +271,7 @@ function initWizard() {
       settings.enableZatca = false;
       settings.onlineEnabled = false;
       // No commerce, no tax (#2958 read, D2): VAT off and its rate cleared too.
-      settings.enableVat = false;
-      settings.vatRate = 0;
+      settings = KhaytSettingsEdit.setVat(settings, false);
     }
 
     if (!securitySkipped && pendingPin && pendingRecoveryCode) {

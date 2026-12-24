@@ -1675,6 +1675,8 @@
   "exp.sum.profit": "Bénéfice net",
   "set.enable_vat": "Activer la TVA sur les factures",
   "set.vat_rate": "Taux de TVA (%)",
+  "set.vat_bills_carry": "Vos factures comportent {n} % de TVA.",
+  "set.vat_bills_none": "Vos factures ne comportent pas de TVA. Activez-la pour facturer {n} %.",
   "set.vat_rate_hint": "Les prix sont traités comme TTC. La TVA est extraite pour l'affichage.",
   "set.tax_country": "Règles fiscales de",
   "set.tax_country_hint": "Définit le nom, le taux et la convention de prix. Modifiable ensuite.",

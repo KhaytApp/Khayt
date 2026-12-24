@@ -1675,6 +1675,8 @@
   "exp.sum.profit": "Net kâr",
   "set.enable_vat": "Faturalarda KDV'yi etkinleştir",
   "set.vat_rate": "KDV oranı (%)",
+  "set.vat_bills_carry": "Faturalarınızda %{n} KDV var.",
+  "set.vat_bills_none": "Faturalarınızda KDV yok. %{n} KDV uygulamak için açın.",
   "set.vat_rate_hint": "Fiyatlar KDV dahil olarak kabul edilir. KDV, gösterim için ayrıştırılır.",
   "set.tax_country": "Vergi kuralları",
   "set.tax_country_hint": "Ad, oran ve fiyatlandırma biçimini belirler. Sonra değiştirebilirsiniz.",
