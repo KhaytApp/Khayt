@@ -56,11 +56,8 @@ struct RecalculateSheet: View {
                         Text(Money.text(now, currency)).monospacedDigit().fontWeight(.semibold)
                     }
                 }
-                ForEach([("js.reprice_rates", notes.ratesFilled), ("js.reprice_kept", notes.costKept)].filter { !$0.1.isEmpty },
-                        id: \.0) { key, parts in
-                    Text(shop.words.callIt(key, ["parts": .string(Self.named(parts, words: shop.words))]))
-                        .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+                note("js.reprice_rates", notes.ratesFilled)
+                note("js.reprice_kept", notes.costKept)
                 Text(shop.words.callIt("mac.rc_terms")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 Text(shop.words.callIt("mac.rc_typed_dropped")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -158,6 +155,14 @@ struct RecalculateSheet: View {
         // No answer at all (no engine, or the write could not run): said, so
         // the sheet never sits there as if it had saved.
         case nil: preview = .refused(shop.words.callIt("mac.rc_not_saved"))
+        }
+    }
+
+    /// What the rates did to these parts, named; nothing when it is none.
+    @ViewBuilder private func note(_ key: String, _ parts: [String]) -> some View {
+        if !parts.isEmpty {
+            Text(shop.words.callIt(key, ["parts": .string(Self.named(parts, words: shop.words))]))
+                .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
