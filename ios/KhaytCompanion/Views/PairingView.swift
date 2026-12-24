@@ -1061,10 +1061,13 @@ struct LeftShop: Equatable {
     var name: String?
     var unsent: Int?
     var signedOutByMac: Bool
+    /// Lost payments and refunds still listed (`KhaytAPIClient.moneyListed`).
+    var money = 0
 
     @MainActor
     static func count(_ api: KhaytAPIClient, signedOut: Bool) async -> LeftShop {
-        LeftShop(name: api.heldShopName, unsent: await api.unsentBeforeSignOut(), signedOutByMac: signedOut)
+        LeftShop(name: api.heldShopName, unsent: await api.unsentBeforeSignOut(), signedOutByMac: signedOut,
+                 money: api.moneyListed)
     }
 
     /// The shop went by itself: its Mac signed this phone out and nothing waited.
@@ -1088,12 +1091,14 @@ struct LeftShop: Equatable {
 
     var body: String {
         guard let unsent else { return L10n.tr("pair.left.unknown") }
-        guard unsent > 0 else { return L10n.tr("pair.left.nothing") }
+        guard unsent > 0 else {
+            return money > 0 ? L10n.format("pay.not_kept_count", money) : L10n.tr("pair.left.nothing")
+        }
         return L10n.count(signedOutByMac ? "pair.left.signed_out" : "pair.left.unsent", unsent)
     }
 
     var warning: String {
-        let what = L10n.tr("pair.left.warning")
+        let what = L10n.tr("pair.left.warning") + KhaytAPIClient.moneyListedLine(money)
         guard let unsent else { return what + "\n\n" + L10n.tr("pair.left.warning_unknown") }
         return unsent > 0 ? what + "\n\n" + L10n.count("pair.left.warning_unsent", unsent) : what
     }

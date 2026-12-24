@@ -2462,6 +2462,14 @@
 "pay.total_paid_so_far" = "Şimdiye kadar ödenen toplam";
 "pay.back_to_this_payment" = "Bunun yerine yeni ödeme kaydet";
 "pay.over_owed_now" = "Bu, borçtan fazla (%@).";
+"pay.checking" = "İş, atölyenin bilgisayarında kontrol ediliyor…";
+"pay.checking_slow" = "Atölyenin bilgisayarı bu işin kopyasını hâlâ gönderiyor. Hiçbir şey kaydedilmedi. Birazdan yeniden deneyin.";
+"pay.payment_not_kept" = "Kaydedilmedi: %2$@ için %1$@ tutarındaki ödeme. İş başka bir cihazda değişmişti. İşi kontrol edin; ödeme yoksa yeniden girin.";
+"pay.refund_not_kept" = "Kaydedilmedi: %2$@ için %1$@ tutarındaki iade. İş başka bir cihazda değişmişti. İşi kontrol edin; iade yoksa yeniden girin.";
+"pay.payment_maybe_twice" = "Kontrol edin: %2$@ için %1$@ tutarındaki ödeme. İş, başka bir cihazdan aynı tutarı, günü ve yöntemi zaten gösteriyor. Bunlar iki ayrı ödemeyse sizinkini yeniden girin.";
+"pay.refund_maybe_twice" = "Kontrol edin: %2$@ için %1$@ tutarındaki iade. İş, başka bir cihazdan aynı tutarı, günü ve yöntemi zaten gösteriyor. Bunlar iki ayrı iadeyse sizinkini yeniden girin.";
+"pay.not_kept_listed" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Devam etmek bunları listeden kaldırır. Önce işlerini kontrol edin.";
+"pay.not_kept_count" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Önce işlerini kontrol edin.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Başka bir Mac seç";
