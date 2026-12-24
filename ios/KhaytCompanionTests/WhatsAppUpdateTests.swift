@@ -120,7 +120,8 @@ final class WhatsAppUpdateTests: XCTestCase {
     /// currency already printed the amount at three.)
     func testAnOldDinarCreditNoteReprintsWithItsTwoDecimals() async throws {
         let engine = try await reader.sharedEngine()
-        let kwd = try XCTUnwrap(try await engine.currencies()["KWD"]?.symbol)
+        let all = try await engine.currencies()
+        let kwd = try XCTUnwrap(all["KWD"]?.symbol)
         func paper(_ issued: JSONValue?) async throws -> String {
             var note: [String: JSONValue] = ["id": .string("CN-1"), "number": .string("CN-1"), "amount": .number(2.345),
                                              "issuedAt": .string("2026-12-20")]
