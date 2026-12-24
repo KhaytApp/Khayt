@@ -24,6 +24,15 @@ public enum ZatcaSubmit {
         return JSSemantics.truthy(z2["pcsid"]) || JSSemantics.truthy(z2["csid"])
     }
 
+    /// Khayt sends nothing to ZATCA: `ZATCA_SENDING` in lib/zatca-submit.js, which says why.
+    public static let sending = false
+
+    /// Whether Phase 2 is in use: the one answer for the Mac and the phone, whatever the book's old
+    /// switch says. A certificate masked for a phone still counts as one.
+    public static func phase2InUse(settings: [String: JSONValue], sending: Bool = ZatcaSubmit.sending) -> Bool {
+        sending && phase2Ready(settings: settings)
+    }
+
     /// The counter value for a new submission — or the pending one again, so a
     /// retry does not burn a number out of a sequence that must not have gaps.
     ///

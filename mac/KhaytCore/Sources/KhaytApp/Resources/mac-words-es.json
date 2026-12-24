@@ -4384,6 +4384,7 @@
  "mac.cv_split_failed": "Placa {n}: {why}",
  "mac.cv_check_first": "Revisa antes de imprimir:",
  "mac.cv_check_all": "Mostrar todo ({n})",
+ "mac.cv_batch_alone": "Convierte este archivo por separado para decidirlo.",
  "mac.cv_keep_tower": "Mantener la torre de purga (quitar la altura de capa variable)",
  "mac.cv_keep_tower_note": "Snapmaker Orca no puede laminar altura de capa variable con torre de purga. Desactivado, se apaga la torre. Activado, la torre se mantiene y se quita la altura de capa variable; los rangos de altura conservan sus cambios de filamento.",
  "mac.cp_apply": "Aplicar plan de mantenimiento…",

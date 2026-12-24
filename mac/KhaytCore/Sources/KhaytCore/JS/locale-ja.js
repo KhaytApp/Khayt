@@ -7706,5 +7706,10 @@
   "cloud.cam_up_sign_in": "Khayt Cloud へのサインインが終了しました。変更するには再度サインインしてください。",
   "cloud.cam_up_offline": "Khayt Cloud に接続できませんでした。何も変更されていません。",
   "cloud.cam_up_failed": "Khayt Cloud はその変更を受け付けませんでした。何も変更されていません。もう一度お試しください。",
+  "zatca2.off": "KhaytはまだZATCAに請求書を送信しません。フェーズ2には、ZATCAのフェーズ2の要件を満たすシステムをご利用ください。請求書にはこれまでどおりフェーズ1のQRコードが付きます。",
+  "zatca2.kept_title": "Khaytが送信を試みた請求書",
+  "zatca2.off_title": "KhaytはZATCAへの請求書の送信をやめました",
+  "zatca2.off_notice": "ZATCAへの請求書の送信（フェーズ2）がオンになっていました。Khaytの請求書はまだZATCAのフェーズ2の要件を満たしていないため、報告済みだとは考えないでください。ZATCAまたは税理士にご確認ください。\n\n新しい請求書にはフェーズ1のQRコードが付きます。",
+  "zatca2.off_show": "請求書を表示",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

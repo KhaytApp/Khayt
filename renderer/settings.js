@@ -5191,9 +5191,41 @@ function renderLanApiSettings() {
   });
 }
 
+/** lib/zatca-submit.js, or null in Bed Ready, which invoices nobody and does not load it. */
+const zatcaRules = () => (typeof KhaytZatcaSubmit !== 'undefined' ? KhaytZatcaSubmit : null);
+
+/** Phase 2 while Khayt sends nothing (lib/zatca-submit.js): what to do instead, and the results it holds. */
+function renderZatcaOff(el) {
+  const rows = zatcaRules().zatcaResults(printLog);
+  const said = { accepted: 'zatca2.status_accepted', rejected: 'zatca2.status_rejected', error: 'zatca2.status_error' };
+  el.innerHTML = html`<p style="margin:0;">${t('zatca2.off')}</p>
+    ${rows.length ? html`<h4 id="zatcaKeptTitle" style="margin:14px 0 6px;font-size:var(--fs-body, 13px);">${t('zatca2.kept_title')}</h4>
+    <div style="max-height:220px;overflow:auto;" role="group" aria-labelledby="zatcaKeptTitle">${rows.map((x) => ({ ...x, number: x.invoiceNumber || invoiceDocNumber(printLog.find((o) => o.id === x.id)) })).map((r) => html`
+      <button type="button" class="btn ghost small" data-zatca-job="${r.id}" style="display:flex;gap:12px;width:100%;justify-content:space-between;">
+        <span>${r.at.slice(0, 10)}</span><span><bdi>${r.number}</bdi></span><span>${t(said[r.status] || 'zatca2.status_pending')}</span>
+      </button>`)}</div>` : ''}`;
+  el.querySelectorAll('[data-zatca-job]').forEach((b) => b.addEventListener('click', () => window.openJobPage?.(b.dataset.zatcaJob)));
+}
+
+/** Once per shop: it had sending ticked, so it may believe its invoices were reported. */
+let _zatcaNoticeOpen = false;
+async function maybeShowZatcaOffNotice() {
+  if (_zatcaNoticeOpen || !zatcaRules()?.zatcaOffNoticeDue(settings)) return;
+  // Said to someone who may act on it: with the operator lock on, it waits for them to sign in.
+  if (typeof operatorCan === 'function' && !operatorCan('settings', 'edit')) return;
+  _zatcaNoticeOpen = true;
+  const show = await confirmModal(t('zatca2.off_notice'), { title: t('zatca2.off_title'), okText: t('zatca2.off_show'), cancelText: t('common.close') });
+  _zatcaNoticeOpen = false;
+  settings.zatcaPhase2 = { ...settings.zatcaPhase2, offNoticeAt: new Date().toISOString() };
+  saveAll();
+  if (!show) return;
+  openSettingsSection('invoices');
+  $('#zatcaPhase2Section')?.scrollIntoView({ block: 'center' });
+}
+
 function renderZatcaPhase2Settings() {
   const el = $('#zatcaPhase2Section');
-  if (!el) return;
+  if (!el || !zatcaRules()) return;
   // ZATCA Phase 2 (cryptographic e-invoicing) is a Professional-only feature —
   // don't render its onboarding UI in Simple mode (nav pane is .biz-only, but
   // this Pro block sits inside it). CSS .pro-only hides it too; this skips work.
@@ -5201,6 +5233,7 @@ function renderZatcaPhase2Settings() {
     ? KhaytTiers.isProMode(settings.mode)
     : ((settings.mode || 'professional') === 'professional');
   if (!pro) { el.innerHTML = ''; return; }
+  if (!zatcaRules().ZATCA_SENDING) { renderZatcaOff(el); return; }
   const z2 = settings.zatcaPhase2 || {};
   const hasKey = !!(z2.cn); // crude check — replaced by IPC status
   const hasCsid  = !!z2.csid;
@@ -7949,6 +7982,7 @@ function renderNtfySettings() {
     renderEstimatorSettings,
     saveEstimatorSettingsFromForm,
     renderZatcaPhase2Settings,
+    maybeShowZatcaOffNotice,
     renderExchangeRatesSettings,
     renderBnplSettings,
     renderSavedFilterPresets,

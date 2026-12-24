@@ -2315,6 +2315,8 @@ public actor KhaytEngine {
         public let error: String?
         /// Which refusal, for the ones the app says in the shop's language.
         public var code: String? = nil
+        /// What that sentence names (`stop_lost_ask`: the heights, `z`).
+        public var vars: [String: JSONValue]? = nil
         public let members: [ConvertedMember]?
         public let report: JSONValue?
     }
@@ -2353,7 +2355,7 @@ public actor KhaytEngine {
                 return { name: m.name, size: m.size, data: text };
               });
               const planned = KhaytMfConvert.convertMembers(members, opts);
-              if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
+              if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null, vars: planned.vars || null };
               return {
                 ok: true,
                 report: planned.report,
@@ -2394,7 +2396,7 @@ public actor KhaytEngine {
                     return { name: m.name, size: m.size, data: text };
                   });
                   const planned = KhaytPlateSplit.convertPlateMembers(members, plateIndex, opts);
-                  if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
+                  if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null, vars: planned.vars || null };
                   return {
                     ok: true,
                     report: planned.report,
@@ -2517,6 +2519,9 @@ public actor KhaytEngine {
         public let cross: Bool?
         public let fullSpectrumCapable: Bool?
         public let bandSwapEligible: Bool?
+        /// Colour by height fits this printer, but not this file: the code of the
+        /// sentence that says why (`band_own_filament`, `band_raft`, …).
+        public var bandSwapBlocked: String? = nil
         public let fitWarnings: [String]?
         public let fullSpectrum: FullSpectrum?
         public let bands: Bands?
@@ -2586,7 +2591,9 @@ public actor KhaytEngine {
                             totalGrams: num(m.totalGrams), printMinutes: num(m.printMinutes) },
                     targetName: target.name, maxColors: target.maxColors || null, bed: target.bed || null,
                     generic, cross, fullSpectrumCapable: fsCapable, plates, variableLayerHeight: vlh,
-                    bandSwapEligible: P.bandSwapEligible(a.flavour, target, used, bands),
+                    bandSwapEligible: P.bandSwapEligible(a.flavour, target, used, bands) && !(bands && bands.blocked),
+                    bandSwapBlocked: bands && bands.blocked
+                      && P.bandSwapEligible(a.flavour, target, used, Object.assign({}, bands, { blocked: null })) ? bands.blocked : null,
                     fitWarnings: box ? MF.fitWarnings(box, target) : [], notices: P.prusaNotices(a.prusa, target),
                     fullSpectrum: fs && fs.available ? { available: true,
                       heads: fs.heads.map((h) => ({ hex: h.hex })),
@@ -10176,12 +10183,26 @@ public actor KhaytEngine {
     /// QR at all: a code that reads invites no question.
     public func zatcaReadiness(settings: [String: JSONValue],
                                sellerName: String) throws -> StatusGate.Reason? {
-        struct Readiness: Decodable { let ok: Bool; let missing: [String] }
-        let r = try runtime.call2("KhaytZatcaQr.readiness(ARG0, ARG1)",
-                                  [.object(settings), .string(sellerName)], as: Readiness.self)
-        guard !r.ok else { return nil }
+        let missing = ZatcaReadiness.missing(settings: settings, sellerName: sellerName)
+        guard !missing.isEmpty else { return nil }
         return StatusGate.Reason(code: "zatca_not_ready",
-                                 params: ["missing": .array(r.missing.map(JSONValue.string))])
+                                 params: ["missing": .array(missing.map(JSONValue.string))])
+    }
+
+    /// The tax QR of an invoice as issued, or why it has none, and what to keep on the job.
+    ///
+    /// `settings` are the ones the invoice was ISSUED with (`InvoiceTaxStamp.issuedSettings`, today's
+    /// when it has no stamp) and `clients` the book's customers: a job that names no currency is in its
+    /// customer's. The money is in the job's own currency, as the paper says it. It replaces
+    /// `zatcaReadiness` + `zatcaAmounts` + `zatcaPayload` for an invoice.
+    public func invoiceQr(order: JSONValue, settings: [String: JSONValue], clients: [JSONValue],
+                          sellerName: String, timestamp: String,
+                          total: Double, vatAmount: Double) throws -> InvoiceQr {
+        try runtime.call2("""
+            KhaytZatcaQr.invoiceQr(ARG0, {settings: ARG1, clients: ARG2, sellerName: ARG3, timestamp: ARG4,
+                                          total: ARG5, vatAmount: ARG6})
+            """, [order, .object(ruleSettings(settings)), .array(clients), .string(sellerName), .string(timestamp),
+                  .number(total), .number(vatAmount)], as: InvoiceQr.self)
     }
 
     /// The total and VAT a ZATCA QR states, in riyals — `KhaytZatcaQr.qrAmounts`.
