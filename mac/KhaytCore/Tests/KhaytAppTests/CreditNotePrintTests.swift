@@ -30,7 +30,8 @@ extension LibraryEditPerfTests {
 
     static func noteOnDisk(_ url: URL) throws -> JSONValue {
         let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
-        return try #require(Shop.creditNote(in: try #require(Shop.rows(root, "printLog").first), id: "cn-a"))
+        let row = try #require(Shop.rows(root, "printLog").first)
+        return try #require(Shop.creditNote(in: row, id: "cn-a"))
     }
 
     @Test("a carried note takes the next number, on the paper and in the book")
@@ -155,11 +156,13 @@ extension LibraryEditPerfTests {
             draft.bindLan = true
             await save(draft, over: original)
             #expect(shop.settingsProblem == nil)
-            #expect(try lan()["bindLan"] == .bool(true))
-            #expect(try lan()["port"] == .number(8080.5))
+            let first = try lan()
+            #expect(first["bindLan"] == .bool(true))
+            #expect(first["port"] == .number(8080.5))
             draft.port = "3219"
             await save(draft, over: original)
-            #expect(try lan()["port"] == .number(3219))
+            let second = try lan()
+            #expect(second["port"] == .number(3219))
         }
     }
 }
