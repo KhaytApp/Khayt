@@ -62,7 +62,7 @@ struct LibraryFilterBar: View {
 
     private func order(_ sort: Binding<LibrarySort>) -> some View {
         Menu {
-            Picker(L10n.tr("library.title"), selection: sort) {
+            Picker(L10n.tr("library.sort"), selection: sort) {
                 ForEach(LibrarySort.allCases) { Text($0.title).tag($0) }
             }
         } label: {
@@ -75,6 +75,9 @@ struct LibraryFilterBar: View {
             .background(KhaytDesign.brand.opacity(0.12), in: Capsule())
             .frame(minHeight: 44).contentShape(Rectangle())
         }
+        // The order alone does not say what the button chooses.
+        .accessibilityLabel(L10n.tr("library.sort"))
+        .accessibilityValue(sort.wrappedValue.title)
     }
 
     private func button(_ menu: LibraryFilterMenu) -> some View {

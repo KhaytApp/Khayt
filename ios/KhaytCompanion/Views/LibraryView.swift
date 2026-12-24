@@ -73,8 +73,7 @@ struct LibraryFolderPage: View {
     @EnvironmentObject private var api: KhaytAPIClient
 
     @State private var query = ""
-    @State private var page: LibraryPage?
-    @State private var more: [LibraryItem] = []
+    @State private var pages = LibraryPages()
     @State private var problem: String?
     @State private var loading = false
     @State private var ownMenu: LibraryFilterMenu?
@@ -88,7 +87,8 @@ struct LibraryFolderPage: View {
     private var title: String {
         folder.isEmpty ? L10n.tr("library.title") : (folder.split(separator: "/").last.map(String.init) ?? folder)
     }
-    private var items: [LibraryItem] { (page?.items ?? []) + more }
+    private var page: LibraryPage? { pages.first }
+    private var items: [LibraryItem] { pages.items }
 
     var body: some View {
         ScrollView {
@@ -114,7 +114,9 @@ struct LibraryFolderPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .background(KhaytDesign.bg.ignoresSafeArea())
         // A short pause while typing, so each letter is not its own question.
+        // Not when the page only came back, from a model or another tab.
         .task(id: loadKey) {
+            guard !pages.keeps(loadKey) else { return }
             if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
             guard !Task.isCancelled else { return }
             await load()
@@ -251,12 +253,12 @@ struct LibraryFolderPage: View {
     }
 
     private func load() async {
+        let key = loadKey, round = pages.begin()
         loading = true
         defer { loading = false }
         do {
             let fresh = try await ask()
-            page = fresh
-            more = []
+            guard pages.take(fresh, key: key, round: round) else { return }
             problem = nil
             if query.isEmpty, filter.isEmpty {
                 standing = fresh.deep ? fresh.total : fresh.unfilteredTotal
@@ -264,22 +266,19 @@ struct LibraryFolderPage: View {
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
-            page = nil
-            more = []
+            guard pages.fail(round: round) else { return }
             problem = KhaytAPIClient.say(error)
         }
     }
 
     private func loadMore() async {
         guard !loading else { return }
+        let round = pages.asking
         loading = true
-        defer { loading = false }
-        let asked = loadKey
-        guard let next = try? await ask(offset: items.count),
-              // The search changed while it was asked: these rows are the old one's.
-              asked == loadKey else { return }
-        let seen = Set(items.map(\.id))
-        more += next.items.filter { !seen.contains($0.id) }
+        let next = try? await ask(offset: items.count)
+        loading = false
+        // The key as it is now: the search may have changed while it was asked.
+        if let next, pages.join(next, key: loadKey, round: round) == .startAgain { await load() }
     }
 }
 

@@ -1,7 +1,6 @@
 import Foundation
 import KhaytCore
 
-/// One page of the shop's library, as `GET /api/library` answers it.
 /// The order models are listed in (`lib/lan-library.js` `sort`).
 enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
     case newest, name
@@ -61,6 +60,60 @@ enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// The pages of one list as they come in, and which answers belong together.
+struct LibraryPages: Equatable, Sendable {
+    private(set) var first: LibraryPage?
+    private(set) var more: [LibraryItem] = []
+    /// What the first page was asked for.
+    private var key: String?
+    /// Goes up when a list is asked for from the start and when it arrives, so
+    /// an answer to an older question is known.
+    private var round = 0
+
+    enum Joined: Equatable { case added, dropped, startAgain }
+
+    var items: [LibraryItem] { (first?.items ?? []) + more }
+
+    /// Nothing to load when the page comes back with later pages in it: from
+    /// the start, someone three hundred models down would be among the first
+    /// again. One page alone is asked again: the place stays, and what was
+    /// added meanwhile shows.
+    func keeps(_ key: String) -> Bool { first != nil && self.key == key && !more.isEmpty }
+
+    /// A list from the start is asked for. Its answer brings this number back.
+    mutating func begin() -> Int { round += 1; return round }
+
+    /// False for the answer to a question that another one replaced.
+    mutating func take(_ page: LibraryPage, key: String, round asked: Int) -> Bool {
+        guard asked == round else { return false }
+        first = page; more = []; self.key = key
+        round += 1
+        return true
+    }
+
+    /// No list, and why is said elsewhere. False as in `take`.
+    mutating func fail(round asked: Int) -> Bool {
+        guard asked == round else { return false }
+        first = nil; more = []; key = nil
+        return true
+    }
+
+    /// What a later page is asked with.
+    var asking: Int { round }
+
+    /// A later page. Dropped when the list was asked again meanwhile. From
+    /// another source or in another order (the Wi-Fi went, and the phone's own
+    /// copy answered) it can't stand under the first: the list starts again.
+    mutating func join(_ next: LibraryPage, key: String, round asked: Int) -> Joined {
+        guard let first, asked == round, key == self.key else { return .dropped }
+        guard next.fromCopy == first.fromCopy, next.sort == first.sort, next.deep == first.deep else { return .startAgain }
+        let seen = Set(items.map(\.id))
+        more += next.items.filter { !seen.contains($0.id) }
+        return .added
+    }
+}
+
+/// One page of the shop's library, as `GET /api/library` answers it.
 struct LibraryPage: Decodable, Equatable, Sendable {
     let total: Int
     let offset: Int

@@ -946,6 +946,7 @@
 "library.filter.row" = "%1$@: %2$d";
 "library.filter.chosen" = "%1$@، المختار: %2$d";
 "library.groups.all" = "الكل %d";
+"library.sort" = "الترتيب";
 "library.sort.newest" = "الأحدث أولًا";
 "library.sort.name" = "حسب الاسم";
 "library.view.grid" = "عرض كصور";
