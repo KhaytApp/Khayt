@@ -1763,8 +1763,10 @@ function applyPortalResponse(order, items, pubToken, opts) {
  * has not seen. Taking a page down also deletes what the customer did on it, so an approval or a payment
  * given since the last look went with it. What is found is taken in as any answer is, and the job stays.
  *
- * → Map of job id to 'approved' | 'paid', the jobs to keep. Empty when there is nothing new, and when the
- * cloud can't be asked or doesn't answer in time: then the delete goes on as it does without internet.
+ * → Map of job id to 'approved' | 'paid' | 'unchecked', the jobs to keep. 'unchecked' (Dev Hub, Dec 25): the
+ * look was tried and failed (too slow, refused, no connection), so every published job stays, page and all:
+ * taking the page down a moment later could delete an answer nobody has seen. Empty when there is nothing new,
+ * and when there is no cloud to ask (signed out, or no page).
  * Seen counts per answer, so a second delete goes through; an approval that moved the job on, and a payment
  * on it, are the delete rule's own matter from then on.
  */
@@ -1785,7 +1787,7 @@ async function answersBeforeDelete(orders) {
     new Promise((done) => { over = setTimeout(() => done(null), ANSWER_WAIT_MS); }),
   ]);
   clearTimeout(slow); clearTimeout(over);
-  if (!lst || !lst.ok) return kept;
+  if (!lst || !lst.ok || !Array.isArray(lst.items)) { for (const a of asked) kept.set(a.id, 'unchecked'); return kept; }
   const ctx = { settings, clients, orders: printLog, today: localDateStr() };
   const mayMove = typeof operatorCan !== 'function' || operatorCan('orders', 'edit');
   for (const a of asked) {
@@ -1807,10 +1809,17 @@ async function answersBeforeDelete(orders) {
   }
   return kept;
 }
-/** What the shop is told about jobs that stayed: the answer itself for one, a count for several. */
+/** What the shop is told about jobs that stayed: the answer itself for one, a count for several, and names where
+ *  the cloud couldn't be asked. */
 function saidKept(kept, one) {
   if (!kept.size) return;
-  const text = one ? t([...kept.values()][0] === 'paid' ? 'oe.just_paid' : 'oe.just_approved') : countPhrase('oe.kept_answered', kept.size);
+  const unchecked = [...kept].filter(([, why]) => why === 'unchecked').map(([id]) => id);
+  let text;
+  if (unchecked.length && one) text = t('oe.not_checked');
+  else if (unchecked.length) {
+    const names = unchecked.slice(0, 3).map((id) => { const o = printLog.find((x) => x && x.id === id); return (o && o.project) || jobRef(id); }).join(' · ');
+    text = t('oe.kept_unchecked', { list: unchecked.length > 3 ? t('sync.and_more', { list: names, n: unchecked.length - 3 }) : names });
+  } else text = one ? t([...kept.values()][0] === 'paid' ? 'oe.just_paid' : 'oe.just_approved') : countPhrase('oe.kept_answered', kept.size);
   toast(text, 'warning', 12000);
   renderLogs(); renderKanban();
 }

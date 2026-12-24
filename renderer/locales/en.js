@@ -1075,6 +1075,8 @@
   "oe.restored_unpublished": "The job is back. Its customer page was taken down; publish it again if you need it.",
   "oe.just_approved": "The customer has just approved this quote. Look at it before you delete it.",
   "oe.just_paid": "The customer has just paid. The job wasn't deleted.",
+  "oe.not_checked": "Khayt couldn’t check whether the customer answered, so nothing was deleted. Try again.",
+  "oe.kept_unchecked": "Not deleted: {list}. Khayt couldn’t check whether their customers answered. Try again.",
   "oe.kept_answered": "{n} jobs stayed: their customers have just approved or paid. Look at them first.",
   "oe.kept_answered_one": "1 job stayed: its customer has just approved or paid. Look at it first.",
   "env.deleted": "Reading deleted",

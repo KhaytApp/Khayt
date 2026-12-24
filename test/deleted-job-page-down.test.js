@@ -171,6 +171,10 @@ function asking(o, items, over = {}) {
   return s;
 }
 
+const UNREAD = [
+  ['offline', () => ({ ok: false, error: 'offline' })], ['a thrown error', () => { throw new Error('x'); }],
+  ['no answer in time', () => new Promise(() => {})], ['no list', () => ({ ok: true })],
+];
 for (const how of ['deleteLog', 'rejectQuote']) {
   test(`${how}: the customer has just approved: the quote stays, moves on, keeps its page, and the shop is told`, async () => {
     const s = asking({ orders: [quote()] }, [{ token: 'tokQ1', action: APPROVED }]);
@@ -191,14 +195,19 @@ for (const how of ['deleteLog', 'rejectQuote']) {
     ['nothing new', [{ token: 'tokQ1', action: null }]], ['a decline', [{ token: 'tokQ1', action: { type: 'reject' } }]],
     ['an approval of an earlier price', [{ token: 'tokQ1', action: null, lapsedAction: APPROVED, actionStale: true }]],
     ['another job\'s approval', [{ token: 'other', action: APPROVED }]],
-    ['offline', () => ({ ok: false, error: 'offline' })], ['a thrown error', () => { throw new Error('x'); }],
-    ['no answer in time', () => new Promise(() => {})], ['no list', () => ({ ok: true })],
   ]) test(`${how}: ${why}: deleted as before, page down`, async () => {
     const s = asking({ orders: [quote()] }, items);
     await s.w[how]('Q1'); await tick();
     assert.equal(s.w.printLog.length, 0);
     assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokQ1']);
     assert.deepEqual(s.applied, []);
+  });
+  for (const [why, items] of UNREAD) test(`${how}: ${why}: the look failed, so the job and its page stay, and the shop is told`, async () => {
+    const s = asking({ orders: [quote()] }, items);
+    await s.w[how]('Q1'); await tick();
+    assert.equal(s.w.printLog.length, 1);
+    assert.deepEqual([s.asked, s.applied], [[], []]);
+    assert.equal(s.said.at(-1), 'oe.not_checked');
   });
 }
 test('someone who may not move jobs is told once; the second delete goes through', async () => {
@@ -233,6 +242,15 @@ for (const how of ['pruneArchivedOrders', 'clearAllLogs']) {
     assert.deepEqual(s.w.printLog.map((o) => o.id), ['A', 'B']);
     assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokC', 'tokD']);
     assert.equal(s.said.at(-1), 'oe.kept_answered:2');
+  });
+  test(`${how}: the look failed: jobs without a page go, the published ones stay and are named`, async () => {
+    const list = ['A', 'B', 'C', 'D', 'E'].map((id) => quote({ id, archived: true, trackingToken: 'tok' + id, cloudPublished: id !== 'B', project: 'Job ' + id }));
+    const told = [];
+    const s = asking({ orders: list }, UNREAD[0][1], { t: (k, v) => { if (v && v.list) told.push([k, v.list, v.n]); return k; } });
+    await s.w[how](); for (let i = 0; i < 6; i++) await tick();
+    assert.deepEqual(s.w.printLog.map((o) => o.id), ['A', 'C', 'D', 'E']);
+    assert.deepEqual(s.asked, []);
+    assert.deepEqual(told, [['sync.and_more', 'Job A · Job C · Job D', 1], ['oe.kept_unchecked', 'sync.and_more', undefined]]);
   });
 }
 test('"Clear all" takes every page down, and leaves a job that came in meanwhile', async () => {

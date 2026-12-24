@@ -1075,6 +1075,8 @@
   "oe.restored_unpublished": "İş geri geldi. Müşteri sayfası kaldırıldı; gerekirse yeniden yayınlayın.",
   "oe.just_approved": "Müşteri bu teklifi az önce onayladı. Silmeden önce inceleyin.",
   "oe.just_paid": "Müşteri az önce ödeme yaptı. İş silinmedi.",
+  "oe.not_checked": "Khayt müşterinin yanıt verip vermediğini kontrol edemedi, bu yüzden hiçbir şey silinmedi. Yeniden deneyin.",
+  "oe.kept_unchecked": "Silinmedi: {list}. Khayt müşterilerin yanıt verip vermediğini kontrol edemedi. Yeniden deneyin.",
   "oe.kept_answered": "{n} iş silinmedi: müşterileri az önce onayladı veya ödeme yaptı. Önce bunları inceleyin.",
   "oe.kept_answered_one": "1 iş silinmedi: müşterisi az önce onayladı veya ödeme yaptı. Önce onu inceleyin.",
   "env.deleted": "Ölçüm silindi",

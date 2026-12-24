@@ -1076,6 +1076,8 @@
   "oe.restored_unpublished": "O trabalho voltou. A página do cliente foi retirada; publique-a de novo se precisar.",
   "oe.just_approved": "O cliente acabou de aprovar este orçamento. Confira-o antes de excluí-lo.",
   "oe.just_paid": "O cliente acabou de pagar. O trabalho não foi excluído.",
+  "oe.not_checked": "O Khayt não conseguiu verificar se o cliente respondeu, por isso nada foi excluído. Tente de novo.",
+  "oe.kept_unchecked": "Não excluídos: {list}. O Khayt não conseguiu verificar se os clientes responderam. Tente de novo.",
   "oe.kept_answered": "{n} trabalhos foram mantidos: os clientes acabaram de aprovar ou pagar. Confira-os primeiro.",
   "oe.kept_answered_one": "1 trabalho foi mantido: o cliente acabou de aprovar ou pagar. Confira-o primeiro.",
   "env.deleted": "Leitura excluída",

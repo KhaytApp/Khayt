@@ -1075,6 +1075,8 @@
   "oe.restored_unpublished": "订单已恢复。其客户页面已撤下；如有需要，请重新发布。",
   "oe.just_approved": "客户刚刚批准了此报价。删除前请先查看。",
   "oe.just_paid": "客户刚刚付款。订单未删除。",
+  "oe.not_checked": "Khayt 无法确认客户是否已回复，因此没有删除任何内容。请重试。",
+  "oe.kept_unchecked": "未删除：{list}。Khayt 无法确认客户是否已回复。请重试。",
   "oe.kept_answered": "保留了 {n} 个订单：客户刚刚批准或付款。请先查看。",
   "oe.kept_answered_one": "保留了 1 个订单：客户刚刚批准或付款。请先查看。",
   "env.deleted": "读数已删除",

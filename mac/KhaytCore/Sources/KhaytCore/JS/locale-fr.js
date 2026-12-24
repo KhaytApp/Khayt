@@ -1075,6 +1075,8 @@
   "oe.restored_unpublished": "La commande est rétablie. Sa page client a été retirée ; republiez-la si vous en avez besoin.",
   "oe.just_approved": "Le client vient d'approuver ce devis. Consultez le devis avant de le supprimer.",
   "oe.just_paid": "Le client vient de payer. La commande n'a pas été supprimée.",
+  "oe.not_checked": "Khayt n’a pas pu vérifier si le client a répondu ; rien n’a été supprimé. Réessayez.",
+  "oe.kept_unchecked": "Non supprimé : {list}. Khayt n’a pas pu vérifier si les clients ont répondu. Réessayez.",
   "oe.kept_answered": "{n} commandes ont été conservées : leurs clients viennent d'approuver ou de payer. Consultez-les d'abord.",
   "oe.kept_answered_one": "1 commande a été conservée : son client vient d'approuver ou de payer. Consultez-la d'abord.",
   "env.deleted": "Relevé supprimé",

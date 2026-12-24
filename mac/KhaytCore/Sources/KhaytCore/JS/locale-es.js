@@ -1075,6 +1075,8 @@
   "oe.restored_unpublished": "El trabajo ha vuelto. Su página para el cliente se retiró; vuelve a publicarla si la necesitas.",
   "oe.just_approved": "El cliente acaba de aprobar este presupuesto. Revísalo antes de eliminarlo.",
   "oe.just_paid": "El cliente acaba de pagar. El trabajo no se eliminó.",
+  "oe.not_checked": "Khayt no pudo comprobar si el cliente respondió, así que no se eliminó nada. Inténtalo de nuevo.",
+  "oe.kept_unchecked": "No eliminados: {list}. Khayt no pudo comprobar si los clientes respondieron. Inténtalo de nuevo.",
   "oe.kept_answered": "Se conservaron {n} trabajos: sus clientes acaban de aprobar o pagar. Revísalos primero.",
   "oe.kept_answered_one": "Se conservó 1 trabajo: su cliente acaba de aprobar o pagar. Revísalo primero.",
   "env.deleted": "Lectura eliminada",

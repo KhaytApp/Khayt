@@ -1075,6 +1075,8 @@
   "oe.restored_unpublished": "Der Auftrag ist wieder da. Seine Kundenseite wurde entfernt; veröffentlichen Sie sie bei Bedarf erneut.",
   "oe.just_approved": "Der Kunde hat dieses Angebot gerade angenommen. Sehen Sie es sich an, bevor Sie es löschen.",
   "oe.just_paid": "Der Kunde hat gerade bezahlt. Der Auftrag wurde nicht gelöscht.",
+  "oe.not_checked": "Khayt konnte nicht prüfen, ob der Kunde geantwortet hat. Es wurde nichts gelöscht. Versuchen Sie es erneut.",
+  "oe.kept_unchecked": "Nicht gelöscht: {list}. Khayt konnte nicht prüfen, ob die Kunden geantwortet haben. Versuchen Sie es erneut.",
   "oe.kept_answered": "{n} Aufträge sind geblieben: Die Kunden haben gerade angenommen oder bezahlt. Sehen Sie sie sich zuerst an.",
   "oe.kept_answered_one": "1 Auftrag ist geblieben: Der Kunde hat gerade angenommen oder bezahlt. Sehen Sie ihn sich zuerst an.",
   "env.deleted": "Messwert gelöscht",
