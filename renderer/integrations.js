@@ -1437,9 +1437,11 @@ async function republishMovedPages(before) {
   let marked = false;
   for (const id of moved) {
     const o = printLog.find((x) => x && x.id === id);
-    if (typeof portalPageTurn === 'function' && !portalPageTurn(o, Date.now())) {
+    const by = typeof portalPageTurn === 'function' ? KhaytPortalRefresh.pageBy(o) : null;
+    if (by && by.id !== knownComputer()) {
+      // Marked first: the shorter wait of a phone's change runs from here, and its look is set by the mark.
       if (o.portalRepublishOwed !== true) { o.portalRepublishOwed = true; marked = true; }
-      continue;
+      if (!portalPageTurn(o, Date.now())) continue;
     }
     sent.push(id);
     await republishPortalIfPublished(id, { still: true });

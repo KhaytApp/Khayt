@@ -1,1 +1,1 @@
-- When a payment is taken on the phone and the computer that made the customer's page is off, another computer in the shop now updates the page after 5 minutes instead of 15.
+- When a payment is taken on the phone and the computer that made the customer's page is off, another computer in the shop now updates the page after 5 to 8 minutes instead of 15 to 30. It first checks whether the page was updated in the meantime.
