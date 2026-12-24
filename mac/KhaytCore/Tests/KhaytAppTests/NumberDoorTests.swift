@@ -32,7 +32,8 @@ struct NumberDoorTests {
             == ["LanServer.swift: 1",             // the customer accepts on the shop's page
                 "Shop+Jobs.swift: 2",             // a quote accepted here; an invoice drawn, or the accounts
                 "Shop+NumberDoor.swift: 1",       // the door itself
-                "Shop+NumberOnArrival.swift: 1"], // a phone's job arriving, or adopted here
+                "Shop+NumberOnArrival.swift: 1",  // a phone's job arriving, or adopted here
+                "Shop+NumberWait.swift: 1"],      // a job left waiting, looked at again
             "a new road: add it here once it is right that it asks")
         // The engine's own crossing, and the shared Wi-Fi rules. This Mac's Wi-Fi approval does not use
         // the second (LanServer+Rest.swift calls `applyQuoteApproval`).

@@ -509,7 +509,10 @@ public enum InvoiceNumberOwed {
 
     /// What a phone may never carry about a number (`PHONE_NEVER`, lib/lan-store-deltas.js).
     public static let phoneNever = ["invoiceNumber", "invoiceNum", "numberedOnArrival", "issueDate", "issuedAt",
-                                    "numberedBy", "renumberedFrom", "voidedNumbers"]
+                                    "numberedBy", "renumberedFrom", "voidedNumbers",
+                                    // Whose turn it is to number the job (`NumberWait`): a stale copy never undoes a claim.
+                                    "pendingNumber", "pendingNumberBy", "pendingNumberAt", "pendingNumberClaim",
+                                    "pendingNumberSeen"]
 
     /// A PHONE NEVER NUMBERS (Fable L7, `phoneNeverNumbers`): each `printLog` delta's record carries
     /// the book's number fields for that job, or none for a job new to the book. `numberOwed` is

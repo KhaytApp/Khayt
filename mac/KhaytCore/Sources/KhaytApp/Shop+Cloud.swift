@@ -933,6 +933,8 @@ extension Shop {
         guard !restoreInProgress else { cloudProblem = words.callIt("mac.restore_wait_sync"); return }
         cloudBusy = true
         defer { cloudBusy = false }
+        // What is in the book now is in the cloud once this goes through (`numbersSynced`).
+        let startedAt = Date()
         // Sync's own engine (`engineForSync`): its whole-book merges must not
         // hold the engine the window draws with.
         guard let build = source.build, let dek = cloudDek, let engine = await engineForSync() else {
@@ -972,7 +974,8 @@ extension Shop {
             // the screens hold two collections out of thirty-three, and a
             // payload built from those would claim the other thirty-one are
             // gone.
-            let mine = await Shop.readBookOffMain(build.storeURL)
+            // And with its waiting invoice numbers settled against the cloud's copy (`NumberWait`).
+            let mine = try await bookWithWaitsSettled(build: build, cloud: folded.store)
             // MASKED FIRST, like the whole-book push. `machines` is an array
             // collection, so deltas carry it, and its printer access codes and
             // smart-plug passwords are sealed on disk with THIS Mac's key. Sent
@@ -995,6 +998,7 @@ extension Shop {
                 cloudCheck = CloudCompare.compare(here: mine, there: cloudBook,
                                                   collections: collections, cloudRev: reply.rev,
                                                   chain: folded.chain, applied: folded.applied)
+                await numbersSynced(startedAt: startedAt)
                 return
             }
 
@@ -1077,6 +1081,7 @@ extension Shop {
                                               cloudRev: cloudSent?.rev ?? reply.rev,
                                               chain: folded.chain + 1,
                                               applied: folded.applied + after.applied)
+            if cloudSent != nil { await numbersSynced(startedAt: startedAt) }
         } catch let failure as CloudWriter.Failure {
             if case .shopDeleting(let deleteAfter) = failure {
                 await noteShopDeleting(deleteAfter: deleteAfter)
