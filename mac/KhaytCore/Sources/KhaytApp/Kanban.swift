@@ -546,6 +546,10 @@ private struct JobCard: View {
                         Label(date, systemImage: "clock")
                             .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                     }
+                } else if job.level == .urgent {
+                    // An urgent job with no date is worked today: it says so where the day would be.
+                    Label(shop.words.callIt("mac.widget_urgent"), systemImage: "flag")
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
                 if let amount = shop.boardAmount(job) {

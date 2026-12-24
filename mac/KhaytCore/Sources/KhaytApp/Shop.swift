@@ -953,7 +953,7 @@ final class Shop {
         // did nothing.
         // And the site, when the shop is looking at one (SiteFilter.swift).
         for order in matching(orders) where inSite(order) {
-            guard let stage = simple ? simpleColumn(order) : Stage.of(order) else { continue }
+            guard let stage = simple ? simpleColumn(order) : Self.boardStage(order) else { continue }
             out[stage, default: []].append(order)
         }
         for (stage, jobs) in out {
@@ -963,46 +963,33 @@ final class Shop {
                 out[stage] = jobs.sorted { ($0.completedAt ?? "") > ($1.completedAt ?? "") }
                 continue
             }
-            // Urgent first, then by due date, then by what has been waiting
-            // longest — the order someone would work through them in. Each
-            // job's two days are read once, not once per comparison (Nov 2026:
-            // parsing them inside the sort was most of the Board's draw).
+            // The one order every Khayt app works in (`JobOrder`). Each job's
+            // days are read once, not once per comparison (Nov 2026: parsing
+            // them inside the sort was most of the Board's draw).
             out[stage] = Self.boardSorted(jobs)
         }
         return out
     }
 
-    /// The order a column is worked through: urgent first, then by due date,
-    /// then by what has been waiting longest. The desktop widget's "Up next"
-    /// is the waiting column in this same order (`WidgetFeed.upNext`).
-    nonisolated static func boardOrder(_ a: Order, _ b: Order) -> Bool {
-        boardOrder(BoardKey(a), BoardKey(b))
+    /// The column a job stands in: a queued job waits like a pending one, so
+    /// it stands with them. nil: no column (`unplaced`).
+    nonisolated static func boardStage(_ order: Order) -> Stage? {
+        order.status == "queued" ? .pending : Stage.of(order)
     }
 
-    /// What `boardOrder` compares, read off a job once.
-    struct BoardKey: Sendable {
-        let priority: Bool
-        let due: Date?
-        let day: Date
-        init(_ o: Order) {
-            priority = o.priority
-            due = Order.day(o.dueDate)
-            day = o.day ?? .distantPast
-        }
-    }
-
-    nonisolated static func boardOrder(_ a: BoardKey, _ b: BoardKey) -> Bool {
-        if a.priority != b.priority { return a.priority }
-        if let da = a.due, let db = b.due, da != db { return da < db }
-        if (a.due == nil) != (b.due == nil) { return a.due != nil }
-        return a.day < b.day
-    }
-
-    /// `jobs` in `boardOrder`, each job's days read once.
-    nonisolated static func boardSorted(_ jobs: [Order]) -> [Order] {
-        jobs.map { ($0, BoardKey($0)) }
-            .sorted { boardOrder($0.1, $1.1) }
-            .map(\.0)
+    /// `jobs` in the one order every Khayt app works in (`JobOrder`): late,
+    /// today, next, no date; urgent, high, then normal inside each. Every job
+    /// given comes back, finished ones and quotes too. The board, the list of
+    /// jobs, the widget's "Up next" and the menu bar read this and nothing else.
+    nonisolated static func boardSorted(_ jobs: [Order], now: Date = Date()) -> [Order] {
+        // By place, not by id: a damaged book can hold one id twice.
+        var places = Dictionary(grouping: jobs.indices, by: { jobs[$0].id })
+        return JobOrder.arranged(jobs.map(\.forOrder), now: now, zone: Calendar.book.timeZone, openOnly: false)
+            .compactMap { row in
+                guard let at = places[row.job.id]?.first else { return nil }
+                places[row.job.id]?.removeFirst()
+                return jobs[at]
+            }
     }
 
     /// The jobs that match what is typed in the search box, or all of them.
@@ -1039,7 +1026,7 @@ final class Shop {
     /// are counted rather than dropped: the board's job is to show where the
     /// work is, and quietly leaving some of it out is the one thing it must not
     /// do.
-    var unplaced: [Order] { matching(orders).filter { Stage.of($0) == nil } }
+    var unplaced: [Order] { matching(orders).filter { Self.boardStage($0) == nil } }
 
     /// The sources that can actually be opened on this Mac. A menu offering a
     /// store that is not there is a dead end dressed up as a choice.
