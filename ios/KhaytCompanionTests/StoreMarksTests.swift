@@ -91,7 +91,7 @@ final class StoreMarksTests: XCTestCase {
                                           "storePaidFrom": .string("lines"), "storePaymentState": .string("refunded")]
         _ = try api(job(marks))
         let book = CompanionBook(directory: dir)
-        try book.updateRecord("printLog", id: "J-1") { $0["notes"] = .string("blue") }
+        try book.updateRecord(BookEdit(.test, "J-1"), collection: "printLog", id: "J-1") { $0["notes"] = .string("blue") }
         let row = try XCTUnwrap(ImportHold.row(try book.read(), "printLog/J-1"))
         for (key, value) in marks { XCTAssertEqual(row[key], value, key) }
         XCTAssertEqual(row["notes"], .string("blue"))
