@@ -45,6 +45,8 @@
 
   /** The languages a customer message is written in. */
   const LANGS = ['ar', 'en'];
+  /** Instead of a price nobody has set yet (lib/part-from-print-file.js priceNeeded): never "0". */
+  const NO_PRICE_YET = { ar: 'السعر لم يُحدَّد بعد', en: 'price to be set' };
 
   /**
    * Statuses that are not a customer's order in progress. A quote has not
@@ -361,8 +363,12 @@
       tracking: String(o.trackingNumber || ''),
       carrier: carrierId === 'manual' ? '' : (CARRIER_NAMES[carrierId] || String(o.carrier || '')),
       status: (STATUS_WORDS[lang] || STATUS_WORDS.en)[stage] || '',
-    }, c.values || {});
+    }, c.values || {}, unpriced(o) ? { price: NO_PRICE_YET[lang], currency: '' } : {});
   }
+  const unpriced = (order) => {
+    const F = global.KhaytPartFromPrintFile || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
+    return !!(F && F.priceNeeded(order));
+  };
 
   /**
    * Everything a host needs to offer "Send on WhatsApp" for one job.
