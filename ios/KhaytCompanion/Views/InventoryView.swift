@@ -252,7 +252,7 @@ struct InventoryView: View {
 
     private var wholeLine: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.format("inventory.whole.count", spools.count.formatted(.number.locale(L10n.locale))))
+            Text(L10n.format("inventory.whole.count", spools.count))
                 .font(.khayt(12.5, .semibold, relativeTo: .footnote).monospacedDigit())
                 .foregroundStyle(KhaytDesign.ink)
             Text(L10n.tr("inventory.whole.body"))
@@ -332,7 +332,7 @@ private struct SpoolRow: View {
         let c = spool.color?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !c.isEmpty, !c.hasPrefix("#") else { return nil }
         let parts = [spool.material, spool.brand].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joinedLine()
     }
 
     var body: some View {

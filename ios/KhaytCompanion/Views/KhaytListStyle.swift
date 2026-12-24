@@ -36,7 +36,7 @@ struct KhaytSearchField: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(KhaytDesign.textMuted)
-            TextField(prompt, text: $text)
+            TextField(prompt, text: $text, prompt: .hint(prompt))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)

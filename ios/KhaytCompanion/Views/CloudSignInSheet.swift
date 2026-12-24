@@ -77,7 +77,7 @@ struct CloudSignInSheet: View {
                     }
                 }
                 Section(footer: Text(L10n.tr("cloud.signin.account_footer"))) {
-                    TextField(L10n.tr("cloud.signin.email"), text: $email)
+                    TextField(L10n.tr("cloud.signin.email"), text: $email, prompt: .hint(L10n.tr("cloud.signin.email")))
                         .textContentType(.username)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
@@ -90,7 +90,7 @@ struct CloudSignInSheet: View {
                 }
                 Section {
                     DisclosureGroup(L10n.tr("cloud.signin.advanced")) {
-                        TextField(L10n.tr("cloud.signin.server"), text: $server)
+                        TextField(L10n.tr("cloud.signin.server"), text: $server, prompt: .hint(L10n.tr("cloud.signin.server")))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
