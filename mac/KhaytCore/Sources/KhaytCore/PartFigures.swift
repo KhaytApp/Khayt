@@ -167,4 +167,18 @@ public enum PartFigures {
         if o["priceSource"] == .string("override") || typedPrice(order) { return [] }
         return named(list(o["parts"])) { !agreed($0) && figures($0) == .none && above0($0["baseCost"]) }
     }
+
+    /// A job whose price nobody has set (`priceNeeded`): the parts without a cost, possibly none
+    /// of them; nil when it has a price, 0 included. A job from the phone with neither a price nor
+    /// a cost carries `priceToSet` until somebody types one or it is priced from its parts. Until
+    /// then no invoice, link or quote goes out.
+    public static func priceNeeded(_ order: JSONValue) -> [String]? {
+        guard let o = object(order), o["priceToSet"] == .bool(true) else { return nil }
+        if o["priceSource"] == .string("override"), above0(o["price"]) { return nil }
+        // A store order's lines nothing could price, as the shop knows them.
+        let lines = list(o["storeLines"]).compactMap(object).filter { $0["unpriced"] == .bool(true) }
+            .map { JSSemantics.truthy($0["name"]) ? DuplicateJob.trimJS(JSSemantics.text($0["name"])) : "" }
+            .filter { !$0.isEmpty }
+        return lines.isEmpty ? uncosted(list(o["parts"])) : lines
+    }
 }
