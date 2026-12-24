@@ -6800,6 +6800,7 @@
   "jp.quote_money_note": "En una cotización no se debe nada. Se debe cuando el cliente la aprueba y pasa a ser un trabajo.",
   "jp.portal_not_updated": "La página del cliente no se actualizó: la nube la rechazó. Abre el portal del cliente de este trabajo y vuelve a publicarla.",
   "jp.portal_other_computer": "La página del cliente no se actualizó: la última vez la publicó otro ordenador. Para actualizarla desde aquí, abre el portal del cliente de este trabajo y vuelve a publicarla.",
+  "jp.portal_no_name": "La página del cliente no se actualizó: en este ordenador falta el nombre del negocio. Escríbelo en Ajustes y Khayt actualizará la página.",
   "jp.no_parts": "Aún no hay piezas",
   "jp.no_activity": "Nada todavía",
   "jp.moved": "Pasó a {stage}",

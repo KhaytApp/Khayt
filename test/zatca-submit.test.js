@@ -32,6 +32,7 @@ test('orderEligibleForZatcaSubmit accepts completed orders only', () => {
   assert.equal(orderEligibleForZatcaSubmit({ status: 'completed' }, SA), true);
   assert.equal(orderEligibleForZatcaSubmit({ status: 'printing' }, SA), false);
   assert.equal(orderEligibleForZatcaSubmit({ status: 'completed', voidedAt: 'x' }, SA), false);
+  for (const none of [undefined, null, 'x']) assert.throws(() => orderEligibleForZatcaSubmit({ status: 'completed' }, none), /settings/, 'a caller that forgets them is told, not answered no');
   // One rule with the paper: a plain "Invoice" is not reported (issued untaxed, no VAT, or the switch off).
   assert.equal(orderEligibleForZatcaSubmit({ status: 'completed', invoiceNumber: 'I1', invoiceTax: { untaxed: true } }, SA), false);
   assert.equal(orderEligibleForZatcaSubmit({ status: 'completed' }, { enableZatca: true, enableVat: false }), false);

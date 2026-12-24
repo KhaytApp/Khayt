@@ -11,7 +11,7 @@
 (function (global) {
 
   /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
-  const shownMaterial = (m) => (global.KhaytMaterialWords || require('./material-words.js')).shown(m);
+  const shownMaterial = (m) => { const W = global.KhaytMaterialWords || (typeof require === 'function' ? require('./material-words.js') : null); return W ? W.shown(m) : m; };
   function neutralize(v) {
     const s = v == null ? '' : String(v);
     return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;

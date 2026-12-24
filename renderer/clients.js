@@ -778,7 +778,8 @@ function takedownsAll() {
 }
 const takedownList = (shop) => {
   const all = takedownsAll();
-  return Object.prototype.hasOwnProperty.call(all, shop) && Array.isArray(all[shop]) ? all[shop].filter((x) => x && typeof x.token === 'string' && x.token) : [];
+  return Object.prototype.hasOwnProperty.call(all, shop) && Array.isArray(all[shop])
+    ? all[shop].map((x) => (typeof x === 'string' ? { token: x } : x)).filter((x) => x && typeof x.token === 'string' && x.token) : [];   // a bare token: no released version wrote one
 };
 function setTakedowns(shop, entries) {
   const all = takedownsAll();

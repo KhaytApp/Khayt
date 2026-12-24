@@ -65,7 +65,7 @@ const OWED_BY_PHONE = [
 const A = 'pc-aaaaaaaaaaaaaaaa', B = 'pc-bbbbbbbbbbbbbbbb';
 const TURNS = [
   { name: 'nobody known, as on every page before this: at once', by: null, self: A, named: true, seenAt: null, now: T0, for: true },
-  { name: 'nobody known and no shop name: at once, as it always was', by: null, self: A, named: false, seenAt: null, now: T0, for: true },
+  { name: 'nobody known and no shop name here: never', by: null, self: A, named: false, seenAt: T0, now: T0 + 600 * MIN, for: false },
   { name: 'this computer published it last: at once', by: A, self: A, named: true, seenAt: null, now: T0, for: true },
   { name: 'its own page and no shop name: at once', by: A, self: A, named: false, seenAt: null, now: T0, for: true },
   { name: 'another computer\'s page, just seen: not yet', by: B, self: A, named: true, same: true, seenAt: T0, now: T0, for: false },
@@ -94,7 +94,9 @@ const LEFT = [
   { name: 'not seen owed', by: B, self: A, named: false, same: true, seenAt: null, now: T0, for: false },
   { name: 'with a shop name it is sent, so nothing is said', by: B, self: A, named: true, same: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
   { name: 'its own page', by: A, self: A, named: false, same: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
-  { name: 'nobody known', by: null, self: A, named: false, same: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
+  { name: 'nobody known and a shop name: it was sent', by: null, self: A, named: true, same: false, seenAt: T0, now: T0 + 60 * MIN, for: false },
+  { name: 'nobody known and no shop name, after 15 min: the shop is told', by: null, self: A, named: false, same: false, seenAt: T0, now: T0 + 15 * MIN, for: true },
+  { name: 'the same, its wait not over', by: null, self: A, named: false, same: false, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
   { name: 'a phone\'s change and no shop name: others may still send it', by: B, self: A, named: false, same: true, seenAt: T0, now: T0 + 8 * MIN - 1, phone: true, for: false },
   { name: 'a phone\'s change and no shop name, after 8 minutes: the shop is told', by: B, self: A, named: false, same: true, seenAt: T0, now: T0 + 8 * MIN, phone: true, for: true },
   { name: 'other shop details here, after 15 min: the shop is told', by: B, self: A, named: true, same: false, seenAt: T0, now: T0 + 15 * MIN, for: true },
@@ -119,12 +121,17 @@ const PRINTS = [
   { name: 'an accent in one part', settings: { ...SHOP, biz_fr: 'Caf\u00e9' }, not: 'a shop' },
   { name: 'the same accent in two', settings: { ...SHOP, biz_fr: 'Cafe\u0301' }, as: 'an accent in one part' },
   { name: 'nothing set', settings: {}, not: 'a shop' },
+  { name: 'its page in Arabic', settings: { ...SHOP, lang: 'ar' }, not: 'a shop' },
+  { name: 'in English, said', settings: { ...SHOP, lang: 'en' }, as: 'a shop' },
+  { name: 'a language with a region', settings: { ...SHOP, lang: 'pt-BR' }, not: 'a shop' },
+  { name: 'the same, written small', settings: { ...SHOP, lang: 'pt-br' }, as: 'a language with a region' },
 ];
-const P1 = R.shopPrint(SHOP), P2 = R.shopPrint({ ...SHOP, cloud: { lastPayUrl: 'https://pay.example/2' } }), P3 = R.shopPrint({ ...SHOP, vat: '' });
+const P1 = R.shopPrint(SHOP), P2 = R.shopPrint({ ...SHOP, cloud: { lastPayUrl: 'https://pay.example/2' } }), P3 = R.shopPrint({ ...SHOP, vat: '' }), P4 = R.shopPrint({ ...SHOP, lang: 'ar' });
 const from = (p) => ({ portalPageBy: { id: 'pc-bbbbbbbbbbbbbbbb', at: '2026-12-05T10:00:00.000Z', ...p } });
 const SAME = [
   { name: 'the same details', order: from(P1), print: P1, for: true },
   { name: 'other details', order: from(P1), print: P3, for: false },
+  { name: 'an Arabic page, an English computer', order: from(P4), print: P1, for: false },
   { name: 'another pay link', order: from(P1), print: P2, for: false },
   { name: 'another pay link, and the job has its own', order: { ...from(P1), cloudPayUrl: 'https://pay.example/job' }, print: P2, for: true },
   { name: 'a page of an older version, without fingerprints', order: from({}), print: P1, for: false },

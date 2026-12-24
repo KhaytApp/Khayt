@@ -53,7 +53,7 @@
  */
 (function (global) {
   /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
-  const shownMaterial = (m) => (global.KhaytMaterialWords || require('./material-words.js')).shown(m);
+  const shownMaterial = (m) => { const W = global.KhaytMaterialWords || (typeof require === 'function' ? require('./material-words.js') : null); return W ? W.shown(m) : m; };
   const LC = () => (typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours);
   const KC = () => (typeof require === 'function' ? require('./color-mix') : global.KhaytColor);
 

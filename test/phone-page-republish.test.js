@@ -81,11 +81,11 @@ const T = Date.parse('2026-12-24T09:00:00Z');
 const by = (id, at = '2026-12-20T09:00:00.000Z', shop = V.ctx.settings) => ({ portalPageBy: { id, at, ...R.shopPrint(shop) } });
 const owed = (x) => [job('A', { portalRepublishOwed: true, ...x })];
 
-test('a shop with one computer never waits: after the update, after a failure, for an expired quote, with or without a name', async () => {
-  for (const name of ['Najd Prints', '']) {
+test('a shop with one computer never waits: after the update, after a failure, for an expired quote', async () => {
+  for (const name of ['Najd Prints']) {
     const first = win(owed(), { name });                    // no field yet: every page before the update
     assert.equal(await first.retryOwedRepublishes(T), 1);
-    assert.equal(first.sent[0].payload.shopName, name || 'Khayt');
+    assert.equal(first.sent[0].payload.shopName, name);
     assert.equal(first.printLog[0].portalPageBy.id, A);
     const failed = win(owed(), { name, fail: true });
     await failed.retryOwedRepublishes(T);
@@ -96,6 +96,31 @@ test('a shop with one computer never waits: after the update, after a failure, f
     assert.equal(await quote.republishExpiredQuotes('2026-12-24'), 1);
     assert.equal(quote.printLog[0].portalExpiryPublished, '2026-12-01');
   }
+});
+test('nobody known, and no shop name here: the page is never sent, and the job says what is missing', async () => {
+  for (const x of [{}, { portalRepublishTries: 1 }]) {
+    const w = win(owed(x), { name: '' });
+    assert.equal(w.portalPageLeft(w.printLog[0], T + 600 * MIN), false, 'not looked at yet');
+    await w.retryOwedRepublishes(T); await w.retryOwedRepublishes(T + 600 * MIN);
+    assert.equal(w.sent.length, 0);
+    assert.equal(w.portalPageLeft(w.printLog[0], T + 600 * MIN), true);
+    w.shopField = (f) => (f === 'biz' ? 'Najd Prints' : '');      // the name is entered: sent on the next look
+    assert.equal(await w.retryOwedRepublishes(T + 601 * MIN), 1);
+    assert.equal(w.printLog[0].portalPageBy.id, A);
+  }
+  const quote = win([job('Q', { status: 'quote', quoteExpiresAt: '2026-12-01' })], { name: '' });
+  assert.equal(await quote.republishExpiredQuotes('2026-12-24'), 0);
+  // Its own page, published here by hand: a failed try goes on as before.
+  const own = win(owed(by(A)), { name: '' });
+  assert.equal(await own.retryOwedRepublishes(T), 1);
+  assert.match(read('renderer/job-page.js'), /pageBy\(o\) \|\| shopNamed\(\) \? 'jp\.portal_other_computer' : 'jp\.portal_no_name'/);
+});
+test('an English computer doesn\'t take over an Arabic page', async () => {
+  const w = win(owed(by(A, undefined, { ...V.ctx.settings, lang: 'ar' })), { self: B, name: 'Laptop' });
+  w.settings = { ...V.ctx.settings, lang: 'en' };
+  await w.retryOwedRepublishes(T); await w.retryOwedRepublishes(T + 600 * MIN);
+  assert.equal(w.sent.length, 0);
+  assert.equal(w.portalPageLeft(w.printLog[0], T + 600 * MIN), true);
 });
 test('a phone\'s copy through Khayt Cloud, without the field, leaves the page with its computer', async () => {
   const S = require('../lib/sync.js');

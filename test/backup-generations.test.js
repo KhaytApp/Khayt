@@ -288,7 +288,7 @@ test('time-stamped copies are pruned in their own pool; the dailies keep their 3
 test('the handler: daily keeps a good copy, any other kind always writes; the auto backup says daily', () => {
   const src = read('main.js');
   const h = src.slice(src.indexOf("ipcMain.handle('hub:write-backup'"), src.indexOf('// Keep only the most recent 30 backups'));
-  assert.match(h, /const target = safeNames\.backupFileFor\(kind, new Date\(\), \(n\) => fs\.existsSync\(path\.join\(backupsDir\(\), n\)\)\);/);
+  assert.match(h, /const target = kind === 'pre-clear' \? \{ filename: upgradeBackup\.preWipeBackupName\([^\n]*\), keepIfGood: false \} : safeNames\.backupFileFor\(kind, new Date\(\), \(n\) => fs\.existsSync\(path\.join\(backupsDir\(\), n\)\)\);/);
   assert.match(h, /if \(target\.keepIfGood && isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/);
   assert.match(read('renderer/app-exports.js'), /window\.hubAPI\.writeBackup\(localJson, \{ kind: 'daily' \}\)/);
   assert.match(read('preload.js'), /writeBackup: +\(json, opts\) => ipcRenderer\.invoke\('hub:write-backup', json,/);

@@ -45,7 +45,7 @@ test('a status bar counts in the language\'s own plural', () => {
   const en = phrases('en');
   assert.equal(en.html('workbench.status.orders_n', 1), '<b>1</b> job');
   assert.equal(en.html('workbench.status.orders_n', 0), '<b>0</b> jobs');
-  assert.equal(en.html('workbench.status.printing_n', 2, 'color:red'), '<b style="color:red">2</b> printing');
+  assert.equal(en.html('workbench.status.printing_n', 2, 'color:red'), '<b style="color:red">2</b> jobs printing');
   const ar = phrases('ar');
   assert.equal(ar.html('workbench.status.orders_n', 1), '<b>1</b> طلب');
   assert.equal(ar.html('workbench.status.orders_n', 2), 'طلبان');

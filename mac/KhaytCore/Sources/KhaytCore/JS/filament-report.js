@@ -2,7 +2,7 @@
 (function (global) {
 
   /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
-  const shownMaterial = (m) => (global.KhaytMaterialWords || require('./material-words.js')).shown(m);
+  const shownMaterial = (m) => { const W = global.KhaytMaterialWords || (typeof require === 'function' ? require('./material-words.js') : null); return W ? W.shown(m) : m; };
 
 /**
  * What each filament earned, and how much of each material the shop used.

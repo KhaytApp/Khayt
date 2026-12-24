@@ -6800,6 +6800,7 @@
   "jp.quote_money_note": "Teklifte borç olmaz. Müşteri onaylayıp iş haline geldiğinde borç doğar.",
   "jp.portal_not_updated": "Müşterinin sayfası güncellenmedi: bulut reddetti. Bu işin müşteri portalını açıp yeniden yayınlayın.",
   "jp.portal_other_computer": "Müşterinin sayfası güncellenmedi: Onu en son başka bir bilgisayar yayınladı. Buradan güncellemek için bu işin müşteri portalını açıp yeniden yayınlayın.",
+  "jp.portal_no_name": "Müşterinin sayfası güncellenmedi: Bu bilgisayarda işletme adı girilmemiş. Adı Ayarlar bölümünde girin, ardından Khayt sayfayı günceller.",
   "jp.no_parts": "Henüz parça yok",
   "jp.no_activity": "Henüz bir şey yok",
   "jp.moved": "{stage} aşamasına geçti",

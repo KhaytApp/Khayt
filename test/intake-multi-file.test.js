@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const cc = require('../lib/cloud-client.js');
 const Q = require('../lib/quote-form-intake.js');
+globalThis.shownMaterial = require('../lib/material-words.js').shown;
 
 async function withServer(handler, fn) {
   const seen = [];

@@ -28,7 +28,7 @@ const path = require('node:path');
 // Lower these in the PR that removes JavaScript. Raise one only for an
 // exception Dev Hub agreed (a money rule that stays on the engine until its
 // turn), and say so in that PR's body.
-const CEILING = { modules: 292, crossings: 823, callSites: 1069 };   // Invoice numbers on arrival (PR B, Mac): invoiceNumberOwed native (InvoiceNumberOwed), its two app calls with it; the number itself stays the one seam, ensureInvoiceNumber. Duplicate (#3373 Mac) before it
+const CEILING = { modules: 293, crossings: 823, callSites: 1069 };   // material-words (Dec 25): twelve lines the invoice documents still drawn in JavaScript need. Before it: Invoice numbers on arrival (PR B, Mac): invoiceNumberOwed native (InvoiceNumberOwed), its two app calls with it; the number itself stays the one seam, ensureInvoiceNumber. Duplicate (#3373 Mac) before it
 
 const SOURCES = path.join(__dirname, '..', 'mac/KhaytCore/Sources');
 
