@@ -949,6 +949,328 @@
    ]
   },
   {
+   "name": "a new manager, no PIN",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    },
+    {
+     "id": "N",
+     "name": "New",
+     "roleKey": "manager",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "N",
+     "what": "level"
+    }
+   ]
+  },
+  {
+   "name": "staff without a PIN swapped for a manager without one",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "N",
+     "name": "New",
+     "roleKey": "manager",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "N",
+     "what": "level"
+    }
+   ]
+  },
+  {
+   "name": "a new viewer is free",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    },
+    {
+     "id": "N",
+     "name": "New",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "a new person whose PIN an export left out",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    },
+    {
+     "id": "N",
+     "name": "New",
+     "roleKey": "manager",
+     "pinHash": "__KHAYT_MASKED__"
+    }
+   ],
+   "expect": [
+    {
+     "id": "N",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "the only owner's PIN was left out: nobody can give it",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "__KHAYT_MASKED__"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "first"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
    "name": "a person with a PIN deleted",
    "before": [
     {

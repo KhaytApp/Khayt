@@ -729,19 +729,6 @@ function replaceStoreFromSnapshot(store) {
   return true;
 }
 
-function ensureOrderTrackingTokens() {
-  let changed = false;
-  for (const o of printLog) {
-    if (!o?.trackingToken) {
-      const bytes = new Uint8Array(16);
-      crypto.getRandomValues(bytes);
-      o.trackingToken = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-      changed = true;
-    }
-  }
-  if (changed) saveAll();
-}
-
 /** Load all collections from a store snapshot (disk load or import). */
 function applyStoreFromSnapshot(store) {
   if (!store) return;
@@ -1098,8 +1085,6 @@ async function loadAll() {
     }
   })();
 
-  ensureOrderTrackingTokens();
-
   /* Deposits stranded on jobs split before the money fix.
    *
    * A split parent is now excluded from what is owed — correct, its children
@@ -1245,7 +1230,6 @@ function pruneExpiredNotifs() {
     replaceStoreFromSnapshot,
     giveReplacedBookAnId,
     emptyBook,
-    ensureOrderTrackingTokens,
     saveAll,
     flushSave,
     migrateFromLocalStorage,

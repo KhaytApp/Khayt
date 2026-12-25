@@ -6230,6 +6230,8 @@
   "op.deactivate": "無効にする",
   "op.deactivate_confirm": "{name} は {jobs} 件のジョブと {entries} 件の作業時間に記録されているため、削除せず無効にします。その作業には名前が残ります。",
   "op.inactive": "無効",
+  "op.former": "以前のオペレーター",
+  "op.needs_pin": "新しいPINが必要",
   "calc.bd.overhead": "間接費",
   "set.overhead_title": "印刷1時間あたりの間接費",
   "set.overhead_on": "固定費を印刷時間あたりで見積もりに加える",

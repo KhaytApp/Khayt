@@ -66,12 +66,14 @@ test('LAN off, no Cloud: the PDF is the way, and it says how to get a link that 
   assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [['pdf', 'J1', { askWhere: true, openAfter: true }]]);
 });
 
-test('no cloud link for a job it cannot publish: no tracking token, or a page still coming down', async () => {
-  for (const order of [{ trackingToken: '' }, { portalTakedownPending: true }]) {
+test('no cloud link for a job it cannot publish: a page still coming down', async () => {
+  for (const order of [{ portalTakedownPending: true }]) {
     const s = await send({ cloud: CLOUD, order });
     assert.equal(s.doc.getElementById('quoteLanOffCloud'), null, JSON.stringify(order));
     assert.ok(s.doc.getElementById('quoteLanOffPdf'));
   }
+  const fresh = await send({ cloud: CLOUD, order: { trackingToken: '' } });
+  assert.ok(fresh.doc.getElementById('quoteLanOffCloud'), 'a job without a code gets one when it is published');
   const off = await send({ cloud: { enabled: false, shopId: 'S1' } });
   assert.equal(off.doc.getElementById('quoteLanOffCloud'), null, 'Cloud switched off');
 });

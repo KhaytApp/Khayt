@@ -6230,6 +6230,8 @@
   "op.deactivate": "Pasifleştir",
   "op.deactivate_confirm": "{name}, {jobs} işte ve {entries} zaman kaydında geçiyor; bu yüzden silinmek yerine pasifleştirilecek. Adı bu işlerde kalır.",
   "op.inactive": "Pasif",
+  "op.former": "Eski operatör",
+  "op.needs_pin": "Yeni PIN gerekli",
   "calc.bd.overhead": "Genel giderler",
   "set.overhead_title": "Baskı saati başına genel gider",
   "set.overhead_on": "Sabit maliyetlerimi tekliflere baskı saati başına ekle",

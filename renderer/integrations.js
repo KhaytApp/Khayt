@@ -1618,7 +1618,9 @@ async function publishOrderToCloudPortal(orderId) {
   if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   const c = settings.cloud || {};
   if (!(c.enabled && c.shopId)) { toast(t('cloud.portal_need_connect') || 'Connect Khayt Cloud first (Settings)', 'error'); return; }
-  const pubToken = order.trackingToken;
+  // Made here, for a job that came without one (a store's order, a phone's): on use, never at start, where every
+  // computer made its own before the first sync and the sync took it away again with a notice of a lost edit.
+  const pubToken = ensureTrackingToken(order);
   if (!pubToken) { toast(t('cloud.portal_no_token') || 'This order has no tracking token yet', 'error'); return; }
   // Its customer was fully erased and the page is still coming down: never put it back up.
   if (order.portalTakedownPending) {
@@ -1921,7 +1923,7 @@ async function openQuoteApprovalLinkModal(orderId) {
     // with it off the sheet only said so. It now says why, and offers the other ways to send the quote: a cloud
     // link (the portal's, when Khayt Cloud is connected and the job can be published) or the quote as a PDF.
     const c = settings.cloud || {};
-    const canCloud = !!(c.enabled && c.shopId && order.trackingToken && !order.portalTakedownPending
+    const canCloud = !!(c.enabled && c.shopId && !order.portalTakedownPending
       && typeof publishOrderToCloudPortal === 'function');
     openFormModal({
       title: t('ord.quote_approval_link_title') || 'Quote Approval Link',

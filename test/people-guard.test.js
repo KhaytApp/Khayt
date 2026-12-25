@@ -69,7 +69,7 @@ test('main asks it of the window\'s saves, with its own proof, and notes every p
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert.match(main, /guardSave\(merged, guardDisk, \{ verified: operatorVerified, consume: consumeVerified, people: \{ proven: ownerProvenLately\(\), pulled: pulledPeople \} \}\)/);
   assert.match(main, /cloudBackend\.pull\(\)\);\s*if \(got && got\.store\) PrinterPermission\.notePulled\(pulledPeople, got\.store\);/);
-  assert.equal(main.split('peopleProvenAt = ').length, 4, 'set in one place, beside the wipe\'s proof, and spent by a restore');
+  assert.equal(main.split('peopleProvenAt = ').length, 5, 'its start, the one check that sets it, and a restore, which spends it');
   // A backup is a whole book: no `people`. A restore has its own (restorePeople).
   assert.equal(main.split('people: {').length, 2);
 });
@@ -143,18 +143,61 @@ test('a copy with the PINs left out takes them from the book here, and asks noth
   const copy = book([{ ...own, pinHash: M }, { ...sam, pinHash: M }, ali], { settings: { recoveryCodeHash: M } });
   const r = P.restorePeople(copy, book(undefined, { settings: { recoveryCodeHash: 'c1' } }), {});
   assert.deepEqual([r.asks, r.store.operators.map((o) => o.pinHash), r.store.settings.recoveryCodeHash], [false, ['h-own', 'h-sam', undefined], 'c1']);
+  // Nobody of them is known here: the PINs stay left out, never "no PIN", which would sign anyone in.
   const far = P.restorePeople(copy, { settings: {} }, {});
-  assert.ok(!JSON.stringify(far.store).includes(M), 'and never the mask itself');
+  assert.deepEqual([far.store.operators.map((o) => o.pinHash), far.store.settings.recoveryCodeHash], [[M, M, undefined], '']);
+  const lina = { id: 'L', name: 'Lina', roleKey: 'manager', active: true, pinHash: M };
+  const one = P.restorePeople(book([own, sam, ali, lina]), book(), {});
+  assert.deepEqual([one.asks, one.kept, one.store.operators.length], [true, true, 3], 'a new person who has a PIN: the owner is asked');
+  assert.equal(P.restorePeople(book([own, sam, ali, lina]), book(), { proven: true }).store.operators[3].pinHash, M, 'and it is still not "no PIN"');
+});
+
+test('every owner\'s PIN left out: the lock comes off, since nobody could open it, and a PIN can be set', () => {
+  const M = '__KHAYT_MASKED__', locked = { settings: { operatorLockEnabled: true, activeOperatorId: 'O' } };
+  const r = P.restorePeople(book([{ ...own, pinHash: M }, ali], locked), { settings: {} }, {}).store;
+  assert.deepEqual([r.settings.operatorLockEnabled, r.settings.activeOperatorId], [false, null]);
+  assert.deepEqual(save((s) => { s.operators[0].pinHash = 'first'; }, undefined, r).refused, []);
+  // One owner who can: it stays on.
+  assert.equal(P.restorePeople(book([own, { ...own, id: 'O2', pinHash: M }], locked), { settings: {} }, {}).store.settings.operatorLockEnabled, true);
 });
 
 test('every road back asks: main for all of them in one place, the window before each', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const main = read('main.js'), set = read('renderer/settings.js');
   const fn = main.slice(main.indexOf('async function restoreSnapshotForWindow('), main.indexOf('function copySummary('));
-  const order = ['PrinterPermission.guardSave(parsed, disk', 'PrinterPermission.restorePeople(parsed, disk, { proven: ownerProvenLately() })', 'restoreSnapshotToDisk(parsed', 'peopleProvenAt = 0;'].map((x) => fn.indexOf(x));
+  const order = ['PrinterPermission.guardSave(parsed, disk', 'PrinterPermission.restorePeople(parsed, disk, { proven: wanted === \'copy\' && takeOwnerProof() })', 'restoreSnapshotToDisk(parsed', 'peopleProvenAt = 0;'].map((x) => fn.indexOf(x));
   assert.ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), String(order));
   assert.equal(main.split('restoreSnapshotToDisk(').length, 2, 'no other way to write a restored book');
   const calls = set.match(/await askReplace\(.*\)/g);
   assert.equal(calls.length, 6);
   for (const c of calls) assert.match(c, /asksOwner\)|bookAsksOwner\(r\.store\)\)/, c);
+  // The window's answer goes with each of the four ways to main, and each hands it on.
+  for (const x of ['offsiteRestore(chosen.value, people)', 'restoreBackup(chosen.value, people)', 'readRestorePoint(b.dataset.f, people)', 'restoreSnapshot(snapshot, people)']) assert.ok(set.includes(x), x);
+  assert.equal(set.split('{ people })').length + set.split(', people })').length, 5, 'an import, the cloud copy and a snapshot, and the declaration');
+  assert.equal(main.split(/\{ (?:why, )?people \}\)/).length, 5);
+  assert.equal(read('preload.js').split(', people)').length, 9);
+});
+
+test('one owner\'s check, one restore: main\'s own lines, run', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const src = main.slice(main.indexOf('let ownerProvenAt = 0;'), main.indexOf('/** What the pulls of this session brought'));
+  const verify = main.slice(main.indexOf("ipcMain.handle('hub:verify-pin'"), main.indexOf("ipcMain.handle('hub:verify-pin'") + 3000);
+  let now = 1e12;
+  const m = new Function('Date', src + 'return { note: () => { ownerProvenAt = peopleProvenAt = Date.now(); }, take: takeOwnerProof, lately: ownerProvenLately };')({ now: () => now });
+  assert.equal(m.take(), false);
+  m.note(); now += 3 * 60e3;
+  assert.deepEqual([m.lately(), m.take(), m.take(), m.lately()], [true, true, false, false]);
+  m.note(); now += 11 * 60e3;
+  assert.equal(m.take(), false);
+  // Somebody else's right PIN brings no old check back.
+  assert.match(verify, /if \(require\('\.\/lib\/main\/wipe-gate\.js'\)\.provesOwner\(disk, stored, forOperatorId\)\) ownerProvenAt = peopleProvenAt = Date\.now\(\);/);
+});
+
+test('two pulls answered before the first one\'s merge is saved: the last one stands, and nobody is asked', () => {
+  const pulled = { rights: new Map(), gone: new Set() }, first = book([{ ...own, pinHash: 'p1' }, sam, ali]), second = book([{ ...own, pinHash: 'p2' }, sam, ali]);
+  P.notePulled(pulled, first); P.notePulled(pulled, second);
+  const g = P.guardSave(first, book(), { people: { proven: false, pulled } });
+  assert.equal(g.store.operators[0].pinHash, 'h-own', 'the first merge comes late: as on disk');
+  const then = P.guardSave(second, g.store, { people: { proven: false, pulled } });
+  assert.deepEqual([then.refused, then.store.operators[0].pinHash], [[], 'p2']);
 });

@@ -6231,6 +6231,8 @@
   "op.deactivate": "Desativar",
   "op.deactivate_confirm": "{name} está em {jobs} trabalhos e {entries} registros de tempo, então será desativado em vez de excluído. O nome continua nesse trabalho.",
   "op.inactive": "Inativo",
+  "op.former": "Antigo operador",
+  "op.needs_pin": "Precisa de um novo PIN",
   "calc.bd.overhead": "Custos indiretos",
   "set.overhead_title": "Custos indiretos por hora de impressão",
   "set.overhead_on": "Somar meus custos fixos aos orçamentos, por hora de impressão",

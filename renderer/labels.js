@@ -13,7 +13,10 @@
 
   function orderTrackUrl(o) {
     const c = settings.cloud || {};
-    if (c.enabled && c.url && o.trackingToken) return `${String(c.url).replace(/\/+$/, '')}/p/${o.trackingToken}`;
+    if (c.enabled && c.url) {
+      const code = ensureTrackingToken(o);   // a job that came without one gets it here, saved with the job
+      if (code) return `${String(c.url).replace(/\/+$/, '')}/p/${code}`;
+    }
     return 'KHAYT-ORDER:' + o.id;
   }
 

@@ -1,0 +1,2 @@
+- A job that came from an online store or a phone no longer brings up "An edit you made was replaced by a newer version from another device" each time Khayt starts, when nobody edited it.
+- A QR label for such a job carries the same customer link afterwards. Before, the link could change at the next start.
