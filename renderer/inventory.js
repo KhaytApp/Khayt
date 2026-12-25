@@ -5003,7 +5003,8 @@ function exportInventoryCsv() {
       spool.colorName || spool.color || '',
       spool.brand || '',
       +spool.weight  || 0,
-      +spool.remaining !== undefined ? +spool.remaining : +spool.weight || 0,
+      // `weight` is what's left, the figure every print lowers; `remaining` is only the phone's copy of it.
+      +spool.weight || 0,
       spool.costPerGram != null ? (+spool.costPerGram).toFixed(4) : '',
       spool.location || '',
       isLowStock(spool) ? 'Yes' : 'No'   // use the shared check (<=, per-item reorderPoint)

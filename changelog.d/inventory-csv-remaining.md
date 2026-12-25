@@ -1,0 +1,1 @@
+- **The inventory's CSV export shows what is really left on each spool.** The "Remaining (g)" column could say "NaN", or show an older figure for a spool corrected on a phone.
