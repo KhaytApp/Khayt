@@ -1,2 +1,3 @@
 - Mac: Khayt no longer has Bambu Studio slice a project with several filaments that lacks filament settings Studio needs, or whose settings Khayt can't read. The purge tower could come out the wrong size. Khayt now says so: open the project once in Bambu Studio, save it and slice it again.
 - Mac: locking Khayt Cloud or signing out while a sync is running now stops that sync. It used to finish merging and sending first.
+- Mac: a lock also stops the rest of a vault backup, and a command from the phone that arrives at that moment isn't run.

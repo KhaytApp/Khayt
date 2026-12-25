@@ -451,6 +451,7 @@ final class CloudPrinterCommands {
     /// each. Best effort: a failure here is the phone not hearing back, which
     /// it shows as no answer.
     func pollIfDue(shop: Shop, now: Date = Date()) async {
+        let turn = shop.cloudTurn
         guard !inFlight, shop.cloudRoleCanWrite, let dek = shop.cloudDek,
               case .store(let build) = shop.source,
               let connection = try? CloudReader.connection(shop.settingsDict) else { return }
@@ -472,6 +473,8 @@ final class CloudPrinterCommands {
         guard let (data, response) = try? await fetch(request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let list = Self.decodePage(data) else { return }
+        // Locked or signed out while the cloud answered: nothing in it is run here.
+        guard shop.cloudTurn == turn else { return }
         // `since` is "after", at second precision: step back one second so a
         // second event in the same second as the last is not skipped. The
         // handled ids keep it from running twice.
@@ -499,7 +502,7 @@ final class CloudPrinterCommands {
             let carry: @MainActor () async -> Void = { [self] in
                 // Asked again as it starts: the book may have been taken over since the poll.
                 // Nothing was done, so it is not remembered as done; the new owner runs it.
-                guard StoreLock.weOwnIt(build) else {
+                guard shop.cloudTurn == turn, StoreLock.weOwnIt(build) else {
                     handled[command.id] = nil
                     remember()
                     return
@@ -508,7 +511,7 @@ final class CloudPrinterCommands {
                 let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))
                 let held: @MainActor (Duration) async -> Bool = { [self] wait in
                     try? await Task.sleep(for: wait)
-                    guard shop.cloudRoleCanWrite, shop.cloudDek == dek, StoreLock.weOwnIt(build) else { return false }
+                    guard shop.cloudRoleCanWrite, shop.cloudTurn == turn, StoreLock.weOwnIt(build) else { return false }
                     return await !doneElsewhere(command, connection: connection, token: token, dek: dek)
                 }
                 await Self.run(command, shop: shop, now: at, dek: dek, held: held) { [self] reply, id in

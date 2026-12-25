@@ -128,9 +128,11 @@ extension Shop {
 
     /// Seal and post one shop alert. True when the cloud took it.
     func postShopAlert(_ kind: String, _ payload: [String: JSONValue]) async -> Bool {
+        let turn = cloudTurn
         guard case .store(let build) = source, let dek = cloudDek,
               let connection = try? CloudReader.connection(settingsDict),
-              let token = try? await Secrets.open(connection.storedToken, for: build), !token.isEmpty else { return false }
+              let token = try? await Secrets.open(connection.storedToken, for: build), !token.isEmpty,
+              cloudTurn == turn else { return false }
         let outcome = try? await ShopEventPublisher.send(
             connection, token: token, dek: dek, kind: kind, at: ShopEventPublisher.stamp(Date()),
             payload: payload, fetch: { try await URLSession.shared.data(for: $0) })

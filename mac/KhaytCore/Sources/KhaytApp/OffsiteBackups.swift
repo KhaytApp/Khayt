@@ -219,9 +219,12 @@ extension Shop {
         do {
             // The key first: with no key there is no upload, and nothing else
             // is worth asking the destination.
+            let turn = cloudTurn
             guard let dek = offsiteKey else { throw OffsiteBackup.Failure.noKey }
             let destination = try await offsiteDestination().get()
             let book = try await Task.detached { try Data(contentsOf: build.storeURL) }.value
+            // Locked meanwhile: none is taken. One already on its way is finished and checked, sealed as it is.
+            guard cloudTurn == turn else { throw OffsiteBackup.Failure.noKey }
             let outcome = try await OffsiteBackup.run(book: book, dek: dek, day: Shop.today(now),
                                                       createdAt: StoreWriter.iso(now), to: destination)
             offsite.status = offsite.status.succeeded(outcome, at: now)

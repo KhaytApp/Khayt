@@ -43,13 +43,27 @@ extension Shop {
     /// The vault, opened with this shop's keys, or nil when it cannot be
     /// opened here: no unlocked cloud, no library folder, the sample book.
     func vaultRemote() async -> VaultRemote? {
+        let turn = cloudTurn
         guard let dek = cloudDek, let build = source.build, let root = libraryRoots?.primary,
               let (connection, token) = await vaultSession(),
               let keys = try? VaultKeys(shopDek: dek) else { return nil }
-        let client = VaultClient(connection: connection, token: token, fetch: CloudLibrary.fetch)
+        let client = VaultClient(connection: connection, token: token, fetch: CloudLibrary.fetch,
+                                 gate: { try await self.stillUnlocked(turn) })
         let sync = VaultSync(client: client, keys: keys, appFolder: build.vaultStateFolder(),
                              libraryRoot: URL(fileURLWithPath: root), deviceId: Self.vaultDeviceId())
         return VaultRemote(sync: sync, spoolRoot: build.vaultStateFolder().appending(path: "vault-spool"))
+    }
+
+    /// Asked before every request the vault makes: one list of models takes the key once and lasts for hours.
+    func stillUnlocked(_ turn: Int) throws {
+        guard cloudTurn == turn, cloudDek != nil else { throw LeftTheShop() }
+    }
+
+    /// The vault was locked since `turn`, so what is left of a list for it is not tried. Said once.
+    func vaultLocked(_ config: CloudLibrary.Config, since turn: Int) -> Bool {
+        guard config.remote.isVault, cloudTurn != turn else { return false }
+        cloudLibraryProblem = words.callIt("mac.vault_locked")
+        return true
     }
 
     /// What the cloud says about this shop's vault, for the settings pane.

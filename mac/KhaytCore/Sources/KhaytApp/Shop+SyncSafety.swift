@@ -66,12 +66,12 @@ extension Shop {
     /// The cloud was locked, or the book, the shop or the account changed, while a sync was on its way.
     struct LeftTheShop: Error {}
 
-    /// STILL THE BOOK, THE SHOP AND THE KEY THIS SYNC BEGAN WITH? A lock or a sign-out drops the key, and a
-    /// sync already on its way holds its own: it went on to merge, to send, and to keep the decrypted cloud
+    /// STILL THE BOOK, THE SHOP AND THE UNLOCK THIS SYNC BEGAN WITH? A lock or a sign-out drops the key, and
+    /// a sync already on its way holds its own: it went on to merge, to send, and to keep the decrypted cloud
     /// it had just been told to forget. Asked before and after every request, inside the write of a merge,
     /// and before the numbers.
-    func stays(_ build: StoreReader.Build, _ connection: CloudReader.Connection, _ dek: Data) throws {
-        guard source.build == build, cloudDek == dek, Self.cloudConnected(settingsDict),
+    func stays(_ build: StoreReader.Build, _ connection: CloudReader.Connection, _ turn: Int) throws {
+        guard source.build == build, cloudDek != nil, cloudTurn == turn, Self.cloudConnected(settingsDict),
               let now = try? CloudReader.connection(settingsDict),
               now.shopId == connection.shopId, now.url == connection.url else { throw LeftTheShop() }
     }
@@ -81,7 +81,7 @@ extension Shop {
         forgetCloud()
         cloudSent = nil
         cloudCheck = nil
-        syncAgainAfter = true
+        syncWasLeft = true
     }
 
     // MARK: - The baseline

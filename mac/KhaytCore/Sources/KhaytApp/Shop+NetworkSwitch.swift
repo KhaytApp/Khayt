@@ -615,11 +615,11 @@ extension Shop {
             guard !outboundChanging else { return }
         }
         guard let (connection, token, dek) = await networkSwitchSession() else { return }
-        let asked = (source, networkSwitchShopId)
+        let asked = (source, networkSwitchShopId), turn = cloudTurn
         let (heard, published) = await Self.networkSwitchGet(connection, token: token, fetch: networkSwitchFetcher)
         // The answer belongs to the book and shop it was asked for, and is
         // dropped if the owner changed the switch while it was in flight.
-        guard !outboundChanging, asked.0 == source, asked.1 == networkSwitchShopId, asked.1 == connection.shopId else { return }
+        guard !outboundChanging, turn == cloudTurn, asked.0 == source, asked.1 == networkSwitchShopId, asked.1 == connection.shopId else { return }
         switch heard {
         case .failed: return
         case .none:

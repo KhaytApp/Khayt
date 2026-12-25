@@ -3560,7 +3560,12 @@ final class Shop {
     /// PASSPHRASE is still never kept and still never written; this is the
     /// unwrapped key, in memory, dropped when the app quits or the shop locks
     /// it — and re-earning it costs a scrypt at N=32768, most of a minute.
-    var cloudDek: Data?
+    var cloudDek: Data? { didSet { if cloudDek != oldValue { cloudTurn &+= 1 } } }
+    /// One more at every unlock and every lock. What is on its way keeps the number it began with: locked
+    /// and unlocked in between, the key is the same again and the number is not.
+    @ObservationIgnored private(set) var cloudTurn = 0
+    /// The last sync found it had been left (`leaveSync`).
+    @ObservationIgnored var syncWasLeft = false
 
     /// This Mac's printers, published to the cloud for viewers away from the
     /// shop — see `LivePrinterPublisher`.

@@ -101,7 +101,7 @@ extension Shop {
     /// Bring the cloud's copy into the book, before this round chooses what to send. Writes, backs up and
     /// reloads only when the merge changes something, so a round with no news costs a read.
     /// `restored`: a restore not yet carried up was just held over the cloud (`holdRestore`).
-    func takeInCloud(build: StoreReader.Build, connection: CloudReader.Connection, dek: Data, engine: KhaytEngine,
+    func takeInCloud(build: StoreReader.Build, connection: CloudReader.Connection, turn: Int, engine: KhaytEngine,
                      server: [String: JSONValue], rev: Int, restored: Bool) async throws {
         if !restored, let last = cloudMerged, last.shopId == connection.shopId, last.rev == rev { cloudTakenInAt = Date(); return }
         // THE DOOR (Mac audit M3), as on the pull: quarantine, never a refusal.
@@ -132,7 +132,7 @@ extension Shop {
                 // Worked out AGAIN on the book as it is now: an edit made since the copy was read is in it.
                 out = try await Self.mergeFromCloud(into: &root, server: door.book, ask: ask, engine: engine,
                                                     giftSweep: giftSweep, today: today, keepAt: keepAt)
-                try stays(build, connection, dek)
+                try stays(build, connection, turn)
                 book = root
             }
             if giftSweep { markGiftSweepDone(settingsDict) }
