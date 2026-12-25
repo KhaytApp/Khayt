@@ -45,9 +45,9 @@ public enum PeopleOwner {
         inBook(people(before["operators"]), settings(before), after, levelOf: level)
     }
 
-    /// The PINs an owner of this book can give.
-    public static func ownerHashes(_ book: Book) -> [String] {
-        owners(withOwner(book)).filter { !leftOut($0) }.map { JSSemantics.text($0["pinHash"]) }
+    /// The PINs an owner of this book can give, and whose each is.
+    public static func ownerPins(_ book: Book) -> [(id: String, hash: String)] {
+        owners(withOwner(book)).filter { !leftOut($0) }.map { (key($0), JSSemantics.text($0["pinHash"])) }
     }
 
     /// `copy` takes the place of `here`. Nobody is signed in through it.

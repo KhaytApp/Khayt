@@ -158,8 +158,11 @@ extension Shop {
     /// The record goes (and its communications log with it), and every job's
     /// link to it is nulled. A full erase also blanks the name on the jobs the
     /// plan allows and drops the intake rows it names — nothing else.
+    ///
+    /// The record's deletion says that it was an erase (`ErasedMark`), so a backup from before never brings them
+    /// back. Not where an erase made elsewhere is made again (`marking` false): that one has its own.
     nonisolated static func applyCustomerErase(to root: inout [String: JSONValue], clientId: String,
-                                    full: Bool, engine: KhaytEngine) async throws -> ErasedCustomer? {
+                                    full: Bool, marking: Bool = true, engine: KhaytEngine) async throws -> ErasedCustomer? {
         let plan = try await engine.planClientErasure(clientId: clientId,
                                                       collections: privacyCollections(root), full: full)
         var clients = rows(root, "clients")
@@ -169,6 +172,11 @@ extension Shop {
         }) else { return nil }
         let client = clients.remove(at: index)
         root["clients"] = .array(clients)
+
+        if marking {
+            ErasedMark.write(.init(at: StoreWriter.iso(Date()), full: full), id: clientId,
+                             rev: BookRecords.rev(asObject(client)), into: &root)
+        }
 
         let blank = Set(full ? plan.blankNameOrderIds : [])
         var jobs: [ErasedCustomer.Job] = []

@@ -14164,13 +14164,16 @@ public actor KhaytEngine {
     public func mergeFromCloud(local: [String: JSONValue],
                                server: [String: JSONValue],
                                agreed: [String: Double] = [:]) throws -> Merged {
-        try runtime.call2("((\(Self.noteAgreed))(ARG2), KhaytCloudInbox.merge(ARG0, ARG1))",
-                          [.object(local), .object(server), .object(agreed.mapValues { .number($0) })], as: Merged.self)
+        var out = try runtime.call2("((\(Self.noteAgreed))(ARG2), KhaytCloudInbox.merge(ARG0, ARG1))",
+                                    [.object(local), .object(server), .object(agreed.mapValues { .number($0) })], as: Merged.self)
+        // The rule copies a deletion's own fields only: what says it was an erase goes beside it.
+        ErasedMark.carry(from: [server], into: &out.store)
+        return out
     }
 
     public struct Merged: Decodable, Sendable {
         /// The local book with the cloud folded into it.
-        public let store: [String: JSONValue]
+        public internal(set) var store: [String: JSONValue]
         /// Records the cloud's copy wrote into this book.
         public let applied: Int
         /// Records this book already had at the same or a higher rev, plus
@@ -14260,7 +14263,7 @@ public actor KhaytEngine {
     /// published a job's page last is not carried onto a newer copy that lacks it).
     public func foldDeltas(base: [String: JSONValue], deltas: [[String: JSONValue]],
                            asSent: Bool = false) throws -> Folded {
-        try runtime.call2("""
+        var out = try runtime.call2("""
             (function (base, payloads, asSent) {
               var applied = 0, skipped = 0, removed = 0, conflicts = [];
               for (var i = 0; i < payloads.length; i++) {
@@ -14279,6 +14282,8 @@ public actor KhaytEngine {
             """,
                           [.object(base), .array(deltas.map(JSONValue.object)), .bool(asSent)],
                           as: Folded.self)
+        ErasedMark.carry(from: deltas, into: &out.store)
+        return out
     }
 
     /// The folded store, and what folding it changed.
@@ -14313,7 +14318,7 @@ public actor KhaytEngine {
     }
 
     public struct Folded: Decodable, Sendable {
-        public let store: [String: JSONValue]
+        public internal(set) var store: [String: JSONValue]
         /// Records the chain wrote into the base.
         public let applied: Int
         /// Records the chain carried that the base already had at the same or a

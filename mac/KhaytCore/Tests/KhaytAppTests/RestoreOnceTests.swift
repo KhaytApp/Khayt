@@ -355,7 +355,285 @@ extension SendMergesFirstTests {
             await b.shop.load(b.shop.source)
             #expect(await b.sync() == nil)
             let ask = await b.shop.beforeRestore(held, build: .shipped).lines
-            #expect(ask == [b.shop.words.counting(1, "mac.restore_deleted_customers")])
+            #expect(ask.count == 1 && ask.first?.contains(Self.person) == true && ask.first?.contains("{") == false, "named: \(ask)")
+        }
+    }
+
+    @Test("the customers who come back are named: five at most, then how many more")
+    func namesOfTheDeleted() async throws {
+        try await Self.bench { b in
+            let ids = (1...7).map { "K-\($0)" }
+            let book: Book = ["clients": .array(ids.map { .object(["id": .string($0), "nameEn": .string("Buyer \($0)")]) })]
+            let five = RestoreErased.names(Array(ids.prefix(5)), in: book, words: b.shop.words)
+            #expect(five.contains("Buyer K-1") && five.contains("Buyer K-5") && !five.contains("more"))
+            let seven = RestoreErased.names(ids, in: book, words: b.shop.words)
+            #expect(seven.contains("Buyer K-5") && !seven.contains("Buyer K-6") && seven.contains("2 more"))
+            // No name on the record: something to know them by.
+            let bare: Book = ["clients": .array([.object(["id": .string("K-9"), "phone": .string("0503333333")])])]
+            #expect(RestoreErased.names(["K-9"], in: bare, words: b.shop.words).contains("0503333333"))
+        }
+    }
+
+    // MARK: - An erase elsewhere, or with no job left to say so
+
+    /// C-1 erased on the other computer and sent. `marked` false: by an app from before the mark.
+    static func erasedElsewhere(_ b: Bench, full: Bool = true, marked: Bool = true) async throws {
+        let a = try await b.other()
+        var theirs = a.book
+        _ = try await Shop.applyCustomerErase(to: &theirs, clientId: "C-1", full: full, engine: b.engine)
+        // What the write door does there: a changed job goes up one.
+        let before = BookRecords.index(a.book)
+        for list in ["printLog", "waitingList"] {
+            theirs[list] = .array(Shop.rows(theirs, list).map { row in
+                guard case .object(var o) = row, case .string(let id)? = o["id"], let was = before[list + ":" + id], was != o else { return row }
+                o["rev"] = .number(BookRecords.rev(was) + 1)
+                o["updatedAt"] = .string(late)
+                return .object(o)
+            })
+        }
+        if Shop.rows(theirs, "waitingList").isEmpty {
+            theirs["tombstones"] = .array(Shop.rows(theirs, "tombstones") + [.object([
+                "id": .string("W-1"), "collection": .string("waitingList"), "rev": .number(1), "deletedAt": .string(late)])])
+        }
+        if !marked {
+            theirs["tombstones"] = .array(Shop.rows(theirs, "tombstones").map { row in
+                guard case .object(var o) = row else { return row }
+                o[ErasedMark.key] = nil
+                return .object(o)
+            })
+        }
+        a.book = theirs
+        try await a.send()
+    }
+
+    @Test("erased on another computer while this Mac was offline, Restore Anyway, then a sync: they stay erased", arguments: [true, false])
+    func erasedWhileAway(marked: Bool) async throws {
+        try await Self.bench({ Self.withCustomer(&$0) }) { b in
+            let held = await b.book
+            let url = try Self.backup(held)
+            defer { try? FileManager.default.removeItem(at: url) }
+            try await Self.erasedElsewhere(b, marked: marked)
+            let answer = b.shop.cloudFetchForTests
+            b.shop.cloudFetchForTests = { _ in throw URLError(.notConnectedToInternet) }
+            #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [b.shop.words.callIt("mac.restore_no_cloud")])
+            try await Self.putBack(url, b)
+            let back = try Self.text(await b.book)
+            #expect(back.contains("0501111111"), "nothing here could know yet")
+
+            b.shop.cloudFetchForTests = answer
+            #expect(await b.sync() == nil)
+            #expect(await b.sync() == nil)
+            for (name, book) in [("this Mac", await b.book), ("the cloud", try await b.cloud.book(b.engine))] {
+                let names = Shop.rows(book, "clients").compactMap(Shop.asObject).map { $0["nameEn"] ?? .null }
+                #expect(names == [.string("Hind Test")], "\(name)")
+                for id in ["J-QUOTE", "J-PAID"] {
+                    #expect(Shop.plainString(Self.job(book, id)["clientErasedAt"]) != nil, "\(name) \(id)")
+                    #expect(Shop.plainString(Self.job(book, id)["clientId"]) == nil, "\(name) \(id)")
+                }
+                #expect(Self.job(book, "J-QUOTE")["client"] == .string(""), "\(name)")
+                let said = try Self.text(book)
+                #expect(!said.contains("0501111111") && !said.contains("C-1@example.com"), "\(name)")
+                #expect(Self.job(book, "J-HIND")["client"] == .string("Hind Test"), "\(name)")
+            }
+        }
+    }
+
+    @Test("a job took nobody's name back: the cloud's erased copy stands where the customer can't be told")
+    func erasedJobIsTheClouds() {
+        let ours: Book = ["printLog": .array([.object(["id": .string("J"), "rev": .number(9), "clientId": .string("C"), "client": .string("Nouf Test")])])]
+        let cloud: Book = ["printLog": .array([.object(["id": .string("J"), "rev": .number(9), "client": .string(""), "clientErasedAt": .string(Self.late)])])]
+        var held = RestoreGuard.Pending(at: Self.late, records: ["printLog:J"])
+        let out = RestoreGuard.hold(ours, over: cloud, pending: &held).book
+        #expect(Self.job(out, "J")["client"] == .string("") && Self.job(out, "J")["rev"] == .number(9))
+        // A living customer of this book on the job: the restore wins as for any other.
+        var living = ours
+        living["clients"] = .array([.object(["id": .string("C"), "nameEn": .string("Nouf Test")])])
+        var again = RestoreGuard.Pending(at: Self.late, records: ["printLog:J"])
+        #expect(Self.job(RestoreGuard.hold(living, over: cloud, pending: &again).book, "J")["client"] == .string("Nouf Test"))
+    }
+
+    @Test("erased, and their jobs deleted since: the mark on the deletion says it, and an older book's is asked about", arguments: [true, false])
+    func erasedThenJobsDeleted(marked: Bool) async throws {
+        try await Self.bench({ Self.withCustomer(&$0) }) { b in
+            let held = await b.book
+            let url = try Self.backup(held)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let engine = b.engine, store = StoreReader.Build.shipped.storeURL
+            try await StoreWriter.update(storeURL: store, owns: { true }, whoHasIt: { nil }) { root in
+                _ = try await Shop.applyCustomerErase(to: &root, clientId: "C-1", full: true, engine: engine)
+            }
+            try StoreWriter.update(storeURL: store, owns: { true }, whoHasIt: { nil }) { root in
+                root["printLog"] = .array(Shop.rows(root, "printLog").filter { !["J-QUOTE", "J-PAID"].contains(Shop.recordId($0) ?? "") })
+                if !marked {
+                    root["tombstones"] = .array(Shop.rows(root, "tombstones").map { row in
+                        guard case .object(var o) = row else { return row }
+                        o[ErasedMark.key] = nil
+                        return .object(o)
+                    })
+                }
+            }
+            let mark = ErasedMark.marks(await b.book)["C-1"]
+            #expect((mark?.full == true) == marked)
+            let tombs = try Self.text(["tombstones": (await b.book)["tombstones"] ?? .null])
+            #expect(!tombs.contains(Self.person) && !tombs.contains("0501111111"), "no name in the mark")
+            await b.shop.load(b.shop.source)
+            #expect(await b.sync() == nil)
+            if marked { #expect(ErasedMark.marks(try await b.cloud.book(engine))["C-1"]?.full == true, "the cloud has the mark") }
+
+            let ask = await b.shop.beforeRestore(held, build: .shipped).lines
+            if marked { #expect(ask.isEmpty) } else { #expect(ask.first?.contains(Self.person) == true) }
+            guard marked else { return }
+            try await Self.putBack(url, b)
+            #expect(await b.sync() == nil)
+            for (name, book) in [("this Mac", await b.book), ("the cloud", try await b.cloud.book(engine))] {
+                #expect(!(try Self.text(book)).contains("0501111111"), "\(name)")
+                let quotes = Self.rows(book).filter { $0["project"] == .string("J-QUOTE") }
+                #expect(quotes.count == 1 && quotes.first?["client"] == .string(""), "\(name)")
+            }
+        }
+    }
+
+    @Test("a customer who never had a job, erased: they stay erased")
+    func erasedWithoutJobs() async throws {
+        try await Self.bench({ book in
+            Self.withCustomer(&book)
+            book["printLog"] = .array(Self.rows(book).filter { $0["clientId"] != .string("C-1") }.map(JSONValue.object))
+        }) { b in
+            let held = await b.book
+            let url = try Self.backup(held)
+            defer { try? FileManager.default.removeItem(at: url) }
+            try await Self.erasedElsewhere(b)
+            #expect(await b.sync() == nil)
+            #expect(await b.shop.beforeRestore(held, build: .shipped).isEmpty)
+            try await Self.putBack(url, b)
+            #expect(await b.sync() == nil)
+            for book in [await b.book, try await b.cloud.book(b.engine)] {
+                #expect(!(try Self.text(book)).contains("0501111111"))
+            }
+        }
+    }
+
+    // MARK: - What was added since, the counters and the shelf
+
+    @Test("jobs added since: the next invoice takes none of their numbers, and the shelf goes back to the backup's")
+    func countersAndShelf() async throws {
+        let year = Calendar.book.component(.year, from: Date())
+        try await Self.bench({ book in
+            guard case .object(var s)? = book["settings"] else { return }
+            s["invNumNext"] = .number(44); s["invNumYear"] = .number(Double(year))
+            s["storefront"] = .object(["stockQty": .object(["P-1": .number(8)])])
+            book["settings"] = .object(s)
+        }) { b in
+            let url = try Self.backup(await b.book)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let number = "INV-\(year)-0051"
+            try await StoreWriter.updateOffMain(.shipped) { root in
+                root["printLog"] = .array(Shop.rows(root, "printLog") + [.object([
+                    "id": .string("J-LATER"), "project": .string("Later"), "status": .string("pending"), "invoiceNumber": .string(number),
+                    "timestamp": .string(SendMergesFirstTests.made), "updatedAt": .string(SendMergesFirstTests.made), "rev": .number(1),
+                    "price": .number(10), "paidAmount": .number(0)])])
+                guard case .object(var s)? = root["settings"] else { return }
+                s["invNumNext"] = .number(52)
+                s["storefront"] = .object(["stockQty": .object(["P-1": .number(3)])])
+                root["settings"] = .object(s)
+            }
+            await b.shop.load(b.shop.source)
+            try await Self.putBack(url, b)
+            let now = await b.book
+            #expect(Restore.value(at: ["settings", "invNumNext"], in: now) == .number(52))
+            #expect(Restore.value(at: ["settings", "storefront", "stockQty", "P-1"], in: now) == .number(8))
+            #expect(Self.job(now, "J-LATER")["invoiceNumber"] == .string(number), "added since, and kept")
+        }
+    }
+
+    @Test("added here and not sent, the cloud away, Restore Anyway: it is still in the book, once, and goes up later")
+    func addedAndUnsent() async throws {
+        try await Self.bench { b in
+            let held = await b.book
+            let url = try Self.backup(held)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let answer = b.shop.cloudFetchForTests
+            b.shop.cloudFetchForTests = { _ in throw URLError(.notConnectedToInternet) }
+            try await StoreWriter.updateOffMain(.shipped) { root in
+                root["printLog"] = .array(Shop.rows(root, "printLog") + [.object([
+                    "id": .string("J-NEW"), "project": .string("Unsent"), "status": .string("pending"),
+                    "timestamp": .string(SendMergesFirstTests.made), "updatedAt": .string(SendMergesFirstTests.made), "rev": .number(1),
+                    "price": .number(10), "paidAmount": .number(0)])])
+                root["clients"] = .array(Shop.rows(root, "clients") + [.object([
+                    "id": .string("C-NEW"), "nameEn": .string("New Buyer"), "rev": .number(1)])])
+            }
+            await b.shop.load(b.shop.source)
+            try await Self.putBack(url, b)
+            b.shop.cloudFetchForTests = answer
+            #expect(await b.sync() == nil)
+            for book in [await b.book, try await b.cloud.book(b.engine)] {
+                #expect(Self.rows(book).filter { $0["project"] == .string("Unsent") }.count == 1)
+                #expect(Shop.rows(book, "clients").compactMap(Shop.asObject).filter { $0["nameEn"] == .string("New Buyer") }.count == 1)
+            }
+        }
+    }
+
+    @Test("a shop that syncs with nothing gets the backup as it was: what was added since goes")
+    func unlinkedIsReplaced() async throws {
+        var book = Self.start("unused")
+        if case .object(var s)? = book["settings"] { s["cloud"] = nil; book["settings"] = .object(s) }
+        try await withPerfBook(book) { shop, store in
+            var old = try StoreWriter.readBook(store).1
+            old["printLog"] = .array(Self.rows(old).filter { $0["project"] != .string("Lamp") }.map(JSONValue.object))
+            let url = try Self.backup(old)
+            defer { try? FileManager.default.removeItem(at: url) }
+            _ = try await Restore.restore(backup: url, for: .shipped, engine: try KhaytEngine())
+            await shop.load(shop.source)
+            let now = try StoreWriter.readBook(store).1
+            #expect(Self.rows(now).map { $0["project"] ?? .null } == [.string("Desk sign")])
+        }
+    }
+
+    @Test("stopped after the note and before the book: nothing was restored, and the next sync changes nothing")
+    func stoppedBetween() async throws {
+        try await Self.bench { b in
+            try await b.edit("after the backup")
+            #expect(await b.sync() == nil)
+            let before = Self.rows(await b.book)
+            try RestoreGuard.markPending(["printLog:INV-2026-0042", "printLog:INV-2026-0043"], for: StoreReader.Build.shipped.storeURL)
+            #expect(await b.sync() == nil)
+            let after = Self.rows(await b.book)
+            #expect(after == before)
+            #expect(Self.rows(try await b.cloud.book(b.engine)).map { $0["notes"] ?? .null } == before.map { $0["notes"] ?? .null })
+        }
+    }
+
+    static func setRole(_ role: String, _ b: Bench) async throws {
+        try await StoreWriter.updateOffMain(.shipped) { root in
+            guard case .object(var s)? = root["settings"], case .object(var c)? = s["cloud"] else { return }
+            c["role"] = .string(role)
+            s["cloud"] = .object(c)
+            root["settings"] = .object(s)
+        }
+        await b.shop.load(b.shop.source)
+    }
+
+    @Test("a shop waiting to be deleted is told that nothing goes up, and not that the cloud is away")
+    func deletingIsTold() async throws {
+        try await Self.bench { b in
+            defer { b.shop.forgetDeletionMemo() }
+            let held = await b.book
+            guard case .string(let id)? = Restore.value(at: ["settings", "cloud", "shopId"], in: held) else { Issue.record("no shop"); return }
+            // Asked just now, so nothing asks the real cloud.
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Shop.deletionMemoKey(url: "https://cloud.example.com", shopId: id) + ".asked")
+            b.shop.cloudDeletionMemo = .init(deleteAfter: "2099-01-01T00:00:00.000Z", readOnly: true)
+            #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [b.shop.words.callIt("mac.restore_shop_deleting")])
+        }
+    }
+
+    @Test("a view-only account is told so, and not that the cloud is away")
+    func viewerIsTold() async throws {
+        try await Self.bench { b in
+            let held = await b.book
+            try await Self.setRole("viewer", b)
+            #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [b.shop.words.callIt("mac.restore_viewer")])
+            b.shop.cloudFetchForTests = { _ in throw URLError(.notConnectedToInternet) }
+            #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [b.shop.words.callIt("mac.restore_no_cloud")])
         }
     }
 
@@ -465,7 +743,7 @@ extension SendMergesFirstTests {
             let people = Shop.rows(now, "operators")
             #expect(people.count == 1)
             guard case .object(let noura)? = people.first, case .string(let hash)? = noura["pinHash"] else { Issue.record("no PIN"); return }
-            #expect(PinHash.verify("9999", hash))
+            #expect(PinHash.verify("1111", hash) && !PinHash.verify("9999", hash), "the PIN just given still opens it")
             #expect(!(b.shop.spendNote ?? "").contains(b.shop.words.callIt("mac.restore_people_kept")))
         }
     }

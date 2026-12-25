@@ -239,6 +239,12 @@ enum Restore {
         // every device of the shop. `owner` nil: everything else is restored, and `people` hears that they stayed.
         let took = PeopleOwner.restore(snapshot, over: current, proven: owner != nil)
         snapshot = took.book
+        if let owner, let current { snapshot = keepPins(of: owner.people, in: snapshot, from: current) }
+
+        // NO NUMBER IS GIVEN TWICE. The counters come with the backup's settings, so they went back too.
+        if let current {
+            snapshot = NumberCounters.afterRestore(snapshot, over: current, year: Calendar.book.component(.year, from: Date()))
+        }
 
         // ERASED STAYS ERASED, before anything of the backup is written. Refused outright if the rule cannot run.
         if let engine, let current { try await RestoreErased.apply(to: &snapshot, book: current, engine: engine) }
@@ -263,6 +269,7 @@ enum Restore {
         if let current {
             snapshot = RestoreGuard.prevail(snapshot, over: current, restored: restored)
             snapshot = RestoreGuard.carryTombstones(into: snapshot, from: current)
+            if Shop.cloudConnected(Shop.settings(current)) { snapshot = RestoreGuard.keepAdded(in: snapshot, from: current) }
         }
 
         let next = try JSONValue.encode(snapshot)
@@ -298,6 +305,27 @@ enum Restore {
     /// them. `MAIN_OWNED_KEYS` in lib/store-io.js, pinned by
     /// test/mac-core-is-not-a-fork.test.js.
     static let mainOwnedKeys = ["printerCompletions"]
+    nonisolated static func mainOwned(_ key: String) -> Bool { key == "printerCompletions" }
+
+    /// The owner who just gave their PIN keeps it: the backup's may be one they have forgotten, and with the lock on
+    /// it would be the only way in. They stay on the list too, if the backup is from before they were on it.
+    static func keepPins(of owners: [String], in snapshot: [String: JSONValue],
+                         from current: [String: JSONValue]) -> [String: JSONValue] {
+        guard !owners.isEmpty else { return snapshot }
+        var rows = Shop.rows(snapshot, "operators")
+        for case .object(let now) in Shop.rows(current, "operators") {
+            guard case .string(let id)? = now["id"], owners.contains(id), let pin = now["pinHash"] else { continue }
+            if let i = rows.firstIndex(where: { Shop.recordId($0) == id }), case .object(var o) = rows[i] {
+                o["pinHash"] = pin
+                rows[i] = .object(o)
+            } else {
+                rows.append(.object(now))
+            }
+        }
+        var out = snapshot
+        out["operators"] = .array(rows)
+        return out
+    }
 
     /// The mask the renderer holds in place of every credential.
     /// `STORE_SECRET_MASK` in lib/store-io.js, pinned by the same test.

@@ -3,3 +3,8 @@
 - Mac: restoring the same backup twice, or on two computers, no longer puts a deleted job in the book twice. Where Khayt can't tell for certain that a job is already back, it keeps both and says so before the restore.
 - Mac: a backup that would change operators, their PINs, access levels, the operator lock or the recovery code now asks for an owner's PIN (or the recovery code) before it is restored, with the lock on or off. Without it, everything else is restored and the operators stay as they are.
 - Mac: erasing a customer also takes their name, email and phone off a job's open "looks like this customer" suggestion.
+- Mac: a customer erased on another computer stays erased when this Mac restores an older backup, also when Khayt Cloud couldn't be reached at the time, and when their jobs were deleted since. Customers who come back because nothing says whether they were erased are named first.
+- Mac: restoring a backup never moves the invoice, quote or credit note counter back, so no number is given twice.
+- Mac: in a shop that uses Khayt Cloud, a restore keeps what was added since the backup, also what had not been sent yet.
+- Mac: the owner who gives their PIN for a restore keeps that PIN afterwards.
+- Mac: before a restore, a view-only account and a shop waiting to be deleted are told so, instead of that Khayt Cloud couldn't be reached.

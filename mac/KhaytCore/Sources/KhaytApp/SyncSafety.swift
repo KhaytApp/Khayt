@@ -266,12 +266,12 @@ enum RestoreGuard {
             dead.append(.object(["collection": .string(String(key[..<split])),
                                  "id": .string(String(key[key.index(after: split)...]))]))
         }
-        let theirs = BookRecords.index(other)
+        let theirs = BookRecords.index(other), deadThere = BookRecords.tombstoneKeys(other)
         var restored = restored
         if !dead.isEmpty {
             // Brought back once already: the same record, not a second one beside it.
             var known: [String: String] = [:]
-            let deadThere = BookRecords.tombstoneKeys(other), brought = BookRecords.index(out)
+            let brought = BookRecords.index(out)
             for case .object(let o) in dead where o["collection"] == .string("printLog") {
                 guard case .string(let id)? = o["id"], let mine = brought["printLog:" + id],
                       case .string(let now)? = sameJob(mine, id: id, in: theirs, dead: deadThere, others: present)?["id"], now != id else { continue }
@@ -282,7 +282,7 @@ enum RestoreGuard {
             for (key, id) in back { if let split = key.firstIndex(of: ":") { restored.insert(String(key[...split]) + id) } }
         }
         // Older or equal over there, and different.
-        let at = StoreWriter.iso(now)
+        let at = StoreWriter.iso(now), here = BookRecords.keys(out)
         for (collection, value) in out where collection != "tombstones" {
             guard case .array(var rows) = value else { continue }
             var changed = false
@@ -290,6 +290,17 @@ enum RestoreGuard {
                 guard case .object(var o) = rows[i], case .string(let id)? = o["id"] else { continue }
                 let key = collection + ":" + id
                 guard restored.contains(key), let them = theirs[key] else { continue }
+                // An erased job never gets its customer back from the backup. The erase was made on ours already
+                // (`RestoreErased.heard`) where the customer could be told; where not, the job is the cloud's.
+                if ceiling != nil, collection == "printLog", !(Shop.plainString(them["clientErasedAt"]) ?? "").isEmpty,
+                   (Shop.plainString(o["clientErasedAt"]) ?? "").isEmpty {
+                    let link = Shop.plainString(o["clientId"]) ?? ""
+                    if link.isEmpty || !here.contains("clients:" + link) || deadThere.contains("clients:" + link) {
+                        rows[i] = .object(them)
+                        changed = true
+                        continue
+                    }
+                }
                 // The page is still as its last publisher made it, whichever copy of the job wins.
                 if collection == "printLog" {
                     let kept = PagePublisher.keep(o, other: them)
@@ -353,6 +364,30 @@ enum RestoreGuard {
                   sameJob(old, id: id, in: jobs, dead: gone, others: held) == nil else { return false }
             return !takenTogether(old, in: jobs, others: held).isEmpty
         }.count
+    }
+
+    /// WHAT WAS ADDED SINCE THE BACKUP STAYS, in a shop that syncs: a record of the replaced book that the restored
+    /// one does not hold, and that nobody deleted. It came back with the next sync anyway, but for what had not been
+    /// sent yet: that was in no other place, and was lost. After `prevail`, which decides what a deleted record comes
+    /// back as. The people are `PeopleOwner`'s.
+    static func keepAdded(in book: [String: JSONValue], from current: [String: JSONValue]) -> [String: JSONValue] {
+        var out = book
+        let held = BookRecords.keys(book), gone = BookRecords.tombstoneKeys(book).union(BookRecords.tombstoneKeys(current))
+        for (collection, value) in current
+        where !["tombstones", "operators"].contains(collection) && !Restore.mainOwned(collection) {
+            guard case .array(let rows) = value else { continue }
+            let added = rows.filter { row in
+                guard case .object(let o) = row, case .string(let id)? = o["id"], !id.isEmpty else { return false }
+                return !held.contains(collection + ":" + id) && !gone.contains(collection + ":" + id)
+            }
+            guard !added.isEmpty else { continue }
+            switch out[collection] {
+            case nil, .null?: out[collection] = .array(added)
+            case .array(let kept)?: out[collection] = .array(kept + added)
+            default: continue
+            }
+        }
+        return out
     }
 
     /// The replaced book's deletes, carried into the restored one. A delete

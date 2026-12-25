@@ -570,25 +570,25 @@ extension Shop {
         guard let build = source.build else { return (.noPin, nil) }
         if let until = await lockCooldown(now: now) { return (.coolingDown(until: until), nil) }
         let book = await Shop.readBookOffMain(build.storeURL)
-        let hashes: [String], plain: String
+        let hashes: [(id: String, hash: String)], plain: String
         if recovery {
             guard case .object(let s)? = book["settings"], case .string(let code)? = s["recoveryCodeHash"],
                   PinHash.isManaged(code) else { return (.noPin, nil) }
-            hashes = [code]
+            hashes = [("", code)]
             plain = Self.normalizeRecoveryCode(typed)
         } else {
-            hashes = PeopleOwner.ownerHashes(book).filter { PinHash.isManaged($0) }
+            hashes = PeopleOwner.ownerPins(book).filter { PinHash.isManaged($0.hash) }
             plain = typed
             guard !hashes.isEmpty else { return (.unreadable, nil) }
         }
-        let ok = await PinWork.run { hashes.contains { PinHash.verify(plain, $0) } }
-        guard ok else {
+        let matched = await PinWork.run { hashes.filter { PinHash.verify(plain, $0.hash) }.map(\.id) }
+        guard !matched.isEmpty else {
             await recordWrongPin(now: now)
             if let until = await lockCooldown(now: now) { return (.coolingDown(until: until), nil) }
             return (.wrong, nil)
         }
         clearWrongPins()
-        return (.ok, OwnerProof())
+        return (.ok, OwnerProof(people: matched.filter { !$0.isEmpty }))
     }
 
     private func writeLockSwitch(_ on: Bool) async {
@@ -638,7 +638,9 @@ extension Shop {
 
 /// An owner's PIN was given a moment ago. Only `Shop.proveOwner` makes one, and it serves one restore.
 struct OwnerProof: Sendable {
-    fileprivate init() {}
+    /// Whose PIN it was; nobody's for the recovery code. Two owners may have the same one.
+    let people: [String]
+    fileprivate init(people: [String]) { self.people = people }
 }
 
 /// PIN hashing off the main actor AND off the cooperative pool.
