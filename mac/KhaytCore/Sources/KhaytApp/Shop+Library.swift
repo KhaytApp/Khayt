@@ -3513,9 +3513,11 @@ extension Shop {
                                                      intervalDays: intervalDays) {
             writeProblem = words.callIt(problem); return
         }
+        let gone = words.callIt("mac.record_gone")
         do {
             try await StoreWriter.updateOffMain(build) { root in
-                guard case .array(var rows)? = root[MaintenanceTaskEdit.collection] else { return }
+                guard case .array(var rows)? = root[MaintenanceTaskEdit.collection],
+                      rows.contains(where: { Self.recordId($0) == taskId }) else { throw MoveRefused(sentence: gone) }
                 for i in rows.indices {
                     guard case .object(let task) = rows[i],
                           case .string(let id)? = task["id"], id == taskId else { continue }

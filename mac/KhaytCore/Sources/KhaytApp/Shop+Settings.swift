@@ -25,7 +25,7 @@ extension Shop {
     /// app's merge sees the change. An edit writes the two fields the sheet
     /// shows and nothing else, so whatever else a record carries survives.
     /// The id is `LOC-…` from the same `uid` the other app uses.
-    func saveLocation(id: String?, name: String, address: String) async {
+    func saveLocation(id: String?, name: String, address: String, opened: ShopLocation? = nil) async {
         moveProblem = nil
         guard permitted("settings", "edit") else { return }
         guard let build = source.build else {
@@ -37,7 +37,7 @@ extension Shop {
         do {
             let (there, undo) = try await StoreWriter.updateOffMain(build) { root in
                 var undo: [ChangedRecord] = []
-                let there = Self.writeLocation(into: &root, id: id, name: name, address: address,
+                let there = Self.writeLocation(into: &root, id: id, name: name, address: address, opened: opened,
                                                newId: Self.uid("LOC"), undo: &undo)
                 Self.sealUndo(&undo, in: root)
                 return (there, undo)
@@ -59,14 +59,17 @@ extension Shop {
     /// with none of what pointed at it.
     @discardableResult
     nonisolated static func writeLocation(into root: inout [String: JSONValue], id: String?, name: String,
-                              address: String, newId: String, undo: inout [ChangedRecord]) -> Bool {
+                              address: String, opened: ShopLocation? = nil, newId: String, undo: inout [ChangedRecord]) -> Bool {
         var rows = Self.rows(root, "locations")
         if let id, !rows.contains(where: { Self.recordId($0) == id }) { return false }
         if let id, let at = rows.firstIndex(where: { Self.recordId($0) == id }),
            case .object(var record) = rows[at] {
             undo.append(ChangedRecord(collection: "locations", id: id, was: record))
-            record["name"] = .string(name)
-            record["address"] = .string(address)
+            // What the sheet opened with and nobody changed stays as the book has it now: another device may
+            // have changed it meanwhile.
+            func untouched(_ was: String?, _ now: String) -> Bool { was?.trimmingCharacters(in: .whitespacesAndNewlines) == now }
+            if !untouched(opened?.name, name) { record["name"] = .string(name) }
+            if !untouched(opened?.address, address) { record["address"] = .string(address) }
             StoreWriter.stamp(&record)
             rows[at] = .object(record)
         } else {

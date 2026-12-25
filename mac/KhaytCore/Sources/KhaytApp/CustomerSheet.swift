@@ -78,6 +78,7 @@ struct CustomerSheet: View {
         _addresses = State(initialValue: opened.addresses)
         _schedule = State(initialValue: opened.schedule)
         _hasEnd = State(initialValue: opened.schedule.endDate != nil)
+        _isNew = State(initialValue: shop.clients.allSatisfy { $0.id != existing.id })
         _customTerms = State(initialValue: !PaymentTerms.presets.contains(existing.paymentTermsDays))
     }
 
@@ -109,7 +110,8 @@ struct CustomerSheet: View {
             .replacing(addresses: opened.addresses.filter { !$0.isBlank })
     }
 
-    private var isNew: Bool { shop.clients.allSatisfy { $0.id != existing.id } }
+    /// Decided when the sheet opens: a customer deleted elsewhere meanwhile is not a new one.
+    @State private var isNew: Bool
 
     private var canSave: Bool {
         !draft.nameEn.trimmingCharacters(in: .whitespaces).isEmpty
@@ -144,6 +146,9 @@ struct CustomerSheet: View {
                 if !canSave {
                     Text(shop.words.callIt("ce.need_name"))
                         .font(TypeScale.caption()).foregroundStyle(.secondary)
+                } else if let why = shop.moveProblem {
+                    // Save refused: said here, where the sheet covers the window.
+                    SaveProblem(text: why)
                 }
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.editingCustomer = nil }
@@ -164,6 +169,7 @@ struct CustomerSheet: View {
             guard !started else { return }
             started = true
             focused = true
+            shop.moveProblem = nil
         }
         .task {
             // Empty on failure, not a hardcoded fallback list: a second copy

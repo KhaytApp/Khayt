@@ -34,11 +34,22 @@ extension Shop {
     /// given one. A refused change saves nothing, and says why.
     @discardableResult
     func editOrderDetails(_ id: Order.ID, fields: [String: JSONValue],
-                          customer: String?? = .none) async -> Bool {
+                          customer: String?? = .none, opened: [String: JSONValue]? = nil) async -> Bool {
         guard !fields.isEmpty || customer != nil else { return true }
         guard permitted("orders", "edit") else { return false }
         let reasons = Self.customerLockWords(words)
+        let linesMoved = ListClash.sentence(.lines, words), tagsMoved = ListClash.sentence(.tags, words)
         return await writeToOneOrder(id, named: words.callIt("oe.title"), as: .person("orders", "edit")) { order, engine, root in
+            if let opened, let now = Self.asObject(order) {
+                let there = OrderDetailsSheet.lists(OrderDetailsSheet.opening(now))
+                if let typed = fields["extraLines"],
+                   ListClash.clashes(opened: opened["extraLines"], typed: typed, stored: there["extraLines"]) {
+                    throw MoveRefused(sentence: linesMoved)
+                }
+                if let typed = fields["tags"], there["tags"] != opened["tags"], there["tags"] != typed {
+                    throw MoveRefused(sentence: tagsMoved)
+                }
+            }
             var current = order
             var moved = false
             if case .some(let to) = customer {
@@ -960,15 +971,29 @@ extension Shop {
         try? await engine?.intakeFunnel(list: intakeRows, history: intakeHistoryRows)
     }
 
+    /// The request's fields as they are written: one nobody changed since the sheet opened (`opened`) is taken
+    /// from the book as it is now, which another device may have changed. `lib/intake-queue.js` writes all seven.
+    static func intakeFields(_ typed: [String: JSONValue], opened: [String: JSONValue]?,
+                             stored: [String: JSONValue]?) -> [String: JSONValue] {
+        guard let opened, let stored else { return typed }
+        let current = IntakeSheet.fields(stored).record
+        var out = typed
+        for (key, value) in typed where opened[key] == value { out[key] = current[key] ?? value }
+        return out
+    }
+
     /// Add an enquiry (`id` nil) or save changes to one. Returns what to say
     /// when it could not be saved, or nil.
-    func saveIntake(_ id: String?, fields: [String: JSONValue]) async -> String? {
+    func saveIntake(_ id: String?, fields: [String: JSONValue], opened: [String: JSONValue]? = nil) async -> String? {
         let gate = id == nil ? "create" : "edit"
         let required = words.callIt("waiting.project_required")
-        let gone = words.callIt("mac.move_gone")
+        let gone = words.callIt("mac.record_gone")
         return await writeIntake(named: words.callIt(id == nil ? "waiting.add" : "waiting.edit"),
                                  action: gate) { root, engine in
-            let out = try await engine.intakeSave(list: Self.rows(root, "waitingList"), fields: fields,
+            let list = Self.rows(root, "waitingList")
+            let stored = id.flatMap { wanted in list.first { Self.recordId($0) == wanted } }.flatMap(Self.asObject)
+            let now = Self.intakeFields(fields, opened: opened, stored: stored)
+            let out = try await engine.intakeSave(list: list, fields: now,
                                                   id: id, newId: Self.uid("WAIT"), now: Date())
             guard out.ok, let list = out.list else {
                 throw MoveRefused(sentence: out.error == "project_required" ? required : gone)

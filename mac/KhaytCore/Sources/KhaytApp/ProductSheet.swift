@@ -79,6 +79,8 @@ struct ProductSheet: View {
     /// force is NOT what the box shows. Nothing is saved until it is.
     private var priceNotRead: Bool { TypedNumber.unreadable(overrideText) }
     @State private var pictures: [StagedPicture] = []
+    /// As they were read when the sheet opened, for "only what changed".
+    @State private var openedPictures: [StagedPicture]?
     /// Files to unlink, acted on only if this sheet is saved.
     @State private var removedPictures: [String] = []
     @FocusState private var focused: Bool
@@ -87,9 +89,11 @@ struct ProductSheet: View {
         self.shop = shop
         self.existing = existing
         _draft = State(initialValue: existing)
+        _isNew = State(initialValue: !shop.productIds.contains(existing.id))
     }
 
-    private var isNew: Bool { shop.productIds.contains(existing.id) == false }
+    /// Decided when the sheet opens: a product deleted elsewhere meanwhile is not a new one.
+    @State private var isNew: Bool
 
     /// One printed part of a product.
     ///
@@ -426,7 +430,10 @@ struct ProductSheet: View {
         // the array, or both because an older build edited it after a newer one
         // saved it — and "the array wins except when it is empty" is the
         // migration this sheet must not have its own opinion about.
-        .task(id: existing.id) { pictures = await shop.pictures(of: existing.id) }
+        .task(id: existing.id) {
+            pictures = await shop.pictures(of: existing.id)
+            openedPictures = pictures
+        }
         // The parts it already has, and what they come to. A product edited
         // here must not lose the parts it was made with — this sheet could not
         // hold them at all until now, and `rest` is what carried them through.
@@ -1093,7 +1100,8 @@ struct ProductSheet: View {
     private func save() {
         guard !priceNotRead else { return }
         let saving = draft
-        let staged = pictures
+        // Not read yet is not "no pictures": nothing is said about them then.
+        let staged = isNew || openedPictures != nil ? pictures : nil
         let unlink = removedPictures
         let sent = Self.payload(draft: saving, parts: effectiveParts, tiers: tiers,
                                 docs: docs, spools: shop.spools, reclaimsTax: shop.reclaimsTax)
@@ -1107,7 +1115,8 @@ struct ProductSheet: View {
         Task { await shop.saveProduct(saving, pictures: staged,
                                       unlinking: unlink, parts: rows,
                                       tiers: tierRows, docs: docRows,
-                                      unlinkingDocs: dropped, opened: opened) }
+                                      unlinkingDocs: dropped, opened: opened,
+                                      openedPictures: isNew ? nil : openedPictures) }
     }
 
     /// True when Save would write a price of zero. Nil pricing — the figure

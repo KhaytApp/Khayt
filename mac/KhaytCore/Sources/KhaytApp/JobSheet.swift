@@ -75,6 +75,8 @@ struct JobSheet: View {
     @State private var opened = Form()
     @State private var parts: [PartDraft] = []
     @State private var openedParts: [PartDraft] = []
+    /// The same parts as the book held them, for "changed on another device" (`ListClash`).
+    @State private var openedRawParts: JSONValue?
     @State private var started = false
     @State private var saving = false
     @State private var lock: KhaytEngine.PartsLock?
@@ -541,6 +543,7 @@ struct JobSheet: View {
         }
         parts = drafts
         openedParts = drafts
+        openedRawParts = fields["parts"] ?? .array([])
         Task {
             lock = await shop.partsLock(subject.id)
             customerLock = await shop.customerLock(subject.id)
@@ -603,6 +606,7 @@ struct JobSheet: View {
                                                        clientId: form.customerId.isEmpty ? nil : form.customerId,
                                                        priceTyped: shop.standsWithoutCosts(subject.id, save.fields))
             save.parts = costed.parts
+            save.openedParts = openedRawParts
             save.notCosted = costed.notCosted
             save.notCostedText = costed.why
         }

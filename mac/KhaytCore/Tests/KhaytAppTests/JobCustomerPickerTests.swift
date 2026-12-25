@@ -82,7 +82,7 @@ struct JobCustomerPickerTests {
     @Test("the order editor closes on a written change, shows a refusal, and one press saves once")
     func closesOnTheWrite() {
         let sheet = MenuCoverageTests.source("OrderDetailsSheet.swift")
-        #expect(sheet.contains("let wrote = await shop.editOrderDetails(id, fields: fields, customer: customer)"))
+        #expect(sheet.contains("let wrote = await shop.editOrderDetails(id, fields: fields, customer: customer,"))
         #expect(sheet.contains("if wrote { shop.clearQuestion() }"))
         #expect(sheet.contains("@State private var saving = false"))
         #expect(sheet.contains("guard !saving else { return }"))
