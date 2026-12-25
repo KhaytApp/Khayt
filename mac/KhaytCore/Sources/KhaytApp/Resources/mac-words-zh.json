@@ -1141,6 +1141,13 @@
  "mac.last_run": "上次运行",
  "mac.late": "逾期",
  "mac.late_tile": "逾期",
+ "mac.late_help": "未在交付日期前完成",
+ "mac.jobs_late": "{n} 个订单逾期",
+ "mac.jobs_late_one": "{n} 个订单逾期",
+ "mac.owed_amount": "未收 {amount}",
+ "mac.zatca_needs_vat": "ZATCA 发票需要增值税，而增值税已在上方关闭。",
+ "mac.pnl_beside": "不计入净收入",
+ "mac.pnl_col_vat_charged": "已收增值税",
  "mac.layer_of": "第 {layer} 层，共 {total} 层",
  "mac.lead_from_hours": "每天小时数和每周天数来自设置 › 店铺中的工作时间。",
  "mac.lead_time_last": "最近交付周期",
@@ -2150,7 +2157,6 @@
  "mac.out": "出库",
  "mac.out_of_stock": "货架上已无库存",
  "mac.overdue_jobs": "{n} 个订单未在交付日期前完成",
- "mac.overdue_unpaid": "逾期未付款",
  "mac.overpriced_orders": "按料盘定价",
  "mac.owed": "欠款",
  "mac.owed_caps": "欠款",
@@ -4947,5 +4953,6 @@
  "mac.relay_stop_late": "打印机没有停止。您的停止指令到达得太晚。如果仍需停止，请再次按“停止”。",
  "mac.relay_resume_late": "没有继续打印：指令到达得太晚，或打印机的状态此后已改变。请先检查打印机，然后重试。",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud 已保存你的新同步密码，但这台 Mac 未能完成登录。请用新的同步密码登录。",
- "mac.cn_counter_unreadable": "贷项通知单的计数器不是有效数字，因此没有分配编号。"
+ "mac.cn_counter_unreadable": "无法分配编号：无法从贷项通知单的计数器或已使用的编号继续计数。",
+ "mac.cn_gone": "此贷项通知单已不在该订单中。"
 }

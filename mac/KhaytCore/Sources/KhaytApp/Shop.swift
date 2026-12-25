@@ -1420,6 +1420,13 @@ final class Shop {
                     ordersSettled = true
                 }
             }
+            // A ZATCA switch an older book never stored, said here, before anything reads the settings,
+            // and written back like the ids above: papers, issuing and a phone's copy then see one answer.
+            var owedZatca = false
+            if let said = ZatcaPaper.said(Self.settings(root)) {
+                root["settings"] = .object(said)
+                owedZatca = true
+            }
             // `settings.lang` and not the system language: a Riyadh shop on an
             // English Mac still keeps its book in Arabic, and the book is what
             // this window shows. (The Electron app keeps the live choice in
@@ -1920,6 +1927,9 @@ final class Shop {
             // write. The reload that write ends with finds none missing.
             if owedPartIds, ownership != nil, next.build != nil, !partIdsWriting {
                 Task { await self.writeMissingPartIds() }
+            }
+            if owedZatca, ownership != nil, let build = next.build {
+                Task { await self.writeZatcaSwitch(build) }
             }
             // The quote follow-ups the shop switched on (Settings ▸ Quote
             // follow-ups) — after the dashboard has chosen which are due.

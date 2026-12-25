@@ -359,7 +359,16 @@ final class Words {
             // notice that was never delivered.
             return notice.code
         }
-        return callIt(key, notice.params)
+        var params = notice.params
+        if notice.code == "due_extended", case .string(let day)? = params["date"] { params["date"] = .string(fullDay(day)) }
+        return callIt(key, params)
+    }
+
+    /// A stored day ("2025-12-31") as a day, with its year, for a sentence. In an Arabic one the
+    /// stored form is drawn as 31-12-2025. What is no day stays as it is, held left to right.
+    func fullDay(_ stored: String) -> String {
+        guard let day = Order.day(stored) else { return Figure.isolated(stored) }
+        return say(day, .dateTime.day().month(.abbreviated).year())
     }
 
     /// Why the rules refused a move.
@@ -3349,7 +3358,6 @@ final class Words {
         "mac.no_models_hint": ["en": "Add models with the Import button, or drop a folder here.",
                                "ar": "أضف النماذج بزر الاستيراد، أو أفلت مجلدًا هنا."],
         "mac.is_urgent":     ["en": "Marked urgent",   "ar": "معلَّم كعاجل"],
-        "mac.overdue_unpaid": ["en": "Overdue and unpaid", "ar": "متأخر وغير مدفوع"],
         "mac.due_on":        ["en": "Due {date}",      "ar": "الاستحقاق {date}"],
         "mac.nothing_paid":  ["en": "Nothing paid yet", "ar": "لم يُدفع شيء بعد"],
         "mac.pct_paid":      ["en": "{n}% paid",       "ar": "مدفوع {n}%"],
@@ -3661,6 +3669,16 @@ final class Words {
         "mac.sort_by":       ["en": "Sort Library By",  "ar": "ترتيب المكتبة حسب"],
         "mac.dashboard":     ["en": "Dashboard",       "ar": "نظرة عامة"],
         "mac.late_tile":     ["en": "Late",            "ar": "متأخرة"],
+        "mac.late_help":     ["en": "Not finished by its delivery date", "ar": "لم يكتمل في موعد التسليم"],
+        "mac.jobs_late":     ["en": "{n} jobs late",   "ar": "{n} طلبًا متأخرًا"],
+        "mac.jobs_late_one": ["en": "{n} job late",    "ar": "طلب واحد متأخر"],
+        "mac.jobs_late_two": ["en": "2 jobs late",     "ar": "طلبان متأخران"],
+        "mac.jobs_late_few": ["en": "{n} jobs late",   "ar": "{n} طلبات متأخرة"],
+        "mac.owed_amount":   ["en": "Owed {amount}",   "ar": "مستحق {amount}"],
+        "mac.zatca_needs_vat": ["en": "ZATCA invoices need VAT, and VAT is switched off above.",
+                                "ar": "فواتير هيئة الزكاة تحتاج إلى ضريبة القيمة المضافة، وهي موقوفة أعلاه."],
+        "mac.pnl_beside":    ["en": "Not in net income", "ar": "خارج صافي الدخل"],
+        "mac.pnl_col_vat_charged": ["en": "VAT charged", "ar": "الضريبة المحتسبة"],
         "mac.the_machine":   ["en": "The machine",     "ar": "الطابعة"],
         "mac.bed":           ["en": "Bed",             "ar": "المنصة"],
         "mac.nozzle":        ["en": "Nozzle",          "ar": "الفوهة"],
@@ -7064,8 +7082,9 @@ final class Words {
         "mac.inv_credit_up_to": ["en": "{title} (up to {amount})", "ar": "{title} (حتى {amount})"],
         "mac.owed_for_desktop": ["en": "{n} updates are waiting for the Windows app: webhooks, filament deductions and status pages that only it sends. They are kept, and go out the next time it opens this shop.", "ar": "{n} تحديثات بانتظار تطبيق ويندوز: إشعارات الويب وخصم الفلامنت وصفحات الحالة التي يرسلها هو فقط. محفوظة، وتُرسل عند فتحه هذه الورشة في المرة القادمة."],
         "mac.saved_to":      ["en": "Saved as",     "ar": "حُفظ باسم"],
-        "mac.cn_counter_unreadable": ["en": "The credit note counter holds no usable number. No number was given.",
-                                      "ar": "عدّاد إشعارات الدائن لا يحوي رقمًا صالحًا. لم يُعطَ أي رقم."],
+        "mac.cn_counter_unreadable": ["en": "No number could be given: the credit note counter, or a number already used on a credit note, can’t be counted on from.",
+                                      "ar": "تعذّر إعطاء رقم: عدّاد إشعارات الدائن، أو رقم مستخدم في أحدها، لا يمكن العدّ منه."],
+        "mac.cn_gone": ["en": "This credit note is no longer on the job.", "ar": "لم يعد إشعار الدائن هذا على الطلب."],
         "mac.no_document":   ["en": "This job's invoice could not be built.",
                               "ar": "تعذّر إنشاء فاتورة هذا الطلب."],
         "mac.invoice_not_issued": ["en": "Invoice number not issued yet",
@@ -7908,7 +7927,7 @@ final class Words {
         "pay.method.transfer", "pay.method.visa", "set.accepted", "set.account_holder",
         "set.auto_deduct", "set.bank_name", "set.bank_section", "set.biz_contact",
         "set.biz_identity", "set.biz_tax", "set.cr", "set.currency", "set.email",
-        "set.enable_vat", "set.enable_zatca", "set.iban", "set.iban_ph",
+        "set.enable_vat", "set.enable_zatca", "zatca2.off", "set.iban", "set.iban_ph",
         "set.inv_accent", "set.inv_bilingual", "set.inv_bilingual_auto",
         "set.inv_bilingual_both", "set.inv_bilingual_single", "set.inv_bilingual_zatca",
         "set.inv_second_lang", "set.inv_template", "set.inv_tmpl_classic",

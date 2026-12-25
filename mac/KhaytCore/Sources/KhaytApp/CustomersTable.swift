@@ -114,7 +114,8 @@ struct CustomersTable: View {
                     Text("—").foregroundStyle(.quaternary)
                 }
             }
-            .width(min: 90, ideal: 108, max: 130)
+            // "24 ديسمبر 2026" and "24 de dez. de 2026" need more than the 130 this stopped at.
+            .width(min: 90, ideal: 116, max: 190)
 
         }
         .tableStyle(.inset(alternatesRowBackgrounds: false))

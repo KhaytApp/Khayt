@@ -14,6 +14,12 @@ import KhaytCore
     shop.canWrite && shop.lockAllows("settings", "edit")
 }
 
+/// Why not, in the words the same refusal has elsewhere; nil when they may.
+@MainActor func whyNoEdit(_ shop: Shop) -> String? {
+    guard shop.canWrite else { return shop.lockedReason }
+    return shop.lockAllows("settings", "edit") ? nil : shop.words.callIt("mac.lock_not_allowed")
+}
+
 // MARK: - Exchange rates
 
 /// What one unit of each other currency is worth in the shop's own —
@@ -64,6 +70,11 @@ struct ExchangeRatesSection: View {
                     Label(words.callIt(fetching ? "xr.fetching" : "xr.fetch"), systemImage: "arrow.clockwise")
                 }
                 .disabled(fetching || !mayEdit(shop))
+                // A button that is off says why.
+                if let why = whyNoEdit(shop) {
+                    Text(why).font(TypeScale.caption()).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let at = Shop.plainString(shop.settingsDict["exchangeRatesUpdatedAt"]), !at.isEmpty {
                     Text(words.callIt("xr.updated") + " " + at)
                         .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)

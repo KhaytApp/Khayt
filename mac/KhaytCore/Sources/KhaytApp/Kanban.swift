@@ -548,8 +548,9 @@ private struct JobCard: View {
                     }
                 }
                 Spacer(minLength: 4)
-                if !job.isSettled {
-                    Text(Money.figure(job.owedInOwnCurrency, currency: job.currency, shop: shop.currency))
+                if let amount = shop.boardAmount(job) {
+                    Text(amount)
+                        .lineLimit(1).minimumScaleFactor(0.91)
                         .font(TypeScale.body(weight: .medium))
                         .monospacedDigit()
                 }
@@ -598,5 +599,18 @@ private struct Draggable: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+extension Shop {
+    /// What a board card says of money: what is still owed, by name and with its currency, or a
+    /// quote's total. Nothing for a job paid up, given away, or without a price yet.
+    func boardAmount(_ job: Order) -> String? {
+        let code = job.currency.isEmpty ? currency : job.currency
+        if job.status == "quote" {
+            return job.price > 0 && !job.needsPrice ? Money.text(job.figures?.due ?? job.price, code) : nil
+        }
+        guard !job.isSettled else { return nil }
+        return words.callIt("mac.owed_amount", ["amount": .string(Money.text(job.owedInOwnCurrency, code))])
     }
 }

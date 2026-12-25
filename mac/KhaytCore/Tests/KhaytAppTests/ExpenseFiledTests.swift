@@ -13,7 +13,9 @@ import KhaytCore
 /// In `LibraryEditPerfTests`, which is `@Suite(.serialized)`: store-backed shops.
 extension LibraryEditPerfTests {
 
-    static let filedQ3: JSONValue = .object(["enableVat": .bool(true), "vatFilingFrequency": .string("quarterly"),
+    // The ZATCA switch is said: a VAT book without one gets it written at load (`writeZatcaSwitch`), and that
+    // write would land in the middle of a test that counts writes.
+    static let filedQ3: JSONValue = .object(["enableVat": .bool(true), "enableZatca": .bool(true), "vatFilingFrequency": .string("quarterly"),
                                              "vatFiledPeriods": .array([.object(["period": .string("2026-Q3")])])])
 
     static func expenseRows(_ url: URL) throws -> [JSONValue] {

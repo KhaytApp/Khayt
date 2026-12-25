@@ -1141,6 +1141,13 @@
  "mac.last_run": "直近の実行",
  "mac.late": "遅れ",
  "mac.late_tile": "遅れ",
+ "mac.late_help": "納品日までに完了していません",
+ "mac.jobs_late": "遅れているジョブ {n} 件",
+ "mac.jobs_late_one": "遅れているジョブ {n} 件",
+ "mac.owed_amount": "未回収 {amount}",
+ "mac.zatca_needs_vat": "ZATCA の請求書には消費税が必要ですが、上でオフになっています。",
+ "mac.pnl_beside": "純利益に含まれないもの",
+ "mac.pnl_col_vat_charged": "請求した消費税",
  "mac.layer_of": "レイヤー {layer} / {total}",
  "mac.lead_from_hours": "1日の稼働時間と週の稼働日数は、設定 › ショップの「稼働時間」から取得されます。",
  "mac.lead_time_last": "直近のリードタイム",
@@ -2150,7 +2157,6 @@
  "mac.out": "切れ",
  "mac.out_of_stock": "棚に在庫なし",
  "mac.overdue_jobs": "納期までに完了していないジョブ {n} 件",
- "mac.overdue_unpaid": "期限超過・未払い",
  "mac.overpriced_orders": "スプール単位の価格",
  "mac.owed": "未収",
  "mac.owed_caps": "未収",
@@ -4947,5 +4953,6 @@
  "mac.relay_stop_late": "プリンターは停止していません。停止の指示が届くのが遅すぎました。まだ停止が必要な場合は、もう一度「停止」を押してください。",
  "mac.relay_resume_late": "再開されていません。指示が届くのが遅すぎたか、その後プリンターの状態が変わりました。プリンターを確認してから、もう一度お試しください。",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud に新しい同期パスフレーズが保存されましたが、この Mac ではサインインを完了できませんでした。新しい同期パスフレーズでサインインしてください。",
- "mac.cn_counter_unreadable": "クレジットノートの連番が正しい数字ではないため、番号は付けられませんでした。"
+ "mac.cn_counter_unreadable": "番号を付けられませんでした。クレジットノートの連番、またはすでに使われている番号から続けて数えられません。",
+ "mac.cn_gone": "このクレジットノートはもうジョブにありません。"
 }

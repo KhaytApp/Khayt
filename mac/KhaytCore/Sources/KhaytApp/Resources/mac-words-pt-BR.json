@@ -1141,6 +1141,13 @@
  "mac.last_run": "Última execução",
  "mac.late": "atrasado",
  "mac.late_tile": "Atrasados",
+ "mac.late_help": "Não concluído até a data de entrega",
+ "mac.jobs_late": "{n} trabalhos atrasados",
+ "mac.jobs_late_one": "{n} trabalho atrasado",
+ "mac.owed_amount": "Em aberto: {amount}",
+ "mac.zatca_needs_vat": "As faturas ZATCA precisam do IVA, e ele está desligado acima.",
+ "mac.pnl_beside": "Fora do resultado líquido",
+ "mac.pnl_col_vat_charged": "IVA cobrado",
  "mac.layer_of": "Camada {layer} de {total}",
  "mac.lead_from_hours": "As horas por dia e os dias por semana vêm do Horário de trabalho em Ajustes › Loja.",
  "mac.lead_time_last": "Prazo mais recente",
@@ -2150,7 +2157,6 @@
  "mac.out": "Saída",
  "mac.out_of_stock": "Nenhum na prateleira",
  "mac.overdue_jobs": "{n} trabalhos não concluídos até a data de entrega",
- "mac.overdue_unpaid": "Vencidos e não pagos",
  "mac.overpriced_orders": "Preço por carretel",
  "mac.owed": "Devido",
  "mac.owed_caps": "DEVIDO",
@@ -4947,5 +4953,6 @@
  "mac.relay_stop_late": "A impressora NÃO foi parada. Seu comando de parar chegou tarde demais. Se ela ainda precisa parar, toque em Parar de novo.",
  "mac.relay_resume_late": "Não foi retomada: o comando chegou tarde demais ou a impressora mudou desde então. Verifique a impressora e tente de novo.",
  "mac.cloud_recover_saved_not_here": "O Khayt Cloud salvou sua nova frase de sincronização, mas este Mac não conseguiu concluir o login. Entre com a nova frase de sincronização.",
- "mac.cn_counter_unreadable": "O contador de notas de crédito não contém um número válido. Nenhum número foi atribuído."
+ "mac.cn_counter_unreadable": "Não foi possível atribuir um número: não dá para continuar a contagem a partir do contador de notas de crédito ou de um número já usado em uma delas.",
+ "mac.cn_gone": "Esta nota de crédito não está mais no trabalho."
 }

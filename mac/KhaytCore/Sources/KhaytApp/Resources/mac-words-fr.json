@@ -1141,6 +1141,13 @@
  "mac.last_run": "Dernière exécution",
  "mac.late": "en retard",
  "mac.late_tile": "En retard",
+ "mac.late_help": "Pas terminée à sa date de livraison",
+ "mac.jobs_late": "{n} commandes en retard",
+ "mac.jobs_late_one": "{n} commande en retard",
+ "mac.owed_amount": "Dû : {amount}",
+ "mac.zatca_needs_vat": "Les factures ZATCA ont besoin de la TVA, et elle est désactivée ci-dessus.",
+ "mac.pnl_beside": "Hors du revenu net",
+ "mac.pnl_col_vat_charged": "TVA facturée",
  "mac.layer_of": "Couche {layer} sur {total}",
  "mac.lead_from_hours": "Les heures par jour et jours par semaine viennent des heures de travail, dans Réglages › Boutique.",
  "mac.lead_time_last": "Délai en dernier",
@@ -2150,7 +2157,6 @@
  "mac.out": "Épuisé",
  "mac.out_of_stock": "Plus rien en stock",
  "mac.overdue_jobs": "{n} commandes non terminées à leur date de livraison",
- "mac.overdue_unpaid": "En retard et impayées",
  "mac.overpriced_orders": "Chiffrées par bobine",
  "mac.owed": "Dû",
  "mac.owed_caps": "DÛ",
@@ -4947,5 +4953,6 @@
  "mac.relay_stop_late": "L’imprimante n’a PAS été arrêtée. Votre arrêt est arrivé trop tard. S’il faut encore l’arrêter, appuyez de nouveau sur Arrêter.",
  "mac.relay_resume_late": "Pas de reprise : la demande est arrivée trop tard, ou l’imprimante a changé d’état depuis. Vérifiez l’imprimante, puis réessayez.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud a enregistré votre nouvelle phrase de synchronisation, mais ce Mac n’a pas pu terminer la connexion. Connectez-vous avec la nouvelle phrase de synchronisation.",
- "mac.cn_counter_unreadable": "Le compteur des avoirs ne contient pas de nombre valable. Aucun numéro n’a été attribué."
+ "mac.cn_counter_unreadable": "Aucun numéro n’a pu être attribué : le compteur des avoirs, ou un numéro déjà utilisé sur un avoir, ne permet pas de continuer.",
+ "mac.cn_gone": "Cet avoir ne figure plus sur la commande."
 }

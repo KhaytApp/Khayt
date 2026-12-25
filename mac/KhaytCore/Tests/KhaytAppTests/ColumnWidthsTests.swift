@@ -56,9 +56,12 @@ struct ColumnWidthsTests {
         let pattern = /\.width\(min: (\d+), ideal: (\d+)/
         let ideals = table.matches(of: pattern).compactMap { Int($0.output.2) }
         #expect(ideals.count == 10, "expected ten P&L columns, found \(ideals.count)")
-        let spacing = 17 * ideals.count
-        #expect(ideals.reduce(0, +) + spacing <= 860,
-                Comment(rawValue: "ideals \(ideals) come to \(ideals.reduce(0, +) + spacing)pt"))
+        // The two VAT columns are never there together: what a shop charged, or
+        // what it owes when it reclaims. One is counted, at the wider's width.
+        #expect(table.contains("if !shop.reclaimsTax {") && table.contains("if shop.reclaimsTax {"))
+        #expect(ideals.count(where: { $0 == 106 }) == 2)
+        let sum = ideals.reduce(0, +) - 106 + 17 * (ideals.count - 1)
+        #expect(sum <= 860, Comment(rawValue: "ideals \(ideals) come to \(sum)pt"))
     }
 
     @Test("the jobs table is not built until the widths are gone")

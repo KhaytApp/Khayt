@@ -34,6 +34,8 @@ struct ShopSetupSheet: View {
     /// A Saudi shop's "VAT-registered in Saudi Arabia": UNTICKED until the
     /// shop says so (desktop #2958) — never assumed from the currency.
     @State private var vatRegistered: Bool
+    /// Pressed here. A shop that opens the setup again and leaves it alone keeps its VAT and ZATCA as they are.
+    @State private var vatRegisteredSaid: Bool
     @State private var skippedShop = false
     // Step 2.
     @State private var printer: ShopSetup.Printer
@@ -58,7 +60,8 @@ struct ShopSetupSheet: View {
         _electricity = State(initialValue: prefill?.electricity)
         _chargesVat = State(initialValue: prefill?.chargesVat ?? held.chargesVat)
         _vatRate = State(initialValue: prefill?.chargesVat == nil ? held.vatRate : (prefill?.vatRate ?? 15))
-        _vatRegistered = State(initialValue: prefill?.vatRegisteredSA ?? false)
+        _vatRegistered = State(initialValue: prefill?.vatRegisteredSA ?? (shop.source.isReal && held.chargesVat))
+        _vatRegisteredSaid = State(initialValue: prefill?.vatRegisteredSA != nil)
         _printer = State(initialValue: prefill?.printer ?? ShopSetup.Printer())
         _search = State(initialValue: prefill?.printer?.name ?? "")
         _pickedName = State(initialValue: prefill?.printer?.name)
@@ -75,7 +78,7 @@ struct ShopSetupSheet: View {
             out.electricity = electricity
             out.vatRate = vatRate
             // A Saudi shop is asked the desktop's question; any other the VAT one.
-            if currency == "SAR" { out.vatRegisteredSA = vatRegistered } else { out.chargesVat = chargesVat }
+            if currency == "SAR" { out.vatRegisteredSA = vatRegisteredSaid ? vatRegistered : nil } else { out.chargesVat = chargesVat }
         }
         if !skippedPrinter { out.printer = printer }
         if !skippedFilament { out.filament = filament }
@@ -256,7 +259,7 @@ struct ShopSetupSheet: View {
                     // The desktop's setup question, in its words (#2958):
                     // ZATCA invoices and 15% VAT only for a shop that says so.
                     Toggle(words.callIt("wiz.vat_registered"),
-                           isOn: Binding(get: { vatRegistered }, set: { vatRegistered = $0; skippedShop = false }))
+                           isOn: Binding(get: { vatRegistered }, set: { vatRegistered = $0; vatRegisteredSaid = true; skippedShop = false }))
                 } else {
                     HStack(spacing: 8) {
                         Toggle(words.callIt("mac.setup_vat_on"),

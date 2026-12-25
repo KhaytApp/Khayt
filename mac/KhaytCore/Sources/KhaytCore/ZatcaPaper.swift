@@ -19,8 +19,11 @@ public enum ZatcaPaper {
         if JSSemantics.truthy(settings["enableVat"]) { return false }
         guard case .object(let tax)? = settings["tax"], case .array(let rates)? = tax["rates"] else { return true }
         return !rates.contains {
-            guard case .object(let rate) = $0, case .number(let percent)? = rate["percent"] else { return false }
-            return percent >= 0
+            guard case .object(let rate) = $0, let percent = rate["percent"] else { return false }
+            // As the bill reads it (`OrderFigures.normalizeRates`): "15" is 15. Nothing written is no rate.
+            if percent == .null || percent == .string("") { return false }
+            let n = JSSemantics.number(percent)
+            return n.isFinite && n >= 0
         }
     }
 
