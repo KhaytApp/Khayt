@@ -443,18 +443,18 @@ async function testRtlWorkbench(window) {
       && !!document.querySelector('.td-today'),
     { timeout: 15_000 },
   );
-  // Today must mirror with the layout, not stay pinned left: Needs attention is there, it reads right to
-  // left, and Money (the first card) sits to the RIGHT of Machines.
+  // Today must mirror with the layout, not stay pinned left: Needs you is there, it reads right to
+  // left, and Today's work sits to the RIGHT of it.
   const rtl = await window.evaluate(() => {
-    const attn = document.querySelector('.td-today .td-attn');
-    const cards = [...document.querySelectorAll('.td-today .td-cards > section')].map((c) => c.getBoundingClientRect());
+    const attn = document.querySelector('.td-today .td-needs');
+    const cards = [...document.querySelectorAll('.td-today .td-cols > section')].map((c) => c.getBoundingClientRect());
     return { present: !!attn, dir: attn ? getComputedStyle(attn).direction : null, cards: cards.map((r) => Math.round(r.left)) };
   });
   // Assert presence separately — an absent section must fail, not pass quietly.
-  if (!rtl.present) throw new Error('RTL: Needs attention missing from the workbench Today');
-  if (rtl.dir !== 'rtl') throw new Error(`RTL: Needs attention does not read right to left (${JSON.stringify(rtl)})`);
-  if (rtl.cards.length === 2 && !(rtl.cards[0] > rtl.cards[1])) {
-    throw new Error(`RTL: Money and Machines did not mirror (${JSON.stringify(rtl)})`);
+  if (!rtl.present) throw new Error('RTL: Needs you missing from the workbench Today');
+  if (rtl.dir !== 'rtl') throw new Error(`RTL: Needs you does not read right to left (${JSON.stringify(rtl)})`);
+  if (rtl.cards.length !== 2 || !(rtl.cards[0] > rtl.cards[1])) {
+    throw new Error(`RTL: Today's work and Needs you did not mirror (${JSON.stringify(rtl)})`);
   }
 }
 
@@ -493,7 +493,7 @@ async function assertReconnectingNotOffline(window) {
         const root = document.querySelector('.td-today, .cmd-dash, .vv-dash');
         const out = {
           rendered: !!root,
-          barPresent: !!document.querySelector('.dash-attn, .td-attn'),
+          barPresent: !!document.querySelector('.dash-attn, .td-needs'),
           text: ((root && root.innerText) || '').replace(/\s+/g, ' '),
         };
         machines = saved;
@@ -503,8 +503,10 @@ async function assertReconnectingNotOffline(window) {
 
       if (!r.rendered) throw new Error(`${id}: dashboard did not render (${c.label})`);
       if (!r.barPresent) throw new Error(`${id}: attention bar missing from the dashboard`);
-      if (c.mustMatch && !c.mustMatch.test(r.text)) {
-        throw new Error(`${id}: ${c.label} should match ${c.mustMatch} — got "${r.text.slice(0, 160)}"`);
+      // Today says Reconnecting on the job; this printer has none, so there it stays among the printing ones.
+      const want = id === 'workbench' && c.misses === 1 ? /1 printing/i : c.mustMatch;
+      if (want && !want.test(r.text)) {
+        throw new Error(`${id}: ${c.label} should match ${want} — got "${r.text.slice(0, 160)}"`);
       }
       if (c.mustNotMatch && c.mustNotMatch.test(r.text)) {
         throw new Error(`${id}: ${c.label} must not read offline — got "${r.text.slice(0, 160)}"`);

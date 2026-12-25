@@ -176,7 +176,7 @@ const Pay = require('../lib/order-payment.js');
 const N = (why, order) => {
   const before = job(order), after = JSON.parse(JSON.stringify(before));
   const r = Pay.storeNotPaid(after);
-  return { why, order: before, want: { ok: r.ok, after, effects: r.effects.map((e) => e.type) } };
+  return { why, order: before, want: { ok: r.ok, words: Pay.storeNotPaidWords(before), after, effects: r.effects.map((e) => e.type) } };
 };
 const notPaid = [
   N('paid at the store, amount unknown', {}),
@@ -185,7 +185,13 @@ const notPaid = [
   N('a quote too', { status: 'quote' }),
   N('no price yet: that mark stays', { price: 0, priceToSet: true }),
   N('nothing is waiting', { storePaidUnknown: undefined }),
-  N('a state of the store without the wait stays', { storePaidUnknown: undefined, storePaymentState: 'refunded' }),
+  ...['refunded', 'cancelled', 'partly_refunded', 'partly_paid', 'unknown', 'a_newer_state'].map((s) => N('the store said: ' + s, { storePaidUnknown: undefined, storePaymentState: s })),
+  N('refunded, with a day: every mark goes', { storePaidUnknown: undefined, storePaymentState: 'refunded', storePaidAt: '2026-12-22T10:00:00Z' }),
+  N('both marks: the wait is what is asked about, and both go', { storePaymentState: 'refunded' }),
+  N('refunded, and a payment was recorded already', { storePaidUnknown: undefined, storePaymentState: 'refunded', paidAmount: 40, paymentStatus: 'partial' }),
+  N('refunded, voided', { storePaidUnknown: undefined, storePaymentState: 'refunded', voidedAt: '2026-12-20' }),
+  N('refunded, credited in full', { storePaidUnknown: undefined, storePaymentState: 'refunded', creditedAt: '2026-12-20' }),
+  N('refunded, split', { storePaidUnknown: undefined, storePaymentState: 'refunded', status: 'split' }),
   N('a payment was recorded already', { paidAmount: 100, paymentStatus: 'paid' }),
   N('part of it was recorded already', { paidAmount: 40, paymentStatus: 'partial' }),
   N('the job is cancelled', { status: 'cancelled' }),

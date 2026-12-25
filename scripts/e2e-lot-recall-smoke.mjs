@@ -111,6 +111,7 @@ try {
   // ---- Arabic ----
   await window.evaluate(() => { settings.lang = 'ar'; i18n.set('ar'); });
   await switchTab(window, 'inventory-tab');
+  await window.click('#invListMenu > summary');
   await window.click('#btnLotRecall');
   await window.waitForSelector('#lotRecallPick', { timeout: 5000 });
   await window.selectOption('#lotRecallPick', '2406-A');

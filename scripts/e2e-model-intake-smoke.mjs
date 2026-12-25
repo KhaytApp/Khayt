@@ -45,7 +45,7 @@ async function dropFile(window, filename, base64) {
     const file = new File([bytes], name);
     const dt = new DataTransfer();
     dt.items.add(file);
-    const zone = document.querySelector('#modelDrop');
+    const zone = document.querySelector('#calcFileRow:not([hidden])') || document.querySelector('#modelDrop');
     if (!zone) throw new Error('#modelDrop is not in the DOM');
     zone.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
     return true;
@@ -157,7 +157,7 @@ async function setShopEstimator(window, { density, wall, infill }) {
     if (i != null) set('#est_infill', i);
   }, { d: density, w: wall, i: infill });
   await switchTab(window, 'calculator-tab');
-  await window.waitForSelector('#modelDrop');
+  await window.waitForSelector('#modelDrop', { state: 'attached' });   // a chosen file's row stands in its place
 }
 
 /** Clear the per-part infill box, so the shop's configured default applies. */
@@ -426,6 +426,19 @@ async function testASlicedResultIsNeverRecomputed(window) {
   }
 }
 
+/** Another language: the note is written again, the figures (one typed over) stay. */
+async function testTheNoteFollowsTheLanguage(window) {
+  await clearPartInfill(window);
+  await dropRaw(window);
+  await window.fill('#printWeight', '55');
+  const [ar, weight, en] = await window.evaluate(() => {
+    const note = () => document.querySelector('#stlEstimateNote').textContent;
+    i18n.set('ar'); const a = [note(), document.querySelector('#printWeight').value];
+    i18n.set('en'); return [...a, note()];
+  });
+  if (!/[\u0600-\u06ff]/.test(ar) || !/Estimate/.test(en) || weight !== '55') throw new Error(`the note or the weight is wrong after a language change: ${ar} | ${weight} | ${en}`);
+}
+
 /** A recompute the shop did not ask for by name must not announce itself. */
 async function testRecomputeIsQuiet(window) {
   await clearPartInfill(window);
@@ -504,6 +517,8 @@ async function testAModelsOwnPrintsBeatTheShopAverage(window) {
   }, [FILE, SETUP]);
 
   await clearPartInfill(window);
+  // A part already in the job on M1 puts the whole job on M1, and the estimate with it.
+  await window.evaluate(() => { currentBuild = []; renderBuild(); });
   await selectPrinter(window, '');
   const generic = await dropRaw(window);
   if (!/across your printers/i.test(generic.note)) {
@@ -511,6 +526,7 @@ async function testAModelsOwnPrintsBeatTheShopAverage(window) {
   }
 
   // Say which model this is. The estimate must recompute off its own history.
+  if (await window.isHidden('#partPrintFile')) await window.click('#btnCalcLibrary');   // the list is behind "From your print library"
   await window.selectOption('#partPrintFile', FILE);
   await window.waitForTimeout(500);
   const linked = await readForm(window);
@@ -547,7 +563,7 @@ try {
   window.setDefaultTimeout(120_000);
   await dismissWizard(window);
   await switchTab(window, 'calculator-tab');
-  await window.waitForSelector('#modelDrop');
+  await window.waitForSelector('#modelDrop', { state: 'attached' });   // a chosen file's row stands in its place
 
   await testSlicedFillsExactNumbers(window);
   await testUnslicedIsLabelledAnEstimate(window);
@@ -561,6 +577,7 @@ try {
   await testChangingInfillRecomputes(window);
   await testSelectingPrinterRecomputes(window);
   await testASlicedResultIsNeverRecomputed(window);
+  await testTheNoteFollowsTheLanguage(window);
   await testRecomputeIsQuiet(window);
   await testAddingThePartForgetsTheModel(window);
   await testAModelsOwnPrintsBeatTheShopAverage(window);

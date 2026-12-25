@@ -106,6 +106,13 @@ const KNOWN_ABSENT = {
     ['KhaytForeman', 'renderer/dashboard.js'],
     ['KhaytForemanShell', 'renderer/themes.js'],
     ['KhaytIntakeView', 'renderer/wire-events.js'],
+    // Khayt's refined Inventory (Dec 25); Bed Ready keeps the page inventory.js draws. Every read is guarded.
+    ['KhaytInventoryView', 'renderer/inventory.js'],
+    ['KhaytInventoryView', 'renderer/wire-events.js'],
+    // Khayt's refined Calculator, the same way.
+    ['KhaytCalculatorView', 'renderer/build.js'],
+    ['KhaytCalculatorView', 'renderer/machines.js'],
+    ['KhaytCalculatorView', 'renderer/wire-events.js'],
     ['KhaytMedusa', 'renderer/settings.js'],
     ['KhaytMeridian', 'renderer/dashboard.js'],
     ['KhaytMeridianShell', 'renderer/themes.js'],

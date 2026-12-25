@@ -27,12 +27,12 @@
 
 /** Personal core — available in EVERY mode (incl. enthusiast). */
 const SIMPLE_CORE = [
-  { key: 'quote',      label: { en: 'Cost calculator', ar: 'حاسبة التكلفة' } },
-  { key: 'queue',      label: { en: 'Production queue (Kanban)', ar: 'قائمة الإنتاج (كانبان)' } },
-  { key: 'printFiles', label: { en: 'Print-file library', ar: 'مكتبة ملفات الطباعة' } },
-  { key: 'colorMix',   label: { en: 'Colour mixer & matcher', ar: 'مازج ومطابق الألوان' } },
-  { key: 'inventory',  label: { en: 'Filament inventory', ar: 'مخزون الخيوط' } },
-  { key: 'printers',   label: { en: 'Printers & monitoring', ar: 'الطابعات والمراقبة' } },
+  { key: 'quote',      label: { en: 'Cost calculator', ar: 'حاسبة التكلفة', de: 'Kostenkalkulator', es: 'Calculadora de costes', fr: 'Calculateur de coûts', ja: '原価計算機', 'pt-BR': 'Calculadora de custos', tr: 'Maliyet hesaplayıcı', zh: '成本计算器' } },
+  { key: 'queue',      label: { en: 'Production queue (Kanban)', ar: 'طابور الإنتاج (كانبان)', de: 'Produktionswarteschlange (Kanban)', es: 'Cola de producción (Kanban)', fr: 'File de production (Kanban)', ja: '製造キュー（かんばん）', 'pt-BR': 'Fila de produção (Kanban)', tr: 'Üretim kuyruğu (Kanban)', zh: '生产队列（看板）' } },
+  { key: 'printFiles', label: { en: 'Print-file library', ar: 'مكتبة ملفات الطباعة', de: 'Druckdatei-Bibliothek', es: 'Biblioteca de archivos de impresión', fr: 'Bibliothèque de fichiers d’impression', ja: 'プリントファイルのライブラリ', 'pt-BR': 'Biblioteca de arquivos de impressão', tr: 'Baskı dosyası kitaplığı', zh: '模型库（打印文件）' } },
+  { key: 'colorMix',   label: { en: 'Colour mixer & matcher', ar: 'مزج الألوان ومطابقتها', de: 'Farben mischen und abgleichen', es: 'Mezcla y comparación de colores', fr: 'Mélange et correspondance de couleurs', ja: 'カラーの混色とマッチング', 'pt-BR': 'Mistura e comparação de cores', tr: 'Renk karıştırma ve eşleştirme', zh: '颜色混合与匹配' } },
+  { key: 'inventory',  label: { en: 'Filament inventory', ar: 'مخزون الخيوط', de: 'Filamentlager', es: 'Inventario de filamento', fr: 'Inventaire de filament', ja: 'フィラメント在庫', 'pt-BR': 'Estoque de filamento', tr: 'Filament envanteri', zh: '耗材库存' } },
+  { key: 'printers',   label: { en: 'Printers & monitoring', ar: 'الطابعات ومتابعتها', de: 'Drucker und Überwachung', es: 'Impresoras y supervisión', fr: 'Imprimantes et suivi', ja: 'プリンターとモニタリング', 'pt-BR': 'Impressoras e monitoramento', tr: 'Yazıcılar ve izleme', zh: '打印机与监控' } },
 ];
 
 /**
@@ -40,12 +40,12 @@ const SIMPLE_CORE = [
  * enthusiast mode (each maps to .biz-only or .pro-only UI).
  */
 const BUSINESS_FEATURES = [
-  { key: 'clients',    label: { en: 'Clients', ar: 'العملاء' } },
-  { key: 'invoices',   label: { en: 'Invoices & payments', ar: 'الفواتير والمدفوعات' } },
-  { key: 'orders',     label: { en: 'Customer orders log', ar: 'سجل طلبات العملاء' } },
-  { key: 'storefront', label: { en: 'Online storefront & portal', ar: 'المتجر الإلكتروني وبوابة العملاء' } },
-  { key: 'giftCards',  label: { en: 'Gift cards', ar: 'بطاقات الهدايا' } },
-  { key: 'reports',    label: { en: 'Sales reports', ar: 'تقارير المبيعات' } },
+  { key: 'clients',    label: { en: 'Customers', ar: 'العملاء', de: 'Kunden', es: 'Clientes', fr: 'Clients', ja: '顧客', 'pt-BR': 'Clientes', tr: 'Müşteriler', zh: '客户' } },
+  { key: 'invoices',   label: { en: 'Invoices & payments', ar: 'الفواتير والمدفوعات', de: 'Rechnungen und Zahlungen', es: 'Facturas y pagos', fr: 'Factures et paiements', ja: '請求書と支払い', 'pt-BR': 'Faturas e pagamentos', tr: 'Faturalar ve ödemeler', zh: '发票与付款' } },
+  { key: 'orders',     label: { en: 'Jobs log', ar: 'سجل الطلبات', de: 'Auftragsprotokoll', es: 'Registro de trabajos', fr: 'Journal des commandes', ja: 'ジョブログ', 'pt-BR': 'Registro de trabalhos', tr: 'İş kaydı', zh: '订单日志' } },
+  { key: 'storefront', label: { en: 'Online store & customer portal', ar: 'المتجر الإلكتروني وبوابة العميل', de: 'Onlineshop und Kundenportal', es: 'Tienda online y portal del cliente', fr: 'Boutique en ligne et portail client', ja: 'オンラインストアと顧客ポータル', 'pt-BR': 'Loja online e portal do cliente', tr: 'Çevrimiçi mağaza ve müşteri portalı', zh: '网店与客户门户' } },
+  { key: 'giftCards',  label: { en: 'Gift cards', ar: 'بطاقات الهدايا', de: 'Geschenkkarten', es: 'Tarjetas regalo', fr: 'Cartes cadeaux', ja: 'ギフトカード', 'pt-BR': 'Vales-presente', tr: 'Hediye kartları', zh: '礼品卡' } },
+  { key: 'reports',    label: { en: 'Sales reports', ar: 'تقارير المبيعات', de: 'Verkaufsberichte', es: 'Informes de ventas', fr: 'Rapports de ventes', ja: '売上レポート', 'pt-BR': 'Relatórios de vendas', tr: 'Satış raporları', zh: '销售报表' } },
   // ── TWO THE REGISTRY GOVERNED AND DID NOT NAME ──────────────────────────
   //
   // `catalog-tab` and `portfolio-tab` in renderer/index.html both carry
@@ -54,24 +54,25 @@ const BUSINESS_FEATURES = [
   // truth for that boundary and drives `tierComparison`, which is what a shop
   // reads when it chooses a mode. So the comparison was short of two things
   // the shop actually gets.
-  { key: 'catalog',    label: { en: 'Product catalogue', ar: 'كتالوج المنتجات' } },
-  { key: 'portfolio',  label: { en: 'Portfolio', ar: 'معرض الأعمال' } },
+  { key: 'catalog',    label: { en: 'Product catalogue', ar: 'كتالوج المنتجات', de: 'Produktkatalog', es: 'Catálogo de productos', fr: 'Catalogue produits', ja: '製品カタログ', 'pt-BR': 'Catálogo de produtos', tr: 'Ürün kataloğu', zh: '产品目录' } },
+  { key: 'portfolio',  label: { en: 'Portfolio', ar: 'معرض الأعمال', de: 'Portfolio', es: 'Portafolio', fr: 'Portfolio', ja: 'ポートフォリオ', 'pt-BR': 'Portfólio', tr: 'Portföy', zh: '作品集' } },
   // Loyalty is shown in Simple (Turki, Nov 10): the settings card carries no
   // .pro-only and the Mac does not gate it. The comparison listed it as Pro.
-  { key: 'loyalty',    label: { en: 'Loyalty tiers', ar: 'مستويات الولاء' } },
+  { key: 'loyalty',    label: { en: 'Loyalty tiers', ar: 'فئات الولاء', de: 'Treuestufen', es: 'Niveles de fidelidad', fr: 'Niveaux de fidélité', ja: 'ロイヤルティティア', 'pt-BR': 'Níveis de fidelidade', tr: 'Sadakat seviyeleri', zh: '会员等级' } },
 ];
 
 /** Professional-only — unlocked in Professional mode (each maps to .pro-only UI). */
 const PRO_FEATURES = [
-  { key: 'analytics',     label: { en: 'Full analytics & forecasting', ar: 'تحليلات وتوقّعات كاملة' } },
-  { key: 'zatca',         label: { en: 'ZATCA Phase 2 e-invoicing', ar: 'فوترة هيئة الزكاة (المرحلة الثانية)' } },
-  { key: 'proforma',      label: { en: 'Proforma & milestone invoices, credit notes', ar: 'فواتير مبدئية ومراحل وإشعارات دائنة' } },
-  { key: 'purchasing',    label: { en: 'Purchase orders & accounts payable', ar: 'أوامر الشراء والذمم الدائنة' } },
-  { key: 'multiLocation', label: { en: 'Multiple locations & print-farm view', ar: 'فروع متعددة وعرض مزرعة الطباعة' } },
-  { key: 'team',          label: { en: 'Team accounts & roles', ar: 'حسابات الفريق والأدوار' } },
-  { key: 'maintenance',   label: { en: 'Machine maintenance & downtime', ar: 'صيانة الأجهزة والتوقّف' } },
-  { key: 'breakEven',     label: { en: 'Break-even & overhead', ar: 'نقطة التعادل والتكاليف الثابتة' } },
-  { key: 'expenses',      label: { en: 'Expense tracking', ar: 'تتبّع المصروفات' } },
+  { key: 'analytics',     label: { en: 'Full analytics & forecasting', ar: 'تحليلات كاملة وتوقّعات', de: 'Alle Auswertungen und Prognosen', es: 'Análisis completo y previsiones', fr: 'Analyses complètes et prévisions', ja: '詳細な分析と予測', 'pt-BR': 'Análises completas e previsões', tr: 'Tüm analizler ve tahminler', zh: '完整分析与预测' } },
+  // Gated, and not in the comparison: Khayt sends nothing to ZATCA yet, so the plan can't promise it (Dev Hub, Dec 24 2026).
+  { key: 'zatca',         unlisted: true, label: { en: 'ZATCA Phase 2 e-invoicing', ar: 'فوترة هيئة الزكاة (المرحلة الثانية)' } },
+  { key: 'proforma',      label: { en: 'Proforma & milestone invoices, credit notes', ar: 'الفواتير المبدئية وفواتير المراحل والإشعارات الدائنة', de: 'Proforma- und Meilenstein-Rechnungen, Gutschriften', es: 'Facturas proforma y por hitos, notas de crédito', fr: 'Factures proforma et par jalons, avoirs', ja: '見積請求書、マイルストーン請求書、クレジットノート', 'pt-BR': 'Faturas proforma e por etapa, notas de crédito', tr: 'Proforma ve kilometre taşı faturaları, alacak dekontları', zh: '形式发票、里程碑发票、贷项通知单' } },
+  { key: 'purchasing',    label: { en: 'Purchase orders & supplier bills', ar: 'أوامر الشراء وفواتير المورّدين', de: 'Bestellungen und Lieferantenrechnungen', es: 'Órdenes de compra y facturas de proveedores', fr: 'Bons de commande et factures fournisseurs', ja: '発注書とサプライヤー請求書', 'pt-BR': 'Pedidos de compra e faturas de fornecedores', tr: 'Satın alma siparişleri ve tedarikçi faturaları', zh: '采购订单与供应商发票' } },
+  { key: 'multiLocation', label: { en: 'Multiple locations & print-farm view', ar: 'مواقع متعددة وعرض مزرعة الطباعة', de: 'Mehrere Standorte und Druckfarm-Ansicht', es: 'Varias ubicaciones y vista de granja de impresión', fr: 'Plusieurs emplacements et vue de la ferme d’impression', ja: '複数拠点とプリントファーム表示', 'pt-BR': 'Vários locais e visão da fazenda de impressão', tr: 'Birden çok konum ve baskı çiftliği görünümü', zh: '多个位置与打印农场视图' } },
+  { key: 'team',          label: { en: 'Team accounts & roles', ar: 'حسابات الفريق والأدوار', de: 'Teamkonten und Rollen', es: 'Cuentas del equipo y roles', fr: 'Comptes d’équipe et rôles', ja: 'チームのアカウントとロール', 'pt-BR': 'Contas da equipe e funções', tr: 'Ekip hesapları ve roller', zh: '团队账户与角色' } },
+  { key: 'maintenance',   label: { en: 'Machine maintenance & downtime', ar: 'صيانة الطابعات وأوقات التوقف', de: 'Maschinenwartung und Ausfallzeiten', es: 'Mantenimiento e inactividad de máquinas', fr: 'Maintenance et arrêts des machines', ja: 'マシンのメンテナンスと停止時間', 'pt-BR': 'Manutenção e parada das máquinas', tr: 'Makine bakımı ve duruşlar', zh: '设备维护与停机' } },
+  { key: 'breakEven',     label: { en: 'Break-even & overhead', ar: 'نقطة التعادل والمصاريف العامة', de: 'Break-even und Gemeinkosten', es: 'Punto de equilibrio y gastos generales', fr: 'Seuil de rentabilité et frais généraux', ja: '損益分岐点と間接費', 'pt-BR': 'Ponto de equilíbrio e custos indiretos', tr: 'Başabaş noktası ve genel giderler', zh: '盈亏平衡与间接费用' } },
+  { key: 'expenses',      label: { en: 'Expense tracking', ar: 'تتبّع المصروفات', de: 'Ausgaben erfassen', es: 'Registro de gastos', fr: 'Suivi des dépenses', ja: '経費の記録', 'pt-BR': 'Controle de despesas', tr: 'Gider takibi', zh: '费用记录' } },
 ];
 
 /**
@@ -301,7 +302,7 @@ function isFeatureEnabled(key, mode) {
 /** Localized rows for the tier-comparison UI (three columns). */
 function tierComparison(lang) {
   const L = (o) => (o && (o[lang] || o.en)) || '';
-  const map = (arr) => arr.map((f) => ({ key: f.key, label: L(f.label) }));
+  const map = (arr) => arr.filter((f) => !f.unlisted).map((f) => ({ key: f.key, label: L(f.label) }));
   // Columns are additive: each lists only what it ADDS over the tier to its left
   // (enthusiast = personal core; simple adds business basics; pro adds depth).
   return {

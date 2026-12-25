@@ -1363,6 +1363,7 @@ function renderMachineDropdown() {
     const prev2 = partSel.value;
     partSel.innerHTML = html`${optionsHtml}`;
     if (prev2 && machines.find(m => m.id === prev2)) partSel.value = prev2;
+    window.KhaytCalculatorView?.printers?.();
   }
 }
 

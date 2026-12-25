@@ -193,6 +193,7 @@ test('the goal pace: share, month-end forecast and the change from last month', 
   assert.equal(KpiRows.goalPace({ revenue: 0, goal: 4000, day: 5, days: 30 }).forecast, null);
   assert.equal(KpiRows.goalPace({ revenue: 1000, previous: 0, goal: 4000, day: 5, days: 30 }).deltaPct, null);
   const over = KpiRows.goalPace({ revenue: 5000, goal: 4000, day: 5, days: 30 });
-  assert.equal(over.pct, 100);
+  assert.equal(over.pct, 100, 'the bar');
+  assert.equal(over.earnedPct, 125, 'what is said');
   assert.equal(over.reached, true);
 });

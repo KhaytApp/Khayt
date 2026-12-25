@@ -39,6 +39,9 @@
  * returns it.
  */
 (function (global) {
+
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
   const HISTORY_CAP = 200;
   const arrayOf = (v) => (Array.isArray(v) ? v : []);
   const num = (v) => { const n = +v; return Number.isFinite(n) ? n : 0; };
@@ -48,7 +51,7 @@
     const o = order || {};
     const weight = arrayOf(o.parts).reduce((s, p) => s + (num(p && p.weightG) || num(p && p.printWeight)), 0);
     const material = o.material || (arrayOf(o.parts).find((p) => p && p.material) || {}).material || '';
-    return { weight, material, loggable: weight > 0 && !!material };
+    return { weight, material: shownMaterial(material), loggable: weight > 0 && !!material };
   }
 
   /**
@@ -293,11 +296,22 @@
       qr: mark === '1' ? 'on' : mark === '0' ? 'off' : 'live' };
   }
 
+  /** Issued before 21 Dec 2026 (#3513), or on no day it says: every version until then kept and printed two decimals, and
+   *  didn't look at the customer. From that day until the decimals were kept, a customer's own currency counted. */
+  function noteFromBeforePlaces(note) {
+    const day = String((note && note.issuedAt) || '').slice(0, 10);
+    return !/^\d{4}-\d\d-\d\d$/.test(day) || day < '2026-12-21';
+  }
+
   /** The decimals a note's own amount prints with: as issued (`issued.digits`), else the host's own rule for a
-   *  note from before they were kept (`today`). */
+   *  note from before they were kept (`today`). Until 21 Dec 2026 (#3513) every version kept and printed two: such a
+   *  note stays at two, unless its amount needs the third. */
   function notePlaces(note, today) {
     const d = note && note.issued && note.issued.digits;
-    return typeof d === 'string' && /^[0-4]$/.test(d) ? +d : today;
+    if (typeof d === 'string' && /^[0-4]$/.test(d)) return +d;
+    const a = num(note && note.amount);
+    if (today > 2 && note && note.issuedAt && noteFromBeforePlaces(note) && Math.abs(roundAt(a, 2) - a) < 1e-9) return 2;
+    return today;
   }
 
   function creditNote(order, opts) {
@@ -802,7 +816,7 @@
     // places, the line (and, tax inside the price, the Total) is the note's amount at the job's places;
     // the net and VAT lines stay at the invoice's. Two places, and whole units (a yen is exact at two,
     // as its invoice prints it), print as they always did.
-    const ap = notePlaces(n, amountPlaces(o, { settings, clients: c.clients }));
+    const ap = notePlaces(n, amountPlaces(o, { settings, clients: noteFromBeforePlaces(n) ? undefined : c.clients }));
     const amountMoney = (x) => String(roundAt(num(x), ap).toFixed(ap)).replace(/\d+/, (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
     let lineMoney = money, totalMoney = money;
     if (ap > 2 && Number.isFinite(num(n.amount))) {

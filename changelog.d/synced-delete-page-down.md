@@ -1,0 +1,1 @@
+- When a job is deleted on another computer, this one now also takes down the customer page if it was the last to send it, so the page can't stay up by accident.

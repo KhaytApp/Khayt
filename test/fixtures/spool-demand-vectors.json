@@ -1,0 +1,948 @@
+{
+ "about": "What open jobs need, spool by spool. lib/reorder.js demandByItem() and committedByItem(), grams per part from lib/order-deduction.js partGramsConsumed().",
+ "cases": [
+  {
+   "name": "ten pieces of 50 g need 500 g",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 50,
+       "qty": 10
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 500,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 500
+    }
+   }
+  },
+  {
+   "name": "support counts too, for every piece",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 50,
+       "qty": 10,
+       "supportWeight": 5
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 550,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 550
+    }
+   }
+  },
+  {
+   "name": "a multicolour part takes each colour from its own spool, times the pieces",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "qty": 3,
+       "printWeight": 40,
+       "filamentId": "A",
+       "colours": [
+        {
+         "filamentId": "A",
+         "grams": 30
+        },
+        {
+         "filamentId": "B",
+         "grams": 10
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    },
+    {
+     "id": "B",
+     "material": "PLA B",
+     "weight": 200
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 90,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     },
+     {
+      "id": "B",
+      "needG": 30,
+      "haveG": 200,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 90,
+     "B": 30
+    }
+   }
+  },
+  {
+   "name": "a colour without a spool is counted apart",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "qty": 2,
+       "colours": [
+        {
+         "filamentId": "A",
+         "grams": 30
+        },
+        {
+         "grams": 10
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 60,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": {
+     "needG": 20,
+     "jobs": [
+      {
+       "id": 1,
+       "project": "Job 1"
+      }
+     ]
+    },
+    "committed": {
+     "A": 60
+    }
+   }
+  },
+  {
+   "name": "the chosen spool wins over the filament",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 80,
+       "qty": 1,
+       "spoolId": "B"
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    },
+    {
+     "id": "B",
+     "material": "PLA B",
+     "weight": 200
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "B",
+      "needG": 80,
+      "haveG": 200,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "B": 80
+    }
+   }
+  },
+  {
+   "name": "one spool, two jobs, together more than it holds",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "B",
+       "printWeight": 150,
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "project": "Job 2",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "B",
+       "printWeight": 120,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    },
+    {
+     "id": "B",
+     "material": "PLA B",
+     "weight": 200
+    }
+   ],
+   "expect": {
+    "jobs": 2,
+    "spools": [
+     {
+      "id": "B",
+      "needG": 270,
+      "haveG": 200,
+      "shortG": 70,
+      "jobs": 2
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "B": 270
+    }
+   }
+  },
+  {
+   "name": "one job, two parts on one spool, is one job",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 10,
+       "qty": 1
+      },
+      {
+       "filamentId": "A",
+       "printWeight": 15,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 25,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 25
+    }
+   }
+  },
+  {
+   "name": "on hold counts, a quote does not",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "on_hold",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 100,
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "project": "Job 2",
+     "status": "quote",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 999,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 100,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 100
+    }
+   }
+  },
+  {
+   "name": "printing, post and QC count; finished, cancelled and archived do not",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "printing",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 1,
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "project": "Job 2",
+     "status": "post",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 2,
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "project": "Job 3",
+     "status": "qc",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 4,
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "project": "Job 4",
+     "status": "completed",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 100,
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "project": "Job 5",
+     "status": "cancelled",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 100,
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "project": "Job 6",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 100,
+       "qty": 1
+      }
+     ],
+     "archived": true
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 3,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 7,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 3
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 7
+    }
+   }
+  },
+  {
+   "name": "no status reads as pending",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 7,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 7,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 7
+    }
+   }
+  },
+  {
+   "name": "material already taken off the shelf is not needed again",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "qc",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 70,
+       "qty": 1
+      }
+     ],
+     "materialDeducted": true
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 0,
+    "spools": [],
+    "unchosen": null,
+    "committed": {}
+   }
+  },
+  {
+   "name": "what a spool switch took off another spool is not needed again",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 100,
+       "qty": 1,
+       "additionalSpools": [
+        {
+         "spoolId": "B",
+         "weight": 60
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    },
+    {
+     "id": "B",
+     "material": "PLA B",
+     "weight": 200
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 40,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 40
+    }
+   }
+  },
+  {
+   "name": "a spool that is gone from the shelf: no spool chosen",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "GONE",
+       "printWeight": 30,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [],
+    "unchosen": {
+     "needG": 30,
+     "jobs": [
+      {
+       "id": 1,
+       "project": "Job 1"
+      }
+     ]
+    },
+    "committed": {
+     "GONE": 30
+    }
+   }
+  },
+  {
+   "name": "no spool at all, two jobs",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "printWeight": 30,
+       "qty": 2
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "project": "Job 2",
+     "status": "pending",
+     "parts": [
+      {
+       "printWeight": 5,
+       "qty": 1
+      },
+      {
+       "filamentId": "A",
+       "printWeight": 9,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 2,
+    "spools": [
+     {
+      "id": "A",
+      "needG": 9,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": {
+     "needG": 65,
+     "jobs": [
+      {
+       "id": 1,
+       "project": "Job 1"
+      },
+      {
+       "id": 2,
+       "project": "Job 2"
+      }
+     ]
+    },
+    "committed": {
+     "A": 9
+    }
+   }
+  },
+  {
+   "name": "short spools come first, then the larger need",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 900,
+       "qty": 1
+      },
+      {
+       "filamentId": "B",
+       "printWeight": 250,
+       "qty": 1
+      },
+      {
+       "filamentId": "C",
+       "printWeight": 950,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    },
+    {
+     "id": "B",
+     "material": "PLA B",
+     "weight": 200
+    },
+    {
+     "id": "C",
+     "material": "PLA C",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "B",
+      "needG": 250,
+      "haveG": 200,
+      "shortG": 50,
+      "jobs": 1
+     },
+     {
+      "id": "C",
+      "needG": 950,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     },
+     {
+      "id": "A",
+      "needG": 900,
+      "haveG": 1000,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "A": 900,
+     "B": 250,
+     "C": 950
+    }
+   }
+  },
+  {
+   "name": "exactly what is there is not short",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "B",
+       "printWeight": 200,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "B",
+     "material": "PLA B",
+     "weight": 200
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "B",
+      "needG": 200,
+      "haveG": 200,
+      "shortG": 0,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "B": 200
+    }
+   }
+  },
+  {
+   "name": "a spool weight below zero counts as empty",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "N",
+       "printWeight": 10,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "N",
+     "material": "PLA N",
+     "weight": -5
+    }
+   ],
+   "expect": {
+    "jobs": 1,
+    "spools": [
+     {
+      "id": "N",
+      "needG": 10,
+      "haveG": 0,
+      "shortG": 10,
+      "jobs": 1
+     }
+    ],
+    "unchosen": null,
+    "committed": {
+     "N": 10
+    }
+   }
+  },
+  {
+   "name": "nothing typed, text and negative grams need nothing",
+   "orders": [
+    {
+     "id": 1,
+     "project": "Job 1",
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": "",
+       "qty": 1
+      },
+      {
+       "filamentId": "A",
+       "printWeight": "x",
+       "qty": 1
+      },
+      {
+       "filamentId": "A",
+       "printWeight": -40,
+       "qty": 1
+      },
+      null
+     ]
+    }
+   ],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 0,
+    "spools": [],
+    "unchosen": null,
+    "committed": {}
+   }
+  },
+  {
+   "name": "no jobs",
+   "orders": [],
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 1000
+    }
+   ],
+   "expect": {
+    "jobs": 0,
+    "spools": [],
+    "unchosen": null,
+    "committed": {}
+   }
+  }
+ ]
+}

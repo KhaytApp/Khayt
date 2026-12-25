@@ -53,15 +53,32 @@ function orderNetRevenue(o) {
  */
 function agedFilterIds(pay) {
   if (pay !== 'past_payment' && pay !== 'owes') return null;
+  const keep = pay === 'past_payment' ? (r) => r.overdue : (r) => r.owed > 0;
+  return new Set(agedJobs(printLog).rows.filter(keep).map((r) => r.id));
+}
+
+/** lib/receivables.js over these jobs. */
+function agedJobs(jobs) {
   const R = globalThis.KhaytReceivables;
-  if (!R || typeof R.aged !== 'function') return new Set();
-  const { rows } = R.aged(printLog, {
+  if (!R || typeof R.aged !== 'function') return { rows: [], total: 0 };
+  return R.aged(jobs, {
     settings, clients, orders: printLog, now: new Date(),
     currencies: (typeof KhaytCurrencies !== 'undefined' && KhaytCurrencies.CURRENCIES) || undefined,
     language: (typeof i18n !== 'undefined' && i18n.current) || 'en',
   });
-  const keep = pay === 'past_payment' ? (r) => r.overdue : (r) => r.owed > 0;
-  return new Set(rows.filter(keep).map((r) => r.id));
+}
+
+/** Over the list of who owes: everything owed to the shop, and how much of it is overdue. */
+function renderOwedLine() {
+  const el = $('#logOwedLine');
+  if (!el) return;
+  const on = (logPayFilter === 'owes' || logPayFilter === 'past_payment')
+    && (typeof operatorCan !== 'function' || operatorCan('analytics', 'view'));
+  el.hidden = !on;
+  if (!on) return;
+  const { rows, total } = agedJobs(typeof orderMatchesActiveLocation === 'function' ? printLog.filter(orderMatchesActiveLocation) : printLog);
+  const past = rows.filter((r) => r.overdue).reduce((n, r) => n + r.owed, 0);
+  el.textContent = t('log.owed_line', { total: fmtPrice(total), overdue: fmtPrice(past) });
 }
 
 /** Open the jobs list on one payment filter alone (Today's Chase and Who owes me). */
@@ -239,6 +256,7 @@ function renderLogs() {
     }
   });
   renderKitStrip();
+  renderOwedLine();
   const filtered = getFilteredLogs();
 
   // Reset display limit when any filter or sort criterion changes
@@ -326,7 +344,7 @@ function renderLogs() {
         })()}
       </td>
       <td>${priceIsTbd(log) ? '' : paymentBadge(log)}</td>
-      <td style="font-size: 12.5px; color: var(--text-dim);">${escapeHtml(log.material)}</td>
+      <td style="font-size: 12.5px; color: var(--text-dim);">${escapeHtml(shownMaterial(log.material))}</td>
       <td style="color: ${priceIsTbd(log) ? 'var(--text-muted)' : 'var(--success)'}; font-weight: 600; font-variant-numeric: tabular-nums; white-space:nowrap;">${escapeHtml(fmtJobPrice(log))}</td>
       <td style="text-align:center;">${marginHtml}</td>
       <td class="log-actions-td">
@@ -884,7 +902,7 @@ function exportOrdersCsv() {
       o.id,
       o.date,
       o.project || '',
-      o.material || '',
+      shownMaterial(o.material) || '',
       o.printTime,
       o.price,
       o.status,
@@ -911,6 +929,7 @@ function exportOrdersCsv() {
     renderDepositAuditBanner,
     getFilteredLogs,
     clearLogFilters,
+    showJobsByPayment,
     renderLogs,
     renderBatchBar,
     batchExportPDFs,

@@ -55,7 +55,7 @@
     if (!parts.length) return html`<p class="jp-empty">${t('jp.no_parts')}</p>`;
     return parts.map((p) => {
       const qty = Math.max(1, +p.qty || 1);
-      const what = [`×${qty}`, [p.material, p.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+      const what = [`×${qty}`, [shownMaterial(p.material), p.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       const g = +p.printWeight || +p.weight || 0;
       const h = +p.printTime || 0;
       const mins = Math.round(h * 60);
@@ -238,7 +238,17 @@
         ${storeOffer.amount === null ? html`<span>${t('store.paid_set_price')}</span>` : ''}
         ${typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit') ? ''
       : html`<div class="jp-actions">${storeOffer.amount === null ? '' : html`<button type="button" class="btn small" data-jp="store-paid-record">${t('store.paid_record', { amount: money(o, storeOffer.amount) })}</button>`}
-          <button type="button" class="btn small" data-jp="store-paid-not">${t('store.paid_not')}</button></div>`}
+          ${ownerHere() ? html`<button type="button" class="btn small" data-jp="store-paid-not">${t('store.paid_not')}</button>` : ''}</div>`}
+      </div>`;
+    // Partly paid, refunded, cancelled at the store (storeAsksFirst): the payment that really came
+    // (Record payment is in the money block above), or "it wasn't paid".
+    const storeState = OP && OP.storeAsksFirst && !storeOffer ? OP.storeAsksFirst(o) : '';
+    const storeHint = { partly_paid: 'store.check_record', partly_refunded: 'store.check_kept' }[storeState] || 'store.check_first';
+    const storeSaid = !storeState ? '' : html`<div class="jp-pav" role="alert">
+        <b>${t('pay.store_state_' + storeState)}</b>
+        <span>${t(storeHint)}</span>
+        ${!ownerHere() || (typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit')) ? ''
+      : html`<div class="jp-actions"><button type="button" class="btn small" data-jp="store-paid-not">${t('store.paid_not')}</button></div>`}
       </div>`;
     // Something left to do at Tabby or Tamara: a part captured by hand, only a part booked, never finished.
     const bnplNotes = (BC && BC.linkNotices && global.bnplNoticeText ? BC.linkNotices(o, bcCtx) : []).map((n) => html`<div class="jp-pav" role="alert">
@@ -303,7 +313,7 @@
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
       quote && typeof heldApprovalLine === 'function' && heldApprovalLine(o) ? html`<p class="jp-note jp-pav-excess" role="status">${heldApprovalLine(o)}</p>` : '',
-      storePaid, zatcaOld, storeOver, mismatch, bnplOld, bnplNotes, bnplHeld, pav,
+      storePaid, storeSaid, zatcaOld, storeOver, mismatch, bnplOld, bnplNotes, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
@@ -507,7 +517,7 @@
     const cur = o.operatorId && !live.some((op) => op.id === o.operatorId) ? ops.find((op) => op.id === o.operatorId) : null;
     const opts = [html`<option value="">${t('jp.no_operator')}</option>`]
       .concat(live.map((op) => html`<option value="${op.id}"${op.id === o.operatorId ? ' selected' : ''}>${op.name || op.id}</option>`))
-      .concat(o.operatorId && !live.some((op) => op.id === o.operatorId) ? [html`<option value="${o.operatorId}" selected>${(cur && cur.name) || o.operatorId}</option>`] : []);
+      .concat(o.operatorId && !live.some((op) => op.id === o.operatorId) ? [html`<option value="${o.operatorId}" selected>${(cur && cur.name) || t('op.former')}</option>`] : []);
     return html`<label class="jp-op">${t('jp.operator')} <select data-jp-op>${opts}</select></label>`;
   }
 
@@ -541,7 +551,7 @@
   function pageHtml(o) {
     const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const ref = typeof jobRef === 'function' ? jobRef(o) : o.id;
-    const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', o.material || ''].filter(Boolean).join(' · ');
+    const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', shownMaterial(o.material) || ''].filter(Boolean).join(' · ');
     const who = operatorHtml(o);
     const blocked = [steps.primary, ...(steps.secondary || [])].find((s) => s && s.blocked);
     const track = (steps.track || []).map((tk) => html`<li class="jp-track-step is-${tk.state}"><span class="jp-dot"></span>
@@ -745,13 +755,16 @@
   async function answerStorePaid(id, wasPaid) {
     const P = global.KhaytOrderPayment;
     if (!byId(id) || !P || !mayEditInvoicing()) return;
+    if (!wasPaid && !ownerHere()) { global.toast(t('store.not_paid_owner'), 'error', 7000); return; }
     // Asked once: "it wasn't paid" can't be taken back.
-    if (!wasPaid && !(await global.confirmModal(t('store.paid_not_body'), { title: t('store.paid_not_q'), okText: t('store.paid_not') }))) return;
+    const asked = wasPaid ? [] : P.storeNotPaidWords(byId(id));
+    if (!wasPaid && (!asked.length || !(await global.confirmModal(asked.map((k) => t(k)).join(' '), { title: t('store.paid_not_q'), okText: t('store.paid_not'), focusCancel: true })))) { render(); return; }
     // Read AFTER the question: a merge may have replaced the job, or another device answered it. Then
     // nothing is written, and the page shows the job as it is now.
     const o = byId(id);
     if (!o || !mayEditInvoicing()) return;
-    if (!P.storePaidWaits(o)) { render(); return; }
+    // Another answer than the one asked about, by now: shown again, nothing written.
+    if (wasPaid ? !P.storePaidWaits(o) : (!ownerHere() || P.storeNotPaidWords(o).join() !== asked.join())) { render(); return; }
     const today = global.localDateStr();
     const ctx = { settings: global.settings, clients: global.clients, orders: global.printLog || [], today, computer: typeof global.knownComputer === 'function' ? global.knownComputer() : undefined };
     const amount = wasPaid ? P.storePaidOffer(o, ctx) : null;
@@ -761,6 +774,11 @@
     // Settled, so it is a job now (lib/order-payment.js filedAsJob). The store sent the buyer its own receipt.
     await global.runPaymentEffects(o, r.effects.filter((e) => e.type !== 'email'));
     render();
+  }
+
+  /** Is the owner at this computer? Without people or a lock, whoever is here is. */
+  function ownerHere() {
+    return typeof global.currentOperatorRoleKey !== 'function' || global.currentOperatorRoleKey() === 'owner';
   }
 
   /** Money moves only for a profile that may edit invoicing (as a payment is gated). */

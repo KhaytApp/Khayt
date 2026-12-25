@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/ends-at.css" />
   <link rel="stylesheet" href="css/group-pictures.css" />
   <link rel="stylesheet" href="css/library-duplicates.css" />
+  <link rel="stylesheet" href="css/pipeline-demand.css" />
   <link rel="stylesheet" href="css/slice-questions.css" />
   <link rel="stylesheet" href="css/vat-line.css" />
   <!-- /features css -->
@@ -144,7 +145,7 @@
           <button type="button" class="btn ghost sm" id="btnHelp" data-i18n="help.btn" data-i18n-title="help.btn_label" data-i18n-aria="help.btn_label" title="Help" aria-label="Help">?</button>
           <button type="button" class="btn ghost sm" id="btnGlobalSearch" aria-label="Global search" data-i18n-aria="ui.global_search" title="Global search">🔍 <span class="muted" style="font-size:10px">⌘K</span></button>
           <div class="khayt-bell tb-notif-wrap" style="position:relative">
-            <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notifPanel">🔔</button>
+            <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" aria-expanded="false" aria-controls="notifPanel">🔔</button>
             <span class="khayt-bdot" id="notifBadge" style="display:none"></span>
             <div id="notifPanel" style="display:none;position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:340px;max-height:480px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-pop);z-index:8000"></div>
           </div>
@@ -1664,7 +1665,7 @@
         </div>
 
         <div style="margin-top:18px; padding:14px 16px; background:rgba(43,182,115,0.06); border:1px solid rgba(43,182,115,0.2); border-radius:var(--radius);">
-          <div style="font-size:13px; font-weight:600; margin-bottom:10px;">💾 Data Storage</div>
+          <div style="font-size:13px; font-weight:600; margin-bottom:10px;">💾 <span data-i18n="set.storage_title">Data Storage</span></div>
           <div id="storageUsageDisplay" style="font-size:13px;"></div>
         </div>
 
@@ -2214,6 +2215,7 @@
 <script src="../lib/moonraker-history.js"></script>
 <script src="../lib/nozzle-wear-data.js"></script>
 <script src="../lib/nozzle-wear.js"></script>
+<script src="../lib/job-order.js"></script>
 <script src="../lib/queue-groups.js"></script>
 <script src="../lib/print-kits.js"></script>
 <!-- Read by kanban.js only behind its business-mode check, so Bed Ready never

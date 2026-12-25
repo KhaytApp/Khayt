@@ -89,7 +89,7 @@ test('a restored book and a cloud-pulled book go through the same rule', () => {
     assert.equal(globalThis.settings.enableZatca, false);
   } finally { dom.teardown(); }
   // The cloud pull applies the pulled book with applyStoreFromSnapshot itself.
-  assert.match(read('renderer/settings.js'), /applySnapshot: \(snap\) => applyStoreFromSnapshot\(snap\),/);
+  assert.match(read('renderer/settings.js'), /applySnapshot: \(snap\) => \{\s*const before = printLog;\s*applyStoreFromSnapshot\(snap\);/);
 });
 
 const Z2 = { enabled: true, environment: 'production', csid: 'C', pcsid: 'P', cn: 'cn', invoiceCounter: 9, lastInvoiceHash: 'H', submissions: [{ id: 'S' }] };

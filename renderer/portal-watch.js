@@ -77,6 +77,13 @@ function savePortalWaits() {
   try { localStorage.setItem(PORTAL_WAIT_KEY, JSON.stringify(Object.fromEntries(portalWaits()))); } catch (e) { /* this window's own */ }
 }
 
+/** "Reset all data": the waits and the finished rounds belong to the book that is gone. */
+function forgetPortalWaits() {
+  endRenew();
+  _portalSeenOwed = new Map(); _renewedHere = new Map(); _renewStopped = '';
+  for (const k of [PORTAL_WAIT_KEY, PORTAL_RENEWED_KEY]) try { localStorage.removeItem(k); } catch (e) { /* this window's own */ }
+}
+
 /** May this computer send the job's page now? `why`: what is waited for. */
 function shopNamed() { return !!(typeof shopField === 'function' && String(shopField('biz') || '').trim()); }
 function portalPageTurn(order, now, why) {
@@ -117,6 +124,12 @@ async function pullBeforeTakingOver() {
   let over;
   await Promise.race([Promise.resolve().then(() => Sync.pullOnce()).catch(() => null), new Promise((done) => { over = setTimeout(done, TAKEOVER_PULL_MS); })]);
   clearTimeout(over);
+}
+
+/** An open window lets nothing be merged (renderer/cloud-sync.js): another computer's page waits until it is closed. */
+function windowHoldsMerge() {
+  const Sync = typeof KhaytCloudSync !== 'undefined' ? KhaytCloudSync : null;
+  return !!Sync && typeof Sync.windowOpen === 'function' && Sync.windowOpen();
 }
 
 /** The job page's line: this page wasn't updated, and only publishing it here will (lib/portal-refresh.js republishLeft). */
@@ -193,7 +206,9 @@ async function retryOwedRepublishes(now) {
   // Another computer's page: its own turn first.
   owed = owed.filter((o) => portalPageTurn(o, at));
   const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
-  if (owed.some((o) => { const by = KhaytPortalRefresh.pageBy(o); return !!by && by.id !== self; })) {
+  const others = (o) => { const by = KhaytPortalRefresh.pageBy(o); return !!by && by.id !== self; };
+  if (windowHoldsMerge()) owed = owed.filter((o) => !others(o));
+  if (owed.some(others)) {
     _takingOver = true;
     try { await pullBeforeTakingOver(); } finally { _takingOver = false; }
     endPortalWaits();
@@ -213,6 +228,82 @@ async function retryOwedRepublishes(now) {
   return done;
 }
 
+/* ---- the shop's details changed: this computer's own pages, once (lib/portal-refresh.js pagesToRenew, renewTurn) ----
+   Begun by a look, once the details have stood still for five minutes, so nobody's half-typed address goes out.
+   One page every fifteen seconds: 240 an hour, of the 1,200 updates Khayt Cloud takes from a shop. The first failure
+   ends the round; that page is owed a retry like any other, and the next look begins again with the rest. A refusal,
+   or a round in which nothing could be published, stops it until Khayt is started again or the settings change. */
+const RENEW_QUIET_MS = 5 * 60 * 1000;
+const RENEW_EVERY_MS = 15 * 1000;
+const PORTAL_RENEWED_KEY = 'khayt.portalRenewed.v1';   // shop id → the details this computer last finished for
+let _renew = null;       // { print, tried: Set, sent, pulled, timer }
+let _renewStopped = '';  // renewSetup() at the refusal
+let _renewedHere = null;
+const renewShopId = () => String((settings.cloud || {}).shopId);
+function renewedFor() {
+  if (_renewedHere) return _renewedHere;
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(PORTAL_RENEWED_KEY) || '{}'); } catch (e) { /* none readable */ }
+  _renewedHere = new Map(Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {}));
+  return _renewedHere;
+}
+function rememberRenewed(print) {
+  renewedFor().set(renewShopId(), print);
+  try { localStorage.setItem(PORTAL_RENEWED_KEY, JSON.stringify(Object.fromEntries(renewedFor()))); } catch (e) { /* this window's own */ }
+}
+function pagesToRenewNow() {
+  return KhaytPortalRefresh.pagesToRenew(typeof printLog !== 'undefined' ? printLog : [], typeof knownComputer === 'function' ? knownComputer() : undefined, settings, shopNamed());
+}
+/** May anything be said about this computer's pages at all: cloud on, a shop name, this computer known. */
+function renewReady() {
+  return typeof KhaytPortalRefresh !== 'undefined' && !!KhaytPortalRefresh.renewTurn && portalWatchConfigured() && shopNamed()
+    && typeof knownComputer === 'function' && !!knownComputer();
+}
+/** What a refusal can change with: the details, the shop, its plan and the sign-in. Not all of settings.cloud: every sync writes there. */
+const renewSetup = () => {
+  const c = settings.cloud || {};
+  return JSON.stringify([KhaytPortalRefresh.renewPrint(settings), c.url, c.shopId, c.enabled === true, c.planActive === true, c.token]);
+};
+function endRenew() { if (_renew) clearTimeout(_renew.timer); _renew = null; }
+async function renewOwnPages() {
+  if (typeof adoptSelf === 'function') await adoptSelf();
+  if (!renewReady()) { endRenew(); return; }
+  const print = KhaytPortalRefresh.renewPrint(settings);
+  const turn = KhaytPortalRefresh.renewTurn(renewedFor().get(renewShopId()), settings, pagesToRenewNow().length);
+  if (turn !== 'begin') { endRenew(); if (turn === 'remember') rememberRenewed(print); return; }
+  if (_renewStopped === renewSetup()) return;
+  if (_renew && _renew.print === print) return;   // already waiting, or under way
+  endRenew();
+  _renew = { print, tried: new Set(), sent: 0, pulled: false, timer: setTimeout(renewNext, RENEW_QUIET_MS) };
+}
+async function renewNext() {
+  const round = _renew;
+  if (!round) return;
+  // A look is under way (it may publish too), or the cloud asked Khayt to wait: later.
+  const hold = _portalWatchBusy || (!round.pulled && windowHoldsMerge()) ? 2000 : _portalWatchNotBefore - Date.now();
+  if (hold > 0) { round.timer = setTimeout(renewNext, hold); return; }
+  if (!renewReady()) { endRenew(); return; }
+  if (KhaytPortalRefresh.renewPrint(settings) !== round.print) { endRenew(); await renewOwnPages(); return; }   // changed again: another five minutes
+  // A job another computer deleted or took offline: known before its page is put back up.
+  if (!round.pulled) { round.pulled = true; await pullBeforeTakingOver(); if (_renew === round) await renewNext(); return; }
+  const next = pagesToRenewNow().find((o) => !round.tried.has(o.id));
+  if (!next || typeof republishPortalIfPublished !== 'function') {
+    endRenew();
+    // Nothing could be published (the trial is over): not done, and not asked again and again.
+    if (round.tried.size && !round.sent) _renewStopped = renewSetup(); else rememberRenewed(round.print);
+    return;
+  }
+  round.tried.add(next.id);
+  let said = 'failed';
+  try { said = await republishPortalIfPublished(next.id); } catch (e) { /* as a failure */ }
+  const refused = said === 'failed' && (next.portalRepublishRefusals > 0 || next.portalRepublishGaveUp === true);
+  if (refused) _renewStopped = renewSetup();
+  if (_renew !== round) return;
+  if (said === 'failed') { endRenew(); return; }
+  if (said === 'published') round.sent++;
+  round.timer = setTimeout(renewNext, RENEW_EVERY_MS);
+}
+
 /** One look at the portal for every job waiting on it. `opts.force` skips the minute gap. */
 async function checkPortalNow(opts) {
   const o = opts || {};
@@ -228,6 +319,7 @@ async function checkPortalNow(opts) {
     // asked again on every window focus. Failed republishes first, then quotes that just expired.
     await retryOwedRepublishes(now);
     await republishExpiredQuotes();
+    await renewOwnPages();
     const waiting = portalJobsToWatch(typeof printLog !== 'undefined' ? printLog : []);
     if (!waiting.length) return;
     const c = settings.cloud || {};
@@ -264,5 +356,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => startPortalWatch());
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, endPortalWaits, portalPageTurn, portalPageLeft, PORTAL_WATCH_EVERY_MS };
+  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, renewOwnPages, endPortalWaits, portalPageTurn, portalPageLeft, PORTAL_WATCH_EVERY_MS };
 }

@@ -2332,7 +2332,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     sendCreditNote,
     ensureOrderInvoiceNumber, numberArrivedPhoneJobs, renderVoidedBlock,
     invoiceDocNumber,
-    nextQuoteSeq,
+    nextQuoteSeq, numbersFromMain,
     generateClientStatement,
     openStatementRange,
     exportClientInvoices,

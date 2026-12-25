@@ -11,8 +11,9 @@ const { run, wanted } = require('../scripts/write-slice-questions-vectors.js');
 const V = require('./fixtures/slice-questions-vectors.json');
 
 for (const kind of Object.keys(run)) test(`the shared cases: ${kind}`, () => {
-  assert.ok(V[kind].length >= 2);
-  for (const c of V[kind]) assert.deepEqual(run[kind](c), JSON.parse(JSON.stringify(wanted(kind, c))), c.why);
+  const cases = kind === 'order' ? V.lists.filter((l) => l.order) : V[kind];
+  assert.ok(cases.length >= (kind === 'order' ? 1 : 2));
+  for (const c of cases) assert.deepEqual(run[kind](c), JSON.parse(JSON.stringify(wanted(kind, c))), c.why);
 });
 
 const ROOT = path.join(__dirname, '..');

@@ -133,21 +133,24 @@ test('a project whose settings Bambu Studio would drop is not sliced there; its 
 test('a quote whose slice gives no weight changes nothing and never says it was applied', async () => {
   const src = read('renderer/wire-events.js');
   const from = src.indexOf("$('#btnSliceQuote')?.addEventListener('click', "), end = src.indexOf('\n  });\n', from);
+  const at = src.indexOf('function fillWeightTime('), fill = src.slice(at, src.indexOf('\n  }\n', at) + 4);
   const quote = async (answer) => {
     const el = () => ({ value: 'old', textContent: 'old', style: {}, dispatchEvent() {} });
     const page = { '#btnSliceQuote': Object.assign(el(), { addEventListener(_, f) { this.go = f; } }), '#printWeight': el(), '#printTime': el(), '#stlEstimateNote': el() };
     const said = [];
-    new Function('$', 'settings', 'toast', 't', 'window', 'Event', 'sliceFailureText', 'console', `${src.slice(from, end)}\n});`)(
+    const kept = new Function('$', 'settings', 'toast', 't', 'window', 'Event', 'sliceFailureText', 'console', 'escapeHtml', 'setModelNote', `let lastEstimate = 'shape'; ${fill}\n${src.slice(from, end)}\n}); return () => lastEstimate;`)(
       (q) => page[q], { slicer: { path: '/x' } }, (m) => said.push(m), (k) => k, { hubAPI: { pickFile: async () => '/m.stl', slice: async () => answer } },
-      class { }, (_, m) => m, { error() {} });
+      class { }, (_, m) => m, { error() {} }, (x) => x, (write) => { page['#stlEstimateNote'].textContent = write(); });
     await page['#btnSliceQuote'].go();
-    return { said, weight: page['#printWeight'].value, time: page['#printTime'].value, note: page['#stlEstimateNote'].textContent, busy: page['#btnSliceQuote'].disabled };
+    return { estimate: kept(), said, weight: page['#printWeight'].value, time: page['#printTime'].value, note: page['#stlEstimateNote'].textContent, busy: page['#btnSliceQuote'].disabled };
   };
   for (const filamentGrams of [null, undefined, 0]) {
-    assert.deepEqual(await quote({ ok: true, filamentGrams, printTimeMins: 16 }), { said: ['slicer.no_weight'], weight: 'old', time: 'old', note: 'old', busy: false });
+    assert.deepEqual(await quote({ ok: true, filamentGrams, printTimeMins: 16 }), { estimate: 'shape', said: ['slicer.no_weight'], weight: 'old', time: 'old', note: 'old', busy: false });
   }
   const good = await quote({ ok: true, filamentGrams: 12.34, printTimeMins: 90, slicer: 'OrcaSlicer' });
   assert.deepEqual([good.said, good.weight, good.time], [['slicer.applied'], 12.3, 1.5]);
+  // The estimate made from the shape is forgotten: the next printer or infill chosen would put it back over these.
+  assert.deepEqual([good.estimate, good.note], [null, 'slicer.note']);
 });
 
 test('no printer named: a Bambu Lab the slicer last used is refused before anything is asked', async (t) => {

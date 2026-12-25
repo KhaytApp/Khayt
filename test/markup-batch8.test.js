@@ -11,6 +11,7 @@ const dom = new JSDOM('<!doctype html><html><body><main id="mainContent"></main>
 const g = globalThis;
 g.document = dom.window.document;
 g.CSS = { escape: (s) => String(s).replace(/["\\]/g, '\\$&') };
+g.shownMaterial = require('../lib/invoice-document.js').shownMaterial;
 g.escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 g.safeImageSrc = (s) => (/^data:image\//.test(String(s || '')) ? String(s) : '');
 g.t = (k, v) => k + H + (v ? JSON.stringify(v) : '');

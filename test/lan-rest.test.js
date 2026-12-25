@@ -310,3 +310,18 @@ test('a voided job\'s row says so, so a phone on Wi-Fi alone does not call it la
   assert.equal(rows[0].voidedAt, '2026-11-05T10:00:00.000Z');
   assert.equal('voidedAt' in rows[1], false, 'a live job\'s row keeps its shape');
 });
+
+test('GET /api/orders says what is still open about the money, and an ordinary row keeps its shape', () => {
+  const plain = { id: 'a', status: 'pending', price: 100, paidAmount: 0, priceToSet: false, storePaymentState: '' };
+  const [a, b, c, d] = R.ordersList({ printLog: [plain,
+    { id: 'b', status: 'pending', price: 0, priceToSet: true },
+    { id: 'c', status: 'pending', price: 100, paidAmount: '40', storePaidUnknown: true, storePaidReserved: true, storePaymentState: 'partly_paid', storePaidAt: '2026-12-24' },
+    { id: 'd', status: 'completed', price: 100, paidAmount: 'x', creditedAt: '2026-12-24T10:00:00.000Z', storePaidUnknown: 'yes', storePaymentState: { no: 1 } }] }, {});
+  const extra = ['priceToSet', 'storePaidUnknown', 'storePaidReserved', 'storePaymentState', 'paidAmount', 'creditedAt'];
+  const said = (row) => Object.fromEntries(extra.filter((k) => k in row).map((k) => [k, row[k]]));
+  assert.deepEqual(said(a), {});
+  assert.deepEqual(said(b), { priceToSet: true });
+  assert.deepEqual(said(c), { storePaidUnknown: true, storePaidReserved: true, storePaymentState: 'partly_paid', paidAmount: 40 });
+  assert.deepEqual(said(d), { creditedAt: '2026-12-24T10:00:00.000Z' });
+  assert.equal('storePaidAt' in c, false, 'nothing that was not asked for');
+});

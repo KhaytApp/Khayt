@@ -84,6 +84,10 @@ function wireEvents() {
     e.stopPropagation();
     openNotifPanel();
   });
+  // Escape closes the open list from the bell too; inside it the list does so itself (notifications.js).
+  $('#btnNotifBell')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('#notifPanel')?.style.display !== 'none') { e.stopPropagation(); openNotifPanel(); }
+  });
   // Close notification panel when clicking outside
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#btnNotifBell') && !e.target.closest('#notifPanel')) {
@@ -197,30 +201,16 @@ function wireEvents() {
 
   // Language select
   $('#langSelect')?.addEventListener('change', (e) => {
-    const lang = e.target.value;
-    i18n.set(lang);
-    settings.lang = lang;
-    // Keep the Settings-tab language dropdown in sync so saveSettingsFromForm()
-    // doesn't accidentally revert the language to the old value
-    const setLangEl = $('#set_lang');
-    if (setLangEl) setLangEl.value = lang;
-    saveAll();
-    initialRender();
+    chooseLanguage(e.target.value);
   });
 
   // Theme toggle
   $('#themeToggle')?.addEventListener('click', () => {
-    const root = document.documentElement;
-    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    settings.theme = next;
-    const setThemeEl = $('#set_theme');
-    if (setThemeEl) setThemeEl.value = next;
-    saveAll();
-    window.KhaytIcon?.hydrateTopbar?.();
+    chooseAppearance(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
 
-  // Calculator
+  // Calculator (its view first: "Another printer…" is no printer to the listeners after it)
+  window.KhaytCalculatorView?.wire?.();
   $('#filamentSelect')?.addEventListener('change', handleFilamentChange);
   $('#filamentSelect')?.addEventListener('change', updateFailureRateHint);
   $('#partMachineId')?.addEventListener('change', updateFailureRateHint);
@@ -332,12 +322,15 @@ function wireEvents() {
   // so a spooled 300 MB job never needs to cross the bridge whole.
   const GCODE_HEAD = 64 * 1024, GCODE_TAIL = 128 * 1024;
 
-  function setModelNote(html) {
+  let writeNote = null;   // kept, so the note follows the language
+  function setModelNote(write) {
     const note = $('#stlEstimateNote');
     if (!note) return;
-    note.innerHTML = html;
+    writeNote = write;
+    note.innerHTML = write();
     note.style.display = 'block';
   }
+  document.addEventListener('languagechange', () => { if (writeNote) setModelNote(writeNote); });
 
   /** Push a weight/time pair into the form the way a user typing would. */
   function fillWeightTime(grams, hours) {
@@ -349,6 +342,7 @@ function wireEvents() {
       const tEl = $('#printTime');
       if (tEl) { tEl.value = Math.round(hours * 100) / 100; tEl.dispatchEvent(new Event('input', { bubbles: true })); }
     }
+    window.KhaytCalculatorView?.wroteForm?.({ ...(grams != null ? { printWeight: $('#printWeight')?.value } : {}), ...(hours != null ? { printTime: $('#printTime')?.value } : {}) });
     if (typeof updateGrandTotal === 'function') updateGrandTotal();
   }
 
@@ -433,7 +427,7 @@ function wireEvents() {
     box.style.display = '';
   }
   // A new part starts with no file, so no plates to choose from.
-  document.addEventListener('khayt:calc-part-added', () => { const b = $('#calcPlatePick'); if (b) b.style.display = 'none'; });
+  for (const ev of ['khayt:calc-part-added', 'khayt:calc-file-cleared']) document.addEventListener(ev, () => { const b = $('#calcPlatePick'); if (b) b.style.display = 'none'; });
 
   function applyIntake(res, filename, { quiet = false } = {}) {
     const over = {
@@ -462,7 +456,7 @@ function wireEvents() {
 
     fillWeightTime(view.weightG, view.timeH);
     showPlatePicker(res, view.weightG, view.timeH);
-    setModelNote(view.note.map((line) => {
+    setModelNote(() => view.note.map((line) => {
       const vars = Object.assign({}, line.vars);
       // A missing slicer name reads better as "your slicer" than as a blank.
       if ('slicer' in vars && !vars.slicer) vars.slicer = t('intake.your_slicer');
@@ -497,8 +491,9 @@ function wireEvents() {
   // Adding the part clears the weight, the time and the infill, so an estimate
   // left behind would describe a part that is no longer in the form — and worse,
   // the next infill the shop typed would pull the previous part's model back in.
-  document.addEventListener('khayt:calc-part-added', () => {
+  for (const ev of ['khayt:calc-part-added', 'khayt:calc-file-cleared']) document.addEventListener(ev, () => {
     lastEstimate = null;
+    writeNote = null;
     const note = $('#stlEstimateNote');
     if (note) { note.innerHTML = ''; note.style.display = 'none'; }
   });
@@ -579,11 +574,14 @@ function wireEvents() {
     // Still nothing chosen? The read above is async and the shop may have picked
     // one meanwhile.
     if (sel.value) return;
+    const View = window.KhaytCalculatorView;
+    if (View?.here?.() && View.theFile() !== file) return;   // another file has taken its place
     const hits = lib.filter((f) => f && f.geometryKey && f.geometryKey === key);
     if (hits.length !== 1) return;
     const rec = hits[0];
     if (!Array.from(sel.options).some((o) => o.value === rec.id)) return;
     sel.value = rec.id;
+    View?.wroteForm?.({ partPrintFile: rec.id });
     // The existing listener on this select recomputes the estimate, so the quote
     // picks up that file's own measured history rather than the machine median.
     sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -591,11 +589,18 @@ function wireEvents() {
     toast((t('link.matched_shape', { name }) || ('Linked to "' + name + '" from your library — clear it if that is not the same model')), 'info', 5000);
   }
 
+  let intakes = 0;
   /** Read a dropped/picked File and hand its bytes to the main process. */
   async function intakeFile(file) {
     if (!file) return;
     const name = file.name || '';
-    const ext = (name.split('.').pop() || '').toLowerCase();
+    const ext = (name.split('.').pop() || '').toLowerCase(), turn = ++intakes;
+    const View = window.KhaytCalculatorView?.here?.() ? window.KhaytCalculatorView : null;
+    // Only a slicer reads STEP: the file is kept for "Slice for exact quote".
+    if (View && (ext === 'step' || ext === 'stp')) {
+      document.dispatchEvent(new CustomEvent('khayt:calc-file-cleared'));
+      View.file(file); setModelNote(() => escapeHtml(t('intake.step_slice'))); return;
+    }
     if (!MODEL_EXTS.includes(ext)) { toast(t('intake.unsupported'), 'warning'); return; }
     if (typeof window.hubAPI?.intakeModelBytes !== 'function') { toast(t('calc.parse_failed'), 'warning'); return; }
     try {
@@ -612,6 +617,7 @@ function wireEvents() {
         bytes = new Uint8Array(await file.arrayBuffer());
       }
       const res = await window.hubAPI.intakeModelBytes(name, bytes, riskOptsForQuote());
+      if (turn !== intakes) return;   // another file was chosen while this one was read
       if (!res || !res.ok) {
         // `res.error` is English wherever it is shown, in an app that is
         // translated into nine languages. The one refusal a shop actually meets
@@ -621,6 +627,10 @@ function wireEvents() {
         if (big) toast(t('intake.too_large'), 'warning', 6000);
         else toast((res && res.error) || t('calc.parse_failed'), 'warning');
         return;
+      }
+      if (View) {
+        if (View.theFile() !== file) document.dispatchEvent(new CustomEvent('khayt:calc-file-cleared'));   // another file's note and plates go
+        View.file(file);   // names it on the part too
       }
       applyIntake(res, name);
       // After the quote is on screen, not before: identifying a large g-code
@@ -637,17 +647,20 @@ function wireEvents() {
   const dropZone = $('#modelDrop');
   if (dropZone) {
     const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
-    ['dragenter', 'dragover'].forEach((ev) => dropZone.addEventListener(ev, (e) => {
-      stop(e); e.dataTransfer.dropEffect = 'copy'; dropZone.classList.add('drop-hot');
-    }));
-    ['dragleave', 'dragend'].forEach((ev) => dropZone.addEventListener(ev, (e) => {
-      stop(e); dropZone.classList.remove('drop-hot');
-    }));
-    dropZone.addEventListener('drop', (e) => {
-      stop(e); dropZone.classList.remove('drop-hot');
-      const f = e.dataTransfer?.files && e.dataTransfer.files[0];
-      if (f) intakeFile(f);
-    });
+    // The chosen file's row (Khayt's Calculator) takes another file in its place.
+    for (const zone of [dropZone, $('#calcFileRow')].filter(Boolean)) {
+      ['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, (e) => {
+        stop(e); e.dataTransfer.dropEffect = 'copy'; zone.classList.add('drop-hot');
+      }));
+      ['dragleave', 'dragend'].forEach((ev) => zone.addEventListener(ev, (e) => {
+        stop(e); zone.classList.remove('drop-hot');
+      }));
+      zone.addEventListener('drop', (e) => {
+        stop(e); zone.classList.remove('drop-hot');
+        const f = e.dataTransfer?.files && e.dataTransfer.files[0];
+        if (f) intakeFile(f);
+      });
+    }
     // Keyboard and click reach the same thing — a drop-only control is
     // unreachable for anyone not using a mouse.
     dropZone.addEventListener('click', () => $('#stlFileInput')?.click());
@@ -692,7 +705,7 @@ function wireEvents() {
     const keep = sel.value;
     // One already chosen stays in the list, also when this computer hides it.
     const files = shownModels(sel.value);
-    sel.innerHTML = `<option value="">${escapeHtml(t('link.none'))}</option>`
+    sel.innerHTML = `<option value="" data-i18n="link.none">${escapeHtml(t('link.none'))}</option>`
       + files.map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name || f.originalName || f.id)}</option>`).join('');
     sel.value = keep;
   }
@@ -708,7 +721,7 @@ function wireEvents() {
     const PSlib = (typeof KhaytPrintSetups !== 'undefined') ? KhaytPrintSetups : null;
 
     setupSel.disabled = !rec || !setups.length;
-    setupSel.innerHTML = `<option value="">${escapeHtml(t('link.no_setup'))}</option>`
+    setupSel.innerHTML = `<option value="" data-i18n="link.no_setup">${escapeHtml(t('link.no_setup'))}</option>`
       + setups.map((su) => {
         const label = (PSlib && PSlib.describeSetup(su)) || su.name || su.id;
         const st = PSlib ? PSlib.statusOf(su) : '';
@@ -754,11 +767,12 @@ function wireEvents() {
     const rec = ((typeof printFiles !== 'undefined' ? printFiles : []) || [])
       .find((f) => f.id === $('#partPrintFile').value);
     const ref = $('#partFileRef');
-    if (rec && ref && !ref.value) ref.value = rec.originalName || rec.name || '';
+    if (rec && ref && !ref.value) { ref.value = rec.originalName || rec.name || ''; window.KhaytCalculatorView?.wroteForm?.({ partFileRef: ref.value }); }
     // The model's consumables per print come with it, unless the part already
     // has its own.
     if (rec && Array.isArray(rec.consumables) && rec.consumables.length && !currentConsumableLines.length) {
       currentConsumableLines = rec.consumables.map((c) => ({ consumableId: c.consumableId, qty: c.qty, unitCost: c.unitCost, name: c.name }));
+      window.KhaytCalculatorView?.wroteForm?.({ consumables: JSON.stringify(currentConsumableLines) });
       renderConsumableLines();
       updateGrandTotal();
     }
@@ -788,7 +802,10 @@ function wireEvents() {
   $('#btnDeletePreset')?.addEventListener('click', deleteCurrentPreset);
 
   // Estimate print weight + time from an uploaded STL (parse + heuristic).
-  $('#btnEstimateStl')?.addEventListener('click', () => $('#stlFileInput')?.click());
+  $('#btnEstimateStl')?.addEventListener('click', () => {
+    const f = window.KhaytCalculatorView?.theFile?.();
+    if (f) intakeFile(f); else $('#stlFileInput')?.click();
+  });
   $('#stlFileInput')?.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = ''; // allow re-picking the same file
@@ -802,7 +819,9 @@ function wireEvents() {
   $('#btnSliceQuote')?.addEventListener('click', async () => {
     const sl = (typeof settings !== 'undefined' && settings.slicer) || {};
     if (!sl.path) { toast(t('slicer.no_config'), 'error'); return; }
-    const modelPath = await window.hubAPI?.pickFile?.({ filters: [{ name: '3D model', extensions: ['stl', '3mf', 'obj', 'step', 'stp'] }] });
+    // The file already chosen, when it has a place on this computer; else asked for, as before.
+    const picked = window.KhaytCalculatorView?.theFile?.();
+    const modelPath = (picked && await window.hubAPI?.droppedFilePath?.(picked)) || await window.hubAPI?.pickFile?.({ filters: [{ name: '3D model', extensions: ['stl', '3mf', 'obj', 'step', 'stp'] }] });
     if (!modelPath) return;
     const btn = $('#btnSliceQuote');
     const orig = btn.textContent; btn.disabled = true; btn.textContent = t('slicer.slicing');
@@ -823,6 +842,7 @@ function wireEvents() {
         if (!a) break;
         byHand = Object.assign({}, byHand, a.byHand);
       }
+      if (picked && window.KhaytCalculatorView.theFile() !== picked) return;   // the figures of a file that is no longer the part's
       if (typeof offeredConvert === 'function' && await offeredConvert(r)) return;
       if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
       // No weight is no estimate: the old one stayed in its field beside the new time, and the
@@ -830,23 +850,20 @@ function wireEvents() {
       if (!(Number(r.filamentGrams) > 0)) { toast(t('slicer.no_weight'), 'error', 9000); return; }
       const g = Math.round(r.filamentGrams * 10) / 10;
       const h = r.printTimeMins != null ? Math.round((r.printTimeMins / 60) * 100) / 100 : null;
-      if (g != null) { const w = $('#printWeight'); if (w) { w.value = g; w.dispatchEvent(new Event('input', { bubbles: true })); } }
-      if (h != null) { const tt = $('#printTime'); if (tt) { tt.value = h; tt.dispatchEvent(new Event('input', { bubbles: true })); } }
-      const note = $('#stlEstimateNote');
-      if (note) {
-        // A weight the slicer stood behind and one worked out from its volume are
-        // different claims; the note says which, rather than letting a derived
-        // figure read as the slicer's own.
-        note.textContent = t(r.filamentGramsDerived ? 'slicer.note_derived' : 'slicer.note',
+      fillWeightTime(g, h);
+      // The slicer's own figures now: changing the printer or the infill put the shape's estimate back over them.
+      lastEstimate = null;
+      // A weight the slicer stood behind and one worked out from its volume are
+      // different claims; the note says which, rather than letting a derived
+      // figure read as the slicer's own.
+      setModelNote(() => escapeHtml(t(r.filamentGramsDerived ? 'slicer.note_derived' : 'slicer.note',
           { slicer: r.slicer || 'slicer', weight: g != null ? g : '?', time: h != null ? h : '?' })
           // A bare STL was sliced on the printer the shop last used in that slicer (#1778):
           // name it, because another printer or profile gives another weight and time.
           + (r.presets && r.presets.machine ? ' — ' + t('slicer.note_presets', r.presets) : '')
           + (r.presets && r.presets.assumed ? ' — ' + t('slice.assumed', { material: r.presets.assumed }) : '')
           + (Q && r.presets && Q.noteOf(r.presets.byHand) ? ' — ' + Q.noteOf(r.presets.byHand) : '')
-          + (r.objectsUnsure ? ' — ' + t('sc.objects_unsure') + '. ' + t('sc.objects_unsure_hint') : '');
-        note.style.display = 'block';
-      }
+          + (r.objectsUnsure ? ' — ' + t('sc.objects_unsure') + '. ' + t('sc.objects_unsure_hint') : '')));
       toast(t('slicer.applied'), 'success');
       if (typeof updateGrandTotal === 'function') updateGrandTotal();
     } catch (err) {
@@ -947,6 +964,7 @@ function wireEvents() {
   });
 
   // Inventory
+  window.KhaytInventoryView?.wire?.();
   $('#btnAddInv')?.addEventListener('click', addInventoryItem);
   $('#btnBrowseCatalog')?.addEventListener('click', openFilamentCatalog);
   $('#btnLotRecall')?.addEventListener('click', () => openLotRecall());
@@ -973,6 +991,7 @@ function wireEvents() {
     if (btn.dataset.act === 'inv-test-print')    openTestPrintLog(btn.dataset.id);
     if (btn.dataset.act === 'inv-price-history') openPriceHistory(btn.dataset.id);
     if (btn.dataset.act === 'focus-inv-material') {
+      if (window.KhaytInventoryView?.here?.()) { window.KhaytInventoryView.openAdd(); return; }
       $('#invMaterial')?.focus();
       $('#invMaterial')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
@@ -1921,9 +1940,10 @@ function wireEvents() {
           ? t('op.deactivate_confirm', { name: op?.name || '', jobs: refs.jobs, entries: refs.timeEntries })
           : t('op.delete_confirm', { name: op?.name || '' }),
         { danger: true, okText: keeps ? t('op.deactivate') : t('common.delete') },
-      ).then((ok) => {
-        if (!ok) return;
-        operators = KhaytOperators.remove({ operators, printLog, timeEntries }, btn.dataset.id).operators;
+      ).then(async (ok) => {
+        const without = () => KhaytOperators.remove({ operators, printLog, timeEntries }, btn.dataset.id).operators;
+        if (!ok || !(await ownerAgrees(without()))) return;
+        operators = without();
         saveAll();
         renderOperatorsList();
       });
@@ -2003,6 +2023,7 @@ function wireEvents() {
     if (btn.dataset.act === 'pay-remind') sendPaymentReminder(btn.dataset.id);
     if (btn.dataset.act === 'quote-followup') sendQuoteFollowUp(btn.dataset.id);
     if (btn.dataset.act === 'log-service') logMachineService(btn.dataset.id);
+    if (btn.dataset.act === 'reorder-suggest') openReorderSuggestions();
     if (btn.dataset.act === 'remind-instalment') {
       const order = printLog.find(o => o.id === btn.dataset.orderId);
       if (!order) return;

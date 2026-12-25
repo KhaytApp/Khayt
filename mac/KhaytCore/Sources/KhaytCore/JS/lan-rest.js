@@ -34,6 +34,9 @@
  * exactly what they were.
  */
 (function (global) {
+
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
   // Siblings, reached at CALL time: in the Mac's one JavaScriptCore context
   // they are globals loaded in whatever order the bundle lists them, so a
   // lookup at load time would find nothing for a module listed after this one.
@@ -174,7 +177,7 @@
     orders = orders.slice(0, limit);
     return orders.filter((o) => o && typeof o === 'object').map((o) => ({
       id: o.id, project: o.project, client: o.client, status: o.status,
-      material: o.material, price: o.price, dueDate: o.dueDate, date: o.date,
+      material: shownMaterial(o.material), price: o.price, dueDate: o.dueDate, date: o.date,
       paymentStatus: o.paymentStatus,
       quoteExpiresAt: o.quoteExpiresAt,
       quoteAcceptedAt: o.quoteAcceptedAt,
@@ -186,6 +189,16 @@
       // A voided invoice is not live work: without this a phone on Wi-Fi alone
       // could not tell, and showed a voided job as late.
       ...(o.voidedAt ? { voidedAt: o.voidedAt } : {}),
+      ...(o.creditedAt ? { creditedAt: o.creditedAt } : {}),
+      // What keeps a phone from calling a job unpaid, late or free when it is none of these: still
+      // waiting for its price, or a store order whose payment is unknown, reserved or in a state of
+      // its own. Only when they say something, so an ordinary row keeps its shape.
+      ...(o.priceToSet === true ? { priceToSet: true } : {}),
+      ...(o.storePaidUnknown === true ? { storePaidUnknown: true } : {}),
+      ...(o.storePaidReserved === true ? { storePaidReserved: true } : {}),
+      ...(typeof o.storePaymentState === 'string' && o.storePaymentState ? { storePaymentState: o.storePaymentState } : {}),
+      // Whoever gets this list gets `price` with it, so what is paid of it goes to the same readers.
+      ...(Number.isFinite(+o.paidAmount) && +o.paidAmount !== 0 ? { paidAmount: +o.paidAmount } : {}),
     }));
   }
 
@@ -354,7 +367,7 @@
         ok: true,
         order: {
           id: order.id, project: order.project, client: order.client,
-          status: order.status, price: order.price, material: order.material || null,
+          status: order.status, price: order.price, material: shownMaterial(order.material) || null,
           dueDate: order.dueDate, quoteExpiresAt: order.quoteExpiresAt,
           ...(unpriced ? { priceToSet: true, uncosted: unpriced } : {}),
         },
@@ -473,7 +486,7 @@
         ok: true,
         order: {
           id: order.id, project: order.project, client: order.client,
-          status: order.status, price: order.price, material: order.material || null,
+          status: order.status, price: order.price, material: shownMaterial(order.material) || null,
           dueDate: order.dueDate, quoteExpiresAt: order.quoteExpiresAt,
         },
         duplicateOf: original.id,
@@ -661,6 +674,9 @@
     if (toSet) Object.assign(order, { price: 0, priceToSet: true });
     if (filled.length) order.editHistory = [...(order.editHistory || []), KhaytRates().filledEntry(filled, `${id}-rates`, new Date(nowOf(ctx)).toISOString())];
     order.id = id;
+    // The phone gave the id, so two computers can each make this job: the host gives the code they both work
+    // out (lib/customer-code.js), or a random one. Without one, the job gets it when it is first needed.
+    if (ctx && /^[0-9a-f]{32}$/.test(ctx.trackingToken)) order.trackingToken = ctx.trackingToken;
     order.client = client ? (ContentLanguages().read(client, 'name', settings.lang || 'en', settings) || null) : null;
     order.machine = machine ? machine.name : null;
     for (const k of ['internalNotes', 'invoiceNotes', 'deliveryAddress', 'material']) {

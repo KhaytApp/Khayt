@@ -14,6 +14,9 @@ let currentExtraLines = [];
 let lastQuote = null;
 // Extra material rows for the current part being configured
 let currentExtraMaterials = [];
+// The calculator's own example is no longer in the form (formIsExample): somebody typed, or something filled it.
+let calcExampleOver = false;
+function endExample() { calcExampleOver = true; }
 // Multicolour and bought-in pieces for the part in the form (from a tester's
 // report; the shapes are the Mac's, #1743). Extra colour lines beyond the main
 // filament: [{filamentId, grams}]. Purge grams shared over the colours by
@@ -274,6 +277,7 @@ if (typeof document !== 'undefined') {
         if ($('#partName') && fs.partName)         $('#partName').value     = fs.partName;
         if ($('#printWeight') && fs.printWeight)   $('#printWeight').value  = fs.printWeight;
         if ($('#printTime') && fs.printTime)       $('#printTime').value    = fs.printTime;
+        if (fs.typed) endExample();
         if ($('#resinLayers') && fs.resinLayers)           $('#resinLayers').value           = fs.resinLayers;
         if ($('#resinLayerHeight') && fs.resinLayerHeight) $('#resinLayerHeight').value       = fs.resinLayerHeight;
         if ($('#resinExposure') && fs.resinExposure)       $('#resinExposure').value          = fs.resinExposure;
@@ -311,6 +315,8 @@ function saveBuildDraft() {
       spoolCost:   $('#spoolCost')?.value || '',
       spoolWeight: $('#spoolWeight')?.value || '',
       partQty:     $('#partQty')?.value || '1',
+      // 150 g typed by a person is still theirs after a restart; an emptied form comes back as the example.
+      typed: calcExampleOver && !!($('#printWeight')?.value || $('#printTime')?.value),
       partName:    $('#partName')?.value || '',
       printWeight: $('#printWeight')?.value || '',
       printTime:   $('#printTime')?.value || '',
@@ -462,13 +468,13 @@ function formPerLine() {
   return true;
 }
 
-function calculateLivePartCost() {
-  // Snapshot the DOM into a part-shaped object and reuse the pure helper.
-  // qty and filamentId MUST be included or the live preview disagrees with the cart:
-  // packaging is divided by qty (so a 20-unit part previewed at 17.00 and landed in the
-  // cart at 7.50), and filamentId selects the resin per-kg cost branch, so a resin part
-  // silently changed price on being added.
-  return computePartBaseCost(applyPartExtras({
+/**
+ * The part in the form, as every sum on this page costs it. One shape for all:
+ * the total built its own, without the labour rule (`labourPerLine`), so with a
+ * quantity above 1 the price fell when the part was added to the job.
+ */
+function formPart() {
+  return {
     qty:           $('#partQty')?.value || 1,
     filamentId:    $('#filamentSelect')?.value || '',
     spoolCost:     $('#spoolCost').value,
@@ -486,7 +492,16 @@ function calculateLivePartCost() {
     extraMaterials: currentExtraMaterials.filter(m => m.material && m.weight > 0),
     orderLevelCosts: formPartMarked() ? true : undefined,
     labourPerLine: formPerLine() ? true : undefined,
-  }));
+  };
+}
+
+function calculateLivePartCost() {
+  // Snapshot the DOM into a part-shaped object and reuse the pure helper.
+  // qty and filamentId MUST be included or the live preview disagrees with the cart:
+  // packaging is divided by qty (so a 20-unit part previewed at 17.00 and landed in the
+  // cart at 7.50), and filamentId selects the resin per-kg cost branch, so a resin part
+  // silently changed price on being added.
+  return computePartBaseCost(applyPartExtras(formPart()));
 }
 
 /** AI price assist: recommend a margin from the shop's realized history for the
@@ -630,18 +645,8 @@ function updateGrandTotal() {
     if (clear) clear.style.display = ended ? 'none' : '';
     if (clear) clear.onclick = () => { clearCatalogPrice(); updateGrandTotal(); };
   }
-  const snap = {
-    spoolCost: $('#spoolCost').value, spoolWeight: $('#spoolWeight').value,
-    printWeight: $('#printWeight').value, supportWeight: $('#supportWeight')?.value || 0,
-    printTime: $('#printTime').value,
-    wearRate: $('#wearRate').value, powerDraw: $('#powerDraw').value,
-    elecRate: $('#elecRate').value, prepTime: $('#prepTime').value,
-    postTime: $('#postTime').value, laborRate: $('#laborRate').value,
-    failureRate: $('#failureRate').value,
-    filamentId: $('#filamentSelect')?.value || '',
-    extraMaterials: currentExtraMaterials.filter(m => m.material && m.weight > 0),
-    qty: $('#partQty')?.value || 1,
-  };
+  const snap = formPart();
+  const bare = { ...snap, extraMaterials: [] };   // the plain part, for the refined Calculator's own lines
   applyPartExtras(snap);
   const bd = computePartBreakdown(snap);
   const liveBase = bd.material + bd.machine + bd.labor + bd.buffer;
@@ -704,7 +709,9 @@ function updateGrandTotal() {
   // tester read that as "the total never changes".
   let pendingBase = 0;
   if (currentBuild.length > 0) {
-    totalCost = currentBuild.reduce((s, p) => s + (+p.baseCost || 0), 0);
+    // What a volume-priced part costs, not the pre-margin price it is stored with (snapshotPartFromFormRaw).
+    totalCost = currentBuild.reduce((s, p) => s + (KhaytPricing.activePriceTier(p.priceTiers || [], p.qty) && +p.unitCost > 0
+      ? +p.unitCost * Math.max(1, +p.qty || 1) : (+p.baseCost || 0)), 0);
     totalBase = currentBuild.reduce((s, p) => s + (isAgreed(p) ? 0 : (+p.baseCost || 0)), 0);
     agreedAmount = currentBuild.reduce((s, p) => s + (isAgreed(p) ? +p.agreedPrice * Math.max(1, +p.qty || 1) : 0), 0);
     if (formHasPendingPart()) {
@@ -712,7 +719,7 @@ function updateGrandTotal() {
       pendingBase = activeTier
         ? (margin > 0 ? activeTier.pricePerUnit * qty / (1 + margin / 100) : activeTier.pricePerUnit * qty)
         : liveBase * qty;
-      totalCost += pendingBase;
+      totalCost += liveBase * qty;
       totalBase += pendingBase;
     }
   } else {
@@ -914,6 +921,23 @@ function updateGrandTotal() {
     breakdownScope,
   });
 
+  // The refined Calculator (calculator-view.js): the same figures, written out. `cost` is what the
+  // margin below is measured against.
+  if (globalThis.KhaytCalculatorView?.here?.()) {
+    const named = (id) => { const it = inventory.find((i) => i.id === id); return it ? it.material : ''; };
+    globalThis.KhaytCalculatorView.draw({
+      bd, bare, bareBd: computePartBreakdown(bare), qty, quote: _q, finalPrice, discountPct, overhead: _q.overhead || 0, noCost: noCost.length > 0,
+      pending: currentBuild.length > 0 && formHasPendingPart(),
+      all: currentBuild.length ? bdForChart : { material: bd.material * qty, machine: bd.machine * qty, labor: bd.labor * qty, buffer: bd.buffer * qty },
+      cost: totalCost + (_q.overhead || 0) + shippingCost + finalPrice * (_q.feePct || 0) / 100,
+      packaging: Math.max(0, computePartBreakdown({ ...bare, spoolCost: 0 }).material) * qty,
+      purge: currentPurgeGrams, tiers: !!activeTier,
+      extraNames: currentColourLines.filter((l) => l.filamentId && +l.grams > 0).map((l) => named(l.filamentId))
+        .concat(currentExtraMaterials.filter((m) => m.material && m.weight > 0).map((m) => m.material), (snap.consumables || []).map((c) => c.name)),
+      extraLabels: (currentExtraLines || []).map((l) => l && l.label).filter(Boolean),
+    });
+  }
+
   const discountLine = $('#discountLine');
   if (discountLine) {
     if (discountPct > 0) {
@@ -1001,7 +1025,7 @@ function snapshotPartFromFormRaw() {
     name:          $('#partName').value.trim() || t('calc.part.name_ph'),
     colour:        ($('#partColour')?.value || '').trim(),
     partNote:      ($('#partNote')?.value || '').trim(),
-    material:      opt?.text || '',
+    material:      opt?.dataset?.material ?? (opt?.text || ''),   // not the text: that carries the low-stock sign
     filamentId:    filamentSelect.value,
     spoolCost:     clampPositive($('#spoolCost').value),
     spoolWeight:   Math.max(1, num($('#spoolWeight').value, 1)),
@@ -1058,7 +1082,31 @@ function snapshotPartFromFormRaw() {
  * being edited, which editPart takes OUT of the cart while it is in the form.
  */
 function formHasPendingPart() {
-  return clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0;
+  const example = formIsExample();   // asked every time: seeing other values there once ends it
+  return (clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0)
+    && !(currentBuild.length > 0 && example);
+}
+
+/**
+ * The form still holds the page's own example (150 g, 5.5 h) and nobody has touched it. Beside parts that came
+ * from elsewhere, a copied job's or a product's, it is no part: copying a job of 16.00 right after the start
+ * saved 198.65, with a second part named after the box's hint. In an empty cart it counts, as it always did.
+ *
+ * It ends for good, until the next start, once anything is typed in these fields (the same figures too), or they
+ * have held anything else (a file, an emptied form): 150 g and 5.5 h typed by a person are a part. Choosing a
+ * printer or a spool doesn't end it: the page chooses those itself, and neither says there is a second part.
+ */
+const EXAMPLE_FIELDS = ['printWeight', 'printTime', 'supportWeight', 'partQty', 'partName', 'partFileRef'];
+if (typeof document !== 'undefined' && document.addEventListener) {
+  for (const kind of ['input', 'change']) document.addEventListener(kind, (e) => { if (EXAMPLE_FIELDS.includes(e.target?.id)) endExample(); }, true);
+}
+function formIsExample() {
+  if (calcExampleOver || !$('#printWeight')?.defaultValue) return false;
+  const own = (id) => { const el = $('#' + id); return !el || el.value === el.defaultValue; };
+  const shown = !$('#btnAddPart')?.dataset?.editing && EXAMPLE_FIELDS.every(own)
+    && ![currentExtraMaterials, currentColourLines, currentConsumableLines, currentPriceTiers].some((l) => l.length > 0);
+  if (!shown) endExample();
+  return shown;
 }
 
 /**
@@ -1172,7 +1220,7 @@ function addPart() {
   renderPriceTiers();
   const addBtn = $('#btnAddPart');
   if (addBtn && addBtn.dataset.editing) {
-    addBtn.textContent = t('calc.quote.add_part');
+    addBtn.textContent = globalThis.KhaytCalculatorView?.here?.() ? t('calc.add_another') : t('calc.quote.add_part');
     delete addBtn.dataset.editing;
     delete addBtn.dataset.editingId;
     delete addBtn.dataset.editingAt;
@@ -1293,7 +1341,7 @@ function editPart(index) {
   // Scroll form into view and highlight the add button
   const addBtn = $('#btnAddPart');
   if (addBtn) {
-    addBtn.textContent = t('calc.cart.update');
+    addBtn.textContent = globalThis.KhaytCalculatorView?.here?.() ? t('calc.update_part') : t('calc.cart.update');
     addBtn.dataset.editing = '1';
     // The part's id and place, so Update puts back the same part (addPart).
     if (part.id) addBtn.dataset.editingId = String(part.id); else delete addBtn.dataset.editingId;
@@ -1308,7 +1356,9 @@ function editPart(index) {
 
 function renderBuild() {
   const tbody = $('#buildTableBody');
-  if (currentBuild.length === 0) {
+  if (globalThis.KhaytCalculatorView?.here?.()) {
+    // Its parts are drawn with the price (updateGrandTotal, below).
+  } else if (currentBuild.length === 0) {
     tbody.innerHTML = `<tr><td colspan="3" class="empty" style="text-align:center;padding:14px;color:var(--text-muted);font-size:12.5px;">${escapeHtml(t('calc.quote.empty'))}</td></tr>`;
   } else {
     tbody.innerHTML = currentBuild.map((part, i) => {
@@ -1335,7 +1385,7 @@ function renderBuild() {
           ${tierBadge}
           ${(part.agreedPrice !== undefined && part.agreedPrice !== null && part.agreedPrice !== '' && Number.isFinite(+part.agreedPrice))
             ? `<span class="tier-applied-badge">${escapeHtml(t('ce.pl_autofill'))} · ${fmtMoney(+part.agreedPrice)}</span>` : ''}
-          <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(part.material)}</div>
+          <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(shownMaterial(part.material))}</div>
           ${(part.extraMaterials || []).filter(m => m.material).map(m =>
             `<div style="font-size:11px; color:var(--text-muted); margin-inline-start:8px;">+ ${escapeHtml(m.material)} ${m.weight ? m.weight + 'g' : ''}</div>`
           ).join('')}
@@ -1804,6 +1854,7 @@ function applyJobTemplate(tplId) {
   if (tpl.margin      !== undefined && $('#margin'))      $('#margin').value      = tpl.margin;
   if (tpl.spoolCost   !== undefined && $('#spoolCost'))   $('#spoolCost').value   = tpl.spoolCost;
   if (tpl.spoolWeight !== undefined && $('#spoolWeight')) $('#spoolWeight').value = tpl.spoolWeight;
+  endExample();   // the template's figures, whatever they are
   if (tpl.printWeight !== undefined && $('#printWeight')) $('#printWeight').value = tpl.printWeight;
   if (tpl.printTime   !== undefined && $('#printTime'))   $('#printTime').value   = tpl.printTime;
   if (tpl.wearRate    !== undefined && $('#wearRate'))    $('#wearRate').value    = tpl.wearRate;
@@ -2066,7 +2117,7 @@ function populateFilamentDropdown() {
    * valued every partly-used spool at full purchase cost") and
    * lib/po-audit.js:64. This dropdown was the one feeding it the wrong number. */
   select.innerHTML = inventory.map(item => `
-    <option value="${item.id}" data-cost="${spoolCostBasis(item) || ''}" data-weight="${Math.max(1, +item.spoolWeight || 1000)}" data-color="${escapeHtml(item.color || '#888888')}">
+    <option value="${item.id}" data-cost="${spoolCostBasis(item) || ''}" data-weight="${Math.max(1, +item.spoolWeight || 1000)}" data-color="${escapeHtml(item.color || '#888888')}" data-material="${escapeHtml(item.material || '')}">
       ${escapeHtml(item.material)}${item.weight <= (item.reorderPoint ?? settings.lowStockThreshold) ? '  ⚠' : ''}
     </option>`).join('');
   if (inventory.find(i => i.id === previous)) {
@@ -2150,7 +2201,7 @@ function updateResinFieldsVisibility() {
   renderResinProfiles();
   // Swap the printWeight label unit
   const pwUnitEl = $('#printWeightUnit');
-  if (pwUnitEl) pwUnitEl.textContent = isResin ? 'mL' : (t('common.grams') || 'g');
+  if (pwUnitEl && !globalThis.KhaytCalculatorView?.here?.()) pwUnitEl.textContent = isResin ? 'mL' : (t('common.grams') || 'g');
 }
 
   /**
@@ -2229,6 +2280,7 @@ function updateResinFieldsVisibility() {
           // field named `printTime`, and this line was the only thing standing
           // between that and a ninety-minute job quoted as ninety hours.
           if (part.printTime && $('#printTime')) $('#printTime').value = part.printTime.toFixed(2);
+          endExample();
           if (part.printWeight && $('#printWeight')) $('#printWeight').value = part.printWeight.toFixed(1);
           if (typeof updateGrandTotal === 'function') updateGrandTotal();
           const note = assumptions.length ? '\n• ' + assumptions.join('\n• ') : '';
@@ -2307,6 +2359,7 @@ function updateResinFieldsVisibility() {
 
   const api = {
     formHasPendingPart,
+    formIsExample,          // inventory.js cartBefore: an untouched example is no part of the cart
     uncostedInForm,     // order-flows.js Log: a copied part with no cost (duplicateOrder)
     uncostedInCart,
     noCostText,

@@ -291,6 +291,24 @@ test('the renderer writes no spool of its own any more', () => {
     'and the renderer must not build the record itself, or the two apps drift');
 });
 
+test('a resin bottle under 50 mL is asked back, and nothing is added on "no"', async () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'inventory.js'), 'utf8');
+  const cut = (name) => { const at = src.indexOf('async function ' + name + '('); return src.slice(at, src.indexOf('\n}\n', at) + 3); };
+  const add = async (type, size, answer) => {
+    const asked = [], inventory = [], form = { '#invMaterial': 'Grey', '#invCost': '120', '#invWeight': size, '#invColor': '#888888', '#invMaterialType': type };
+    const fields = Object.fromEntries(Object.entries(form).map(([k, value]) => [k, { value, focus() {} }]));
+    const go = new Function('$', 'confirmModal', 't', 'num', 'fmtCount', 'SpoolEdit', 'uid', 'localDateStr', 'inventory', 'saveAll', 'renderInventory', 'toast', cut('smallBottleOk') + cut('addInventoryItem') + 'return addInventoryItem;')(
+      (q) => fields[q], async (m) => { asked.push(m); return answer; }, (k, v) => k + (v ? ' ' + v.n : ''), (v, d) => (v === '' || !Number.isFinite(+v) ? d : +v), String,
+      require('../lib/spool-edit.js'), () => 'I1', () => '2026-12-25', inventory, () => {}, () => {}, () => {});
+    await go();
+    return [asked, inventory.map((i) => i.spoolWeight)];
+  };
+  assert.deepEqual(await add('resin', '1', false), [['inv.small_bottle_q 1'], []]);
+  assert.deepEqual(await add('resin', '1', true), [['inv.small_bottle_q 1'], [1]], 'the person says so: as typed');
+  assert.deepEqual(await add('resin', '0.5', false), [['inv.small_bottle_q 0.5'], []]);
+  for (const [type, size, kept] of [['resin', '50', 50], ['resin', '500', 500], ['resin', '', 1000], ['fdm', '20', 20]]) assert.deepEqual(await add(type, size, false), [[], [kept]], type + ' ' + size);
+});
+
 // ── what it weighed when it arrived ───────────────────────────────────────
 
 test('a new spool records the weight it came with, not just what is left', () => {

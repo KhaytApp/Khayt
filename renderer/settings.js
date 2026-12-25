@@ -1684,10 +1684,8 @@ async function openStorefrontModal() {
          * wrong, so the empty string is checked before the number is. */
         const stockQty = {}, stockCountedAt = {};
         modal.querySelectorAll('.sfStock').forEach((inp) => {
-          const raw = inp.value.trim();
-          if (raw === '') return;
-          const n = Number(raw);
-          if (!Number.isInteger(n) || n < 0) return;
+          const n = SC.stockCount(inp.value, inp.validity?.badInput).count;
+          if (n == null) return;
           const pid = inp.dataset.pid;
           stockQty[pid] = n;
           // Touched in this dialog, or never dated before. Otherwise the shop
@@ -1827,6 +1825,14 @@ async function openStorefrontModal() {
          * front of customers, and nothing said so until someone opened the
          * website. SC.review asks the questions a shop would ask by eye; the
          * shop decides. */
+        // A count that can't be read is said here: left out, the piece would go up as made to order.
+        const wrong = Array.from(modal.querySelectorAll('.sfStock')).find((inp) => SC.stockCount(inp.value, inp.validity?.badInput).refused);
+        if (wrong) {
+          const p = pubProducts.find((x) => String(x.id) === wrong.dataset.pid);
+          setRes(`${(p && (p.nameEn || localName(p))) || wrong.dataset.pid}: ${t('store.stock_whole')}`, false);
+          wrong.focus();
+          return;
+        }
         captureConfig();
         const rv = SC.review(products, settings, sfLang);
         if (rv.listings.length) {
@@ -1879,14 +1885,17 @@ async function openStorefrontModal() {
  * copy still has that record, so replacing this book with it would bring it back). True when it
  * cannot tell: the safe answer, since it only decides whether to suggest replacing this book.
  */
-function hasUnsentChanges() {
-  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return true;
-  const snap = buildStoreSnapshot();
+function hasUnsentChanges() { return unsentChanges() > 0; }
+/** How many records this computer has changed or deleted since the cloud last had them. Not known (no change index): 1. */
+function unsentChanges() { const keys = unsentKeys(); return keys ? keys.length : 1; }
+/** Which: "list:id" of each, or null when it can't be known. */
+function unsentKeys() {
+  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return null;
+  const snap = buildStoreSnapshot(), out = [];
   let since = null;
   try { since = localStorage.getItem(syncedAtKey()); } catch (e) { since = null; }
   for (const tomb of (Array.isArray(snap.tombstones) ? snap.tombstones : [])) {
-    if (!tomb) continue;
-    if (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since) return true;
+    if (tomb && (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since)) out.push(tomb.collection + ':' + tomb.id);
   }
   for (const coll of Object.keys(snap)) {
     if (coll === 'settings' || coll === 'tombstones' || coll === 'meta' || !Array.isArray(snap[coll])) continue;
@@ -1894,10 +1903,10 @@ function hasUnsentChanges() {
       if (!rec || typeof rec.id !== 'string') continue;
       const synced = KhaytSync.syncedRevOf(coll, rec.id);
       const rev = (typeof rec.rev === 'number' && rec.rev > 0) ? rec.rev : 0;
-      if (synced === null || rev > synced) return true;
+      if (synced === null || rev > synced) out.push(coll + ':' + rec.id);
     }
   }
-  return false;
+  return out;
 }
 
 /**
@@ -2593,7 +2602,11 @@ async function commitOrDiscardPull(pullId) {
 function cloudSyncDeps() {
   return {
     buildSnapshot: () => buildStoreSnapshot(),
-    applySnapshot: (snap) => applyStoreFromSnapshot(snap),
+    applySnapshot: (snap) => {
+      const before = printLog;
+      applyStoreFromSnapshot(snap);
+      if (typeof takeDownSyncedDeletes === 'function') takeDownSyncedDeletes(before);
+    },
     save: () => saveAll(),
     push: (snap) => window.hubAPI.cloudPush(snap),
     pull: () => window.hubAPI.cloudPull(),
@@ -2602,6 +2615,8 @@ function cloudSyncDeps() {
     // The book the pull was merged into is written NOW; only when that landed is the pulled view
     // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
     commitView: (pullId) => commitOrDiscardPull(pullId),
+    windowOpen: () => !!document.querySelector('#modalMount .modal'),
+    onWindowWait: sayNewerWaits,
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportCopiesNotKept(conflicts); reportReplacedByOurs(conflicts); reportDuplicateNumbers(); },
     told: toldReplaced,
     // Stock records from another device the ledger left out (Mac audit M3): said once per record per
@@ -2619,6 +2634,7 @@ function cloudSyncDeps() {
     // Only the jobs the merge applied (#3213 review), plus ONE first pass over the whole book per device
     // (a cut that arrived before this settle existed).
     afterMerge: (merged) => {
+      if (typeof takeDownLostCodes === 'function') takeDownLostCodes(merged && merged.codes);
       // A preset marked, switched off or deleted elsewhere ("Use for new jobs"): the list shows it, and says so once.
       if (typeof newJobPresetsMerged === 'function') newJobPresetsMerged();
       const P = window.KhaytOrderPayment;
@@ -2719,6 +2735,7 @@ async function enableCloudAutoSync({ initialPull = true } = {}) {
   try {
     if (initialPull) await KhaytCloudSync.pullMerge();
     KhaytCloudSync.syncNow();
+    if (typeof runPortalTakedowns === 'function') runPortalTakedowns();   // what waited for that pull
   } catch (e) { console.error('enableCloudAutoSync:', e); }
 }
 
@@ -2890,6 +2907,7 @@ function cloudSyncStatusLabel(s) {
     offline: t('cloud.status_offline') || 'Offline — will retry',
     error: t('cloud.status_error') || 'Sync error',
     idle: t('cloud.status_idle') || 'Auto-sync on',
+    window: t('cloud.status_window'),
   };
   return map[s] || '';
 }
@@ -2901,6 +2919,26 @@ function wireCloudSyncStatusOnce() {
   if (_cloudStatusWired || !window.KhaytCloudSync) return;
   _cloudStatusWired = true;
   KhaytCloudSync.onStatus(paintCloudSyncStatus);
+}
+/** The open window has held back another device's changes for ten minutes: said once, at its top. */
+function sayNewerWaits() {
+  const windows = document.querySelectorAll('#modalMount .modal'), top = windows[windows.length - 1];
+  if (!top || top.querySelector('.newer-waits')) return;
+  const line = document.createElement('p');
+  line.className = 'newer-waits';
+  line.setAttribute('role', 'status');
+  const at = top.querySelector('.modal-body') || top;
+  at.prepend(line);
+  line.textContent = t('cloud.newer_waits');   // after it stands in the page, so a screen reader says it
+  if (at.scrollTop > 0 && typeof toast === 'function') toast(t('cloud.newer_waits'), 'warning', 12000);   // scrolled down: the line is out of sight
+}
+/** Why a round failed, in the shop's language when Khayt knows the reason. */
+function syncWhy(r) {
+  const key = { SIGN_IN_AGAIN: 'cloud.signin_needed', SHOP_DELETING: 'cloud.del.readonly', SHOP_DELETED: 'cloud.del.deleted', MERGE_FAILED: 'cloud.merge_failed', WINDOW_OPEN: 'cloud.status_window', CLOUD_WENT_BACKWARDS: 'cloud.went_backwards' }[r.code]
+    || (r.error === 'locked' ? 'cloud.locked' : /fetch failed|failed to fetch|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i.test(String(r.error || '')) ? 'cloud.status_offline' : '');
+  // Anything else is a server's or a computer's own English: it goes to the badge's tooltip and the log, not into the sentence.
+  if (!key) console.warn('sync:', r.error, r.code || '');
+  return t(key || (r.error === 'conflict' ? 'cloud.why_conflict' : 'cloud.why_other'));
 }
 /** The badge for a state. A settings page drawn again asks with the state alone: the reason is the last one. */
 function paintCloudSyncStatus(s, said) {
@@ -3781,6 +3819,7 @@ function renderCloudSettings() {
   const el = $('#cloudSettingsSection');
   if (!el) return;
   wireCloudSyncStatusOnce();
+  if (typeof drawClearAll === 'function') drawClearAll();
   const c = settings.cloud || {};
   const connected = !!(c.enabled && c.shopId);
   const syncStatus = (connected && window.KhaytCloudSync) ? cloudSyncStatusLabel(KhaytCloudSync.status()) : '';
@@ -3817,7 +3856,7 @@ function renderCloudSettings() {
         ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button type="button" id="btnCloudRecover" class="btn ghost small">${t('cloud.recover_link')}</button>` : ''}
         <button id="btnCloudSync" class="btn small">${t('cloud.sync_now') || 'Sync now'}</button>
         <button id="btnCloudRestore" class="btn small">${t('cloud.restore') || 'Restore from cloud'}</button>
-        <button id="btnCloudSnapshots" class="btn small">${t('cloud.snapshots') || 'Snapshot history'}</button>
+        <button id="btnCloudSnapshots" class="btn small"${(settings.cloud?.role || 'owner') === 'owner' ? '' : html` disabled aria-describedby="cloudSnapshotsWhy"`}>${t('cloud.snapshots') || 'Snapshot history'}</button>
         <button id="btnCloudRequests" class="btn small">${t('intake.requests') || 'Order requests'}</button>
         <button id="btnCloudIntakeLink" class="btn ghost small">${t('intake.copy_link') || 'Copy request link'}</button>
         ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudTeam" class="btn small">${t('team.title') || 'Team'}</button>` : ''}
@@ -3826,6 +3865,7 @@ function renderCloudSettings() {
         <button id="btnCloudDisconnect" class="btn danger small">${t('cloud.disconnect') || 'Sign out'}</button>
         <span id="cloudResult" style="font-size:var(--fs-meta, 12px);"></span>
       </div>
+      ${(settings.cloud?.role || 'owner') === 'owner' ? '' : html`<p id="cloudSnapshotsWhy" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${t('cloud.snapshots_owner_only')}</p>`}
       ${window.KhaytCloudCameras ? html`<div id="cloudCamerasRow"></div>` : ''}
       ${window.KhaytCloudShopData ? /* vouched: cloud-shop-data.js escapes its values (esc) */ rawHtml(window.KhaytCloudShopData.html(c)) : ''}
       ${(settings.cloud?.role || 'owner') === 'owner' ? html`
@@ -4050,12 +4090,16 @@ function renderCloudSettings() {
 
   el.querySelector('#btnCloudSync')?.addEventListener('click', async () => {
     result(t('cloud.syncing') || 'Syncing…');
-    // Prefer the auto-sync controller (handles conflicts via pull+merge+re-push).
+    // Prefer the auto-sync controller: fetch and merge, then send.
     if (window.KhaytCloudSync && KhaytCloudSync.isOn()) {
-      const r = await KhaytCloudSync.syncNow();
-      if (r.ok) { settings.cloud.lastServerRev = r.rev; saveAll(); result('✓ ' + (t('cloud.synced') || 'Synced') + ' (rev ' + r.rev + ')', 'var(--success)'); }
-      else if (r.error === 'locked') result('✗ ' + (t('cloud.locked') || 'Unlock first (enter passphrase)'), 'var(--danger)');
-      else result('✗ ' + (r.error || 'sync failed'), 'var(--danger)');
+      await flushSave();   // the last edit has its version before another device's copy is laid beside it
+      const r = await KhaytCloudSync.syncBoth();
+      if (r.sent) { settings.cloud.lastServerRev = r.rev; saveAll(); }
+      if (r.ok) result('✓ ' + (t('cloud.synced') || 'Synced') + ' (rev ' + r.rev + ')', 'var(--success)');
+      else if (r.held) result(syncHeldText('cloud.status_held'), 'var(--warning, #d97706)');
+      else if (r.sent) result(t('cloud.sent_not_fetched', { why: syncWhy(r) }), 'var(--warning, #d97706)');
+      else if (r.fetched) result(t('cloud.fetched_not_sent', { why: syncWhy(r) }), 'var(--warning, #d97706)');
+      else result('✗ ' + syncWhy(r), 'var(--danger)');
       return;
     }
     // Fallback (not unlocked this session): a plain push.
@@ -4091,12 +4135,14 @@ function renderCloudSettings() {
     const forget = () => window.hubAPI.cloudDiscardPull?.(r.pullId);
     let committed = false;
     if (!r.store) { await forget(); result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
-    const ok = await confirmModal(replaceCountsLine(bookCounts(r.store)) || t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
-    if (!ok) { await forget(); return; }
+    // The cloud's newest book: nothing of it is undone, and what this computer hasn't sent is lost.
+    await flushSave();
+    const people = await askReplace([replaceCountsLine(KhaytBookSummary.summarize(r.store)) || t('cloud.restore_q'), unsentLine(unsentChanges())].filter(Boolean).join('\n\n'), bookAsksOwner(r.store));
+    if (!people) { await forget(); return; }
     try {
       // Main writes it in its chain, after keeping the current book in Backups; this device's
       // token and login are kept (#3078 review: a cloud restore used to save from the window).
-      const data = await restoreThroughMain(withThisDevicesCloud(r.store, { lastServerRev: r.rev }));
+      const data = await restoreThroughMain(withThisDevicesCloud(r.store, { lastServerRev: r.rev }), { people });
       if (!data) { await forget(); return; }
       // Main answered only after the restored book was on disk, so the pull's view is kept now, by its
       // id. Not through a window save, which would write the window's copy (#3078 forbids that).
@@ -4506,7 +4552,7 @@ function renderOperatorLockSettings() {
     <div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-bottom:10px;">
       ${activeOp
         ? html`${t('op.active_label')}: <strong>${activeOp.name}</strong> (${activeOp.role || t('op.no_role')})`
-        : t('op.none_active')}
+        : t(settings.operatorLockEnabled ? 'op.signed_out' : 'op.none_active')}
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button id="btnSwitchOperator" class="btn small primary">${t('op.switch') || 'Switch operator'}</button>
@@ -4518,11 +4564,11 @@ function renderOperatorLockSettings() {
          <div style="display:flex;flex-direction:column;gap:6px;">
            ${operators.map(op => html`
              <div style="display:flex;align-items:center;gap:10px;">
-               <span style="flex:1;font-size:var(--fs-body, 13px);">${op.name}</span>
+               <span style="flex:1;font-size:var(--fs-body, 13px);">${op.name}${KhaytOperators.pinLeftOut(op) ? html`<br><small style="color:var(--text-muted);">${t('op.needs_pin')}</small>` : ''}</span>
                <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${op.role || ''}</span>
                <input type="password" class="op-pin-input" data-op-id="${op.id}" aria-label="${t('ops.pin_for') || 'PIN for'} ${op.name || op.id}"
-                 value="${op.pinHash ? '****' : ''}"
-                 placeholder="${op.pinHash ? t('op.pin_set_ph') : t('op.pin_new_ph')}"
+                 value="${op.pinHash && !KhaytOperators.pinLeftOut(op) ? '****' : ''}"
+                 placeholder="${op.pinHash && !KhaytOperators.pinLeftOut(op) ? t('op.pin_set_ph') : t('op.pin_new_ph')}"
                  maxlength="8" style="width:80px;font-size:var(--fs-meta, 12px);">
                <button class="btn small op-save-pin" data-op-id="${op.id}">${t('op.save_pin')}</button>
              </div>`)}
@@ -4544,18 +4590,19 @@ function renderOperatorLockSettings() {
       const opId = btn.dataset.opId;
       const pinInput = el.querySelector(`.op-pin-input[data-op-id="${opId}"]`);
       const pin = pinInput?.value?.trim() || '';
-      const op = operators.find(o => o.id === opId);
+      if (pin === '****' || !operators.some(o => o.id === opId)) return;
+      const hash = pin ? await hashPin(pin) : '';
+      // A PIN is the owner's to change, with the lock off too: it goes to every device (renderer/app-security.js ownerAgrees).
+      if (!(await ownerAgrees(operators.map(o => (o.id === opId ? { ...o, pinHash: hash } : o))))) { renderOperatorLockSettings(); return; }
+      const op = operators.find(o => o.id === opId);   // read again: a pull may have replaced the list meanwhile
       if (!op) return;
-      if (pin && pin !== '****') {
-        op.pinHash = await hashPin(pin); // SHA-256 hex, not btoa
-        saveAll();
-        toast(t('op.pin_set') || 'PIN saved', 'success', 1800);
-        if (pinInput) pinInput.value = '****';
-      } else if (!pin) {
-        op.pinHash = '';
-        saveAll();
-        toast(t('ops.pin_cleared'), 'info', 1800);
-      }
+      const wasLeftOut = KhaytOperators.pinLeftOut(op);
+      op.pinHash = hash;
+      saveAll();
+      if (pin) toast(t('op.pin_set') || 'PIN saved', 'success', 1800);
+      else toast(t('ops.pin_cleared'), 'info', 1800);
+      if (wasLeftOut) renderOperatorLockSettings();
+      else if (pinInput) pinInput.value = pin ? '****' : '';
     });
   });
 }
@@ -6355,7 +6402,7 @@ function syncInvLanguageControls() {
   }
 }
 
-/** Country names for the tax-rules picker, in the shop's own language where we have one. */
+/** Country names for the tax-rules picker where the system has none in the app's language. */
 const TAX_COUNTRY_NAMES = {
   SA: 'Saudi Arabia', AE: 'United Arab Emirates', KW: 'Kuwait', QA: 'Qatar', BH: 'Bahrain',
   OM: 'Oman', EG: 'Egypt', JO: 'Jordan', GB: 'United Kingdom', DE: 'Germany', FR: 'France',
@@ -6382,10 +6429,13 @@ function syncTaxControls() {
     bills.hidden = !v.line;
   }
   const sel = $('#set_taxCountry');
-  if (sel && !sel.options.length) {
-    const codes = Object.keys(KhaytTax.PRESETS).sort((a, b) =>
-      (TAX_COUNTRY_NAMES[a] || a).localeCompare(TAX_COUNTRY_NAMES[b] || b));
-    sel.innerHTML = html`<option value="">${t('set.tax_country_custom') || 'Custom'}</option>${codes.map((c) => html`<option value="${c}">${TAX_COUNTRY_NAMES[c] || c}</option>`)}`;
+  if (sel && sel.dataset.lang !== i18n.current) {   // again after a language switch
+    let names = null;
+    try { names = new Intl.DisplayNames([i18n.current], { type: 'region' }); } catch (_) { /* the English names */ }
+    const name = (c) => (names && names.of(c)) || TAX_COUNTRY_NAMES[c] || c;
+    const codes = Object.keys(KhaytTax.PRESETS).sort((a, b) => name(a).localeCompare(name(b), i18n.current));
+    sel.innerHTML = html`<option value="">${t('set.tax_country_custom') || 'Custom'}</option>${codes.map((c) => html`<option value="${c}">${name(c)}</option>`)}`;
+    sel.dataset.lang = i18n.current;
   }
   if (sel) sel.value = settings.tax?.country || '';
   const modeEl = $('#set_taxMode');
@@ -6658,6 +6708,7 @@ function loadSettingsIntoForm() {
   if (typeof renderNozzleWearSettings === 'function') renderNozzleWearSettings();
   renderCloudSettings();
   // Feature 7 (new 8-pack): Operator lock section
+  renderOperatorsList();   // was drawn only after a change: Settings opened on an empty list
   renderOperatorLockSettings();
   // Feature 8 (new 8-pack): Loyalty tiers
   renderLoyaltyTiersSettings();
@@ -7143,10 +7194,12 @@ async function openOffsiteRestoreModal() {
       const chosen = modal.querySelector('input[name="offsiteChoice"]:checked');
       if (!chosen) return false;
       if (restoreRefusedForRole()) return false;
-      const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value).catch(() => null) : null;
-      if (!(await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true }))) return false;
+      const at = await beforeReplace();
+      const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value, at.unsent).catch(() => null) : null;
+      const people = await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at), theirs && theirs.asksOwner);
+      if (!people) return false;
       await settleWindowSave();
-      const got = await window.hubAPI.offsiteRestore(chosen.value).catch((e) => ({ ok: false, error: e.message }));
+      const got = await window.hubAPI.offsiteRestore(chosen.value, people).catch((e) => ({ ok: false, error: e.message }));
       if (!got || !got.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(got && got.code, got && got.error), 'error', 9000); return false; }
       // The same steps as a local restore (openRestoreBackupModal): main wrote it, the window reads it.
       await forgetCloudServerView();
@@ -7215,13 +7268,14 @@ async function openRestoreBackupModal() {
       const chosen = modal.querySelector('input[name="backupChoice"]:checked');
       if (!chosen) return false;
       // What is replaced by what, in counts (desktop audit item 4).
-      const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value) : null;
-      const ok = await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true });
-      if (!ok) return false;
+      const at = await beforeReplace();
+      const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value, at.unsent) : null;
+      const people = await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at), theirs && theirs.asksOwner);
+      if (!people) return false;
       if (restoreRefusedForRole()) return false;
       try {
         await settleWindowSave();
-        const json = await window.hubAPI.restoreBackup(chosen.value);
+        const json = await window.hubAPI.restoreBackup(chosen.value, people);
         if (!json) { toast(t('set.restore_error'), 'error'); return false; }
         // Local is about to go backwards; the cloud backend has to stop claiming
         // the server holds what this device last pushed.
@@ -7293,10 +7347,12 @@ async function openRestorePointsModal() {
     });
     modal.querySelectorAll('.rpRestore').forEach((b) => b.addEventListener('click', async () => {
       if (restoreRefusedForRole()) return;
-      const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f) : null;
-      if (!(await confirmModal(replaceCountsLine(theirs) || t('rp.restore_q') || 'Replace all current data with this restore point? This cannot be undone.', { danger: true }))) return;
+      const at = await beforeReplace();
+      const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f, at.unsent) : null;
+      const people = await askReplace(replaceQuestion(theirs, t('rp.restore_q'), at), theirs && theirs.asksOwner);
+      if (!people) return;
       await settleWindowSave();
-      const json = await window.hubAPI.readRestorePoint(b.dataset.f);
+      const json = await window.hubAPI.readRestorePoint(b.dataset.f, people);
       if (!json) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
       try {
         // Same rollback as a backup restore, from a different folder.
@@ -7321,17 +7377,17 @@ async function openRestorePointsModal() {
 }
 
 /** beta.19 #7 — Cloud snapshot history. Lists the server-side versioned snapshots
- *  (kept automatically on each sync) and restores any one across devices. The
- *  ciphertext is decrypted in the main process with the session DEK; restoring
- *  replaces local data, then pushes it up as a new head revision. */
-async function applyCloudSnapshotRestore(store) {
+ *  (kept automatically on each sync) and restores any one on this computer. The
+ *  ciphertext is decrypted in the main process with the session DEK. */
+async function applyCloudSnapshotRestore(store, people) {
   // This device's token, login and rev are kept; main writes it in its chain (#3078 review).
-  const data = await restoreThroughMain(withThisDevicesCloud(store, {}));
+  await forgetCloudServerView();   // as every restore: this book just went backwards
+  const data = await restoreThroughMain(withThisDevicesCloud(store, {}), { people });
   if (!data) return false;
   sayKept(data);
-  // Local now holds the restored version; push it as a new revision so every
-  // device converges on it (the backend keeps its head rev, so no false conflict).
-  if (window.KhaytCloudSync) { KhaytCloudSync.configure(cloudSyncDeps()); KhaytCloudSync.syncNow(); }
+  // Sync goes on, the cloud's book FIRST: what is newer or deleted there wins (replaceQuestion said so). Sent first, a whole
+  // book would have put this older version in the cloud's place.
+  if (window.KhaytCloudSync) { KhaytCloudSync.configure(Object.assign(cloudSyncDeps(), { pullFirst: true })); KhaytCloudSync.syncNow(); }
   renderCloudSettings();
   return true;
 }
@@ -7359,7 +7415,7 @@ async function openCloudSnapshotsModal() {
         <button class="btn small primary csRestore" data-id="${String(s.id)}" data-rev="${Number(s.rev)}">${t('cloud.restore_this') || 'Restore'}</button>
       </div>`) : html`<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${t('cloud.snapshots_empty') || 'No cloud snapshots yet — Sync now first.'}</div>`;
     body.innerHTML = html`
-      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${t('cloud.snapshots_hint') || 'Your shop is versioned in the cloud on every sync. Restore any version here — it replaces local data on this device and syncs to the others.'}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${t('cloud.snapshots_hint')}</p>
       ${rows}`;
     body.querySelectorAll('.csRestore').forEach((b) => b.addEventListener('click', async () => {
       const rev = b.dataset.rev;
@@ -7370,12 +7426,14 @@ async function openCloudSnapshotsModal() {
         b.disabled = false; return;
       }
       // Fetched first, so the question can say what is replaced by what.
-      const q = (t('cloud.snap_restore_q') || 'Replace all data on this device with version {rev} from the cloud, and sync it everywhere? This cannot be undone.').replace('{rev}', rev);
-      const counts = replaceCountsLine(bookCounts(g.store));
-      if (!(await confirmModal(counts ? counts + ' ' + q : q, { danger: true }))) { b.disabled = false; return; }
+      const q = (t('cloud.snap_restore_q') || 'Replace all data on this computer with version {rev} from Khayt Cloud?').replace('{rev}', rev);
+      const at = await beforeReplace();
+      const counts = bookCounts(withThisDevicesCloud(g.store, {}), at.unsent);
+      const people = await askReplace(q + '\n\n' + replaceQuestion(counts, '', at), counts && counts.asksOwner);
+      if (!people) { b.disabled = false; return; }
       try {
-        if (!(await applyCloudSnapshotRestore(g.store))) { b.disabled = false; return; }
-        toast((t('cloud.restored') || 'Restored from cloud') + ' (' + (t('cloud.snap_rev') || 'Version').toLowerCase() + ' ' + rev + ')', 'success');
+        if (!(await applyCloudSnapshotRestore(g.store, people))) { b.disabled = false; return; }
+        toast(t('cloud.restored_here', { rev }), 'success');
         modal.querySelector('.modal-close')?.click();
       } catch (e) { console.error('cloud snapshot restore:', e); toast(t('cloud.restore_error') || 'Could not restore from cloud', 'error'); b.disabled = false; }
     }));
@@ -7399,7 +7457,7 @@ function renderHolidayList() {
   // Mac lists them from the same reader.
   const holidays = KhaytWorkingWeek.holidays(settings);
   if (holidays.length === 0) {
-    el.innerHTML = html`<span style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${t('set.holidays')}: none</span>`;
+    el.innerHTML = html`<span style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${t('set.holidays')}: ${t('common.none')}</span>`;
     return;
   }
   el.innerHTML = html`${holidays.map(d => html`
@@ -7615,11 +7673,41 @@ async function pruneArchivedOrders() {
 function replaceCountsLine(theirs) {
   if (!theirs || typeof KhaytBookSummary === 'undefined') return '';
   const mine = KhaytBookSummary.summarize({ printLog, clients, products, expenses });
-  return t('set.replace_counts', {
-    jobs: mine.jobs, customers: mine.customers, products: mine.products, expenses: mine.expenses,
-    njobs: theirs.jobs, ncustomers: theirs.customers, nproducts: theirs.products, nexpenses: theirs.expenses,
-  });
+  return t('set.replace_lists', { mine: kindList(mine) || t('set.replace_empty'), theirs: kindList(theirs) || t('set.replace_empty') });
 }
+/** "Jobs: 3 · Customers: 2": the kinds a count holds, those with none left out. */
+function kindList(n) {
+  const label = { jobs: 'search.orders', customers: 'search.clients', products: 'search.products', expenses: 'search.expenses', spools: 'set.kind_spools', printers: 'search.machines', models: 'set.kind_models', other: 'conv.other' };
+  return KhaytBookSummary.KINDS.filter((k) => n[k]).map((k) => `${t(label[k])}: ${fmtCount(n[k])}`).join(' · ');
+}
+/**
+ * `asksOwner`: the copy's people differ, so an owner's PIN of this book comes next. Without it the rest is restored.
+ * false: nothing is. 'copy': the PIN was given, the people come from the copy. 'keep': they stay. Main is told which.
+ */
+async function askReplace(words, asksOwner) {
+  if (!(await confirmModal(words, { danger: true, title: t('set.replace_title'), okText: t('rp.restore') }))) return false;
+  if (!asksOwner || typeof ownerBeforeRestore !== 'function') return 'keep';
+  const given = await ownerBeforeRestore();
+  return given === null ? false : given ? 'copy' : 'keep';
+}
+/**
+ * Before the question: what other devices sent since the last pull is taken in, so the counts are what the next sync really
+ * does. `sure: false`: the cloud could not be asked, so there may be more. `unsent`: what this computer hasn't sent ("list:id").
+ */
+async function beforeReplace() {
+  await flushSave();   // the last edit has its version, so it is counted
+  if (!(settings.cloud || {}).shopId) return { sure: true, unsent: [] };
+  let r = null;
+  if (window.KhaytCloudSync && KhaytCloudSync.isOn()) {
+    let late;
+    r = await Promise.race([window.KhaytCloudSync.pullOnce(), new Promise((done) => { late = setTimeout(done, 10000); })]);
+    clearTimeout(late);
+    await flushSave();
+  }
+  return { sure: !!(r && r.ok), unsent: unsentKeys() };
+}
+/** "Changes this computer hasn't sent yet are lost: 3", or ''. */
+const unsentLine = (n) => (n > 0 ? t('set.reset_unsent', { n: fmtCount(n) }) : '');
 
 async function importData(file) {
   let data;
@@ -7635,16 +7723,15 @@ async function importData(file) {
     toast(t('set.import_error') || 'Import failed — that file is not a Khayt backup', 'error');
     return;
   }
-  const ok = await confirmModal(
-    replaceCountsLine(bookCounts(data)) || t('set.import_confirm') || 'Replace all local data with this backup? This cannot be undone.',
-    { danger: true },
-  );
-  if (!ok) return;
+  const at = await beforeReplace();
+  const theirs = bookCounts(data, at.unsent);
+  const people = await askReplace(replaceQuestion(theirs, t('set.import_confirm'), at), theirs && theirs.asksOwner);
+  if (!people) return;
   try {
     // An imported file is someone else's store, or an older copy of this one —
     // either way the backend's claim about the server no longer describes it.
     await forgetCloudServerView();
-    const done = await restoreThroughMain(data, { errorKey: 'set.import_error' });
+    const done = await restoreThroughMain(data, { errorKey: 'set.import_error', people });
     if (!done) return;
     toast(t('set.imported'), 'success');
     sayKept(done);
@@ -7654,9 +7741,30 @@ async function importData(file) {
   }
 }
 
-/** What a book holds, counted (lib/book-summary.js), or null. */
-function bookCounts(book) {
-  return (book && typeof KhaytBookSummary !== 'undefined') ? KhaytBookSummary.summarize(book) : null;
+/** What a book holds, counted, whose cloud shop it is, and what the next sync undoes of it (as main's copySummary), or null. */
+function bookCounts(book, unsent) {
+  if (!book || typeof KhaytBookSummary === 'undefined') return null;
+  return { ...KhaytBookSummary.forRestore(book, buildStoreSnapshot(), unsent), asksOwner: typeof bookAsksOwner === 'function' && bookAsksOwner(book) };
+}
+
+/**
+ * The question before an earlier book replaces this one. A restore takes the COPY's link to Khayt Cloud, so whose shop it is
+ * decides (lib/book-summary.js link). In the SAME shop a restore does not last: what is newer there wins and what was deleted
+ * stays deleted, so the next sync undoes it; said before, by kind and number. From before the link, or another shop's: this
+ * computer stops syncing with its shop. In all of them what it hasn't sent yet is lost.
+ */
+function replaceQuestion(theirs, fallback, { sure = true, unsent = [] } = {}) {
+  const lines = [[replaceCountsLine(theirs), fallback].filter(Boolean)[0] || ''];
+  const mine = !!(settings.cloud || {}).shopId, link = theirs ? theirs.link : mine ? 'same' : 'none';
+  if (link === 'same') lines.push(t('set.restore_linked'));
+  if (link === 'joins') lines.push(t('set.restore_joins'));
+  if (link === 'unlinked') lines.push(t('set.restore_unlinks'));
+  if (link === 'other') lines.push(t('set.restore_other', { shop: '\u2068' + (theirs.shop || '—') + '\u2069' }));
+  const u = theirs && theirs.undone;
+  if (u) for (const k of ['deleted', 'newer', 'added']) { const l = kindList(u[k]); if (l) lines.push(t('set.undone_' + k, { list: l })); }
+  if (link === 'same' && !sure) lines.push(t('set.undone_more'));
+  if (mine) lines.push(unsentLine(Array.isArray(unsent) ? unsent.length : 1));
+  return lines.filter(Boolean).join('\n\n');
 }
 
 /** A cloud copy put back on THIS device keeps this device's login and token (and `extra`). */
@@ -7667,7 +7775,10 @@ function withThisDevicesCloud(store, extra) {
 
 /** Names the copy of the replaced book main kept in Backups. */
 function sayKept(data) {
+  if (data && data.__peopleKept) toast(t('set.restore_people_kept'), 'warning', 0, { sticky: true });
   if (data && data.__keptAs) toast(t('set.restore_kept', { name: data.__keptAs }), 'info', 12000);
+  // An older book has the shop's older name, address and links, and its customer pages are sent again with them (portal-watch.js).
+  if (settings.cloud && settings.cloud.enabled && (printLog || []).some((o) => o && o.cloudPublished === true)) toast(t('set.restore_pages'), 'info', 12000);
 }
 
 /**
@@ -7676,13 +7787,13 @@ function sayKept(data) {
  * current book is kept in Backups, exactly as a backup, a restore point or an off-site copy is. A
  * copy that cannot be kept stops it: nothing is replaced. → the restored book, or null (said).
  */
-async function restoreThroughMain(snapshot, { errorKey = 'set.restore_error' } = {}) {
+async function restoreThroughMain(snapshot, { errorKey = 'set.restore_error', people } = {}) {
   if (!snapshot || typeof snapshot !== 'object' || !KhaytStoreValidate.looksLikeStore(snapshot)) {
     toast(t(errorKey), 'error');
     return null;
   }
   await settleWindowSave();
-  const r = await window.hubAPI.restoreSnapshot(snapshot);
+  const r = await window.hubAPI.restoreSnapshot(snapshot, people);
   if (!r || !r.ok) { toast(t(r && r.code === 'no_copy' ? 'set.restore_no_copy' : errorKey), 'error', 12000); return null; }
   const data = await showRestoredBook(r.json);
   if (!data) toast(t(errorKey), 'error');
@@ -7699,12 +7810,29 @@ async function settleWindowSave() {
 }
 
 /**
+ * SYNC FOLLOWS THE BOOK. The session in main and the sync here belong to the shop of the book that was replaced. In another
+ * shop's book, or one with no shop, they would go on sending: this book into that shop. So they end, before the window
+ * takes the new book. In the same shop a round still under way ends too, and the next one takes the cloud's book first.
+ */
+async function syncAfterReplace(book) {
+  const sync = window.KhaytCloudSync;
+  if (!sync || !book || typeof book !== 'object') return;
+  if (KhaytBookSummary.link(book, { settings }) === 'same') {
+    if (sync.isOn()) sync.configure(Object.assign(cloudSyncDeps(), { pullFirst: true }));
+    return;
+  }
+  sync.stop('signed-out');
+  if (window.hubAPI && window.hubAPI.cloudLock) await window.hubAPI.cloudLock();
+}
+
+/**
  * After main restored the book ON DISK: the window shows it by READING THE DISK, never by saving
  * its own copy, so a phone's or LAN write landing just after the restore is kept, not overwritten
  * by a window save (#3078 review). → the restored book (its __refused/__reenter/__keptAs), or null.
  */
 async function showRestoredBook(json) {
   const restored = safeJsonParse(json);
+  await syncAfterReplace(restored);
   if (!replaceStoreFromSnapshot(restored)) return null;
   await giveReplacedBookAnId();   // main writes the id on disk: a replaced book never keeps this book's
   const fresh = await window.hubAPI.loadStore();
@@ -7717,36 +7845,58 @@ async function showRestoredBook(json) {
   return restored;
 }
 
+/**
+ * THIS COMPUTER ONLY. Sync is stopped and signed out before a list is emptied, and nothing is written down as deleted: the
+ * empty book is a new one. It used to go out as one deletion per record, and a deletion wins on every device.
+ * A step that fails doesn't stop the rest: half a reset, unsaved, would be a book nobody chose. → false when one did.
+ */
 async function clearAppDataForReset() {
-  printLog = []; templates = []; products = []; clients = []; printers = [];
-  expenses = []; machines = []; waTemplates = defaultWaTemplates(); wasteLog = [];
-  machMaintLog = []; consumables = []; suppliers = []; purchaseOrders = []; testPrints = [];
-  locations = []; operators = []; waitingList = []; waitingListHistory = [];
-  timeEntries = []; shiftLogs = []; giftCards = []; slicerProfiles = []; envLogs = [];
-  inventory = []; otherLists = {};
-  settings = defaultSettings();
+  let whole = true;
+  const step = async (what, fn) => { try { await fn(); } catch (e) { whole = false; console.error('reset:', what, e); } };
+  await step('stop', () => { if (window.KhaytCloudSync) window.KhaytCloudSync.stop('signed-out'); });
+  await step('sign out', async () => { if (window.hubAPI && window.hubAPI.cloudLock) await window.hubAPI.cloudLock(); });
+  emptyBook();
   settings.firstRun = true;
   settings.firstRunDone = false;
-  await giveReplacedBookAnId();   // a reset is a new book: no connector yes carries over
+  await step('change index', () => {
+    syncScopeToShop();
+    if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections(), undefined, { fresh: true });
+  });
+  // Kept beside the book on this computer: names in the pages still to come down, waits, and the linked folders.
+  await step('pages', () => { if (typeof forgetNamesOnTakedowns === 'function') forgetNamesOnTakedowns(); if (typeof forgetPortalWaits === 'function') forgetPortalWaits(); });
+  await step('linked folders', async () => { if (window.hubAPI && window.hubAPI.linkedForgetAll) await window.hubAPI.linkedForgetAll(); });
+  await step('book id', () => giveReplacedBookAnId());   // a reset is a new book: no connector yes carries over
   saveAll();
+  return whole;
 }
 
+/** What the reset leaves alone, and what is lost with it, in a shop linked to Khayt Cloud. */
+async function resetQuestion() {
+  const lines = [t('set.reset_q'), t('set.reset_stays')];
+  if ((settings.cloud || {}).shopId) {
+    await flushSave();   // the last edit has its version, so it is counted
+    const n = unsentChanges();
+    lines.push(t('set.reset_cloud_stays'));
+    if (n) lines.push(t('set.reset_unsent', { n: fmtCount(n) }));
+  }
+  return lines.join('\n\n');
+}
 async function resetAllData() {
   const ok = await verifyDestructiveGate({
     phrase: 'RESET',
     title: t('set.reset'),
-    message: t('set.reset_q'),
+    message: await resetQuestion(),
     requireSecurity: securityIsEnabled(),
   });
   if (!ok) return;
-  await clearAppDataForReset();
+  const whole = await clearAppDataForReset();
   applyTheme(settings.theme || 'light');
   i18n.set(settings.lang || 'en');
   initialRender();
   loadSettingsIntoForm();
   renderSecuritySettings();
   initWizard();
-  toast(t('log.cleared'), 'success');
+  toast(t(whole ? 'set.reset_done' : 'set.reset_partly'), whole ? 'success' : 'warning', whole ? undefined : 0, whole ? undefined : { sticky: true });
 }
 
 async function fullWipeData() {
@@ -7796,24 +7946,45 @@ function renderSecuritySettings() {
 }
 
 function openEnableSecurityModal() {
+  // An owner already in the book who has a PIN: that PIN is asked for, not a new one chosen (renderer/app-security.js).
+  // Forgotten: the recovery code of this computer's last lock, then a new PIN, as at the lock screen.
+  const owner = ownerWithPin();
+  let recover = false;
+  const chooses = () => !owner || recover;
+  const fields = () => html`
+      ${recover ? html`<label>${t('pin.recovery_label')}</label>
+      <input type="text" id="enableSecCode" class="form-control" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="${t('sec.recovery_ph')}" style="margin-bottom:10px;">` : ''}
+      <label>${!owner ? t('sec.pin_label') : recover ? t('pin.new_label') : t('sec.owner_pin', { name: ownersWithPin().map((o) => o.name).filter(Boolean).join(' / ') || t('sec.default_admin_name') })}</label>
+      <input type="password" id="enableSecPin" inputmode="numeric" maxlength="8" class="form-control">
+      ${chooses() ? html`<label style="margin-top:10px;">${t('sec.pin_confirm')}</label>
+      <input type="password" id="enableSecPin2" inputmode="numeric" maxlength="8" class="form-control">` : ''}
+      ${owner && !recover && settings.recoveryCodeHash ? html`<button type="button" class="btn ghost small" id="enableSecForgot" style="margin-top:10px;">${t('pin.forgot_link')}</button>` : ''}
+      <p id="enableSecErr" role="alert" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:18px;margin-top:8px;"></p>`;
   openFormModal({
     title: t('sec.enable'),
     sizeLg: false,
-    bodyHtml: html`
-      <label>${t('sec.pin_label')}</label>
-      <input type="password" id="enableSecPin" inputmode="numeric" maxlength="8" class="form-control">
-      <label style="margin-top:10px;">${t('sec.pin_confirm')}</label>
-      <input type="password" id="enableSecPin2" inputmode="numeric" maxlength="8" class="form-control">
-      <p id="enableSecErr" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:18px;margin-top:8px;"></p>`,
+    bodyHtml: html`<div id="enableSecFields">${fields()}</div>`,
+    onMount(modal) {
+      modal.querySelector('#enableSecForgot')?.addEventListener('click', () => {
+        recover = true;
+        const box = modal.querySelector('#enableSecFields');
+        box.innerHTML = html`${fields()}`;
+        box.querySelector('#enableSecCode').focus();
+      });
+    },
     async onSave(modal) {
       const pin = modal.querySelector('#enableSecPin').value.trim();
-      const pin2 = modal.querySelector('#enableSecPin2').value.trim();
+      const pin2 = modal.querySelector('#enableSecPin2')?.value.trim();
+      const usedCode = recover ? modal.querySelector('#enableSecCode').value : undefined;
       const err = modal.querySelector('#enableSecErr');
       if (!isValidPin(pin)) { if (err) err.textContent = t('sec.pin_invalid_format'); return false; }
-      if (isWeakPin(pin)) { if (err) err.textContent = t('sec.pin_weak'); return false; }
-      if (pin !== pin2) { if (err) err.textContent = t('sec.pin_mismatch'); return false; }
+      if (chooses() && isWeakPin(pin)) { if (err) err.textContent = t('sec.pin_weak'); return false; }
+      if (chooses() && pin !== pin2) { if (err) err.textContent = t('sec.pin_mismatch'); return false; }
       const code = generateRecoveryCode();
-      await setupAdminSecurity({ pin, recoveryCodePlain: code });
+      if (!(await setupAdminSecurity({ pin, recoveryCodePlain: code, usedCode }))) {
+        if (err) err.textContent = t(recover ? 'pin.recovery_wrong' : 'sec.owner_pin_wrong');
+        return false;
+      }
       saveAll();
       renderSecuritySettings();
       renderOperatorsList();
@@ -7884,7 +8055,7 @@ async function openChangePinModal() {
         toast(t('sec.pin_invalid_format'), 'error');
         return false;
       }
-      const admin = getAdminOperator();
+      const admin = operators.find((o) => o && o.id === verified) || getAdminOperator();   // whose PIN was given
       if (!admin) return false;
       admin.pinHash = await hashSecret(pin);
       saveAll();
@@ -7908,10 +8079,10 @@ async function disableSecurity() {
   const verified = await pinOrRecoveryModal({ title: t('sec.disable'), message: t('sec.disable_q') });
   if (!verified) return;
   settings.securityEnabled = false;
-  settings.recoveryCodeHash = '';
+  // settings.recoveryCodeHash stays: switching the lock on again asks for the owner's PIN, and that code is the way out when it is forgotten.
   settings.operatorLockEnabled = false;
   settings.activeOperatorId = null;
-  operators = [];
+  // THIS COMPUTER'S LOCK ONLY. The people, their PINs and their levels are the shop's: an emptied list went out as deletions.
   saveAll();
   renderSecuritySettings();
   renderOperatorsList();

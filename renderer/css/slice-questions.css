@@ -7,6 +7,7 @@
 .sq-scroll > * { flex: none; }
 .sq-note { font-size: var(--fs-body, 13px); color: var(--text-muted); line-height: 1.45; }
 .sq-label { font-size: var(--fs-meta, 12px); font-weight: 600; color: var(--text-muted); }
+.sq-other { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--fs-meta, 12px); font-weight: 600; color: var(--text-muted); }
 .sq-opts { display: flex; flex-direction: column; gap: 10px; }
 .sq-opt { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 14px; border: 1px solid var(--border);
   border-radius: 8px; font-size: var(--fs-body, 13px); color: var(--text); cursor: pointer; }

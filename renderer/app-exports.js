@@ -108,7 +108,7 @@ async function exportQuoteApprovalPage(orderId) {
     <tr>
       <td>${i + 1}. ${escapeHtml(p.name || '')}</td>
       <td style="text-align:center;">${qty}</td>
-      <td>${escapeHtml(p.material || '')}</td>
+      <td>${escapeHtml(shownMaterial(p.material) || '')}</td>
       <td style="text-align:end;">${fmtMoney(unitPrice)} ${cur}</td>
       <td style="text-align:end;">${fmtMoney(lineTotal)} ${cur}</td>
     </tr>`;

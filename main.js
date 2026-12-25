@@ -419,7 +419,7 @@ const {
   reconcileMainOwned,
   recoverStoreRaw,
   diskRoom,
-  isGoodBackupCopy,
+  isGoodBackupCopy, backupJobCount,
   writeFileAtomic,
   syncLanServerStoreFromDisk,
   migrateLanApiSecrets,
@@ -619,6 +619,13 @@ ipcMain.handle('hub:export-csv-bundle', async (_e, files) => {
 
 // When main last checked the owner's PIN or the recovery code itself. One check, one wipe.
 let ownerProvenAt = 0;
+let peopleProvenAt = 0;
+/** For the people alone (printer-permission.js guardPeople): the new PIN is typed AFTER the check, so longer than a wipe's. */
+const ownerProvenLately = () => { const age = Date.now() - peopleProvenAt; return peopleProvenAt > 0 && age >= 0 && age < 10 * 60 * 1000; };
+/** That check, spent: one PIN, one restore. */
+const takeOwnerProof = () => { const ok = ownerProvenLately(); peopleProvenAt = 0; return ok; };
+/** What the pulls of this session brought about the shop's people: another device's own change is not asked for again. */
+const pulledPeople = { rights: new Map(), gone: new Set() };
 async function sayNothingWiped(win, why) {
   await dialog.showMessageBox(win || undefined, {
     type: 'error', buttons: ['OK'], title: 'Full wipe',
@@ -1296,7 +1303,8 @@ ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   // any other kind ('manual', before a restore / import / upgrade) ALWAYS writes a new
   // time-stamped file (lib/safe-names.js backupFileFor).
   const kind = opts && typeof opts === 'object' && typeof opts.kind === 'string' ? opts.kind : 'daily';
-  const target = safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
+  // Before every job is deleted: a name housekeeping never rotates away.
+  const target = kind === 'pre-clear' ? { filename: upgradeBackup.preWipeBackupName(new Date().toISOString()), keepIfGood: false } : safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
   const filename = target.filename;
   const fullPath = path.join(backupsDir(), filename);
   // Dec 3 review, item 16. A good backup already written today is KEPT: the day's first copy is
@@ -1318,6 +1326,8 @@ ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   // left a truncated backup that looked like a good one until the day it was needed.
   const wrote = await writeFileAtomic(fullPath, encrypted);
   if (!wrote.ok) return wrote;
+  // Read back: the window deletes every job on the strength of this one, so it must hold as many as it says.
+  if (kind === 'pre-clear' && !(Number.isInteger(opts.jobs) && backupJobCount(fullPath) === opts.jobs)) return { ok: false, error: 'the backup did not read back' };
   // Keep only the most recent 30 backups
   // Rotation keeps the 30 most recent DAILY backups. Pre-upgrade backups are
   // excluded from both the count and the deletion: a shop that opens the app on
@@ -1388,8 +1398,9 @@ function writePreRestoreCopy(book) {
   return target.filename;
 }
 
-async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
-  let refused = [];
+/** `people`: the window's answer to its question, 'copy' (an owner's PIN was given) or anything else: they stay as they are. */
+async function restoreSnapshotForWindow(parsed, event, label, { why = {}, people: wanted } = {}) {
+  let refused = [], peopleKept = false;
   if (typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION) {
     console.error(`${label}: the store on disk is from a newer ${FLAVOR_NAME}; not restoring over it`);
     return null;
@@ -1420,6 +1431,10 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
       refused = g.refused.slice();
       try { event.sender.send('hub:restore-refused', g.refused.slice()); } catch (_) { /* window gone */ }
     }
+    // The people and the recovery code ask for an owner's PIN of the book being replaced; the window asked for it first.
+    const people = PrinterPermission.restorePeople(parsed, disk, { proven: wanted === 'copy' && takeOwnerProof() });
+    parsed = people.store;
+    peopleKept = people.kept;
   } catch (e) { console.error(`${label}: role guard failed:`, e && e.message); return null; }
   // Decrypting the backup and sealing it again are both keychain work. Explain once first.
   await maybeShowKeychainExplanation(BrowserWindow.fromWebContents(event.sender));
@@ -1432,6 +1447,7 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
   } catch (e) { why.code = 'no_copy'; console.error(`${label}: no copy of the current book could be kept, so nothing was restored:`, e && e.message); return null; }
   if (!r.ok) { console.error(`${label}:`, r.error); return null; }
   machineSecrets.forget();          // a printer's key may have changed with it
+  peopleProvenAt = 0;               // that PIN was the replaced book's
   _diskStoreVersion = typeof r.masked.version === 'number' ? r.masked.version : _diskStoreVersion;
   // `__refused` travels with the book (normalizeStoreSnapshot drops keys it
   // does not know), so the window can skip "Restore successful" over a
@@ -1443,23 +1459,32 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
   if (refused.length) extra.__refused = refused;
   if (Array.isArray(r.reenter) && r.reenter.length) extra.__reenter = r.reenter;
   if (keptAs) extra.__keptAs = keptAs;
+  if (peopleKept) extra.__peopleKept = true;
   return JSON.stringify(Object.keys(extra).length ? Object.assign({}, r.masked, extra) : r.masked);
 }
 
 // What a backup holds, counted before it replaces the book (lib/book-summary.js): the lists'
 // lengths only, so nothing is decrypted.
-ipcMain.handle('hub:backup-summary', async (_e, backupPath) => {
+/** What a copy holds, counted, whose cloud shop it is, and in the same shop what the next sync undoes (lib/book-summary.js).
+ *  `unsent`: the window's list of what this computer hasn't sent. */
+function copySummary(copy, unsent) {
+  let now = null;
+  try { now = readStoreDecryptedFromDisk(); } catch (e) { now = null; }
+  return Object.assign(require('./lib/book-summary.js').forRestore(copy, now, unsent), { asksOwner: PrinterPermission.restorePeople(copy, now).asks });
+}
+
+ipcMain.handle('hub:backup-summary', async (_e, backupPath, unsent) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
   if (!fs.existsSync(safe)) return null;
-  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8')), unsent); }
   catch (e) { return null; }
 });
 
 // A restore point, counted the same way before it replaces the book.
-ipcMain.handle('hub:restore-point-summary', async (_e, filename) => {
+ipcMain.handle('hub:restore-point-summary', async (_e, filename, unsent) => {
   const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
   if (!fs.existsSync(safe)) return null;
-  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8')), unsent); }
   catch (e) { return null; }
 });
 
@@ -1467,19 +1492,19 @@ ipcMain.handle('hub:restore-point-summary', async (_e, filename) => {
 // write chain, exactly as a backup is: the role guard, the current book kept in Backups first, then
 // the write (#3078 review: these used to replace the book in the window and save it from there).
 // → { ok: true, json } | { ok: false, code: 'no_copy' | 'refused' }.
-ipcMain.handle('hub:restore-snapshot', async (event, snapshot) => {
+ipcMain.handle('hub:restore-snapshot', async (event, snapshot, people) => {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return { ok: false, code: 'refused' };
   const why = {};
-  const json = await restoreSnapshotForWindow(snapshot, event, 'hub:restore-snapshot', why);
+  const json = await restoreSnapshotForWindow(snapshot, event, 'hub:restore-snapshot', { why, people });
   return json ? { ok: true, json } : { ok: false, code: why.code || 'refused' };
 });
 
-ipcMain.handle('hub:restore-backup', async (event, backupPath) => {
+ipcMain.handle('hub:restore-backup', async (event, backupPath, people) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
   if (!fs.existsSync(safe)) return null;
   try {
     const parsed = safeJsonParse(await fs.promises.readFile(safe, 'utf8'));
-    return await restoreSnapshotForWindow(parsed, event, 'hub:restore-backup');
+    return await restoreSnapshotForWindow(parsed, event, 'hub:restore-backup', { people });
   } catch (e) {
     console.error('hub:restore-backup error:', e);
     return null;
@@ -1523,13 +1548,13 @@ ipcMain.handle('hub:list-restore-points', async () => {
   }));
 });
 
-ipcMain.handle('hub:read-restore-point', async (event, filename) => {
+ipcMain.handle('hub:read-restore-point', async (event, filename, people) => {
   const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
   if (!fs.existsSync(safe)) return null;
   try {
     const parsed = safeJsonParse(await fs.promises.readFile(safe, 'utf8'));
     // Only ever called to restore it (renderer/settings.js openRestorePointsModal).
-    return await restoreSnapshotForWindow(parsed, event, 'hub:read-restore-point');
+    return await restoreSnapshotForWindow(parsed, event, 'hub:read-restore-point', { people });
   } catch (e) { console.error('hub:read-restore-point error:', e); return null; }
 });
 
@@ -3175,11 +3200,11 @@ require('./lib/main/offsite-backup.js').registerOffsiteBackup({
   getDek: () => (cloudBackend ? cloudDek : null),
   readBookBytes: () => { try { return fs.readFileSync(dataFilePath()); } catch (_) { return null; } },
   // Counted before it replaces the book (lib/book-summary.js): the lists' lengths, nothing else.
-  summarize: (bytes) => require('./lib/book-summary.js').summarize(safeJsonParse(Buffer.from(bytes).toString('utf8'))),
+  summarize: (bytes, unsent) => copySummary(safeJsonParse(Buffer.from(bytes).toString('utf8')), unsent),
   // Only reached by hub:offsite-restore: restored on disk here, masked for the window.
-  decryptForWindow: async (bytes, event) => {
+  decryptForWindow: async (bytes, event, people) => {
     const parsed = safeJsonParse(Buffer.from(bytes).toString('utf8'));
-    const json = await restoreSnapshotForWindow(parsed, event, 'hub:offsite-restore');
+    const json = await restoreSnapshotForWindow(parsed, event, 'hub:offsite-restore', { people });
     if (!json) throw new Error('The off-site copy could not be restored');
     return json;
   },
@@ -3611,7 +3636,7 @@ function guardWindowStore(normalized) {
     return { error: 'token_guard_failed' };
   }
   try {
-    const g = PrinterPermission.guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified });
+    const g = PrinterPermission.guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified, people: { proven: ownerProvenLately(), pulled: pulledPeople } });
     if (!g.store) return { error: 'settings_missing' };
     if (g.refused.length) { console.warn('store guard: refused for this role:', g.refused.join(', ')); refused.push(...g.refused); }
     merged = g.store;
@@ -4957,6 +4982,7 @@ ipcMain.handle('hub:linked-pick', async (event) => {
   return pick;
 });
 // Unlinked: forgotten here (it only ever removes, so it may take a path from the renderer).
+ipcMain.handle('hub:linked-forget-all', () => linkedFolders.forgetAll());
 ipcMain.handle('hub:linked-forget', (_e, folder) => linkedFolders.forget(typeof folder === 'string' ? folder : ''));
 let linkedScanStop = null;
 ipcMain.handle('hub:linked-scan', async (event, opts = {}) => {
@@ -6407,8 +6433,11 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
   // The same lock as the pad: the admin PIN and the recovery code count with it.
   const cooling = pinLockout().coolingUntil();
   if (cooling) return { ok: false, error: 'cooling_down', until: cooling };
-  const ok = verifyPin(String(plain ?? ''), stored);
-  if (ok) pinLockout().right();
+  // Several owners: `stored` is `[{ id, hash }]`, one try whoever's it is. `by` says whose it was.
+  const hit = (Array.isArray(stored) ? stored.slice(0, 50) : [{ id: forOperatorId, hash: stored }])
+    .find((o) => o && verifyPin(String(plain ?? ''), o.hash));
+  const ok = !!hit;
+  if (ok) { stored = hit.hash; forOperatorId = hit.id; pinLockout().right(); }
   else {
     const until = pinLockout().wrong();
     if (until) return { ok: false, error: 'cooling_down', until };
@@ -6420,7 +6449,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
   if (ok && stored) {
     try {
       const disk = readStoreDecryptedFromDisk() || {};
-      if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = Date.now();
+      if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = peopleProvenAt = Date.now();
       const ops = (Array.isArray(disk.operators) ? disk.operators : []).filter((o) => o && o.active !== false);
       if (forOperatorId) {
         const o = ops.find((x) => x.id === forOperatorId);
@@ -6432,7 +6461,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
       }
     } catch (_) { /* nothing noted: a later sign-in save is refused, not allowed */ }
   }
-  return { ok, upgraded: ok && needsUpgrade(stored) ? hashPinSalted(String(plain ?? '')) : null };
+  return { ok, by: hit && hit.id, upgraded: ok && needsUpgrade(stored) ? hashPinSalted(String(plain ?? '')) : null };
 });
 
 ipcMain.handle('hub:write-status-page', async (_event, { html, orderId }) => {
@@ -9431,10 +9460,29 @@ ipcMain.handle('hub:cloud-recover', async (_e, { url, shopId, token, keyset, rec
   return { ok: false, error: 'changed' };
 });
 
+/** The key this computer makes customer codes with (lib/customer-code.js): beside the cloud cache, sealed. */
+const customerCodes = (() => {
+  const file = () => path.join(ensureDir('cloud-cache'), 'customer-key.json');
+  return require('./lib/customer-code').createCustomerCodes({
+    read: () => (fs.existsSync(file()) ? fs.readFileSync(file(), 'utf8') : null),
+    write: (text) => writePrivateSync(fs, file(), text),
+    remove: () => fs.rmSync(file(), { force: true }),
+    seal: (text) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : null),
+    unseal: (b) => safeStorage.decryptString(b),
+  });
+})();
+// Answered at once, so a job gets its code in the same step that needs it: no save or merge comes between.
+ipcMain.on('hub:customer-code', (e, q) => {
+  let code = '';
+  try { code = customerCodes.code(q && q.url, q && q.shopId, q && q.id); } catch (err) { console.error('hub:customer-code:', err && err.message); }
+  e.returnValue = code;
+});
+
 /** Open this session's cloud backend with the data key (a passphrase or a recovery key opened it). */
 function startCloudSession(url, shopId, token, dek) {
   cloudDek = dek;
   cloudSessionInfo = { url, shopId, token };
+  try { customerCodes.open(url, shopId, dek); } catch (e) { console.error('customer key:', e && e.message); }
   cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
     // Warm launch: let this session start from the server view the last one
     // left behind, so the first pull asks for a slice instead of the base and
@@ -9660,7 +9708,7 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
+ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); customerCodes.forget(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
 ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
@@ -9697,8 +9745,11 @@ ipcMain.handle('hub:cloud-discard-pull', (_e, pullId) => {
 
 ipcMain.handle('hub:cloud-pull', async () => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
-  try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }
-  catch (e) {
+  try {
+    const got = await outboundGate.lastPull(() => cloudBackend.pull());
+    if (got && got.store) PrinterPermission.notePulled(pulledPeople, got.store);
+    return { ok: true, ...got };
+  } catch (e) {
     return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null,
       code: (e && e.code) || null, seen: (e && e.seen) ?? null, got: (e && e.got) ?? null,
       reason: (e && e.reason) || null, deleteAfter: (e && e.deleteAfter) || null };

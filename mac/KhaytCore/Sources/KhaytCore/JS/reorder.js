@@ -43,9 +43,7 @@ function consumptionByItem(orders, opts) {
     if (done == null || done < since || done > now) continue;
     const parts = Array.isArray(order.parts) ? order.parts : [];
     for (const p of parts) {
-      const key = p && (p.spoolId || p.filamentId);
-      if (!key) continue;
-      totals[key] = (totals[key] || 0) + (+partGrams(p) || 0);
+      for (const d of partDraws(p, partGrams, true)) if (d.id) totals[d.id] = (totals[d.id] || 0) + d.grams;
     }
   }
   const rates = {};
@@ -56,20 +54,100 @@ function consumptionByItem(orders, opts) {
 /** Open (not yet consumed) orders whose parts commit grams against a spool. */
 const OPEN_STATUSES = new Set(['pending', 'queued', 'printing', 'post', 'qc', 'on_hold']);
 
+/**
+ * DOES THIS JOB STILL TAKE FILAMENT OFF THE SHELF?
+ *
+ * Open work (no status at all reads as pending), not archived, and its material not taken yet:
+ * a job marked `materialDeducted` never draws again (lib/order-deduction.js), so what it used is
+ * already missing from the spool's weight and must not be counted a second time.
+ */
+function reserves(order) {
+  return !!order && OPEN_STATUSES.has(order.status || 'pending') && !order.archived && !order.materialDeducted;
+}
+
+/**
+ * What one part takes, spool by spool → [{ id, grams }]; `id` null when no spool is chosen.
+ *
+ * The one place that decides it: the reorder list, the shelf's reservations, the over-commit
+ * check and the demand card all read this. A multicolour part takes each colour from its own
+ * filament (`colours[].filamentId`, grams per piece times qty), a plain part its whole weight
+ * from the spool it names, less what a spool switch already took off other spools
+ * (`additionalSpools`), as the finished job draws it (lib/order-deduction.js claimsFor). `used`: a
+ * finished part, so those other spools count too, each for its own grams.
+ */
+function partDraws(p, partGrams, used) {
+  if (!p) return [];
+  const id = (x) => (x == null || x === '' ? null : x);
+  const num = (x) => { const n = +x; return Number.isFinite(n) && n > 0 ? n : 0; };
+  if (Array.isArray(p.colours) && p.colours.length) {
+    const q = Math.max(1, num(p.qty));
+    return p.colours.filter(Boolean).map((c) => ({ id: id(c.filamentId), grams: num(c.grams) * q })).filter((d) => d.grams > 0);
+  }
+  const grams = typeof partGrams === 'function' ? partGrams : (x) => x.grams;
+  const others = (Array.isArray(p.additionalSpools) ? p.additionalSpools : []).filter(Boolean).map((a) => ({ id: id(a.spoolId), grams: num(a.weight) }));
+  const left = num(grams(p)) - others.reduce((s, a) => s + a.grams, 0);
+  const own = left > 0 ? [{ id: id(p.spoolId) || id(p.filamentId), grams: left }] : [];
+  return used ? own.concat(others.filter((a) => a.grams > 0)) : own;
+}
+
 /** Grams already committed by OPEN orders per spool id → { [spoolId]: grams }. */
 function committedByItem(orders, opts) {
   opts = opts || {};
   const partGrams = typeof opts.partGrams === 'function' ? opts.partGrams : (p) => (+(p && p.grams) || 0);
   const totals = {};
   for (const order of (orders || [])) {
-    if (!order || !OPEN_STATUSES.has(order.status)) continue;
+    if (!reserves(order) || (opts.excludeOrderId != null && order.id === opts.excludeOrderId)) continue;
     for (const p of (Array.isArray(order.parts) ? order.parts : [])) {
-      const key = p && (p.spoolId || p.filamentId);
-      if (!key) continue;
-      totals[key] = (totals[key] || 0) + (+partGrams(p) || 0);
+      for (const d of partDraws(p, partGrams)) if (d.id) totals[d.id] = (totals[d.id] || 0) + d.grams;
     }
   }
   return totals;
+}
+
+/**
+ * WHAT THE OPEN JOBS NEED, SPOOL BY SPOOL — the "Pipeline demand" card.
+ *
+ * The reorder list's own rule (`committedByItem`), so the two never disagree about a spool. Grams
+ * whose part names no spool, or one that is gone from the shelf, can't be weighed against
+ * anything: they come back apart, with the jobs, so that somebody can choose one.
+ *
+ * `opts.shows(item)` leaves out spools a screen does not show (another location's), and the jobs
+ * that draw only on those.
+ *
+ * @returns {{ jobs: number, spools: Array<{ id, item, needG, haveG, shortG, jobs }>,
+ *   unchosen: null|{ needG, jobs: Array<{ id, project }> } }} short spools first, then by need
+ */
+function demandByItem(orders, inventory, opts) {
+  opts = opts || {};
+  const shelf = new Map((inventory || []).filter((i) => i && i.id).map((i) => [i.id, i]));
+  const rows = new Map(), loose = { needG: 0, jobs: [] };
+  const shows = typeof opts.shows === 'function' ? opts.shows : () => true;
+  let jobs = 0;
+  for (const order of (orders || [])) {
+    if (!reserves(order)) continue;
+    const mine = new Map();
+    let without = 0;
+    for (const p of (Array.isArray(order.parts) ? order.parts : [])) {
+      for (const d of partDraws(p, opts.partGrams)) {
+        if (d.id && shelf.has(d.id)) { if (shows(shelf.get(d.id))) mine.set(d.id, (mine.get(d.id) || 0) + d.grams); }
+        else without += d.grams;
+      }
+    }
+    if (mine.size || without > 0) jobs++;
+    for (const [id, g] of mine) {
+      const r = rows.get(id) || { needG: 0, jobs: 0 };
+      r.needG += g; r.jobs++; rows.set(id, r);
+    }
+    if (without > 0) { loose.needG += without; loose.jobs.push({ id: order.id, project: order.project || '' }); }
+  }
+  const spools = [...rows].map(([id, r]) => {
+    const item = shelf.get(id), haveG = Math.max(0, +item.weight || 0);
+    const over = r.needG - haveG;
+    return { id, item, needG: r.needG, haveG, shortG: over > 1e-9 ? over : 0, jobs: r.jobs };
+  });
+  const order = new Map(spools.map((r, i) => [r.id, i]));
+  spools.sort((a, b) => (b.shortG > 0) - (a.shortG > 0) || b.needG - a.needG || order.get(a.id) - order.get(b.id));
+  return { jobs, spools, unchosen: loose.jobs.length ? loose : null };
 }
 
 /**
@@ -81,14 +159,7 @@ function committedByItem(orders, opts) {
  * its whole weight from the spool it names.
  */
 function partGramsForSpool(p, spoolId, partGrams) {
-  if (!p) return 0;
-  if (Array.isArray(p.colours) && p.colours.length) {
-    const q = +p.qty || 1;
-    return p.colours.filter(c => c && c.filamentId === spoolId)
-      .reduce((s, c) => s + (+c.grams || 0) * q, 0);
-  }
-  const grams = typeof partGrams === 'function' ? partGrams : (x) => (+(x && x.grams) || 0);
-  return ((p.spoolId || p.filamentId) === spoolId) ? (+grams(p) || 0) : 0;
+  return partDraws(p, partGrams).reduce((s, d) => s + (d.id === spoolId ? d.grams : 0), 0);
 }
 
 /**
@@ -109,16 +180,9 @@ function overcommitWarnings(parts, orders, inventory, opts) {
   const partGrams = opts.partGrams;
   const needBySpool = {};
   for (const part of (Array.isArray(parts) ? parts : [])) {
-    if (!part) continue;
-    if (Array.isArray(part.colours) && part.colours.length) {
-      const ids = new Set(part.colours.map(c => c && c.filamentId).filter(Boolean));
-      for (const id of ids) needBySpool[id] = (needBySpool[id] || 0) + partGramsForSpool(part, id, partGrams);
-    } else {
-      const key = part.spoolId || part.filamentId;
-      if (!key) continue;
-      needBySpool[key] = (needBySpool[key] || 0) + partGramsForSpool(part, key, partGrams);
-    }
+    for (const d of partDraws(part, partGrams)) if (d.id) needBySpool[d.id] = (needBySpool[d.id] || 0) + d.grams;
   }
+  const reservedBySpool = committedByItem(orders, { partGrams, excludeOrderId: opts.excludeOrderId });
   const warnings = [];
   for (const key of Object.keys(needBySpool)) {
     const needed = needBySpool[key];
@@ -126,12 +190,7 @@ function overcommitWarnings(parts, orders, inventory, opts) {
     const item = (inventory || []).find(i => i && i.id === key);
     if (!item) continue;
     const weight = +item.weight || 0;
-    let reserved = 0;
-    for (const o of (orders || [])) {
-      if (!o || !OPEN_STATUSES.has(o.status) || o.archived) continue;
-      if (opts.excludeOrderId != null && o.id === opts.excludeOrderId) continue;
-      for (const p of (Array.isArray(o.parts) ? o.parts : [])) reserved += partGramsForSpool(p, key, partGrams);
-    }
+    const reserved = reservedBySpool[key] || 0;
     if (reserved + needed > weight + 1e-9) {
       warnings.push({
         spoolId: key,
@@ -257,6 +316,39 @@ function reorderSuggestions(inventory, orders, opts) {
   return out;
 }
 
+/** Ids of the items an open purchase order (not received, not cancelled) already covers. */
+function onOrder(purchaseOrders) {
+  return new Set((purchaseOrders || []).filter((po) => po && po.itemId && po.status !== 'received' && po.status !== 'cancelled').map((po) => po.itemId));
+}
+
+/**
+ * RUNNING SHORT — the one list of what to buy: low, promised to open jobs beyond what is there, or
+ * empty within `leadDays` (`reorderSuggestions`), in that function's order.
+ *
+ * Each row also says how much. `aboutG` is what brings the shelf back to twice its reorder point after
+ * the open jobs, or what `targetDays` of use needs, whichever is more. `orderG` is that in whole spools
+ * (`opts.sizeOf(item)`, else `item.reorderQty`, else 1,000), at least one, because nobody sells 390 g.
+ *
+ * @param {(item) => number} opts.pointOf the item's reorder point
+ * @param {(item) => number} [opts.sizeOf] what one order of it is, in its own unit (a bottle, a sheet)
+ * @returns {Array<suggestion & { pointG, shortG, aboutG, orderG, ordered: boolean }>}
+ */
+function runningShort(inventory, orders, opts) {
+  opts = opts || {};
+  const pointOf = typeof opts.pointOf === 'function' ? opts.pointOf : (i) => i.reorderPoint;
+  const covered = onOrder(opts.purchaseOrders);
+  return reorderSuggestions(inventory, orders, opts).map((s) => {
+    const pointG = Math.max(0, +pointOf(s.item) || 0), have = Math.max(0, s.weight);
+    const aboutG = Math.max(0, s.suggestG, Math.ceil(2 * pointG + s.committedG - have));
+    const own = typeof opts.sizeOf === 'function' ? +opts.sizeOf(s.item) : +s.item.reorderQty || +s.item.spoolWeight;
+    const size = own > 0 ? own : 1000;
+    const orderG = size * Math.max(1, Math.ceil(aboutG / size));
+    // As spools only where a full one's weight is known and it comes out whole.
+    const full = +s.item.spoolWeight, spools = full > 0 && orderG % full === 0 ? orderG / full : null;
+    return { ...s, pointG, shortG: Math.max(0, s.committedG - have), aboutG, orderG, spools, ordered: covered.has(s.item.id) };
+  });
+}
+
 /** Build a plain-text reorder list to paste/send to a supplier. */
 function reorderText(suggestions, opts) {
   opts = opts || {};
@@ -277,10 +369,7 @@ function reorderText(suggestions, opts) {
  * Pure: caller passes suggestions + the current purchaseOrders list.
  */
 function itemsNeedingDraftPo(suggestions, purchaseOrders) {
-  const openByItem = new Set();
-  for (const po of (purchaseOrders || [])) {
-    if (po && po.itemId && po.status !== 'received' && po.status !== 'cancelled') openByItem.add(po.itemId);
-  }
+  const openByItem = onOrder(purchaseOrders);
   return (suggestions || []).filter((s) => s && s.suggestG > 0 && s.item && !openByItem.has(s.item.id));
 }
 
@@ -463,7 +552,7 @@ function shoppingListText(groups, title) {
   return textLines.join('\n');
 }
 
-const api = { DAY_MS, OPEN_STATUSES, partGramsForSpool, overcommitWarnings, perGramPriceFor, completionMs, runway, runwayByItem, consumptionByItem, committedByItem, reorderSuggestions, reorderText, itemsNeedingDraftPo, supplierPriceFor, famToken, shoppingList, shoppingListText };
+const api = { DAY_MS, OPEN_STATUSES, reserves, partDraws, demandByItem, partGramsForSpool, overcommitWarnings, perGramPriceFor, completionMs, runway, runwayByItem, consumptionByItem, committedByItem, reorderSuggestions, runningShort, onOrder, reorderText, itemsNeedingDraftPo, supplierPriceFor, famToken, shoppingList, shoppingListText };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof globalThis !== 'undefined') globalThis.KhaytReorder = api;
 

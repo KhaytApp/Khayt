@@ -633,6 +633,7 @@ async function deleteClient(clientId) {
   // another customer who happens to share it (the Mac's Customer.swift).
   const erasedAt = new Date().toISOString();
   let takedowns = 0;
+  const priorCodes = new Map();
   for (const o of printLog) {
     if (o.clientId === clientId) {
       unlinked.push(o);
@@ -647,6 +648,12 @@ async function deleteClient(clientId) {
         o.cloudPublished = false;
         o.portalTakedownPending = true;
         takedowns += 1;
+      }
+      // The link they had opens nothing again, and another computer's copy never brings it back
+      // (lib/sync.js keepCode). One whose page is still coming down gets its new code after that.
+      else if (fullErase && !o.portalTakedownPending && typeof replaceTrackingToken === 'function') {
+        priorCodes.set(o, o.trackingToken);
+        replaceTrackingToken(o);
       }
     }
   }
@@ -696,6 +703,7 @@ async function deleteClient(clientId) {
       for (const o of unlinked) {
         o.clientId = clientId;
         delete o.clientErasedAt;
+        if (priorCodes.get(o)) { replaceTrackingToken(o); o.trackingToken = priorCodes.get(o); }   // the customer's own link again, dated now
         if (priorNames.has(o.id)) o.client = priorNames.get(o.id);
       }
       for (const [g, to, name] of priorCards) { g.issuedTo = to; g.issuedToName = name; }
@@ -722,6 +730,58 @@ async function deleteClient(clientId) {
  */
 let _portalTakedownsRunning = false;
 let _portalTakedownsAgain = false;
+const _takenNow = new Set();   // pages of jobs deleted since this start
+/** The cloud took nothing down: the page belongs to another account (a branch begun as a copy, a shop moved to a new one). */
+const pageOfAnotherShop = (r) => !!(r && r.ok && r.removed === false && r.reason === 'other-shop');
+/** Said with the page's own address: the customer may be erased, and only this names the page. */
+function sayPageElsewhere(token, name) {
+  const text = t('cloud.portal_other_shop', { page: '\u2068' + KhaytPortalOwner.portalUrl((settings.cloud || {}).url, token) + '\u2069' });
+  toast(text, 'warning', 0, { sticky: true });
+  if (typeof logActivity === 'function') logActivity('portal', text, name || '');
+}
+/** It stays marked and is not asked for again while this computer is signed in to this shop: only the other account can
+ *  take it down. → true when a job was marked. */
+function keptOnline(shop, d) {
+  if (d.gone) {
+    const e = takedownList(shop).find((x) => x.token === d.token);
+    if (!e) return false;
+    // Not asked for as this shop again; `tried` holds the other shops it was asked for as (askAsThisShop).
+    setTakedowns(shop, takedownList(shop).map((x) => (x.token === d.token ? { ...x, elsewhere: true, tried: undefined } : x)));
+    sayPageElsewhere(d.token, e.id);
+    return typeof logActivity === 'function';
+  }
+  const cur = printLog.find((o) => o && o.id === d.id);
+  if (!cur || cur.trackingToken !== d.token || !cur.portalTakedownPending) return false;
+  cur.portalTakedownElsewhere = shop;
+  // Under the other account this book, and the job with it, may not be here: the list is.
+  setTakedowns(shop, takedownList(shop).filter((x) => x.token !== d.token).concat({ token: d.token, elsewhere: true }));
+  sayPageElsewhere(d.token, cur.id);
+  return true;
+}
+/** Is this job's page one the cloud has already said that about, for the account signed in here? */
+const pageKnownElsewhere = (o) => !!(o && o.portalTakedownElsewhere && o.portalTakedownElsewhere === takedownShop(settings.cloud));
+/**
+ * PAGES ANOTHER SHOP'S LIST COULD NOT TAKE DOWN, asked for as the shop signed in to now: it may be the one they belong to.
+ * Once per shop, after its book was seen, and never a page a job of this book still shows its customer. What isn't this
+ * shop's changes nothing and says nothing.
+ */
+async function askAsThisShop(c, shop) {
+  const at = String(c.url) + '|';
+  for (const other of Object.keys(takedownsAll())) {
+    if (other === shop || !other.startsWith(at)) continue;
+    for (const e of takedownList(other)) {
+      const tried = Array.isArray(e.tried) ? e.tried : [];
+      if (e.elsewhere !== true || tried.includes(shop) || printLog.some((o) => o && o.trackingToken === e.token && o.cloudPublished === true)) continue;
+      const r = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken: e.token }).catch(() => null);
+      if (!r || !r.ok || typeof r.removed !== 'boolean') continue;
+      const now = (to) => setTakedowns(other, takedownList(other).map((x) => (x.token === e.token ? to(x) : x)));
+      if (pageOfAnotherShop(r)) { now((x) => ({ ...x, tried: tried.concat(shop) })); continue; }
+      heldAsItWentDown(e.token, r.held, e);
+      // Down. Its own shop hears that at its next sign-in, and a job there may be published again.
+      now((x) => ({ token: x.token }));
+    }
+  }
+}
 async function runPortalTakedowns() {
   if (_portalTakedownsRunning) { _portalTakedownsAgain = true; return; }
   const c = settings.cloud || {};
@@ -729,10 +789,16 @@ async function runPortalTakedowns() {
   const shop = takedownShop(c);
   // The job is in the book again with its page (a restored backup): that page is wanted.
   for (const { token } of takedownList(shop)) if (printLog.some((o) => o && o.trackingToken === token && o.cloudPublished === true)) forgetTakedown(shop, token);
-  const due = takedownList(shop).map(({ token }) => ({ gone: true, token }))
-    .concat(printLog.filter(o => o && o.portalTakedownPending && o.trackingToken)
-      .map(o => ({ id: o.id, token: o.trackingToken })));
-  if (!due.length) return;
+  /* LEFT FROM AN EARLIER START: ONLY ONCE THE CLOUD'S BOOK HAS BEEN SEEN. The delete may have been undone on
+   * another computer since, and the page published again. Until then this book cannot know, and the page of a
+   * job deleted here while signed out is still the page of a job every other device has. */
+  const seen = typeof KhaytCloudSync !== 'undefined' && KhaytCloudSync.hasPulled();
+  const listed = takedownList(shop).filter((e) => e.elsewhere !== true && (seen || _takenNow.has(e.token))).map((e) => e.token);
+  const jobs = printLog.filter(o => o && o.portalTakedownPending && o.trackingToken && (o.portalTakedownElsewhere !== shop || listed.includes(o.trackingToken)))
+    .map(o => ({ id: o.id, token: o.trackingToken }));
+  const due = listed.filter((token) => !jobs.some((j) => j.token === token)).map((token) => ({ gone: true, token })).concat(jobs);
+  const others = seen && Object.keys(takedownsAll()).some((k) => k !== shop);
+  if (!due.length && !others) return;
   _portalTakedownsRunning = true;
   _portalTakedownsAgain = false;
   let cleared = 0;
@@ -740,15 +806,20 @@ async function runPortalTakedowns() {
     for (const d of due) {
       const r = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken: d.token }).catch(() => null);
       if (!r || !r.ok) continue;
+      if (pageOfAnotherShop(r)) { if (keptOnline(shop, d)) cleared += 1; continue; }
       // The entry as it is now: an erase may have taken the name off it while the request was out.
       heldAsItWentDown(d.token, r.held, d.gone ? takedownList(shop).find((e) => e.token === d.token) : null);
       if (d.gone) { forgetTakedown(shop, d.token); continue; }
       const cur = printLog.find(o => o && o.id === d.id);
       if (cur && cur.trackingToken === d.token && cur.portalTakedownPending) {
         delete cur.portalTakedownPending;
+        delete cur.portalTakedownElsewhere;
+        if (cur.clientErasedAt) replaceTrackingToken(cur);
+        forgetTakedown(shop, d.token);
         cleared += 1;
       }
     }
+    if (others) await askAsThisShop(c, shop);
     if (cleared) saveAll();
   } finally {
     _portalTakedownsRunning = false;
@@ -763,7 +834,8 @@ async function runPortalTakedowns() {
  * the job was deleted on. The job is gone, so what is still to come down is kept as a list on this
  * computer, per cloud shop, and runPortalTakedowns goes on trying until the cloud says yes. An entry is
  * { token, id, name, quote, clientId, seen } so that an answer found as the page goes can name the job;
- * `seen` holds the keys of the payments the job had.
+ * `seen` holds the keys of the payments the job had. `elsewhere: true`: the cloud said the page is another shop's;
+ * `tried`: the shops it was then asked for as.
  */
 const TAKEDOWN_KEY = 'khayt.portalTakedown.v1';
 const takedownShop = (c) => String((c && c.url) || '') + '|' + String((c && c.shopId) || '');
@@ -792,18 +864,47 @@ const forgetTakedown = (shop, token) => setTakedowns(shop, takedownList(shop).fi
 const hasPortalPage = (o) => !!(o && o.trackingToken && (o.cloudPublished === true || o.portalTakedownPending === true));
 
 /** Jobs that were just deleted: their pages come down, now or when the cloud can be reached. */
-function takeDownDeletedPages(orders) {
+function takeDownDeletedPages(orders, moved) {
   const pages = (orders || []).filter(hasPortalPage).map((o) => ({
     token: String(o.trackingToken), id: String(o.id), name: String(o.project || ''), quote: o.status === 'quote',
     clientId: o.clientId ? String(o.clientId) : '',
+    ...(moved ? { moved: true } : {}),
     seen: (Array.isArray(o.portalPayments) ? o.portalPayments : []).map((p) => p && p.key).filter((k) => typeof k === 'string'),
   }));
   if (!pages.length) return 0;
   const shop = takedownShop(settings.cloud);
   const now = new Map(takedownList(shop).concat(pages).map((e) => [e.token, e]));
   setTakedowns(shop, [...now.values()]);
+  for (const p of pages) _takenNow.add(p.token);
   runPortalTakedowns();
   return pages.length;
+}
+
+/**
+ * A pull just brought deletions made on another computer. That computer took the page down, but this one may
+ * have sent it again before it heard of the delete. `before`: the jobs as they were here. Only a page THIS
+ * computer sent last, of a job the book says was deleted; a job whose page another job carries on (an undone
+ * delete, back under a new id) is that job's own.
+ */
+function takeDownSyncedDeletes(before) {
+  const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  if (!self || typeof KhaytPortalRefresh === 'undefined') return 0;
+  const ids = new Set(), tokens = new Set();
+  for (const o of printLog) if (o) { ids.add(String(o.id)); if (o.trackingToken) tokens.add(String(o.trackingToken)); }
+  const deleted = new Set(tombstones.filter((x) => x && x.collection === 'printLog').map((x) => String(x.id)));
+  return takeDownDeletedPages((before || []).filter((o) => hasPortalPage(o) && !ids.has(String(o.id)) && deleted.has(String(o.id))
+    && !tokens.has(String(o.trackingToken)) && (KhaytPortalRefresh.pageBy(o) || {}).id === self));
+}
+
+/**
+ * ONE JOB HAD TWO CODES, and a pull settled it (lib/sync.js keepCode, `codes`): the page under the code that went
+ * is nobody's now. The computer that published it takes it down; what the customer did there is the job's still.
+ */
+function takeDownLostCodes(codes) {
+  const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  if (!self || typeof KhaytPortalRefresh === 'undefined') return 0;
+  return takeDownDeletedPages((codes || []).map((x) => x && x.lost).filter((o) => hasPortalPage(o)
+    && !printLog.some((j) => j && j.trackingToken === o.trackingToken) && (KhaytPortalRefresh.pageBy(o) || {}).id === self), true);
 }
 
 /** A customer fully erased: their name leaves the entries, their pages still come down. */
@@ -814,6 +915,15 @@ function forgetNameOnTakedowns(clientId) {
   }
 }
 
+/** "Reset all data": what is left is the page's own token, without a name or a job. It still comes down if this computer
+ *  signs in to that shop again; nobody else knows it has to. */
+function forgetNamesOnTakedowns() {
+  for (const shop of Object.keys(takedownsAll())) setTakedowns(shop, takedownList(shop).map((e) => ({ token: e.token, elsewhere: e.elsewhere, tried: e.tried })));
+  // A delete the reset took with it may never have reached the shop: its page waits for the shop's book, like one from an
+  // earlier start. A job that is still there keeps its page.
+  _takenNow.clear();
+}
+
 /**
  * WHAT THE CUSTOMER HAD DONE ON A PAGE THAT CAME DOWN (`held`, lib/cloud-client.js unpublishPortal): the cloud
  * tells it once and forgets it. A job still in the book takes it in as any answer; one whose customer was erased
@@ -822,7 +932,8 @@ function forgetNameOnTakedowns(clientId) {
  */
 function heldAsItWentDown(token, held, entry) {
   if (!held || typeof held !== 'object' || typeof KhaytPortalOwner === 'undefined') return;
-  const job = printLog.find((o) => o && o.trackingToken === token);
+  // `moved`: the job is here under another code (takeDownLostCodes).
+  const job = printLog.find((o) => o && (o.trackingToken === token || (!!entry && entry.moved === true && String(o.id) === entry.id)));
   if (job) {
     const erased = !!job.clientErasedAt;
     const item = erased ? { token, payment: held.payment || null } : { ...held, token };
@@ -863,7 +974,8 @@ function unpublishRestored(deleted) {
     n += 1;
     o.cloudPublished = false;
     const token = String(o.trackingToken);
-    if (takedownList(shop).some((e) => e.token === token)) { o.portalTakedownPending = true; forgetTakedown(shop, token); }
+    const e = takedownList(shop).find((x) => x.token === token);
+    if (e) { o.portalTakedownPending = true; if (e.elsewhere === true) o.portalTakedownElsewhere = shop; forgetTakedown(shop, token); }
   }
   return n;
 }
@@ -1589,6 +1701,7 @@ async function checkSubscriptionBilling() {
           parts: [], tags: ['subscription'], notes: '',
           internalNotes: `↳ ${sub.planName || (t('subs.plan') || 'Subscription')}`,
           subscriptionId: sub.id, recurringCycle: cycle,
+          trackingToken: randomCode(),
           // The amount was typed in the shop's currency (the plan's own, if
           // it has one), not the customer's.
         }, sub.currency);
@@ -2196,6 +2309,9 @@ function openCampaignModal() {
     openClientEditor,
     deleteClient,
     runPortalTakedowns,
+    takeDownSyncedDeletes,
+    takeDownLostCodes,
+    forgetNamesOnTakedowns, pageOfAnotherShop, sayPageElsewhere, pageKnownElsewhere,
     takeDownDeletedPages,
     takeDownIfDeleted, heldAsItWentDown,
     unpublishRestored,

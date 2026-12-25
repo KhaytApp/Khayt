@@ -1613,15 +1613,21 @@ function portalTrialAllows() {
 }
 
 async function publishOrderToCloudPortal(orderId) {
-  const order = printLog.find(o => o.id === orderId);
+  let order = printLog.find(o => o.id === orderId);
   if (!order) return;
   if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   const c = settings.cloud || {};
   if (!(c.enabled && c.shopId)) { toast(t('cloud.portal_need_connect') || 'Connect Khayt Cloud first (Settings)', 'error'); return; }
-  const pubToken = order.trackingToken;
+  // Made here, for a job that came without one (a store's order, a phone's): on use, never at start, where every
+  // computer made its own before the first sync and the sync took it away again with a notice of a lost edit.
+  const pubToken = ensureTrackingToken(order);
   if (!pubToken) { toast(t('cloud.portal_no_token') || 'This order has no tracking token yet', 'error'); return; }
   // Its customer was fully erased and the page is still coming down: never put it back up.
-  if (order.portalTakedownPending) { toast(t('cloud.portal_takedown_pending'), 'error'); return; }
+  if (order.portalTakedownPending) {
+    if (pageKnownElsewhere(order)) sayPageElsewhere(pubToken, order.id);
+    else toast(t('cloud.portal_takedown_pending'), 'error');
+    return;
+  }
   if (!portalTrialAllows()) return;
 
   // For a quote, first let the owner attach an optional deposit + their own pay link.
@@ -1667,11 +1673,13 @@ async function publishOrderToCloudPortal(orderId) {
 
   const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
+  const self = typeof adoptSelf === 'function' ? await adoptSelf() : null;   // this computer's page now
   if (typeof takeDownIfDeleted === 'function' && takeDownIfDeleted(order)) return;
+  // Looked up again after the waiting: a sync may have put another computer's copy of the job in its place.
+  order = printLog.find(o => o.id === orderId) || order;
   order.cloudPublished = true;
   // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
   for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
-  const self = typeof adoptSelf === 'function' ? await adoptSelf() : null;   // this computer's page now
   if (self) Object.assign(order, KhaytPortalRefresh.publishedBy(order, self, Date.now(), KhaytPortalRefresh.shopPrint(settings)));
   saveAll(); // track so status changes auto-refresh the link
 
@@ -1726,7 +1734,8 @@ async function publishOrderToCloudPortal(orderId) {
       });
       modal.querySelector('#cpUnpub')?.addEventListener('click', async () => {
         const u = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken });
-        if (u.ok) { order.cloudPublished = false; saveAll(); heldAsItWentDown(pubToken, u.held); toast(t('cloud.portal_unpublished') || 'Link unpublished', 'success'); }
+        if (pageOfAnotherShop(u)) sayPageElsewhere(pubToken, order.id);   // still online: the job keeps its mark
+        else if (u.ok) { order.cloudPublished = false; saveAll(); heldAsItWentDown(pubToken, u.held); toast(t('cloud.portal_unpublished') || 'Link unpublished', 'success'); }
         else toast(t('cloud.unpublish_failed', { error: u.error || '—' }), 'error', 8000);
       });
     },
@@ -1916,7 +1925,7 @@ async function openQuoteApprovalLinkModal(orderId) {
     // with it off the sheet only said so. It now says why, and offers the other ways to send the quote: a cloud
     // link (the portal's, when Khayt Cloud is connected and the job can be published) or the quote as a PDF.
     const c = settings.cloud || {};
-    const canCloud = !!(c.enabled && c.shopId && order.trackingToken && !order.portalTakedownPending
+    const canCloud = !!(c.enabled && c.shopId && !order.portalTakedownPending
       && typeof publishOrderToCloudPortal === 'function');
     openFormModal({
       title: t('ord.quote_approval_link_title') || 'Quote Approval Link',
@@ -1986,19 +1995,58 @@ async function openQuoteApprovalLinkModal(orderId) {
   });
 }
 
+/** What "Delete all jobs" is about to take: shown in its question. */
+function clearAllCounts() {
+  const jobs = printLog.filter((o) => o && typeof o === 'object'), rows = jobs.flatMap((o) => (Array.isArray(o.paymentLog) ? o.paymentLog : []));
+  const owed = jobs.filter((o) => !o.voidedAt && o.status !== 'quote' && payStatus(o) !== 'paid').map((o) => orderOwedBase(o)).filter((n) => n > 0);
+  return { jobs: fmtCount(jobs.length), invoices: fmtCount(jobs.filter((o) => o.invoiceNumber).length), payments: fmtCount(rows.filter((p) => p && +p.amount > 0).length),
+    unpaid: `${fmtPrice(owed.reduce((a, b) => a + b, 0))} (${fmtCount(owed.length)})` };
+}
+
+/**
+ * Linked to Khayt Cloud, now or before (signing out keeps the shop's id): the deletions would go to every device, at the
+ * latest at the next sign-in, and a deletion always wins there, so no backup could bring a job back (review of Dec 25).
+ */
+function clearAllAnswer() { return (settings.cloud || {}).shopId ? 'linked' : 'ok'; }
+/** The button in Settings, Data: grey, with the reason under it, in such a shop. */
+function drawClearAll() {
+  const b = $('#btnClearLogs'), why = $('#clearLogsWhy');
+  if (!b || !why) return;
+  const no = clearAllAnswer() !== 'ok';
+  b.disabled = no;
+  why.hidden = !no;
+}
+
+/**
+ * Settings, Data: every job goes. Not in a shop that syncs (clearAllAnswer). The owner only (Dev Hub, Dec 24 2026). A backup of the
+ * book as it is now is written and read back FIRST; without it nothing is deleted. A job that isn't in it as it stands stays.
+ */
 async function clearAllLogs() {
-  const ok = await confirmModal(t('log.clear_q'), { danger: true });
+  if (typeof currentOperatorRoleKey === 'function' && currentOperatorRoleKey() !== 'owner') { toast(t('log.clear_owner_only'), 'error', 7000); return; }
+  if (clearAllAnswer() !== 'ok') { drawClearAll(); toast(t('log.clear_linked'), 'error', 9000); return; }
+  const biz = typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode), n = clearAllCounts();
+  const ok = await confirmModal([t('log.clear_q'), t(biz ? 'log.clear_counts' : 'log.clear_counts_jobs', n), t('log.clear_backup_first')].join('\n\n'), { danger: true, okText: t('log.clear_yes'), focusCancel: true });
   if (!ok) return;
-  const asked = new Set(printLog.map((o) => o && o.id));
-  const kept = await answersBeforeDelete(printLog);
-  // A job that came in while the cloud was asked is not one the shop said to clear.
-  const stays = (o) => !!o && (kept.has(o.id) || !asked.has(o.id));
+  const saved = new Map(printLog.map((o) => [o && o.id, JSON.stringify(o)]));
+  // The counters read the highest number in the book: past it first, or the next invoice would get a used one.
+  try { await numbersFromMain({ op: 'pastBook', orders: printLog }); } catch (e) { console.warn('delete all jobs: the counters:', e); toast(t('log.clear_numbers_failed'), 'error', 9000); return; }
+  let file = null;
+  try { file = await window.hubAPI.writeBackup(JSON.stringify(buildExportPayload({ redactSecrets: false })), { kind: 'pre-clear', jobs: printLog.length }); } catch (_) { file = null; }
+  if (typeof file !== 'string' || !file) { toast(t('log.clear_failed'), 'error', 9000); return; }
+  // A job that came in or changed while the backup was written is not one the shop said to clear.
+  if (clearAllAnswer() !== 'ok') { drawClearAll(); toast(t('log.clear_linked'), 'error', 9000); return; }   // signed in meanwhile
+  const stays = (o) => !!o && saved.get(o.id) !== JSON.stringify(o);
   const gone = printLog.filter((o) => !stays(o));
   printLog = printLog.filter(stays);
+  /* NOT WRITTEN DOWN AS DELETED (review of Dec 25). This book has no shop to tell. Kept, the deletions would wait in it: a copy
+   * of a shop's book used for a trial, or a backup from before the link, signed in later, would delete the jobs everywhere. */
+  const ids = new Set(gone.map((o) => String(o.id)));
+  if (window.KhaytSync && KhaytSync.markKnown) KhaytSync.markKnown('printLog', [], undefined, [...ids]);
+  tombstones = tombstones.filter((x) => !(x && x.collection === 'printLog' && ids.has(String(x.id))));
   saveAll();
   takeDownDeletedPages(gone);
   renderLogs(); renderKanban(); renderAnalytics();
-  if (kept.size) saidKept(kept); else toast(t('log.cleared'), 'success');
+  toast(printLog.length ? t('log.cleared_some', { gone: fmtCount(gone.length), left: fmtCount(printLog.length), file }) : t('log.cleared', { file }), 'success', 0, { sticky: true });
 }
 
 const CARRIER_TRACKING_URLS = {
@@ -2153,7 +2201,10 @@ async function captureFinishPhotos(currCache) {
       if (!snap || !snap.ok || !snap.dataUrl) continue;   // no camera, or it did not answer
       const filename = await window.hubAPI.saveOrderPhoto(job.id, 'finish-' + Date.now().toString(36), snap.dataUrl);
       const thumb = await _finishThumb(snap.dataUrl);
-      job.printPhotos = [...(Array.isArray(job.printPhotos) ? job.printPhotos : []), { thumb, filename, source: 'printer' }];
+      // Looked up again: a sync may have put another copy of the job in its place while the camera answered.
+      const now = printLog.find((o) => o && o.id === jobId);
+      if (!now) continue;
+      now.printPhotos = [...(Array.isArray(now.printPhotos) ? now.printPhotos : []), { thumb, filename, source: 'printer' }];
       saveAll();
       const name = (machines.find((m) => m.id === mid) || {}).name || '';
       toast(t('finphoto.taken', { name, job: job.project || job.jobNumber || job.id }), 'success', 6000);
@@ -2516,7 +2567,7 @@ function trackShipment(trackingNumber, carrier) {
     const when = it.createdAt ? new Date(it.createdAt).toLocaleString() : '';
     const meta = [
       p.qty ? `× ${escapeHtml(p.qty)}` : '',
-      p.material ? `🧵 ${escapeHtml(p.material)}` : '',
+      p.material ? `🧵 ${escapeHtml(shownMaterial(p.material))}` : '',
       // Several files (khayt-cloud #237): how many came with it; each is listed below.
       Array.isArray(p.files) && p.files.length > 1 ? `📎 ${escapeHtml(t('intake.file_count', { n: p.files.length }))}` : '',
       p.name ? `👤 ${escapeHtml(p.name)}` : '',
@@ -3191,7 +3242,7 @@ function trackShipment(trackingNumber, carrier) {
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
-      p.material ? `Material: ${p.material}` : '',
+      p.material ? `Material: ${shownMaterial(p.material)}` : '',
       p.link ? `Model: ${p.link}` : '',
       p.contact ? `Contact: ${p.contact}` : '',
       ...goneNames.map((name) => t('intake.file_gone_note', { name })),
@@ -3457,7 +3508,7 @@ function trackShipment(trackingNumber, carrier) {
     publishedPages, republishMovedPages,
     openPortalMessages,
     openQuoteApprovalLinkModal,
-    clearAllLogs,
+    clearAllLogs, drawClearAll,
     answersBeforeDelete,
     saidKept,
     sendTelegramForOrder,

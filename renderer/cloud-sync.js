@@ -147,6 +147,7 @@
   }
 
   function setStatus(s, detail) {
+    if (!deps && s !== 'off') return;   // stopped meanwhile: a round that ends now says nothing
     statusVal = s;
     if (detail && detail.error) lastError = detail.error;
     // Why the last attempt was refused, when there is a code for it; cleared by
@@ -168,8 +169,13 @@
   // this book tied with before the launch, and the payment on it, went with nothing said. Not asked for by
   // a restored snapshot, which is meant to replace what the cloud holds.
   let needsPull = false;
+  let fetches = 0;   // merged, or nothing there
+  let owesFetch = null;   // { status, detail }: a fetch that is still to come. As long as it is, no send says "synced".
+  let fetchTimer = null;
+  let pulledNow = false;   // this session has seen the cloud's book (renderer/clients.js runPortalTakedowns)
   function configure(d) {
     deps = d || null;
+    pulledNow = false;
     needsPull = !!(deps && deps.pullFirst === true);
     signInNeeded = false;
     shopDeleted = false;
@@ -190,11 +196,17 @@
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
     clearResume();
-    deps = null; inFlight = false; pendingAfter = false; retryAttempt = 0;
+    if (windowTimer) { clearTimeout(windowTimer); windowTimer = null; }
+    newerSince = 0; knownRev = 0;
+    if (fetchTimer) { clearTimeout(fetchTimer); fetchTimer = null; }
+    owesFetch = null;
+    deps = null; pulledNow = false; inFlight = false; pendingAfter = false; retryAttempt = 0;
     setStatus('off');
   }
 
   function isOn() { return !!deps; }
+  /** Has this session taken in the cloud's book since sync was switched on? */
+  function hasPulled() { return pulledNow; }
   function status() { return statusVal; }
   function error() { return lastError; }
   function refusalCode() { return lastCode; }
@@ -273,13 +285,17 @@
     // Everything in the book at this moment is in what is pushed below; told to the host on success
     // (deps.onSynced), so it can tell a deletion made since from one the cloud already has.
     const startedAt = new Date().toISOString();
+    const d = deps, over = () => deps !== d;   // see pullAndMerge
     try {
       await keepHeldBack();
       if (unwritten.length) await writeOwed();
+      if (over()) return { ok: false, error: 'off' };
       // A newer copy waits for ours to be written down: only a pull brings it again.
-      let r = needsPull || [...heldBack.values()].some((h) => h.own) ? { conflict: true } : await deps.push(snapshotToSend());
+      let r = needsPull || [...heldBack.values()].some((h) => h.own) ? { conflict: true, newer: false } : await deps.push(snapshotToSend());
       if (r && r.conflict) {
-        const merged = await pullMerge();
+        const merged = over() ? null : await pullMerge();
+        if (over()) return { ok: false, error: 'off' };
+        if (merged.code === 'WINDOW_OPEN') { if (r.newer !== false && !newerSince) newerSince = Date.now(); setStatus('window'); return merged; }
         if (!merged.ok) {
           // A cloud that went backwards is a refusal too: retrying would only
           // be refused again until the shop decides (lib/cloud-revision-memory.js).
@@ -290,6 +306,7 @@
         }
         r = await deps.push(snapshotToSend()); // re-push the merged result
       }
+      if (over()) return { ok: false, error: 'off' };
       if (r && r.ok && !r.conflict) {
         // The server now has this version of every record. Noting it per record is
         // what lets a later merge tell an edit the server never saw from one it
@@ -306,7 +323,10 @@
         try { noteAccepted(); } catch (e) { /* a note */ }
         if (!heldBack.size && !unwritten.length) retryAttempt = 0;
         // Sent, but not everything: said as long as it lasts, with the job's name (heldRecords).
-        setStatus(heldBack.size ? 'held' : 'synced', { rev: r.rev }); return { ok: true, rev: r.rev };
+        knownRev = Math.max(knownRev, +r.rev || 0);
+        if (owesFetch && !heldBack.size) setStatus(owesFetch.status, owesFetch.detail);
+        else setStatus(heldBack.size ? 'held' : 'synced', { rev: r.rev });
+        return { ok: true, rev: r.rev };
       }
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }
       if (r && r.conflict) { setStatus('conflict'); return { ok: false, error: 'conflict' }; }
@@ -315,6 +335,7 @@
       setStatus('error', { error: (r && r.error) || 'push failed', refused, code: why });
       return { ok: false, error: (r && r.error) || 'push failed' };
     } catch (e) {
+      if (over()) return { ok: false, error: 'off' };
       // Thrown = transport/offline failure: keep the local change and auto-retry
       // with backoff (also flushed immediately if the 'online' event fires).
       setStatus('offline', { error: String(e && e.message || e) });
@@ -325,7 +346,7 @@
       // A fresh edit (pendingAfter) already re-scheduled a push; otherwise, if
       // this attempt left us offline/errored, queue an automatic backoff retry.
       // So is a record held back until the copy it replaces is kept.
-      else if (statusVal === 'offline' || (statusVal === 'error' && !refused) || statusVal === 'held' || (statusVal === 'synced' && unwritten.length)) scheduleRetry();
+      else if (statusVal === 'offline' || (statusVal === 'error' && !refused && !owesFetch) || statusVal === 'held' || ((statusVal === 'synced' || owesFetch) && unwritten.length)) scheduleRetry();
     }
   }
 
@@ -500,7 +521,7 @@
     const at = { merging: false };
     try {
       const r = await pullAndMerge(at);
-      if (r.ok) needsPull = false;   // merged, or nothing there: an answer alone is not enough
+      if (r.ok) { needsPull = false; owesFetch = null; fetches++; knownRev = Math.max(knownRev, +r.rev || 0); if (deps) pulledNow = true; }   // merged, or nothing there: an answer alone is not enough
       return r;
     } catch (e) {
       if (!at.merging) throw e;
@@ -517,6 +538,39 @@
     try { return await pullMerge(); }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
     finally { inFlight = false; if (pendingAfter) { pendingAfter = false; scheduleSync(); } }
+  }
+
+  /**
+   * "SYNC NOW": FETCH, THEN SEND. A send alone is refused only when the cloud is newer AND there is something to send:
+   * with nothing to send, the button said "Synced" while another computer's work waited (Dec 25). Two quick presses are
+   * one round. → { ok, sent, fetched, held, rev, error, code }: `ok` only when both are true; `error` is the one that isn't.
+   */
+  let round = null;
+  function syncBoth() { return both(false); }
+  function both(again) {
+    if (fetchTimer) { clearTimeout(fetchTimer); fetchTimer = null; }
+    round = round || fetchAndSend(again).finally(() => { round = null; });
+    return round;
+  }
+  async function fetchAndSend(again) {
+    for (let i = 0; inFlight && i < 600; i++) await new Promise((done) => setTimeout(done, 100));   // a round of its own first
+    if (!deps) return { ok: false, sent: false, fetched: false, error: 'off' };
+    const d = deps, before = fetches;
+    setStatus('syncing');
+    const got = await pullOnce();
+    const why = got.ok || deps !== d ? null : await noteRefusal(got.status, got.code, got);
+    if (!got.ok && deps === d) {
+      owesFetch = got.code === 'WINDOW_OPEN' ? { status: 'window' } : { status: 'error', detail: { error: got.error, code: why || got.code } };
+      // Once more by itself, not where the cloud refused; a closed window starts its own round (waitForWindow).
+      if (!again && got.code !== 'WINDOW_OPEN' && !REFUSALS.has(got.status) && got.status !== 423 && got.code !== 'CLOUD_WENT_BACKWARDS') {
+        fetchTimer = setTimeout(() => { fetchTimer = null; if (deps === d) both(true); }, typeof d.retryBaseMs === 'number' ? d.retryBaseMs : DEFAULT_RETRY_BASE_MS);
+      }
+    }
+    const sent = await syncNow();
+    if (deps !== d) return { ok: false, sent: false, fetched: false, error: 'off' };
+    const fetched = fetches > before, held = sent.ok && statusVal === 'held';
+    if (!sent.ok) return { ok: false, sent: false, fetched, error: sent.error, code: sent.code || lastCode };
+    return { ok: fetched && !held, sent: true, fetched, held, rev: sent.rev, error: fetched ? undefined : got.error, code: fetched ? lastCode : why || got.code || null };
   }
 
   /* A MERGE WHOSE NOTICES OR SAVE DID NOT HAPPEN: something failed after the shared rule had run. The rule has
@@ -536,15 +590,41 @@
       .map((c) => { const n = Object.assign({}, c); for (const k of ['kept', 'stands', 'heldBack', 'notKept']) delete n[k]; return n; }).concat(again);
     for (const k of ['applied', 'removed', 'recorded']) merged[k] = (merged[k] || 0) + (was[k] || 0);
     for (const k of ['keptNumbers', 'droppedMarkers', 'settledNumbers']) if (was[k] || merged[k]) merged[k] = [...new Set((was[k] || []).concat(merged[k] || []))];
-    for (const k of ['resend', 'touched']) if (was[k] || merged[k]) merged[k] = (was[k] || []).concat(merged[k] || []);
+    for (const k of ['resend', 'touched', 'codes']) if (was[k] || merged[k]) merged[k] = (was[k] || []).concat(merged[k] || []);
     return merged;
+  }
+  /* NOTHING IS MERGED WHILE A WINDOW IS OPEN (Dec 25). An open window holds the records it was opened with, and a merge puts
+   * others in their place: Save then wrote into a copy nobody reads, said "Saved", and what was typed was gone. So the
+   * merge waits until the last window is closed; what was saved in it then meets the other copy like any edit. */
+  let windowTimer = null;
+  // Something newer is known to be in the cloud since then: after ten minutes the open window says so, once (deps.onWindowWait).
+  let newerSince = 0;
+  let knownRev = 0;   // the cloud's revision this book has met: a fetched one above it is newer
+  const WINDOW_SAY_MS = 10 * 60 * 1000;
+  function sayInWindow() {
+    if (!(newerSince > 0) || Date.now() - newerSince < (deps.windowSayMs || WINDOW_SAY_MS)) return;
+    newerSince = -1;
+    if (typeof deps.onWindowWait === 'function') { try { deps.onWindowWait(); } catch (e) { /* a notice, never a failure */ } }
+  }
+  const windowOpen = () => { try { return !!(deps && typeof deps.windowOpen === 'function' && deps.windowOpen()); } catch (e) { return false; } };
+  function waitForWindow() {
+    owesFetch = { status: 'window' };   // a send that goes through meanwhile isn't "synced": the fetched book still waits
+    if (!windowTimer && deps) windowTimer = setTimeout(() => { windowTimer = null; if (windowOpen()) { sayInWindow(); waitForWindow(); } else if (deps) { newerSince = 0; syncBoth(); } }, deps.windowPollMs || 1000);
+    return { ok: false, error: 'window-open', code: 'WINDOW_OPEN' };
   }
   async function pullAndMerge(at) {
     if (!deps) return { ok: false, error: 'off' };
-    const r = await deps.pull();
+    if (windowOpen()) return waitForWindow();
+    const d = deps;   // stopped, or begun anew for another book, while an answer was out: this round is over
+    const r = await d.pull();
+    if (deps !== d) return { ok: false, error: 'off' };
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
     try { noteAccepted(); } catch (e) { /* a read the cloud answered: no deletion stands */ }
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
+    if (windowOpen()) {   // opened while the answer was on its way
+      if (!newerSince && !(r.rev <= knownRev)) newerSince = Date.now();
+      return waitForWindow();
+    }
     at.merging = true;
     const local = deps.buildSnapshot();
     // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period
@@ -604,6 +684,7 @@
     if (losses.length) {
       const lossOf = new Map(losses.map((l) => [l.record, l]));
       const { on, left } = await writeMerged(losses, new Set(merged.conflicts.filter((c) => !isEdit(c)).map((c) => lossOf.get(c.discarded))));
+      if (deps !== d) return { ok: false, error: 'off' };
       for (const c of merged.conflicts) {
         if (!isEdit(c)) {
           if (left.has(lossOf.get(c.discarded))) c.notKept = true;
@@ -684,9 +765,9 @@
   }
 
   const api = {
-    configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
+    configure, stop, isOn, hasPulled, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, pullMerge, pullOnce, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
+    scheduleSync, syncNow, syncBoth, windowOpen, pullMerge, pullOnce, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 

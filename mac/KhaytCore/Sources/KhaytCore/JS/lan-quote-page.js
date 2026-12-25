@@ -11,6 +11,9 @@
  */
 (function (global) {
 
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
+
 /** JSON safe to sit inside an inline <script>: the server's `scriptSafeJson` (lib/lan-order-page.js). */
 function scriptSafeJson(value) {
   return JSON.stringify(value)
@@ -78,14 +81,6 @@ function ensureQuoteApprovalToken(order) {
     order.quoteApprovalToken = randomHex(16);
   }
   return order.quoteApprovalToken;
-}
-
-function ensureTrackingToken(order) {
-  if (!order) return '';
-  if (!order.trackingToken) {
-    order.trackingToken = randomHex(16);
-  }
-  return order.trackingToken;
 }
 
 function verifyQuoteApprovalToken(order, provided) {
@@ -198,7 +193,7 @@ function renderLanQuoteApprovalPage({
   const price = lanEscapeHtml(String(+order.price || 0));
   const parts = order.parts || [];
   const partsRows = parts.length
-    ? parts.map((p, i) => `<tr><td>${i + 1}. ${lanEscapeHtml(p.name || p.material || 'Part')}</td><td style="text-align:right;">${lanEscapeHtml(String(p.qty || 1))}</td></tr>`).join('')
+    ? parts.map((p, i) => `<tr><td>${i + 1}. ${lanEscapeHtml(p.name || shownMaterial(p.material) || 'Part')}</td><td style="text-align:right;">${lanEscapeHtml(String(p.qty || 1))}</td></tr>`).join('')
     : `<tr><td colspan="2">${project}</td></tr>`;
 
   let actionBlock = '';
@@ -326,7 +321,6 @@ const api = {
   lanEscapeHtml,
   notice,
   ensureQuoteApprovalToken,
-  ensureTrackingToken,
   verifyOrderAccessToken,
   verifyQuoteApprovalToken,
   renderLanQuoteApprovalPage,

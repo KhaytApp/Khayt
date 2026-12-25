@@ -115,7 +115,11 @@ try {
 
     const ar = await window.evaluate(() => {
       i18n.set('ar');
-      const r = ['btnHelp', 'btnNotifBell', 'langSelect'].map((id) => document.getElementById(id)?.getAttribute('aria-label'));
+      const r = ['btnHelp', 'btnNotifBell'].map((id) => document.getElementById(id)?.getAttribute('aria-label'));
+      // The language left the bar: the help window ends with every language by its own name.
+      openHelpModal();
+      r.push(document.querySelector('.help-langs')?.getAttribute('aria-label'));
+      document.querySelector('.modal [data-act="cancel"]').click();
       i18n.set('en');
       return r;
     });

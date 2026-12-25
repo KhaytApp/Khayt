@@ -393,7 +393,7 @@ test('main passes the HTTP status through both cloud IPC handlers', () => {
   const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const h of ['hub:cloud-push', 'hub:cloud-pull']) {
     const at = mainJs.indexOf(`ipcMain.handle('${h}'`);
-    assert.match(mainJs.slice(at, at + 400), /status: \(e && e\.status\) \|\| null/, `${h} drops the status`);
+    assert.match(mainJs.slice(at, at + 600), /status: \(e && e\.status\) \|\| null/, `${h} drops the status`);
   }
 });
 
@@ -512,6 +512,152 @@ test('main hands the whole pull result to the renderer (tieStamp must reach pull
   const fs = require('node:fs'); const path = require('node:path');
   const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   const at = mainJs.indexOf("ipcMain.handle('hub:cloud-pull'");
-  assert.match(mainJs.slice(at, at + 300), /return \{ ok: true, \.\.\.\(await outboundGate\.lastPull\(\(\) => cloudBackend\.pull\(\)\)\) \}/,
+  assert.match(mainJs.slice(at, at + 400), /const got = await outboundGate\.lastPull\(\(\) => cloudBackend\.pull\(\)\);[^}]*return \{ ok: true, \.\.\.got \};/,
     'the pull result is spread whole; picking fields would drop tieStamp and leave the gate off for good');
+});
+
+test('hasPulled: only a pull the cloud answered counts, and stopping or starting anew forgets it', async () => {
+  let answer = { ok: false, error: 'offline' };
+  const { deps } = makeDeps({ pull: async () => answer });
+  sync.configure(deps);
+  await sync.pullMerge();
+  assert.equal(sync.hasPulled(), false);
+  answer = { ok: true, store: null, rev: 0 };
+  await sync.pullMerge();
+  assert.equal(sync.hasPulled(), true);
+  sync.configure(deps);
+  assert.equal(sync.hasPulled(), false);
+  await sync.pullMerge();
+  sync.stop();
+  assert.equal(sync.hasPulled(), false);
+});
+
+/* "Sync now" (syncBoth): fetch, then send. */
+test('Sync now with nothing to send still brings the other computer\'s work, and says synced only then', async () => {
+  const theirs = { clients: [{ id: 'c1', name: 'Theirs', rev: 3, updatedAt: 'b' }], tombstones: [] };
+  const order = [];
+  const { deps, getState } = makeDeps({ pull: async () => { order.push('pull'); return { ok: true, store: clone(theirs), rev: 5 }; }, push: async () => { order.push('push'); return { ok: true, noop: true, rev: 5 }; } });
+  sync.configure(deps);
+  await sync.syncNow();
+  assert.deepEqual([order.splice(0), getState().clients[0].name], [['push'], 'Local'], 'a send alone fetches nothing');
+  const r = await sync.syncBoth();
+  assert.deepEqual([r.ok, r.sent, r.fetched, r.rev, order, getState().clients[0].name, sync.status()], [true, true, true, 5, ['pull', 'push'], 'Theirs', 'synced']);
+});
+
+test('Sync now pressed twice, or beside a running send, is one round', async () => {
+  let pulls = 0, pushes = 0;
+  const slow = () => new Promise((d) => setTimeout(d, 30));
+  const { deps } = makeDeps({ pull: async () => { pulls++; await slow(); return { ok: true, store: null, rev: 0 }; }, push: async () => { pushes++; await slow(); return { ok: true, rev: 1 }; } });
+  sync.configure(deps);
+  const [a, b] = await Promise.all([sync.syncBoth(), sync.syncBoth()]);
+  assert.deepEqual([a, pulls, pushes], [b, 1, 1]);
+  const running = sync.syncNow(), c = await sync.syncBoth();
+  assert.deepEqual([(await running).ok, c.ok, pulls, pushes], [true, true, 2, 3], 'waits for it, then its own');
+});
+
+test('Sync now says which half failed: never "synced" for the send alone', async () => {
+  const go = async (pull, push) => { sync.stop(); const { deps } = makeDeps({ pull, push }); sync.configure(deps); const r = await sync.syncBoth(); return [r.ok, r.sent, r.fetched, r.error, sync.status()]; };
+  const yes = async () => ({ ok: true, store: null, rev: 1 }), took = async () => ({ ok: true, rev: 1 }), gone = async () => { throw new Error('offline'); };
+  assert.deepEqual(await go(async () => ({ ok: false, error: 'busy', status: 503 }), took), [false, true, false, 'busy', 'error']);
+  assert.deepEqual(await go(yes, async () => ({ ok: false, error: 'too large', status: 413 })), [false, false, true, 'too large', 'error']);
+  assert.deepEqual(await go(gone, gone), [false, false, false, 'offline', 'offline'], 'tried again by itself, as before');
+  assert.deepEqual(await go(async () => ({ ok: false, error: 'locked' }), async () => ({ ok: false, error: 'locked' })), [false, false, false, 'locked', 'locked']);
+  // The first fetch fails, the send finds the cloud newer and fetches after all.
+  let n = 0;
+  assert.deepEqual(await go(async () => (n++ ? { ok: true, store: null, rev: 1 } : { ok: false, error: 'busy' }), async () => (n < 2 ? { conflict: true } : { ok: true, rev: 2 })), [true, true, true, undefined, 'synced']);
+});
+
+/* An open window holds the records it was opened with: nothing is merged under it. */
+test('nothing is merged while a window is open: what is saved in it stays, and the merge follows when it closes', async () => {
+  let rows = [{ id: 'c1', name: 'Local', phone: '1', rev: 2, updatedAt: '2026-12-25T10:00:00.000Z' }], open = true, pulls = 0, sent = null;
+  const theirs = { clients: [{ id: 'c1', name: 'Local', phone: '2', rev: 3, updatedAt: '2026-12-25T11:00:00.000Z' }], tombstones: [] };
+  const { deps } = makeDeps({ pull: async () => { pulls++; return { ok: true, store: clone(theirs), rev: 5 }; }, push: async (s) => { sent = clone(s); return pulls ? { ok: true, rev: 6 } : { conflict: true }; } });
+  Object.assign(deps, { buildSnapshot: () => ({ clients: rows, tombstones: [] }), applySnapshot: (s) => { rows = s.clients; }, windowOpen: () => open, windowPollMs: 10 });
+  sync.configure(deps);
+  const held = rows[0];   // what the window writes into
+  const r = await sync.syncNow();
+  assert.deepEqual([r.ok, r.code, sync.status(), pulls, rows[0] === held], [false, 'WINDOW_OPEN', 'window', 0, true]);
+  const both = await sync.syncBoth();
+  assert.deepEqual([both.ok, both.sent, both.fetched, both.code, sync.status()], [false, false, false, 'WINDOW_OPEN', 'window']);
+  Object.assign(held, { name: 'Typed', rev: 4, updatedAt: '2026-12-25T12:00:00.000Z' });
+  open = false;
+  for (let i = 0; i < 100 && sync.status() !== 'synced'; i++) await new Promise((d) => setTimeout(d, 10));
+  assert.deepEqual([sync.status(), pulls, rows[0].name, sent.clients[0].name], ['synced', 1, 'Typed', 'Typed']);
+});
+
+test('a window opened while the cloud was answering holds the merge too, and a send alone is told as that', async () => {
+  let open = false, pulls = 0;
+  const { deps, getState } = makeDeps({ pull: async () => { pulls++; open = true; return { ok: true, store: { clients: [{ id: 'c1', name: 'Theirs', rev: 9, updatedAt: 'b' }], tombstones: [] }, rev: 5 }; } });
+  Object.assign(deps, { windowOpen: () => open, windowPollMs: 10000 });
+  sync.configure(deps);
+  const r = await sync.syncBoth();
+  assert.deepEqual([r.ok, r.sent, r.fetched, r.code, sync.status(), pulls, getState().clients[0].name], [false, true, false, 'WINDOW_OPEN', 'window', 1, 'Local']);
+  // A send on its own meanwhile doesn't say "synced" either.
+  assert.deepEqual([(await sync.syncNow()).ok, sync.status()], [true, 'window']);
+  sync.stop();   // or it goes on asking whether the window is closed
+});
+
+test('sent, not fetched: tried once more by itself, and no send says "synced" until it is fetched', async () => {
+  let pulls = 0, good = false;
+  const { deps } = makeDeps({ pull: async () => { pulls++; return good ? { ok: true, store: null, rev: 2 } : { ok: false, error: 'busy', status: 503 }; } });
+  deps.retryBaseMs = 15;
+  sync.configure(deps);
+  assert.equal((await sync.syncBoth()).sent, true);
+  assert.deepEqual([pulls, sync.status(), (await sync.syncNow()).ok, sync.status()], [1, 'error', true, 'error']);
+  await new Promise((d) => setTimeout(d, 120));
+  assert.deepEqual([pulls, sync.status()], [2, 'error'], 'once, not again and again');
+  good = true;
+  assert.deepEqual([(await sync.syncBoth()).ok, sync.status()], [true, 'synced']);
+  // Where the cloud refused, it isn't asked again.
+  sync.stop(); pulls = 0; good = false;
+  const no = makeDeps({ pull: async () => { pulls++; return { ok: false, error: 'no', status: 403 }; } }).deps; no.retryBaseMs = 15;
+  sync.configure(no); await sync.syncBoth(); await new Promise((d) => setTimeout(d, 60));
+  assert.equal(pulls, 1);
+});
+
+test('a window left open says once that newer changes wait, and only when the cloud is known to be newer', async () => {
+  for (const [newer, want] of [[true, 1], [false, 0]]) {
+    sync.stop();
+    let said = 0;
+    const { deps } = makeDeps({ push: async () => (newer ? { conflict: true } : { ok: true, rev: 1 }) });
+    Object.assign(deps, { windowOpen: () => true, windowPollMs: 5, windowSayMs: 20, onWindowWait: () => { said++; } });
+    sync.configure(deps);
+    await (newer ? sync.syncNow() : sync.syncBoth());
+    assert.equal(said, 0);
+    await new Promise((d) => setTimeout(d, 120));
+    assert.equal(said, want);
+  }
+  sync.stop();
+});
+
+test('the status bar names every state the sync can be in; only a real error reads as one', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const states = new Set([...read('renderer/cloud-sync.js').matchAll(/setStatus\(([^;]*?)\);/g)].flatMap((m) => [...m[1].split(', {')[0].matchAll(/'([a-z]+)'/g)].map((x) => x[1])));
+  assert.ok(states.has('window') && states.has('held') && states.size >= 8, [...states].join());
+  const bar = read('renderer/themes/workbench/shell.js');
+  const seg = bar.slice(bar.indexOf('function syncSegment'), bar.indexOf('const sync = syncSegment()'));
+  for (const s of states) if (s !== 'error') assert.ok(seg.includes(`case '${s}':`), s);
+});
+
+test('a send that goes through while a fetched book waits behind a window is not "synced"', async () => {
+  sync.stop();
+  let open = false, first = true, said = 0;
+  const { deps } = makeDeps({
+    push: async () => { if (first) { first = false; return { conflict: true }; } return { ok: true, rev: 3 }; },
+    pull: async () => { open = true; return { ok: true, rev: 2, store: { printLog: [] } }; },   // opened while the cloud answered
+  });
+  Object.assign(deps, { windowOpen: () => open, windowPollMs: 5, windowSayMs: 20, onWindowWait: () => { said++; } });
+  sync.configure(deps);
+  await sync.syncNow();
+  assert.equal(sync.status(), 'window');
+  const r = await sync.syncNow();
+  assert.equal(r.ok, true, 'sent');
+  assert.equal(sync.status(), 'window', 'the other device\'s book is still not in');
+  await new Promise((d) => setTimeout(d, 80));
+  assert.equal(said, 1, 'and the window says so');
+  open = false; deps.pull = async () => ({ ok: true, rev: 3, store: { printLog: [] } });
+  await new Promise((d) => setTimeout(d, 80));
+  assert.equal(sync.status(), 'synced');
+  sync.stop();
 });

@@ -53,7 +53,9 @@ test('tierComparison returns three localized columns (en/ar)', () => {
   const en = tierComparison('en');
   assert.equal(en.enthusiast.length, SIMPLE_CORE.length);
   assert.equal(en.simple.length, BUSINESS_FEATURES.length);
-  assert.equal(en.pro.length, PRO_FEATURES.length);
+  // `unlisted`: named for the gates, not promised in the comparison (ZATCA Phase 2: Khayt sends nothing yet).
+  assert.deepEqual(PRO_FEATURES.filter((f) => f.unlisted).map((f) => f.key), ['zatca']);
+  assert.equal(en.pro.length, PRO_FEATURES.length - 1);
   assert.ok(en.pro[0].label.length > 0);
   const ar = tierComparison('ar');
   assert.notEqual(ar.pro[0].label, en.pro[0].label); // actually translated
@@ -144,4 +146,11 @@ test('loyalty is a Simple feature (Turki, Nov 10); break-even stays Professional
   // The settings card the comparison describes is not Pro-gated.
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../renderer/index.html'), 'utf8');
   assert.match(html, /<div class="card settings-card" id="settingsLoyaltyCard">/);
+});
+
+test('every row of the comparison is written in all nine languages, not only English and Arabic', () => {
+  const langs = ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh'];
+  const rows = [...SIMPLE_CORE, ...BUSINESS_FEATURES, ...PRO_FEATURES].filter((f) => !f.unlisted);
+  assert.ok(rows.length > 20);
+  for (const f of rows) assert.deepEqual(langs.filter((l) => !(f.label[l] || '').trim()), [], f.key);
 });

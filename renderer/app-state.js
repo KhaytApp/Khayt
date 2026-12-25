@@ -626,6 +626,46 @@ function giveReplacedBookAnId() {
   }).catch(() => failed());
 }
 
+/** EVERY list of the book and its settings, as in a new book: before a restore takes its place, and for "Reset all data". The
+ *  one place that names them all; a list left out here stays in a book that is said to be empty. */
+function emptyBook() {
+  printLog = [];
+  inventory = [];
+  templates = [];
+  products = [];
+  clients = [];
+  printers = [];
+  expenses = [];
+  machines = [];
+  waTemplates = defaultWaTemplates();
+  wasteLog = [];
+  machMaintLog = [];
+  consumables = [];
+  suppliers = [];
+  purchaseOrders = [];
+  testPrints = [];
+  locations = [];
+  operators = [];
+  waitingList = [];
+  waitingListHistory = [];
+  timeEntries = [];
+  shiftLogs = [];
+  giftCards = [];
+  slicerProfiles = [];
+  envLogs = [];
+  tombstones = [];
+  machMaintTasks = [];
+  loyaltyLedger = [];
+  subscriptions = [];
+  auditLog = [];
+  printFiles = [];
+  filamentDryLog = [];
+  stockMoves = [];
+  stockSuperseded = [];
+  otherLists = {};
+  settings = defaultSettings();
+}
+
 function replaceStoreFromSnapshot(store) {
   if (!store || store.__corrupt) {
     console.error('replaceStoreFromSnapshot: refusing an empty or corrupt snapshot');
@@ -662,41 +702,7 @@ function replaceStoreFromSnapshot(store) {
       (typeof KhaytStore !== 'undefined' && KhaytStore.SECRET_MASK) || '__KHAYT_MASKED__',
     );
   }
-  printLog = [];
-  inventory = [];
-  templates = [];
-  products = [];
-  clients = [];
-  printers = [];
-  expenses = [];
-  machines = [];
-  waTemplates = defaultWaTemplates();
-  wasteLog = [];
-  machMaintLog = [];
-  consumables = [];
-  suppliers = [];
-  purchaseOrders = [];
-  testPrints = [];
-  locations = [];
-  operators = [];
-  waitingList = [];
-  waitingListHistory = [];
-  timeEntries = [];
-  shiftLogs = [];
-  giftCards = [];
-  slicerProfiles = [];
-  envLogs = [];
-  tombstones = [];
-  machMaintTasks = [];
-  loyaltyLedger = [];
-  subscriptions = [];
-  auditLog = [];
-  printFiles = [];
-  filamentDryLog = [];
-  stockMoves = [];
-  stockSuperseded = [];
-  otherLists = {};
-  settings = defaultSettings();
+  emptyBook();
   applyStoreFromSnapshot(store);
   /* RESEED THE CHANGE INDEX, or the restore deletes the difference everywhere.
    *
@@ -721,19 +727,6 @@ function replaceStoreFromSnapshot(store) {
     if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections(), undefined, { fresh: true });
   } catch (e) { console.error('reseed after restore failed:', e); }
   return true;
-}
-
-function ensureOrderTrackingTokens() {
-  let changed = false;
-  for (const o of printLog) {
-    if (!o?.trackingToken) {
-      const bytes = new Uint8Array(16);
-      crypto.getRandomValues(bytes);
-      o.trackingToken = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-      changed = true;
-    }
-  }
-  if (changed) saveAll();
 }
 
 /** Load all collections from a store snapshot (disk load or import). */
@@ -1092,8 +1085,6 @@ async function loadAll() {
     }
   })();
 
-  ensureOrderTrackingTokens();
-
   /* Deposits stranded on jobs split before the money fix.
    *
    * A split parent is now excluded from what is owed — correct, its children
@@ -1238,7 +1229,7 @@ function pruneExpiredNotifs() {
     applyStoreFromSnapshot,
     replaceStoreFromSnapshot,
     giveReplacedBookAnId,
-    ensureOrderTrackingTokens,
+    emptyBook,
     saveAll,
     flushSave,
     migrateFromLocalStorage,

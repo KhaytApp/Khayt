@@ -1,0 +1,1 @@
+- After you remove a recorded payment, the message now says so. In German, Spanish, French and Chinese it said the payment had arrived. The line on a customer's statement says "Payment removed" too.

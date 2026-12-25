@@ -4285,6 +4285,9 @@
    },
    "want": {
     "ok": true,
+    "words": [
+     "store.paid_not_body"
+    ],
     "after": {
      "id": "J",
      "status": "pending",
@@ -4314,6 +4317,9 @@
    },
    "want": {
     "ok": true,
+    "words": [
+     "store.paid_not_body"
+    ],
     "after": {
      "id": "J",
      "status": "pending",
@@ -4343,6 +4349,9 @@
    },
    "want": {
     "ok": true,
+    "words": [
+     "store.paid_not_body"
+    ],
     "after": {
      "id": "J",
      "status": "pending",
@@ -4371,6 +4380,9 @@
    },
    "want": {
     "ok": true,
+    "words": [
+     "store.paid_not_body"
+    ],
     "after": {
      "id": "J",
      "status": "quote",
@@ -4400,6 +4412,9 @@
    },
    "want": {
     "ok": true,
+    "words": [
+     "store.paid_not_body"
+    ],
     "after": {
      "id": "J",
      "status": "pending",
@@ -4428,6 +4443,7 @@
    },
    "want": {
     "ok": false,
+    "words": [],
     "after": {
      "id": "J",
      "status": "pending",
@@ -4440,7 +4456,7 @@
    }
   },
   {
-   "why": "a state of the store without the wait stays",
+   "why": "the store said: refunded",
    "order": {
     "id": "J",
     "status": "pending",
@@ -4451,10 +4467,350 @@
     "storePaymentState": "refunded"
    },
    "want": {
-    "ok": false,
+    "ok": true,
+    "words": [
+     "store.not_paid_refunded",
+     "store.not_paid_again"
+    ],
     "after": {
      "id": "J",
      "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR"
+    },
+    "effects": [
+     "save",
+     "render",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "the store said: cancelled",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "cancelled"
+   },
+   "want": {
+    "ok": true,
+    "words": [
+     "store.not_paid_cancelled",
+     "store.not_paid_again"
+    ],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR"
+    },
+    "effects": [
+     "save",
+     "render",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "the store said: partly_refunded",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "partly_refunded"
+   },
+   "want": {
+    "ok": true,
+    "words": [
+     "store.not_paid_partly_refunded",
+     "store.not_paid_again"
+    ],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR"
+    },
+    "effects": [
+     "save",
+     "render",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "the store said: partly_paid",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "partly_paid"
+   },
+   "want": {
+    "ok": true,
+    "words": [
+     "store.not_paid_partly_paid",
+     "store.not_paid_again"
+    ],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR"
+    },
+    "effects": [
+     "save",
+     "render",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "the store said: unknown",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "unknown"
+   },
+   "want": {
+    "ok": true,
+    "words": [
+     "store.not_paid_unknown",
+     "store.not_paid_again"
+    ],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR"
+    },
+    "effects": [
+     "save",
+     "render",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "the store said: a_newer_state",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "a_newer_state"
+   },
+   "want": {
+    "ok": true,
+    "words": [
+     "store.not_paid_unknown",
+     "store.not_paid_again"
+    ],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR"
+    },
+    "effects": [
+     "save",
+     "render",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "refunded, with a day: every mark goes",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "refunded",
+    "storePaidAt": "2026-12-22T10:00:00Z"
+   },
+   "want": {
+    "ok": true,
+    "words": [
+     "store.not_paid_refunded",
+     "store.not_paid_again"
+    ],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR"
+    },
+    "effects": [
+     "save",
+     "render",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "both marks: the wait is what is asked about, and both go",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true,
+    "storePaymentState": "refunded"
+   },
+   "want": {
+    "ok": true,
+    "words": [
+     "store.paid_not_body"
+    ],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR"
+    },
+    "effects": [
+     "save",
+     "render",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "refunded, and a payment was recorded already",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 40,
+    "paymentStatus": "partial",
+    "currency": "SAR",
+    "storePaymentState": "refunded"
+   },
+   "want": {
+    "ok": false,
+    "words": [],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 40,
+     "paymentStatus": "partial",
+     "currency": "SAR",
+     "storePaymentState": "refunded"
+    },
+    "effects": []
+   }
+  },
+  {
+   "why": "refunded, voided",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "refunded",
+    "voidedAt": "2026-12-20"
+   },
+   "want": {
+    "ok": false,
+    "words": [],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR",
+     "storePaymentState": "refunded",
+     "voidedAt": "2026-12-20"
+    },
+    "effects": []
+   }
+  },
+  {
+   "why": "refunded, credited in full",
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "refunded",
+    "creditedAt": "2026-12-20"
+   },
+   "want": {
+    "ok": false,
+    "words": [],
+    "after": {
+     "id": "J",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "currency": "SAR",
+     "storePaymentState": "refunded",
+     "creditedAt": "2026-12-20"
+    },
+    "effects": []
+   }
+  },
+  {
+   "why": "refunded, split",
+   "order": {
+    "id": "J",
+    "status": "split",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaymentState": "refunded"
+   },
+   "want": {
+    "ok": false,
+    "words": [],
+    "after": {
+     "id": "J",
+     "status": "split",
      "price": 100,
      "paidAmount": 0,
      "paymentStatus": "unpaid",
@@ -4477,6 +4833,7 @@
    },
    "want": {
     "ok": false,
+    "words": [],
     "after": {
      "id": "J",
      "status": "pending",
@@ -4502,6 +4859,7 @@
    },
    "want": {
     "ok": false,
+    "words": [],
     "after": {
      "id": "J",
      "status": "pending",
@@ -4527,6 +4885,7 @@
    },
    "want": {
     "ok": false,
+    "words": [],
     "after": {
      "id": "J",
      "status": "cancelled",
@@ -4552,6 +4911,7 @@
    },
    "want": {
     "ok": false,
+    "words": [],
     "after": {
      "id": "J",
      "status": "split",
@@ -4578,6 +4938,7 @@
    },
    "want": {
     "ok": false,
+    "words": [],
     "after": {
      "id": "J",
      "status": "pending",
@@ -4605,6 +4966,7 @@
    },
    "want": {
     "ok": false,
+    "words": [],
     "after": {
      "id": "J",
      "status": "pending",

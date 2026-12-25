@@ -37,7 +37,8 @@ function normalizeWizardFlagsAfterLoad() {
   const hasShopData =
     printLog.length > 0 ||
     clients.length > 0 ||
-    machines.length > 0;
+    machines.length > 0 ||
+    operators.length > 0;
   if (hasShopData) {
     settings.firstRun = false;
     settings.firstRunDone = true;
@@ -280,9 +281,7 @@ function initWizard() {
       if (admin && bizName) admin.name = bizName;
     } else {
       settings.securityEnabled = false;
-      settings.recoveryCodeHash = '';
-      settings.operatorLockEnabled = false;
-      operators = [];
+      settings.operatorLockEnabled = false;   // the lock only: people in the book stay, here and on the shop's other devices
       settings.activeOperatorId = null;
     }
 

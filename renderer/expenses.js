@@ -716,13 +716,17 @@ function buildProfitabilityHtml(order) {
                     (order.actualPrintTime != null && order.actualPrintTime > 0);
   if (hasActual) {
     // Compute actual cost by scaling each part's material & machine components
-    const totalEstWeight    = order.parts.reduce((s, p) => s + (+p.printWeight || 0), 0);
-    const totalEstTime      = order.parts.reduce((s, p) => s + (+p.printTime   || 0), 0);
+    // The finished weight is for every piece with its supports. So is a time the printer measured; one typed at
+    // the finish answers the plan shown there, which is for one piece (order.printTime).
+    const pieces = (p) => Math.max(1, +p.qty || 1);
+    const measured = !!order.actualsSource?.time && order.actualsSource.time !== 'manual';
+    const totalEstWeight    = order.parts.reduce((s, p) => s + ((+p.printWeight || 0) + (+p.supportWeight || 0)) * pieces(p), 0);
+    const totalEstTime      = order.parts.reduce((s, p) => s + (+p.printTime   || 0) * (measured ? pieces(p) : 1), 0);
     const weightRatio = (totalEstWeight > 0 && order.actualWeight   > 0) ? order.actualWeight   / totalEstWeight : 1;
     const timeRatio   = (totalEstTime   > 0 && order.actualPrintTime > 0) ? order.actualPrintTime / totalEstTime  : 1;
     const actualCost = order.parts.reduce((s, p) => {
       const bd = computePartBreakdown(p);
-      return s + (bd.material * weightRatio) + (bd.machine * timeRatio) + bd.labor + bd.buffer;
+      return s + ((bd.material * weightRatio) + (bd.machine * timeRatio) + bd.labor + bd.buffer) * pieces(p);
     }, 0);
     const actualProfit = revenue - actualCost;
     const actualMargin = revenue > 0 ? (actualProfit / revenue) * 100 : 0;

@@ -51,3 +51,18 @@ test('whatever was paid, the bill is that or a cent under, never over', () => {
     }
   }
 });
+
+test('dinars: under what was paid by less than one step of the bill, never over; one fils once a bill has three decimals', () => {
+  const settings = { currency: 'KWD', tax: { mode: 'exclusive', rates: [{ id: 't', label: 'Tax', percent: 5 }] } };
+  const gross = M.orderGrossRaw, worst = () => {
+    let most = 0;
+    for (let k = 1; k < 20000; k += 1) {
+      const under = Math.round(k - M.orderGrossRaw({ price: J.priceOfPaid(k / 1000, settings, true), currency: 'KWD' }, { settings, clients: [] }) * 1000);
+      assert.ok(under >= 0, `paid ${k / 1000}`);
+      most = Math.max(most, under);
+    }
+    return most;
+  };
+  assert.equal(worst(), 9);
+  try { M.orderGrossRaw = (o) => Math.round(o.price * 1.05 * 1000) / 1000; assert.ok(worst() <= 1); } finally { M.orderGrossRaw = gross; }
+});

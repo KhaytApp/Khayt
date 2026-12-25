@@ -240,7 +240,7 @@ test('the scale: six sizes and four radii, linked; the board reads them; columns
   assert.match(css, /\.kc-name \{ font-size: var\(--fs-body\); font-weight: 600;/);
   assert.match(css, /\.kc-meta,\n\.kc-where \{[^}]*font-size: var\(--fs-meta\);/);
   assert.doesNotMatch(css.slice(css.indexOf('/* ── The Jobs board')), /font-size: \d/, 'no size off the scale');
-  assert.match(read('renderer/css/inventory-list.css'), /#inventoryTable \{ font-size: var\(--fs-body\); \}/);
+  assert.match(read('renderer/css/inventory.css'), /#inventoryTable \{[^}]*font-size: var\(--fs-body\); \}/);
 });
 
 test('the new words are in all nine languages, with the same placeholders', () => {
