@@ -65,6 +65,11 @@ extension LibraryEditPerfTests {
     static func deltasBook() throws -> [String: JSONValue] {
         var b = ShopDeltasRefusedTests.obj(try ShopDeltasRefusedTests.fixture()["book"])
         b["printFiles"] = .array([])
+        // The ZATCA switch is said: a VAT book without one gets it written at load (`writeZatcaSwitch`),
+        // and that write would look like the refused batch's.
+        var settings = ShopDeltasRefusedTests.obj(b["settings"])
+        settings["enableZatca"] = .bool(true)
+        b["settings"] = .object(settings)
         return b
     }
 
