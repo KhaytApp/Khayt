@@ -554,7 +554,7 @@ private struct JobCard: View {
                 Spacer(minLength: 4)
                 if let amount = shop.boardAmount(job) {
                     Text(amount)
-                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .lineLimit(1).minimumScaleFactor(0.91)
                         .font(TypeScale.body(weight: .medium))
                         .monospacedDigit()
                 }

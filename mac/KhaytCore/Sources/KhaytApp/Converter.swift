@@ -383,11 +383,11 @@ enum Converter {
     /// The members with the root model's measured boxes beside its build.
     nonisolated static func placing(_ layout: Mesh.BuildLayout, in described: [JSONValue]) -> [JSONValue] {
         described.map { member in
-            guard case .object(var root) = member, case .string(let name)? = root["name"], isRootModel(name)
+            guard case .object(var part) = member, case .string(let name)? = part["name"], isRootModel(name)
             else { return member }
-            root["boxes"] = .array(layout.boxes.map { box in box.map { .array($0.map { .number($0) }) } ?? .null })
-            if let unit = layout.unit { root["unit"] = .string(unit) }
-            return .object(root)
+            part["boxes"] = .array(layout.boxes.map { box in box.map { .array($0.map { .number($0) }) } ?? .null })
+            if let unit = layout.unit { part["unit"] = .string(unit) }
+            return .object(part)
         }
     }
 

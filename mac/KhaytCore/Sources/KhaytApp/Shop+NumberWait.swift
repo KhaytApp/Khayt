@@ -237,8 +237,8 @@ extension Shop {
     /// A person approves a quote, or moves it on by hand: the same look at the other computers first (Dev
     /// Hub, Dec 25), or two of them give one job two numbers. False when the quote has moved on or gone
     /// meanwhile: the person decided about a quote that is none any more, and a job in printing must not go back.
-    // lock: callers — moveJob
     func quoteStillWaits(_ id: Order.ID) async -> Bool {
+        // lock: callers — moveJob
         guard Self.numberSync(settingsDict).on else { return true }
         quotesLooking.insert(id)
         defer { quotesLooking.remove(id) }
