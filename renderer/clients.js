@@ -814,6 +814,12 @@ function forgetNameOnTakedowns(clientId) {
   }
 }
 
+/** "Reset all data": what is left is the page's own token, without a name or a job. It still comes down if this computer
+ *  signs in to that shop again; nobody else knows it has to. */
+function forgetNamesOnTakedowns() {
+  for (const shop of Object.keys(takedownsAll())) setTakedowns(shop, takedownList(shop).map((e) => ({ token: e.token })));
+}
+
 /**
  * WHAT THE CUSTOMER HAD DONE ON A PAGE THAT CAME DOWN (`held`, lib/cloud-client.js unpublishPortal): the cloud
  * tells it once and forgets it. A job still in the book takes it in as any answer; one whose customer was erased

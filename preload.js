@@ -190,6 +190,7 @@ const hubAPI = {
   linkedScanStop:     ()                  => ipcRenderer.invoke('hub:linked-scan-stop'),
   linkedSortWalk:     ()                  => ipcRenderer.invoke('hub:linked-sort-walk'),
   linkedForget:       (folder)            => ipcRenderer.invoke('hub:linked-forget', folder),
+  linkedForgetAll:    ()                  => ipcRenderer.invoke('hub:linked-forget-all'),
   linkedLocated:      ()                  => ipcRenderer.invoke('hub:linked-located'),
   linkedState:        ()                  => ipcRenderer.invoke('hub:linked-state'),
   onLinkedScanProgress: (cb) => { const h = (_e, p) => cb(p); ipcRenderer.on('hub:linked-scan-progress', h); return () => ipcRenderer.removeListener('hub:linked-scan-progress', h); },

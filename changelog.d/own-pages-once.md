@@ -4,3 +4,4 @@
 - After restoring a copy of another shop, or one from before the link, this computer stops syncing with the shop it held before. It used to go on until Khayt was restarted.
 - Changing a PIN or an access level, adding an owner, or removing a person who has a PIN now asks for an owner's PIN or the recovery code, also when the PIN lock is off on this computer. With two owners, either one's PIN is taken.
 - The app checks the same again when it saves, and puts back what an owner's PIN was not given for. What another device of the shop changed is taken as it is.
+- "Reset all data" now clears every list on this computer, also the library, the activity log, maintenance, loyalty and stock movements, which used to stay. Its question names them, and says that model files stay and that invoice numbers start again at 1.

@@ -77,6 +77,13 @@ function savePortalWaits() {
   try { localStorage.setItem(PORTAL_WAIT_KEY, JSON.stringify(Object.fromEntries(portalWaits()))); } catch (e) { /* this window's own */ }
 }
 
+/** "Reset all data": the waits and the finished rounds belong to the book that is gone. */
+function forgetPortalWaits() {
+  endRenew();
+  _portalSeenOwed = new Map(); _renewedHere = new Map(); _renewStopped = '';
+  for (const k of [PORTAL_WAIT_KEY, PORTAL_RENEWED_KEY]) try { localStorage.removeItem(k); } catch (e) { /* this window's own */ }
+}
+
 /** May this computer send the job's page now? `why`: what is waited for. */
 function shopNamed() { return !!(typeof shopField === 'function' && String(shopField('biz') || '').trim()); }
 function portalPageTurn(order, now, why) {
@@ -245,6 +252,8 @@ function renewReady() {
     && typeof knownComputer === 'function' && !!knownComputer();
 }
 const renewSetup = () => JSON.stringify([KhaytPortalRefresh.renewPrint(settings), settings.cloud]);
+  return JSON.stringify([KhaytPortalRefresh.renewPrint(settings), c.url, c.shopId, c.enabled === true, c.planActive === true, c.token]);
+};
 function endRenew() { if (_renew) clearTimeout(_renew.timer); _renew = null; }
 async function renewOwnPages() {
   if (typeof adoptSelf === 'function') await adoptSelf();

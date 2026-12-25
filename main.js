@@ -4973,6 +4973,7 @@ ipcMain.handle('hub:linked-pick', async (event) => {
   return pick;
 });
 // Unlinked: forgotten here (it only ever removes, so it may take a path from the renderer).
+ipcMain.handle('hub:linked-forget-all', () => linkedFolders.forgetAll());
 ipcMain.handle('hub:linked-forget', (_e, folder) => linkedFolders.forget(typeof folder === 'string' ? folder : ''));
 let linkedScanStop = null;
 ipcMain.handle('hub:linked-scan', async (event, opts = {}) => {

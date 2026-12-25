@@ -7783,30 +7783,34 @@ async function showRestoredBook(json) {
   return restored;
 }
 
+/**
+ * THIS COMPUTER ONLY. Sync is stopped and signed out before a list is emptied, and nothing is written down as deleted: the
+ * empty book is a new one. It used to go out as one deletion per record, and a deletion wins on every device.
+ * A step that fails doesn't stop the rest: half a reset, unsaved, would be a book nobody chose. → false when one did.
+ */
 async function clearAppDataForReset() {
-  // THIS COMPUTER ONLY. Sync is stopped and signed out before a list is emptied, and nothing is written down as deleted:
-  // the empty book is a new one. It used to go out as one deletion per record, and a deletion wins on every device.
-  if (window.KhaytCloudSync) window.KhaytCloudSync.stop('signed-out');
-  if (window.hubAPI && window.hubAPI.cloudLock) await window.hubAPI.cloudLock();
-  printLog = []; templates = []; products = []; clients = []; printers = [];
-  expenses = []; machines = []; waTemplates = defaultWaTemplates(); wasteLog = [];
-  machMaintLog = []; consumables = []; suppliers = []; purchaseOrders = []; testPrints = [];
-  locations = []; operators = []; waitingList = []; waitingListHistory = [];
-  timeEntries = []; shiftLogs = []; giftCards = []; slicerProfiles = []; envLogs = [];
-  inventory = []; otherLists = {};
-  settings = defaultSettings();
+  let whole = true;
+  const step = async (what, fn) => { try { await fn(); } catch (e) { whole = false; console.error('reset:', what, e); } };
+  await step('stop', () => { if (window.KhaytCloudSync) window.KhaytCloudSync.stop('signed-out'); });
+  await step('sign out', async () => { if (window.hubAPI && window.hubAPI.cloudLock) await window.hubAPI.cloudLock(); });
+  emptyBook();
   settings.firstRun = true;
   settings.firstRunDone = false;
-  tombstones = [];
-  syncScopeToShop();
-  if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections(), undefined, { fresh: true });
-  await giveReplacedBookAnId();   // a reset is a new book: no connector yes carries over
+  await step('change index', () => {
+    syncScopeToShop();
+    if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections(), undefined, { fresh: true });
+  });
+  // Kept beside the book on this computer: names in the pages still to come down, waits, and the linked folders.
+  await step('pages', () => { if (typeof forgetNamesOnTakedowns === 'function') forgetNamesOnTakedowns(); if (typeof forgetPortalWaits === 'function') forgetPortalWaits(); });
+  await step('linked folders', async () => { if (window.hubAPI && window.hubAPI.linkedForgetAll) await window.hubAPI.linkedForgetAll(); });
+  await step('book id', () => giveReplacedBookAnId());   // a reset is a new book: no connector yes carries over
   saveAll();
+  return whole;
 }
 
 /** What the reset leaves alone, and what is lost with it, in a shop linked to Khayt Cloud. */
 async function resetQuestion() {
-  const lines = [t('set.reset_q')];
+  const lines = [t('set.reset_q'), t('set.reset_stays')];
   if ((settings.cloud || {}).shopId) {
     await flushSave();   // the last edit has its version, so it is counted
     const n = unsentChanges();
@@ -7823,14 +7827,14 @@ async function resetAllData() {
     requireSecurity: securityIsEnabled(),
   });
   if (!ok) return;
-  await clearAppDataForReset();
+  const whole = await clearAppDataForReset();
   applyTheme(settings.theme || 'light');
   i18n.set(settings.lang || 'en');
   initialRender();
   loadSettingsIntoForm();
   renderSecuritySettings();
   initWizard();
-  toast(t('log.cleared'), 'success');
+  toast(t(whole ? 'set.reset_done' : 'set.reset_partly'), whole ? 'success' : 'warning', whole ? undefined : 0, whole ? undefined : { sticky: true });
 }
 
 async function fullWipeData() {
