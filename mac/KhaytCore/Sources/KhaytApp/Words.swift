@@ -193,8 +193,8 @@ final class Words {
     /// Keys whose `_one` form is the whole phrase with no number in it, in
     /// a way `واحد` cannot spot: «طُبع مرة» — "printed once" — says the count
     /// with «مرة» alone. Listed rather than guessed: a bare noun in `_one`
-    /// still wants its numeral.
-    nonisolated static let wholeSingulars: Set<String> = ["mac.printed_n"]
+    /// still wants its numeral. The restore ones are whole sentences about one: "1 One customer…".
+    nonisolated static let wholeSingulars: Set<String> = ["mac.printed_n", "mac.restore_deleted_customers", "mac.restore_maybe_twice"]
 
     func counting(_ n: Int, _ key: String) -> String {
         // ── ARABIC COUNTS TWO OF A THING DIFFERENTLY ──────────────────────

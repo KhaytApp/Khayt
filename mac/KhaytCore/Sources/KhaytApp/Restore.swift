@@ -136,7 +136,7 @@ enum Restore {
     @discardableResult
     static func restore(_ filename: String, for build: StoreReader.Build,
                         engine: KhaytEngine?, now: Date = Date(), owner: OwnerProof? = nil,
-                        people: (Bool) -> Void = { _ in }) async throws -> URL? {
+                        people: ((Bool) -> Void)? = nil) async throws -> URL? {
         let directory = Backups.directory(for: build)
         let source = backupURL(named: filename, in: directory)
         guard FileManager.default.fileExists(atPath: source.path) else {
@@ -151,7 +151,7 @@ enum Restore {
     @discardableResult
     static func restore(backup source: URL, for build: StoreReader.Build,
                         engine: KhaytEngine?, now: Date = Date(), owner: OwnerProof? = nil,
-                        people: (Bool) -> Void = { _ in }) async throws -> URL? {
+                        people: ((Bool) -> Void)? = nil) async throws -> URL? {
         try await restore(backup: source, storeURL: build.storeURL,
                                  owns: { StoreLock.weOwnIt(build) },
                                  whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) },
@@ -199,7 +199,7 @@ enum Restore {
                         protect: () async throws -> Void,
                         forgetCloudView: () -> Void,
                         engine: KhaytEngine?, owner: OwnerProof? = nil,
-                        people: (Bool) -> Void = { _ in }) async throws -> URL? {
+                        people: ((Bool) -> Void)? = nil) async throws -> URL? {
         guard owns() else { throw Refusal.notOurs(whoHasIt() ?? "Another app owns this book") }
 
         var snapshot = try await opened(source, engine: engine)
@@ -300,7 +300,7 @@ enum Restore {
         catch { RestoreGuard.clear(for: storeURL); throw error }
 
         forgetCloudView()
-        people(took.kept)
+        people?(took.kept)
         return current == nil ? nil : storeURL
     }
 

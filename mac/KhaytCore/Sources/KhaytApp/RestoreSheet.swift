@@ -17,7 +17,8 @@ struct RestoreSheet: View {
     @State private var entry = RestoreOwnerEntry()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        // Its questions can take many lines, and a sheet can't be moved: the buttons stay on the screen.
+        SheetFrame(width: 460 - SheetMetrics.padding * 2) {
             Text(shop.words.callIt("mac.restore_title")).font(.headline)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -42,13 +43,12 @@ struct RestoreSheet: View {
             Text(shop.words.callIt("mac.restore_safety"))
                 .font(.callout).foregroundStyle(.secondary)
             RestoreAsk(shop: shop, ask: ask, entry: $entry)
+        } footer: {
             RestoreButtons(shop: shop, ask: ask, entry: $entry, working: $working, ready: true) { proof in
                 let now = await shop.restore(subject, goOn: !ask.isEmpty, owner: proof)
                 if now.isEmpty { dismiss() } else { ask = now }
             }
         }
-        .padding(20)
-        .frame(width: 460)
     }
 
     /// The file's size, so a shop can tell a full book from a nearly empty one

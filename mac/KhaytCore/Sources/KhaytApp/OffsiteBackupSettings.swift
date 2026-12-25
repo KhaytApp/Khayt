@@ -179,7 +179,7 @@ struct OffsiteRestoreSheet: View {
     @State private var entry = RestoreOwnerEntry()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        SheetFrame(width: 460 - SheetMetrics.padding * 2) {
             Text(shop.words.callIt("mac.offsite_restore_title")).font(TypeScale.title())
             Text(shop.words.callIt("mac.offsite_restore_explain"))
                 .font(TypeScale.body()).foregroundStyle(.secondary)
@@ -223,6 +223,7 @@ struct OffsiteRestoreSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             RestoreAsk(shop: shop, ask: ask, entry: $entry)
+        } footer: {
             RestoreButtons(shop: shop, ask: ask, entry: $entry, working: $working, ready: chosen != nil) { proof in
                 guard let one = entries.first(where: { $0.id == chosen }) else { return }
                 var asked = RestoreQuestion.none
@@ -231,8 +232,6 @@ struct OffsiteRestoreSheet: View {
                 problem = shop.offsite.problem
             }
         }
-        .padding(20)
-        .frame(width: 460)
         .onChange(of: chosen) { ask = .none; entry = RestoreOwnerEntry() }
         .task { await load() }
     }

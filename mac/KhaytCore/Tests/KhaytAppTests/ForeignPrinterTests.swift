@@ -40,9 +40,10 @@ struct ForeignPrinterTests {
     }
 
     /// A 3MF, with a project's settings when `config` is given.
-    static func project(_ dir: URL, _ config: String?, member: String = "Metadata/project_settings.config") throws -> URL {
+    static func project(_ dir: URL, _ config: String?, member: String = "Metadata/project_settings.config",
+                        application: String? = nil) throws -> URL {
         let url = dir.appending(path: "plate-\(UUID().uuidString.prefix(6)).3mf")
-        var members: [ZipWrite.Member] = [.init("[Content_Types].xml", Data("<Types/>".utf8)), .init("3D/3dmodel.model", Data("<model/>".utf8))]
+        var members: [ZipWrite.Member] = [.init("[Content_Types].xml", Data("<Types/>".utf8)), .init("3D/3dmodel.model", Data((application.map { "<model><metadata name=\"Application\">\($0)</metadata></model>" } ?? "<model/>").utf8))]
         if let config { members.append(.init(member, Data(config.utf8))) }
         try ZipWrite.archive(members).write(to: url)
         return url
@@ -187,7 +188,7 @@ struct ForeignPrinterTests {
         let load = "--load-settings \"/x/machine.json;/x/process.json\" --slice 0 --outputdir {outdir} {model}"
         let whole = config(2, full), none3MF = b.dir.appending(path: "none.3mf")
         try Data("not a 3MF".utf8).write(to: none3MF)
-        let files = [try Self.project(b.dir, String(whole.dropLast(20))), try Self.project(b.dir, "[1]"),
+        let files = [try Self.project(b.dir, String(whole.dropLast(20))), try Self.project(b.dir, "[1]", application: "BambuStudio-02.09.00.50"),
                      try Self.project(b.dir, whole + String(repeating: " ", count: 8 << 20)), none3MF]
         let engine = try #require(b.shop.engine)
         for file in files {
@@ -200,9 +201,9 @@ struct ForeignPrinterTests {
             let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: file, outDir: b.dir)
             #expect(input.stops && input.key == "slicer.bambu_model")
         }
-        // The lists are named before anything else is asked; a project without settings, with the shop's own, as before.
+        // A project Bambu Studio saved itself: the lists are named before anything else is asked; a project without settings, with the shop's own, as before.
         let slicer = KhaytEngine.Slicer(id: "b", name: "Bambu Studio", path: studio.path, args: load)
-        let short = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: try Self.project(b.dir, config(2, none)), outDir: b.dir)
+        let short = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: try Self.project(b.dir, config(2, none), application: "BambuStudio-02.09.00.50"), outDir: b.dir)
         #expect(short.stops && short.key == "slicer.bambu_lists")
         let bare = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: try Self.project(b.dir, nil), outDir: b.dir)
         #expect(!bare.stops)
