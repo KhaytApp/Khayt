@@ -9,3 +9,6 @@
 - When a customer page belongs to another Khayt Cloud account, Khayt says so, with the page's address, instead of calling it taken down.
 - An older credit note for a customer in a three-decimal currency prints again with the decimals it was issued with.
 - A large model split over several files is centred on the new bed when it's converted.
+- Snapshot history is for the owner's sign-in only, and a refusal shows the cloud's own sentence.
+- After restoring an older book, Khayt says that customer pages are sent again with that book's shop details.
+- Country names in the tax list, the inventory's Sort menu, spool weights and "Data storage" now follow the app's language.

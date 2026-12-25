@@ -84,7 +84,7 @@ test('the window asks MAIN to write a replaced book\'s id: the file\'s own when 
   // Every import, restore and the reset call it; the reload of THIS book from disk does not.
   const settingsJs = fs.readFileSync(path.join(__dirname, '..', 'renderer/settings.js'), 'utf8');
   const replaces = (settingsJs.match(/if \(!replaceStoreFromSnapshot\(/g) || []).length;
-  const gives = (settingsJs.match(/giveReplacedBookAnId\(\);/g) || []).length;
+  const gives = (settingsJs.match(/giveReplacedBookAnId\(\)/g) || []).length;
   assert.equal(gives, replaces + 1, 'each replace, plus the reset');
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert.match(main, /ipcMain\.handle\('hub:replace-book-id'/);

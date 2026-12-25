@@ -3821,7 +3821,7 @@ function renderCloudSettings() {
         ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button type="button" id="btnCloudRecover" class="btn ghost small">${t('cloud.recover_link')}</button>` : ''}
         <button id="btnCloudSync" class="btn small">${t('cloud.sync_now') || 'Sync now'}</button>
         <button id="btnCloudRestore" class="btn small">${t('cloud.restore') || 'Restore from cloud'}</button>
-        <button id="btnCloudSnapshots" class="btn small">${t('cloud.snapshots') || 'Snapshot history'}</button>
+        <button id="btnCloudSnapshots" class="btn small"${(settings.cloud?.role || 'owner') === 'owner' ? '' : html` disabled aria-describedby="cloudSnapshotsWhy"`}>${t('cloud.snapshots') || 'Snapshot history'}</button>
         <button id="btnCloudRequests" class="btn small">${t('intake.requests') || 'Order requests'}</button>
         <button id="btnCloudIntakeLink" class="btn ghost small">${t('intake.copy_link') || 'Copy request link'}</button>
         ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudTeam" class="btn small">${t('team.title') || 'Team'}</button>` : ''}
@@ -3830,6 +3830,7 @@ function renderCloudSettings() {
         <button id="btnCloudDisconnect" class="btn danger small">${t('cloud.disconnect') || 'Sign out'}</button>
         <span id="cloudResult" style="font-size:var(--fs-meta, 12px);"></span>
       </div>
+      ${(settings.cloud?.role || 'owner') === 'owner' ? '' : html`<p id="cloudSnapshotsWhy" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${t('cloud.snapshots_owner_only')}</p>`}
       ${window.KhaytCloudCameras ? html`<div id="cloudCamerasRow"></div>` : ''}
       ${window.KhaytCloudShopData ? /* vouched: cloud-shop-data.js escapes its values (esc) */ rawHtml(window.KhaytCloudShopData.html(c)) : ''}
       ${(settings.cloud?.role || 'owner') === 'owner' ? html`
@@ -6360,7 +6361,7 @@ function syncInvLanguageControls() {
   }
 }
 
-/** Country names for the tax-rules picker, in the shop's own language where we have one. */
+/** Country names for the tax-rules picker where the system has none in the app's language. */
 const TAX_COUNTRY_NAMES = {
   SA: 'Saudi Arabia', AE: 'United Arab Emirates', KW: 'Kuwait', QA: 'Qatar', BH: 'Bahrain',
   OM: 'Oman', EG: 'Egypt', JO: 'Jordan', GB: 'United Kingdom', DE: 'Germany', FR: 'France',
@@ -6387,10 +6388,13 @@ function syncTaxControls() {
     bills.hidden = !v.line;
   }
   const sel = $('#set_taxCountry');
-  if (sel && !sel.options.length) {
-    const codes = Object.keys(KhaytTax.PRESETS).sort((a, b) =>
-      (TAX_COUNTRY_NAMES[a] || a).localeCompare(TAX_COUNTRY_NAMES[b] || b));
-    sel.innerHTML = html`<option value="">${t('set.tax_country_custom') || 'Custom'}</option>${codes.map((c) => html`<option value="${c}">${TAX_COUNTRY_NAMES[c] || c}</option>`)}`;
+  if (sel && sel.dataset.lang !== i18n.current) {   // again after a language switch
+    let names = null;
+    try { names = new Intl.DisplayNames([i18n.current], { type: 'region' }); } catch (_) { /* the English names */ }
+    const name = (c) => (names && names.of(c)) || TAX_COUNTRY_NAMES[c] || c;
+    const codes = Object.keys(KhaytTax.PRESETS).sort((a, b) => name(a).localeCompare(name(b), i18n.current));
+    sel.innerHTML = html`<option value="">${t('set.tax_country_custom') || 'Custom'}</option>${codes.map((c) => html`<option value="${c}">${name(c)}</option>`)}`;
+    sel.dataset.lang = i18n.current;
   }
   if (sel) sel.value = settings.tax?.country || '';
   const modeEl = $('#set_taxMode');
@@ -7408,7 +7412,7 @@ function renderHolidayList() {
   // Mac lists them from the same reader.
   const holidays = KhaytWorkingWeek.holidays(settings);
   if (holidays.length === 0) {
-    el.innerHTML = html`<span style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${t('set.holidays')}: none</span>`;
+    el.innerHTML = html`<span style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${t('set.holidays')}: ${t('common.none')}</span>`;
     return;
   }
   el.innerHTML = html`${holidays.map(d => html`
@@ -7717,6 +7721,8 @@ function withThisDevicesCloud(store, extra) {
 /** Names the copy of the replaced book main kept in Backups. */
 function sayKept(data) {
   if (data && data.__keptAs) toast(t('set.restore_kept', { name: data.__keptAs }), 'info', 12000);
+  // An older book has the shop's older name, address and links, and its customer pages are sent again with them (portal-watch.js).
+  if (settings.cloud && settings.cloud.enabled && (printLog || []).some((o) => o && o.cloudPublished === true)) toast(t('set.restore_pages'), 'info', 12000);
 }
 
 /**
