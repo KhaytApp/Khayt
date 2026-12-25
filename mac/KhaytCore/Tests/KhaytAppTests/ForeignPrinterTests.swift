@@ -182,7 +182,8 @@ struct ForeignPrinterTests {
             let b = try await Self.bench(Self.u1 + end)
             defer { try? FileManager.default.removeItem(at: b.dir) }
             // No settings of the shop's own, or there is nothing to compare.
-            b.shop.defaultSlicer?.args = "{output} {model}"
+            let tool = try #require(b.shop.defaultSlicer)
+            b.shop.defaultSlicer = .init(id: tool.id, name: tool.name, path: tool.path, args: "{output} {model}")
             let line = b.shop.words.callIt("slicer.start_code_lost"), url = try Self.project(b.dir, config)
             await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true)
             #expect(b.sliced && b.problem != nil && b.problem?.hasSuffix(line) == lost, "\(end): \(b.problem ?? "nothing said")")
