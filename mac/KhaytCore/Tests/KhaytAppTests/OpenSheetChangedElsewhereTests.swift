@@ -325,7 +325,7 @@ extension LibraryEditPerfTests {
                 $0["parts"] = .array(ListClash.rows($0["parts"]) + [Self.part("PP2", "Wing", grams: 30)])
                 $0["priceTiers"] = .array([.object(["label": .string("Wholesale"), "margin": .number(15)])])
             }
-            func save(_ change: (inout ProductSheet.Opened) -> Void) async {
+            @MainActor func save(_ change: (inout ProductSheet.Opened) -> Void) async {
                 var sheet = ProductSheet.opening(opened)
                 change(&sheet)
                 let sent = ProductSheet.payload(sheet, spools: shop.spools)
@@ -408,7 +408,7 @@ struct ListClashTests {
     }
 
     @Test("each sheet passes what it opened with")
-    func wired() throws {
+    @MainActor func wired() throws {
         let app = PrinterFinderTests.repoRoot.appending(path: "mac/KhaytCore/Sources/KhaytApp")
         func has(_ file: String, _ text: String) throws {
             let source = try String(contentsOf: app.appending(path: file), encoding: .utf8)
