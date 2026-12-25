@@ -488,10 +488,11 @@ extension Shop {
         var kept: [String: JSONValue] = [:]
         var hasSnapshot = false
         var note = note
-        var keptSymbol = "", digits = 2, keptCode = ""
+        var keptSymbol = "", digits = 2, keptCode = "", asGiven = false
         if case .object(var n) = note, case .object(let k)? = n["issued"] {
             keptSymbol = Self.plainString(k["currencySymbol"]) ?? ""
             digits = Self.keptDigits(k)
+            asGiven = !keptSymbol.isEmpty && k["digits"] == nil
             // The code it kept; a note with its decimals but no code: today's, if that is still
             // the currency its symbol says.
             if k["digits"] != nil {
@@ -536,7 +537,7 @@ extension Shop {
             jobRef: c.jobRef, clientName: c.clientName,
             clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint,
             tax: c.tax, digits: digits, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask,
-            clients: clientRows) else { return nil }
+            clients: asGiven ? [] : clientRows) else { return nil }
         guard doc.html.contains(CreditNotePrint.qrMarker) else { return doc }
         var image = ""
         if let f = doc.creditNote?.qr.fields,

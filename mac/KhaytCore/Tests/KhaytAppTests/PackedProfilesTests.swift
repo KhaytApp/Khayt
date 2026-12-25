@@ -17,8 +17,11 @@ import KhaytCore
         defer { try? FileManager.default.removeItem(at: s.root) }
         let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
         #expect(input.stops && input.key == key, Comment(rawValue: input.key ?? "none"))
-        #expect(input.params["printer"] == .string(machine))
-        #expect(Words().callIt(key, input.params) != key)
+        // None chosen: there is no name to say.
+        if !machine.isEmpty { #expect(input.params["printer"] == .string(machine)) }
+        let words = Words()
+        await words.load("en", engine: try KhaytEngine())
+        #expect(words.callIt(key, input.params) != key)
     }
 
     @Test("the printer is there and no print or filament settings fit it",

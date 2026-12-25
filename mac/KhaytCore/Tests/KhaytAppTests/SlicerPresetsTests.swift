@@ -88,9 +88,13 @@ struct SlicerPresetsTests {
         #expect(byJob.ok && byJob.printerSource == "job", Comment(rawValue: byJob.error ?? ""))
         let project: JSONValue = .object(["printer_settings_id": .string("Snapmaker U1 (0.4 nozzle)")])
         let byProject = try await engine.choosePresets(conf: lost, user: user, system: system, bundled: t.bundled.path,
-                                                       from: .object(["jobPrinter": .string("Bambu Lab A1"),
-                                                                      "projectConfig": project]))
-        #expect(byProject.ok && byProject.printerSource == "project", "a job printer the slicer lacks falls through")
+                                                       from: .object(["projectConfig": project]))
+        #expect(byProject.ok && byProject.printerSource == "project")
+        // The job's own printer is never swapped for another one's settings.
+        let lacks = try await engine.choosePresets(conf: lost, user: user, system: system, bundled: t.bundled.path,
+                                                   from: .object(["jobPrinter": .string("Bambu Lab A1"),
+                                                                  "projectConfig": project]))
+        #expect(!lacks.ok && lacks.code == "no-printer-profile", Comment(rawValue: lacks.code ?? "no code"))
         let lastUsed = try await engine.choosePresets(conf: Self.conf(machine: "Snapmaker U1 (0.4 nozzle)"),
                                                       user: user, system: system, bundled: t.bundled.path,
                                                       from: .object([:]))
@@ -105,10 +109,10 @@ struct SlicerPresetsTests {
         let none = try await engine.choosePresets(conf: "", user: t.cfg.appending(path: "user").path,
                                                   system: "", bundled: t.bundled.path)
         #expect(!none.ok)
-        #expect(none.code == "no-printer")
+        #expect(none.code == "no-printer-chosen")
         let gone = try await engine.choosePresets(conf: Self.conf(machine: "A printer nobody has"),
                                                   user: "", system: "", bundled: t.bundled.path)
-        #expect(gone.code == "printer-missing")
+        #expect(gone.code == "no-printer-profile")
     }
 
     @Test("the engine's file access stops at the roots it was given")
@@ -142,7 +146,7 @@ struct SlicerPresetsTests {
             let r = try await engine.choosePresets(conf: Self.conf(machine: name),
                                                    user: "", system: "", bundled: t.bundled.path)
             #expect(!r.ok, Comment(rawValue: name))
-            #expect(r.code == "printer-missing", Comment(rawValue: name))
+            #expect(r.code == "no-printer-profile", Comment(rawValue: name))
         }
         // A link that stays INSIDE the roots is still followed.
         try FileManager.default.createSymbolicLink(

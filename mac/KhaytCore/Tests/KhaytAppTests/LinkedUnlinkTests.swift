@@ -270,7 +270,7 @@ extension LibraryEditPerfTests {
         try LinkedScanTests.model(a)
         try LinkedScanTests.model(b)
         try await Self.withLinkedBook([drive], rows: [Self.linkedRow("PF-a", a), Self.linkedRow("PF-b", b)],
-                                      cloud: Self.pausedShop) { shop, url in
+                                      cloud: Self.pausedShop) { shop, url async throws in
             await shop.unlinkFolder(drive.standardizedFileURL.path)
             #expect(shop.libraryMoveProblem == nil, "\(shop.libraryMoveProblem ?? "")")
             #expect(shop.linkedFolders.isEmpty)
@@ -317,7 +317,7 @@ extension LibraryEditPerfTests {
         try LinkedScanTests.model(a, size: 10)
         try LinkedScanTests.model(b, size: 12)
         try await Self.withLinkedBook([drive], rows: [Self.linkedRow("PF-a", a), Self.linkedRow("PF-b", b)],
-                                      cloud: Self.pausedShop) { shop, url in
+                                      cloud: Self.pausedShop) { shop, url async throws in
             await shop.deleteLibraryFiles([try #require(shop.files.first { $0.id == "PF-a" })])
             #expect(shop.files.map(\.id) == ["PF-b"])
             #expect(Set(try diskIds(url)) == ["PF-a", "PF-b"], "the record stays for the other computers")

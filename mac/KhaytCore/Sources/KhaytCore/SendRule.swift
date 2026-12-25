@@ -89,12 +89,12 @@ public enum SendRule {
             add("not-checked", route == .ownSlice || (project && strict) ? "block" : "info")
         }
         // Its start code, whoever made the file, on every route: no tick answers it. The basic ones are
-        // wrong for a Bambu Lab alone; PrusaSlicer writes the bare one for a shop's own simple printer too,
-        // so a file that names its printer passes with it.
+        // wrong for a Bambu Lab alone, whatever printer the file names; PrusaSlicer writes the bare one for a
+        // shop's own simple printer too.
         if file.read, let start = file.startCode {
             let wrong = switch start {
             case .none: true
-            case .bare: PrinterIdentity.isBambu(machineRow: machine) && file.printerNames.allSatisfy(PrinterIdentity.blank)
+            case .bare: PrinterIdentity.isBambu(machineRow: machine)
             case .generic: PrinterIdentity.isBambu(machineRow: machine)
             }
             if wrong {

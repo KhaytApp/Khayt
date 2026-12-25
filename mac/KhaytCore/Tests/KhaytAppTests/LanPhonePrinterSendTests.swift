@@ -825,7 +825,7 @@ struct PhonePrinterSendReviewTests {
         #expect(body.contains("for model in modelFiles(for: job)"))
         #expect(!src.contains("heldFolder") && !src.contains("heldAt"))
         let prep = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PrintPrep.swift" }?.text)
-        #expect(prep.contains("guard let id = part.printFileId, let file = libraryFile(id: id)"))
+        #expect(prep.contains("guard let id = part.printFileId, let file = namedModel(id: id)"))
         // The filing rule itself: a machine file is never a model kind, by name or by content.
         #expect(!QuoteFormFile.modelKinds.contains("gcode") && !QuoteFormFile.modelKinds.contains("bgcode"))
         #expect(QuoteFormFile.isSlicedPlate(name: "Benchy.gcode.3mf", data: Data()))

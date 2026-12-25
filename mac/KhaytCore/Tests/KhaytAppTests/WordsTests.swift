@@ -76,7 +76,13 @@ struct WordsTests {
             while let at = rest.range(of: ".counting(") {
                 let after = rest[at.upperBound...]
                 rest = after
-                guard let quote = after.firstIndex(of: "\"") else { continue }
+                // Its own literal, not the next one after a call that was handed a variable.
+                var depth = 1
+                let call = after.prefix { c in
+                    if c == "(" { depth += 1 } else if c == ")" { depth -= 1 }
+                    return depth > 0
+                }
+                guard let quote = call.firstIndex(of: "\"") else { continue }
                 let tail = after[after.index(after: quote)...]
                 guard let end = tail.firstIndex(of: "\"") else { continue }
                 asked.insert(String(tail[..<end]))

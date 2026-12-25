@@ -181,6 +181,8 @@ struct ForeignPrinterTests {
                             ("; machine_start_gcode = G28 ; home all axes\\nG1 Z5 F5000 ; lift nozzle\\n\n", true), ("", true)] {
             let b = try await Self.bench(Self.u1 + end)
             defer { try? FileManager.default.removeItem(at: b.dir) }
+            // No settings of the shop's own, or there is nothing to compare.
+            b.shop.defaultSlicer?.args = "{output} {model}"
             let line = b.shop.words.callIt("slicer.start_code_lost"), url = try Self.project(b.dir, config)
             await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true)
             #expect(b.sliced && b.problem != nil && b.problem?.hasSuffix(line) == lost, "\(end): \(b.problem ?? "nothing said")")
@@ -728,6 +730,7 @@ struct ForeignPrinterTests {
         let from = try #require(door.range(of: "await ForeignPrinter.frozen(original)"))
         let check = try #require(door.range(of: "await blockingCheck(file, on: machine"))
         #expect(from.lowerBound < check.lowerBound)
-        #expect(door[from.upperBound...].range(of: "original") == nil)
+        // Its name alone: the start is told to the phone under it.
+        #expect(door[from.upperBound...].replacing("original.lastPathComponent", with: "").range(of: "original") == nil)
     }
 }

@@ -35,10 +35,10 @@ import KhaytCore
                 "Shop+NumberOnArrival.swift: 1",  // a phone's job arriving, or adopted here
                 "Shop+NumberWait.swift: 1"],      // a job left waiting, looked at again
             "a new road: add it here once it is right that it asks")
-        // The engine's own crossing, and the shared Wi-Fi rules. This Mac's Wi-Fi approval does not use
-        // the second (LanServer+Rest.swift calls `applyQuoteApproval`).
+        // The engine's own crossing, and the shared Wi-Fi rules: an approval, which this Mac's Wi-Fi does not
+        // use (LanServer+Rest.swift calls `applyQuoteApproval`), and a store order its payment makes a job.
         #expect(try Self.lines(with: "ensureInvoiceNumber(", in: "KhaytCore", ext: "swift") == ["KhaytEngine.swift: 2"])
-        #expect(try Self.lines(with: ".ensureInvoiceNumber(", in: "KhaytCore/JS", ext: "js") == ["lan-rest.js: 1"])
+        #expect(try Self.lines(with: ".ensureInvoiceNumber(", in: "KhaytCore/JS", ext: "js") == ["lan-rest.js: 2"])
     }
 
     static let at = "2026-12-24T09:00:00.000Z"

@@ -212,7 +212,7 @@ extension Shop {
         // A quote about to be approved is owed nothing yet: only looked for.
         if o["pendingNumber"] != .bool(true), InvoiceNumberOwed.owed(.object(o), settings: settingsDict) {
             let at = StoreWriter.iso(Date()), me = Self.linkedComputerId()
-            // lock: callers — issueInvoiceNumberIfOwed
+            // lock: callers — issueInvoiceNumberIfOwed, quoteStillWaits
             try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
                 NumberWait.mark(&r, at: at, computer: me)
             }

@@ -53,8 +53,10 @@ import Testing
             #expect(PagePublisher.print(of: Self.object(c["settings"])) == Self.print(c["expect"]), "\(Self.text(c["name"]) ?? "?")")
         }
         for c in try Self.cases("samePrints", atLeast: 7) {
-            let mine = try #require(Self.print(c["print"]))
-            #expect(JSONValue.bool(PagePublisher.same(Self.object(c["order"]), as: mine)) == c["expect"], "\(Self.text(c["name"]) ?? "?")")
+            // A fingerprint that is none is nobody's.
+            let mine = Self.print(c["print"])
+            let same = mine.map { PagePublisher.same(Self.object(c["order"]), as: $0) } ?? false
+            #expect(JSONValue.bool(same) == c["expect"], "\(Self.text(c["name"]) ?? "?")")
         }
         // Every language the shared rule knows.
         let js = try String(contentsOf: InvoiceNumberOwedVectorTests.repo.appending(path: "lib/content-languages.js"), encoding: .utf8)

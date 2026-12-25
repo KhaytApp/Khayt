@@ -807,8 +807,12 @@ public enum StoreWriter {
     /// that fold another copy in (`recordingDeletes: false`) are left alone:
     /// a merged record keeps the rev it arrived with.
     public static func stampChanged(before: [String: JSONValue], after: inout [String: JSONValue]) {
-        func content(_ o: [String: JSONValue]) -> [String: JSONValue] {
-            var c = o; c.removeValue(forKey: "rev"); c.removeValue(forKey: "updatedAt"); return c
+        // Which computer published the customer's page is no edit (NO_EDIT in lib/sync.js): it goes along
+        // with the job's next change, and never makes a new version of its own.
+        func content(_ o: [String: JSONValue], _ collection: String) -> [String: JSONValue] {
+            var c = o; c.removeValue(forKey: "rev"); c.removeValue(forKey: "updatedAt")
+            if collection == "printLog" { c.removeValue(forKey: PagePublisher.key) }
+            return c
         }
         func revOf(_ o: [String: JSONValue]?) -> Double {
             if case .number(let n)? = o?["rev"], n > 0 { return n }
@@ -849,7 +853,7 @@ public enum StoreWriter {
                     }
                     continue
                 }
-                guard newRev <= oldRev, content(prior) != content(o) else { continue }
+                guard newRev <= oldRev, content(prior, collection) != content(o, collection) else { continue }
                 o["rev"] = .number(max(oldRev, newRev) + 1)
                 o["updatedAt"] = .string(iso(Date()))
                 rows[i] = .object(o)

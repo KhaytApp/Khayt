@@ -17,7 +17,8 @@ struct ZatcaReportingTests {
     static func settings(on: Bool, certificate: Bool = true) -> [String: JSONValue] {
         var z2: [String: JSONValue] = ["enabled": .bool(on)]
         if certificate { z2["pcsid"] = .string("cert-blob") }
-        return ["enableZatca": .bool(on), "zatcaPhase2": .object(z2)]
+        // Only a shop that charges VAT has invoices to report (`ZatcaPaper.prints`).
+        return ["enableZatca": .bool(on), "enableVat": .bool(true), "vatRate": .number(15), "zatcaPhase2": .object(z2)]
     }
 
     static func order(_ id: String, status: String = "completed",

@@ -192,7 +192,7 @@ struct ShopSetupTests {
         let s = Shop.settings(root), shown = SettingsReader(settings: s).vat
         #expect(SaudiVat.isOwn(s) && s["enableZatca"] == .bool(true) && s["currency"] == .string("SAR"))
         #expect(shown.on && shown.rate == 15 && shown.line == nil)
-        #expect(Shop.asObject(s["tax"])?["mode"] == .string("inclusive"))
+        #expect(s["tax"].flatMap { Shop.asObject($0) }?["mode"] == .string("inclusive"))
         // Said again: nothing left to write.
         #expect(setup.settingsForm(currentCurrency: "SAR", currentlyChargesVat: true, currentVatRate: 15, currentlyZatca: true,
                                    saudiProfile: SaudiVat.isOwn(s)) == nil)
