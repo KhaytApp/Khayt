@@ -175,7 +175,7 @@ extension Shop {
         if still, PagePublisher.mark(job)?.id == me, case .object(let by)? = job[PagePublisher.key],
            by["shop"] == .string(print.shop), by["pay"] == .string(print.pay) { return }
         let nowMs = Self.nowMs(Date())
-        // lock: system — which computer published the page, beside a publish the caller already asked for.
+        // lock: system — which computer published the page, beside a publish that was already asked for.
         let wrote = try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
             r[PagePublisher.key] = PagePublisher.published(r, by: me, nowMs: nowMs, print: print)
         }

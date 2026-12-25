@@ -109,11 +109,13 @@ struct DesignSmallFixesTests {
         let engine = try KhaytEngine()
         let data = try Data(contentsOf: PrinterFinderTests.repoRoot.appending(path: "test/fixtures/vat-shown-vectors.json"))
         guard case .object(let v) = try JSONDecoder().decode(JSONValue.self, from: data),
-              case .array(let cases)? = v["set"] else { Issue.record("no cases"); return }
-        #expect(cases.count >= 9)
-        for case .object(let c) in cases {
-            guard case .object(let settings)? = c["settings"], case .bool(let on)? = c["on"],
-                  case .array(let rates)? = c["rates"] else { Issue.record("a case is unreadable"); continue }
+              case .array(let set)? = v["set"], case .array(let saudi)? = v["saudi"] else { Issue.record("no cases"); return }
+        // Off as the Settings switch writes it; on is Saudi Arabia's 15%, whatever rate was there before.
+        let off = set.filter { if case .object(let c) = $0 { return c["on"] == .bool(false) }; return false }
+        #expect(off.count >= 3 && saudi.count >= 7)
+        for case .object(let c) in off + saudi {
+            let on = c["on"] != .bool(false)
+            guard case .object(let settings)? = c["settings"], case .array(let rates)? = c["rates"] else { Issue.record("a case is unreadable"); continue }
             var root: [String: JSONValue] = ["settings": .object(settings)]
             var setup = ShopSetup()
             setup.vatRate = ShopSetup.settingsReading(settings).vatRate   // as the sheet opens

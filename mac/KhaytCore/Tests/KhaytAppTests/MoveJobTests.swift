@@ -462,7 +462,7 @@ struct MoveJobTests {
         let (_, notices) = try await Self.move(&root, "J1", .printing)
         #expect(Self.string(Self.row(root, "printLog", "J1")?["dueDate"]) == "2099-01-29")
         #expect(Self.row(root, "printLog", "J1")?["heldAt"] == nil, "the hold is over")
-        #expect(notices.contains { $0.contains("2099-01-29") }, "and the shop is told: \(notices)")
+        #expect(notices.contains { $0.contains("Jan 29, 2099") }, "and the shop is told: \(notices)")
     }
 
     /// A completion out of QC that left no record was not counted as a failure.

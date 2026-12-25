@@ -167,7 +167,7 @@ public enum FileStart: String, Sendable, Equatable {
             // "T0 " but not "T0_HEAT": two letters straight after it make it a name.
             if !(rest.count > 1 && rest.prefix(2).allSatisfy(letter)) {
                 let v = Double(String(decoding: number, as: UTF8.self)) ?? 0
-                let n = v == v.rounded() && v < 1e9 ? String(Int(v)) : String(v)
+                let n = v == v.rounded() && v < 1e9 ? String(Int(saturating: v)) : String(v)
                 return (String(decoding: [f & ~32], as: UTF8.self) + n, rest)
             }
         }

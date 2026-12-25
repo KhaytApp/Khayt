@@ -310,7 +310,7 @@ struct LibraryHealthAppTests {
         }
         let jobs = try read("Shop+Jobs.swift")
         let move = try #require(jobs.range(of: "func moveJob(_ id: Order.ID"))
-        #expect(String(jobs[move.upperBound...].prefix(3000)).contains("Self.clearPrintNext(&root, acceptedFrom: wasOrder"),
+        #expect(String(jobs[move.upperBound...].prefix(3600)).contains("Self.clearPrintNext(&root, acceptedFrom: wasOrder"),
                 "a move out of Quote (board, Job menu, portal approval) no longer clears Print next")
         let lan = try read("LanServer.swift")
         // The approval's write is `applyQuoteApproval`, shared by the LAN quote
