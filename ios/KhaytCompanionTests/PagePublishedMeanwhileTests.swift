@@ -264,6 +264,69 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         XCTAssertEqual(try job()?["price"], .number(120))
     }
 
+    // MARK: the code of the customer's link, made when it is first needed
+
+    /// A job without a page or a code, and the computer's copy once a label or a link made one.
+    private static let uncoded = published.filter { $0.key != "trackingToken" && $0.key != "cloudPublished" }
+    private static func coded(_ job: [String: JSONValue], _ other: [String: JSONValue] = [:]) -> [String: JSONValue] {
+        revAlone(job).merging(["trackingToken": .string("made-on-use")]) { $1 }.merging(other) { $1 }
+    }
+
+    func testACodeMadeOnTheComputerDoesNotStopAWaitingPayment() async throws {
+        try cloud.setBase(Self.shop(Self.uncoded), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try pay()
+        try reachesTheCloud(Self.coded(Self.uncoded))
+        let (after, outcome) = try await sync().push(s, holdsAGrant: true)
+        XCTAssertEqual(outcome, .sent(count: 1, rev: 3))
+        let there = try await inTheCloud()
+        XCTAssertEqual(there["paidAmount"], .number(100))
+        XCTAssertEqual(there["trackingToken"], .string("made-on-use"), "a label already printed must keep working")
+        XCTAssertNil(there["portalRepublishOwed"], "it has no page")
+        let (_, last) = try await sync().push(after, holdsAGrant: true)
+        XCTAssertEqual(last, .nothingToSend)
+    }
+
+    /// The payment arrived and its reply was lost; the code came after it.
+    func testALostReplyThenACodeSaysNothing() async throws {
+        try cloud.setBase(Self.shop(Self.uncoded), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try pay()
+        let mine = try XCTUnwrap(try job())
+        try reachesTheCloud(mine)
+        try reachesTheCloud(Self.coded(mine))
+        let lost = try await lostInAPull(s)
+        XCTAssertEqual(lost, [])
+        XCTAssertEqual(try job()?["paidAmount"], .number(100))
+        XCTAssertEqual(try job()?["trackingToken"], .string("made-on-use"))
+    }
+
+    /// Beside a price somebody changed, the code excuses nothing.
+    func testACodeAndAPriceAreStillAConflict() async throws {
+        try cloud.setBase(Self.shop(Self.uncoded), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try handOver()
+        try reachesTheCloud(Self.coded(Self.uncoded, Self.earlier))
+        let (_, outcome) = try await sync().push(s, holdsAGrant: true)
+        XCTAssertEqual(outcome, .needsTheMac)
+        let there = try await inTheCloud()
+        XCTAssertEqual(there["price"], .number(120))
+        XCTAssertEqual(there["status"], .string("ready"))
+    }
+
+    /// The phone's own rule: a code on one side alone is nobody's edit; two codes, or a code beside
+    /// a price or a page, are a difference.
+    func testOnlyACodeOnOneSideIsNobodysEdit() {
+        func job(_ more: [String: JSONValue]) -> [String: JSONValue] { ["id": .string("J1")].merging(more) { $1 } }
+        let aa = job(["rev": .number(3), "trackingToken": .string("aa")])
+        XCTAssertTrue(PortalMark.same(aa, job(["rev": .number(4)])))
+        XCTAssertTrue(PortalMark.same(job(["rev": .number(4)]), aa), "either way round")
+        XCTAssertTrue(PortalMark.same(aa, job(["rev": .number(4), "trackingToken": .string("")])))
+        XCTAssertFalse(PortalMark.same(aa, job(["rev": .number(4), "trackingToken": .string("bb")])), "two codes")
+        XCTAssertFalse(PortalMark.same(aa.merging(["price": .number(5)]) { $1 }, job(["price": .number(6)])))
+        XCTAssertFalse(PortalMark.same(aa.merging(["cloudPublished": .bool(true)]) { $1 }, job([:])), "a page")
+    }
+
     // MARK: a whole afternoon of one job (Fable's review of Dec 24, 2 and 3)
 
     /// A job from before revs, and what the computer then does to it: the page published, and a
