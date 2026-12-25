@@ -1,0 +1,3 @@
+- The bell shows a dot when something new has come, instead of a number that stays. The open list says how many notices there are, and so does the bell for a screen reader.
+- The list counts every notice now: what doesn't fit is in a "+3 more" row, in your language, and snoozing one brings the next one in.
+- Fixed: snoozing one notice closed the whole list.

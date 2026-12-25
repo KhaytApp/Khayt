@@ -55,63 +55,55 @@ function buildNotifications() {
     if (until === 'forever') return true;
     return until > now;
   }
+  /* The first `max` of a list, and one row that counts the rest: snoozed ones are left out before
+     the cut, so snoozing one brings the next one in, and the count is true. `keys` is what that
+     last row stands for, for "Snooze all" and for what is new. */
+  function firstOf(list, keyOf, max, make) {
+    const open = list.filter((x) => !isDismissed(keyOf(x)));
+    const rows = open.slice(0, max).map((x) => Object.assign({ key: keyOf(x) }, make(x)));
+    alerts.push(...rows);
+    const rest = open.slice(max);
+    if (rest.length) alerts.push({ type: rows[0].type, icon: rows[0].icon, title: '', body: t('dash.more_n', { n: rest.length }), n: rest.length, keys: rest.map(keyOf), action: rows[0].action });
+  }
 
   // 1. Overdue orders
   const overdue = printLog.filter(o =>
     o.dueDate && KhaytOrderStatus.isOpen(o) &&
     new Date(o.dueDate + 'T00:00:00') < today
   );
-  for (const o of overdue.slice(0, 8)) {
-    const key = 'overdue:' + o.id;
-    if (!isDismissed(key)) {
-      alerts.push({
-        key,
-        type: 'overdue', icon: '🔴',
-        title: t('notif.overdue') || 'Overdue',
-        body:  o.project || jobRef(o),
-        action() { switchTab('queue-tab'); }
-      });
-    }
-  }
-  if (overdue.length > 8) alerts.push({ key: 'overdue:more', type: 'overdue', icon: '🔴', title: '', body: `+${overdue.length - 8} more overdue`, action() { switchTab('queue-tab'); } });
+  firstOf(overdue, (o) => 'overdue:' + o.id, 8, (o) => ({
+    type: 'overdue', icon: '🔴',
+    title: t('notif.overdue') || 'Overdue',
+    body:  o.project || jobRef(o),
+    action() { switchTab('queue-tab'); }
+  }));
 
   // 2. Expiring quotes (≤ 2 days) — commerce only.
   if (biz) {
     const expiringQuotes = printLog
       .filter(o => o.status === 'quote' && o.quoteExpiresAt)
-      .filter(o => Math.round((new Date(o.quoteExpiresAt + 'T00:00:00') - today) / 86400000) <= 2)
-      .slice(0, 5);
-    for (const o of expiringQuotes) {
-      const key = 'quote:' + o.id;
-      if (!isDismissed(key)) {
-        const d = Math.round((new Date(o.quoteExpiresAt + 'T00:00:00') - today) / 86400000);
-        alerts.push({
-          key,
-          type: 'quote', icon: '📋',
-          title: t('notif.quote_expiring') || 'Quote expiring',
-          body:  `${o.project || jobRef(o)} — ${d <= 0 ? (t('oe.due_overdue', {n: Math.abs(d)}) || 'expired') : d + 'd left'}`,
-          action() { switchTab('logs-tab'); }
-        });
-      }
-    }
+      .filter(o => Math.round((new Date(o.quoteExpiresAt + 'T00:00:00') - today) / 86400000) <= 2);
+    firstOf(expiringQuotes, (o) => 'quote:' + o.id, 5, (o) => {
+      const d = Math.round((new Date(o.quoteExpiresAt + 'T00:00:00') - today) / 86400000);
+      return {
+        type: 'quote', icon: '📋',
+        title: t('notif.quote_expiring') || 'Quote expiring',
+        body:  `${o.project || jobRef(o)} — ${d <= 0 ? (t('oe.due_overdue', {n: Math.abs(d)}) || 'expired') : d + 'd left'}`,
+        action() { switchTab('logs-tab'); }
+      };
+    });
   }
 
   // 3. Low stock spools
   const lowSpools = inventory.filter(i =>
     i.weight <= (i.reorderPoint ?? settings.lowStockThreshold ?? 200)
-  ).slice(0, 6);
-  for (const spool of lowSpools) {
-    const key = 'stock:' + spool.id;
-    if (!isDismissed(key)) {
-      alerts.push({
-        key,
-        type: 'stock', icon: '🧵',
-        title: t('notif.low_stock') || 'Low stock',
-        body:  `${spool.material} — ${Math.round(spool.weight)}g remaining`,
-        action() { switchTab('inventory-tab'); }
-      });
-    }
-  }
+  );
+  firstOf(lowSpools, (spool) => 'stock:' + spool.id, 6, (spool) => ({
+    type: 'stock', icon: '🧵',
+    title: t('notif.low_stock') || 'Low stock',
+    body:  `${spool.material} — ${Math.round(spool.weight)}g remaining`,
+    action() { switchTab('inventory-tab'); }
+  }));
 
   // 4. Machines due for service
   for (const m of machines) {
@@ -120,7 +112,7 @@ function buildNotifications() {
       const key = 'service:' + m.id;
       if (!isDismissed(key)) {
         alerts.push({
-          key,
+          key, stage: svc.due ? 'due' : 'soon',
           type: 'service', icon: '🔧',
           title: svc.due ? (t('notif.service_due') || 'Service due') : (t('notif.service_soon') || 'Service soon'),
           body:  m.name,
@@ -141,7 +133,7 @@ function buildNotifications() {
       if (isDismissed(key)) continue;
       const overdue = KhaytMaintenance.statusWord(task) === 'overdue';
       alerts.push({
-        key,
+        key, stage: overdue ? 'overdue' : 'due',
         type: 'service', icon: '🔧',
         title: (overdue ? (t('notif.maint_overdue') || 'Maintenance overdue')
                         : (t('notif.maint_due') || 'Maintenance due')) + ': ' + (task.name || ''),
@@ -183,7 +175,7 @@ function buildNotifications() {
       const key = 'instdue:' + o.id;
       if (isDismissed(key)) continue;
       alerts.push({
-        key, type: 'overdue', icon: '💸',
+        key, stage: String(due.length), type: 'overdue', icon: '💸',
         title: t('notif.installment_due') || 'Installment due',
         body: (o.orderName || o.project || jobRef(o)) + ' · ' + due.length,
         action() { switchTab('logs-tab'); },
@@ -192,34 +184,21 @@ function buildNotifications() {
   }
 
   // 5. Stale orders (uses existing helper)
-  const stale = typeof getStaleOrders === 'function' ? getStaleOrders().slice(0, 5) : [];
-  for (const o of stale) {
-    const key = 'stale:' + o.id;
-    if (!isDismissed(key)) {
-      alerts.push({
-        key,
-        type: 'stale', icon: '⚠️',
-        title: t('notif.stale_order') || 'Order stalled',
-        body:  `${o.project || jobRef(o)} — ${t('queue.' + o.status) || o.status}`,
-        action() { switchTab('queue-tab'); }
-      });
-    }
-  }
+  firstOf(typeof getStaleOrders === 'function' ? getStaleOrders() : [], (o) => 'stale:' + o.id, 5, (o) => ({
+    type: 'stale', icon: '⚠️',
+    title: t('notif.stale_order') || 'Order stalled',
+    body:  `${o.project || jobRef(o)} — ${t('queue.' + o.status) || o.status}`,
+    action() { switchTab('queue-tab'); }
+  }));
 
   // 6. Consumables low stock
-  const lowCons = consumables.filter(c => c.minStock > 0 && c.stock <= c.minStock).slice(0, 4);
-  for (const c of lowCons) {
-    const key = 'cons:' + (c.id || c.name);
-    if (!isDismissed(key)) {
-      alerts.push({
-        key,
-        type: 'stock', icon: '📦',
-        title: t('notif.low_consumable') || 'Low consumable',
-        body:  `${c.name} — ${c.stock} ${c.unit || ''}`,
-        action() { switchTab('inventory-tab'); }
-      });
-    }
-  }
+  const lowCons = consumables.filter(c => c.minStock > 0 && c.stock <= c.minStock);
+  firstOf(lowCons, (c) => 'cons:' + (c.id || c.name), 4, (c) => ({
+    type: 'stock', icon: '📦',
+    title: t('notif.low_consumable') || 'Low consumable',
+    body:  `${c.name} — ${c.stock} ${c.unit || ''}`,
+    action() { switchTab('inventory-tab'); }
+  }));
 
   // 7. Recurring order reminders — commerce only.
   if (biz) clients.filter(c => c.recurring?.enabled && c.recurring?.intervalDays).forEach(c => {
@@ -246,16 +225,47 @@ function buildNotifications() {
   return alerts;
 }
 
+const noticeCount = (alerts) => alerts.reduce((n, a) => n + (a.n || 1), 0);
+
+/** "6 notices", in the language's own plural. */
+function noticesText(n) {
+  let form = 'other';
+  try { form = new Intl.PluralRules(i18n.current).select(n); } catch (_) { /* the plain text */ }
+  const k = 'notif.count_' + form, v = t(k, { n });
+  return v && v !== k ? v : t('notif.count', { n });
+}
+
+/* What this computer has already shown in the open list. A key that is gone is dropped, so a notice
+   that comes back is new again; a stage (service soon, then due) makes a known one new. */
+const NOTIF_SEEN = 'khayt.notifSeen.v1';
+const seenKeys = (alerts) => alerts.flatMap((a) => a.keys || [a.stage ? a.key + '/' + a.stage : a.key]);
+function readSeen() {
+  try { const v = JSON.parse(localStorage.getItem(NOTIF_SEEN)); return new Set(Array.isArray(v) ? v : []); } catch (_) { return new Set(); }
+}
+function writeSeen(keys) {
+  try { localStorage.setItem(NOTIF_SEEN, JSON.stringify(keys)); } catch (_) { /* only the dot depends on it */ }
+}
+
 function updateNotifBadge() {
   const badge = $('#notifBadge');
   if (!badge) return;
-  const count = buildNotifications().length;
-  if (count === 0) {
-    badge.style.display = 'none';
-  } else {
-    badge.style.display = '';
-    badge.textContent = count > 99 ? '99+' : String(count);
-  }
+  const alerts = buildNotifications(), count = noticeCount(alerts), keys = seenKeys(alerts);
+  // The refined look has no number on the bar: a dot, and only when something new has come.
+  const dot = document.body.classList.contains('khayt-workbench');
+  const seen = readSeen(), known = keys.filter((k) => seen.has(k));
+  if (known.length !== seen.size) writeSeen(known);
+  const fresh = known.length < keys.length;
+  badge.classList.toggle('is-dot', dot);
+  badge.style.display = (dot ? fresh : count > 0) ? '' : 'none';
+  badge.textContent = dot || !count ? '' : count > 99 ? '99+' : String(count);
+  // The number is for the eye: the button says it.
+  badge.setAttribute('aria-hidden', 'true');
+  const said = [t('notif.title'), count ? noticesText(count) : t('notif.all_clear'), dot && fresh ? t('notif.has_new') : ''];
+  $('#btnNotifBell')?.setAttribute('aria-label', said.filter(Boolean).join(t('notif.sep')));
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  // The name holds a count, so no `data-i18n-aria` writes it: this does.
+  document.addEventListener('languagechange', () => { if (typeof settings !== 'undefined' && settings) updateNotifBadge(); });
 }
 
 function setNotifBellExpanded(open) {
@@ -273,6 +283,8 @@ function openNotifPanel() {
   }
 
   const alerts = buildNotifications();
+  writeSeen(seenKeys(alerts));
+  updateNotifBadge();
 
   const html = HT().html;
   if (alerts.length === 0) {
@@ -295,9 +307,9 @@ function openNotifPanel() {
   ];
 
   // Alert titles and bodies are plain text; they are escaped here, once.
-  const parts = [html`<div style="padding:10px 14px 6px;font-size:13px;font-weight:700;border-bottom:1px solid var(--border-soft);">
-    🔔 ${t('notif.title') || 'Notifications'}
-    <span style="margin-inline-start:auto;font-size:11px;font-weight:400;color:var(--text-muted);">${alerts.length} alert${alerts.length !== 1 ? 's' : ''}</span>
+  const parts = [html`<div style="display:flex;align-items:baseline;gap:8px;padding:10px 14px 6px;font-size:13px;font-weight:700;border-bottom:1px solid var(--border-soft);">
+    <span aria-hidden="true">🔔</span> ${t('notif.title') || 'Notifications'}
+    <span style="margin-inline-start:auto;font-size:11px;font-weight:400;color:var(--text-muted);">${noticesText(noticeCount(alerts))}</span>
   </div>`];
 
   for (const g of groups) {
@@ -330,7 +342,7 @@ function openNotifPanel() {
   panel.innerHTML = html`${parts}`;
   panel.style.display = 'block';
   panel.setAttribute('role', 'region');
-  panel.setAttribute('aria-label', t('notif.title') || 'Notifications');
+  panel.setAttribute('aria-label', (t('notif.title') || 'Notifications') + t('notif.sep') + noticesText(noticeCount(alerts)));
   setNotifBellExpanded(true);
 
   // Attach click handlers
@@ -365,6 +377,7 @@ function openNotifPanel() {
       settings.dismissedNotifs[key] = tomorrow.toISOString();
       saveAll();
       updateNotifBadge();
+      panel.style.display = 'none';   // it is a toggle: the list stays open, without this row
       openNotifPanel();
     });
   });
@@ -375,7 +388,7 @@ function openNotifPanel() {
     tomorrow.setHours(8, 0, 0, 0);
     const exp = tomorrow.toISOString();
     if (!settings.dismissedNotifs) settings.dismissedNotifs = {};
-    alerts.forEach(a => { if (a.key) settings.dismissedNotifs[a.key] = exp; });
+    alerts.forEach(a => { for (const k of a.keys || [a.key]) settings.dismissedNotifs[k] = exp; });
     saveAll();
     updateNotifBadge();
     panel.style.display = 'none';

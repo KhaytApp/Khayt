@@ -10,20 +10,20 @@ body.khayt-workbench .khayt-top .khayt-search { flex: 0 1 264px; margin-inline-s
 body.khayt-workbench .khayt-top .topbar-spacer { display: none; }
 body.khayt-workbench .khayt-top .khayt-search kbd { border: 0; }
 
-/* The number stands beside the bell, not on it. */
+/* A dot on the bell when something new has come; the list and the bell's name say how many. */
 body.khayt-workbench .khayt-top .khayt-bell { align-items: center; }
 body.khayt-workbench .khayt-top .khayt-bell .btn,
 body.khayt-workbench .khayt-top #btnHelp { border-color: transparent; background: none; box-shadow: none; }
 body.khayt-workbench .khayt-top .khayt-bdot {
-  position: static;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  inline-size: 8px;
+  block-size: 8px;
   min-inline-size: 0;
   padding: 0;
-  margin-inline-start: -4px;
-  background: none;
-  box-shadow: none;
-  color: var(--st-late-ink);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--fs-meta, 12px);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 /* In every theme the controls stand at the far end, however few there are. */

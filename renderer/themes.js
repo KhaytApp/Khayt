@@ -232,6 +232,8 @@
     applyAccent(accent, reg()?.accentsForTheme(design));
     applyLowStockColor(settings?.lowStockColor);
     syncDesignSettingsUi();
+    // A dot or a number on the bell is the look's: redrawn, once it has been drawn at all.
+    if (typeof updateNotifBadge === 'function' && document.querySelector('#notifBadge[aria-hidden]')) updateNotifBadge();
   }
 
 /**
