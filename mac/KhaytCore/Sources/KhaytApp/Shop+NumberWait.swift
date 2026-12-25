@@ -230,8 +230,8 @@ extension Shop {
 
     /// A store order that waits for its payment becomes a job with a number when somebody here records it, so
     /// the other computers are looked at first, as when a quote is approved by hand. Any other job: nothing.
-    // lock: callers — recordPaymentDone, recordPlanRow
     func storeOrderFirstSynced(_ id: Order.ID) async {
+        // lock: callers — recordPaymentDone, recordPlanRow
         guard isQuote(id), case .object(let o)? = orderRow(id),
               StorePaymentAnswer.paidWaits(o) || StorePaymentAnswer.asksFirst(o) == "partly_paid" else { return }
         await numberFirstSynced(id)
