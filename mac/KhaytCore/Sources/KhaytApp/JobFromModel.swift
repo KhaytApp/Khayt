@@ -131,9 +131,11 @@ extension CalculatorModel {
     }
 
     /// The screen's part, ready for the job sheet. Nil until it has been
-    /// costed — there is nothing to quote before then.
+    /// costed — there is nothing to quote before then — and while the costing
+    /// answers other figures than the ones on screen: a piece costed at ×1
+    /// holds the line's whole preparation, and at ×7 would charge it 7 times.
     func jobDraft(_ shop: Shop) -> NewJobSheet.Draft? {
-        guard let costed, hasInput else { return nil }
+        guard let costed, hasInput, costedKey == key else { return nil }
         var draft = Self.jobDraft(input: partInput(shop), costed: costed, qty: qty,
                                   name: filled?.name ?? "", fill: filled, source: figureSource)
         if shop.lacksFilamentPrice(draft) { draft.uncosted = true }
