@@ -629,3 +629,13 @@ test('a window left open says once that newer changes wait, and only when the cl
   }
   sync.stop();
 });
+
+test('the status bar names every state the sync can be in; only a real error reads as one', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const states = new Set([...read('renderer/cloud-sync.js').matchAll(/setStatus\(([^;]*?)\);/g)].flatMap((m) => [...m[1].split(', {')[0].matchAll(/'([a-z]+)'/g)].map((x) => x[1])));
+  assert.ok(states.has('window') && states.has('held') && states.size >= 8, [...states].join());
+  const bar = read('renderer/themes/workbench/shell.js');
+  const seg = bar.slice(bar.indexOf('function syncSegment'), bar.indexOf('const sync = syncSegment()'));
+  for (const s of states) if (s !== 'error') assert.ok(seg.includes(`case '${s}':`), s);
+});
