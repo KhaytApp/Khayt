@@ -555,6 +555,7 @@
  "mac.delete_jobs_action": "Aufträge löschen",
  "mac.delete_jobs_everywhere": "Sie werden auf allen Ihren Geräten gelöscht. Khayt schreibt vorher eine Sicherung.",
  "mac.delete_no_backup": "Es wurde nichts gelöscht, weil vorher keine Sicherung geschrieben werden konnte: {why}",
+ "mac.delete_jobs_gone": "Es wurde nichts gelöscht, weil einige der ausgewählten Aufträge gerade auf einem anderen Gerät gelöscht wurden. Prüfen Sie die Liste und wählen Sie neu aus.",
  "mac.delete_jobs_goes": "Es wird nur der Auftrag selbst entfernt, mit seinen Druckläufen und Fotos.",
  "mac.delete_jobs_none": "Keiner der gewählten Aufträge kann gelöscht werden: Sie sind fakturiert oder bezahlt. Stornieren Sie sie stattdessen.",
  "mac.delete_jobs_skipped": "Unberührt, da fakturiert oder bezahlt: {n}. Stornieren Sie diese stattdessen.",

@@ -55,17 +55,21 @@ for (const a of answers) test('answer: ' + a.why, () => {
   if (a.want.notPaid) { assert.deepEqual(marks(o), a.want.notPaid); assert.equal(o.paidAmount, 0); assert.equal(P.storePaidWaits(o), false); }
 });
 
+const EN = fs.readFileSync(path.join(__dirname, '../renderer/locales/en.js'), 'utf8');
 for (const c of notPaid) test('it wasn\'t paid: ' + c.why, () => {
   const o = JSON.parse(JSON.stringify(c.order));
   const r = P.storeNotPaid(o);
   assert.equal(r.ok, c.want.ok);
   assert.deepEqual(o, c.want.after);
   assert.deepEqual(r.effects.map((e) => e.type), c.want.effects);
-  if (r.ok) for (const k of ['storePaidUnknown', 'storePaidReserved', 'storePaidAt']) assert.equal(k in o, false);
+  assert.deepEqual(P.storeNotPaidWords(c.order), c.want.words);
+  assert.equal(c.want.words.length > 0, c.want.ok, 'a question exactly where there is an answer');
+  for (const k of c.want.words) assert.ok(EN.includes(`"${k}": `), k);
+  if (r.ok) for (const k of ['storePaidUnknown', 'storePaidReserved', 'storePaidAt', 'storePaymentState']) assert.equal(k in o, false);
   else assert.deepEqual(o, c.order, 'not touched');
 });
 test('it wasn\'t paid: by hand, only a job that waits is answered', () => {
-  assert.deepEqual(notPaid.map((c) => c.want.ok), [true, true, true, true, true, false, false, false, false, false, false, false, false]);
+  assert.deepEqual(notPaid.map((c) => c.want.ok), [...Array(5).fill(true), false, ...Array(8).fill(true), ...Array(10).fill(false)]);
 });
 
 // ── the desktop's import, screens and copies ──────────────────────────────

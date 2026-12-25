@@ -58,10 +58,17 @@ extension Shop {
         return alert.runModal() == .alertSecondButtonReturn
     }
 
-    /// "It wasn't paid": the shop's answer to the store's mark. The job is an ordinary unpaid one from here.
-    func storeOrderNotPaid(_ id: Order.ID) async {
+    /// "It wasn't paid": the owner's answer to the store's mark. The job is an ordinary unpaid one from here.
+    /// `asked`: the question they were shown (`StorePaymentAnswer.notPaidWords`). The store said something else
+    /// by now: nothing is written, and the job shows the new question.
+    func storeOrderNotPaid(_ id: Order.ID, asked: [String]) async {
+        moveProblem = nil
+        guard permitted("invoicing", "edit") else { return }
+        guard ownerDecidesHere else { moveProblem = words.callIt("store.not_paid_owner"); return }
         await writeToOneOrder(id, named: words.callIt("store.paid_not"), as: .person("invoicing", "edit")) { order, _, _ in
-            guard case .object(let o) = order, StorePaymentAnswer.paidWaits(o) else { return OneOrderEdit(order: order) }
+            guard case .object(let o) = order, !asked.isEmpty, StorePaymentAnswer.notPaidWords(o) == asked else {
+                return OneOrderEdit(order: order)
+            }
             return OneOrderEdit(order: .object(StorePaymentAnswer.notPaid(o)), republish: true)
         }
     }
@@ -76,30 +83,51 @@ extension Shop {
 }
 
 /// On the job, while the store's word is unanswered: what it said, why nothing is asked for, and the way out.
+/// Part paid, refunded or cancelled at the store: the payment that really came is recorded in the money block
+/// above, or the owner says it wasn't paid.
 struct StorePaidBlock: View {
     let shop: Shop
     let jobId: Order.ID
     @State private var asking = false
+    /// The question on screen, as it was asked: the answer counts for that one only.
+    @State private var asked: [String] = []
+
+    /// The two sentences on the job, as keys; nil when nothing waits.
+    nonisolated static func said(_ row: [String: JSONValue]) -> (what: String, hint: String)? {
+        if StorePaymentAnswer.paidWaits(row) {
+            return row["storePaidReserved"] == .bool(true) ? ("pay.store_reserved", "store.reserved_hint")
+                : ("pay.store_unknown", "store.paid_hint")
+        }
+        let state = StorePaymentAnswer.asksFirst(row)
+        guard !state.isEmpty else { return nil }
+        let hint = state == "partly_paid" ? "store.check_record" : state == "partly_refunded" ? "store.check_kept" : "store.check_first"
+        return ("pay.store_state_" + state, hint)
+    }
 
     var body: some View {
-        if case .object(let row)? = shop.orderRow(jobId), StorePaymentAnswer.paidWaits(row) {
-            let reserved = row["storePaidReserved"] == .bool(true)
+        if case .object(let row)? = shop.orderRow(jobId), let said = Self.said(row) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt(reserved ? "pay.store_reserved" : "pay.store_unknown"))
+                Text(shop.words.callIt(said.what))
                     .font(TypeScale.body(weight: .semibold)).foregroundStyle(Khayt.attention)
-                Text(shop.words.callIt(reserved ? "store.reserved_hint" : "store.paid_hint"))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(shop.words.callIt(said.hint))
                     .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if shop.canMoveJobs {
-                    Button(shop.words.callIt("store.paid_not")) { asking = true }
+                if shop.canMoveJobs, shop.ownerDecidesHere {
+                    Button(shop.words.callIt("store.paid_not")) {
+                        asked = StorePaymentAnswer.notPaidWords(row)
+                        asking = true
+                    }
                         .buttonStyle(.link).font(TypeScale.body())
                 }
             }
             .confirmationDialog(shop.words.callIt("store.paid_not_q"), isPresented: $asking) {
-                Button(shop.words.callIt("store.paid_not")) { Task { await shop.storeOrderNotPaid(jobId) } }
+                Button(shop.words.callIt("store.paid_not")) {
+                    Task { await shop.storeOrderNotPaid(jobId, asked: asked) }
+                }
                 Button(shop.words.callIt("common.cancel"), role: .cancel) {}
             } message: {
-                Text(shop.words.callIt("store.paid_not_body"))
+                Text(asked.map { shop.words.callIt($0) }.joined(separator: " "))
             }
         }
     }

@@ -559,6 +559,10 @@ extension Shop {
                   let received = StoreOrderPayment.receivedPrice(order.item.payload, settings: out.settings) {
             // At its currency's own decimals: `newOrder` keeps two, and 12.345 dinars paid left 0.005 owed.
             record["price"] = .number(received)
+        } else if !order.item.isQuoteForm, let had = Self.plainNumber(record["price"]),
+                  let paid = StoreOrderPayment.totalPrice(order.item.payload, settings: out.settings), abs(paid - had) <= 0.0051 {
+            // The order's own total, the price it was asked at: its third decimal back, too.
+            record["price"] = .number(paid)
         }
         if allFromShelf {
             // Nothing about this waits on a machine. A shelf sale under

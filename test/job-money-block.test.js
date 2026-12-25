@@ -166,3 +166,33 @@ test('the block is styled in its own file, linked in the desktop entry point, at
   assert.match(css, /\.jp-money-caption \{[^}]*font-size: var\(--fs-meta, 12px\)/);
   assert.ok(read('renderer/index.html').includes('href="css/job-money.css"'));
 });
+
+test('a store order refunded, cancelled or partly paid there: said on the page, and the owner alone can say it wasn\'t paid', async () => {
+  const settle = async (state, { role = 'owner', yes = true, meanwhile } = {}) => {
+    const p = page({ id: 'S', status: 'pending', date: ymd(0), price: 115, paidAmount: 0, paymentStatus: 'unpaid', currency: 'SAR', storePaymentState: state });
+    const asked = [], ran = [], told = [];
+    Object.assign(p.w, { currentOperatorRoleKey: () => role, toast: (m) => told.push(m), runPaymentEffects: async (o, e) => { ran.push(...e.map((x) => x.type)); },
+      confirmModal: async (m, x) => { asked.push(m, x.focusCancel); if (meanwhile) meanwhile(p.w); return yes; } });
+    p.w.openJobPage('S');
+    const note = [...p.w.document.querySelectorAll('.jp-pav')].find((x) => x.textContent.includes('pay.store_state_'));
+    const b = note.querySelector('[data-jp="store-paid-not"]');
+    if (b) { b.click(); await new Promise((r) => setTimeout(r, 5)); }
+    return { note: note.textContent, button: !!b, asked, ran, told, job: p.w.eval('printLog[0]') };
+  };
+  const r = await settle('refunded');
+  assert.match(r.note, /pay\.store_state_refunded\s*store\.check_first/);
+  assert.deepEqual(r.asked, ['store.not_paid_refunded store.not_paid_again', true]);
+  assert.equal('storePaymentState' in r.job, false);
+  assert.deepEqual(r.ran, ['save', 'render', 'republish_portal']);
+  assert.match((await settle('partly_paid')).note, /store\.check_record/);
+  assert.match((await settle('partly_refunded')).note, /store\.check_kept/, 'what the store refunded must not be asked of the customer');
+  assert.match((await settle('something_new')).note, /pay\.store_state_unknown/);
+  const no = await settle('cancelled', { yes: false });
+  assert.equal(no.job.storePaymentState, 'cancelled', 'not without the yes');
+  assert.equal((await settle('refunded', { role: 'manager' })).button, false);
+  // Changed on another device while the question stood: nothing is written.
+  const other = await settle('refunded', { meanwhile: (w) => { w.eval("printLog[0].storePaymentState = 'cancelled'"); } });
+  assert.deepEqual([other.job.storePaymentState, other.ran.length], ['cancelled', 0]);
+  const left = await settle('refunded', { meanwhile: (w) => { w.currentOperatorRoleKey = () => 'manager'; } });
+  assert.equal(left.job.storePaymentState, 'refunded');
+});

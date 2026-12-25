@@ -141,16 +141,23 @@ public enum StoreOrderPayment {
     // MARK: - The price
 
     /// The price of a job whose customer paid `total`, tax and shipping in it. A shop that adds tax on top
-    /// keeps its price without it: 115 taken as it stood was billed at 132.25. When no price of two
-    /// decimals gives exactly that total, the bill is the cent below, never one still owed.
+    /// keeps its price without it: 115 taken as it stood was billed at 132.25. When no price gives exactly
+    /// that total, the bill is the nearest below, never one still owed.
+    ///
+    /// At the places of `code`, the order's currency (the shop's when nil), and never fewer than two: a dinar
+    /// price worked to two was billed up to 0.019 under what was paid. The bill is the one the payment is held
+    /// to (`grossRaw`), two places today, so a dinar bill with tax on top can be up to 0.009 under.
     /// `whole`: what the store received, at its currency's decimals already.
-    static func priceOfPaid(_ total: Double, _ settings: [String: JSONValue], whole: Bool = false) -> Double {
-        let paid = whole ? total : (total * 100).rounded() / 100
+    static func priceOfPaid(_ total: Double, _ settings: [String: JSONValue], whole: Bool = false, code: String? = nil) -> Double {
+        let places = max(2, CurrencyDigits.minor(code ?? shopCode(settings))), unit = pow(10.0, Double(places))
+        let paid = whole ? total : StoreBilledOver.toFixed(total, places)
         let profile = OrderFiguresRule.profileFromSettings(settings)
         guard profile.mode == "exclusive", !profile.rates.isEmpty, paid > 0 else { return paid }
-        let net = OrderFiguresRule.computeTax(paid, .init(mode: "inclusive", rates: profile.rates)).subtotal
-        guard OrderFiguresRule.computeTax(net, profile).total > paid else { return net }
-        return ((net - 0.01) * 100).rounded() / 100
+        let ctx = OrderFiguresRule.Ctx(settings: settings, clients: [], orders: nil)
+        func bill(_ price: Double) -> Double { OrderFiguresRule.grossRaw(.object(["price": .number(price)]), ctx) }
+        var steps = OrderFiguresRule.jsRound((paid / OrderFiguresRule.grossFactor(profile.rates) + Double.ulpOfOne) * unit)
+        for _ in 0..<12 where steps > 0 && bill(steps / unit) > paid { steps -= 1 }
+        return steps / unit
     }
 
     /// The job's price when the store says what it received for an order paid in full; else nil.

@@ -76,4 +76,37 @@ struct StoreOrderPaymentVectorTests {
             #expect(got == V.str(c["want"]), "\(V.str(c["why"]))")
         }
     }
+
+    /// `test/fixtures/store-paid-total-vectors.json`: 12.35 dinars paid with 5% on top is a price of 11.762,
+    /// and 12.345 with the tax in it stays 12.345.
+    @Test("a price from what was paid has the currency's decimals, and its bill is never above it")
+    func paidTotalVectors() throws {
+        let data = try Data(contentsOf: CrossAppFixtureTests.fixture("store-paid-total-vectors.json"))
+        let cases = V.rows(V.obj(try JSONDecoder().decode(JSONValue.self, from: data))["cases"]).map { V.obj($0) }
+        #expect(cases.count >= 19)
+        for c in cases {
+            let why = Comment(rawValue: V.str(c["why"])), settings = V.obj(c["settings"]), want = V.obj(c["want"])
+            guard case .number(let paid)? = c["paidTotal"] else { Issue.record(why); continue }
+            let price = StoreOrderPayment.priceOfPaid(paid, settings)
+            #expect(want["price"] == .number(price), why)
+            let bill = OrderFiguresRule.grossRaw(.object(["price": .number(price)]), .init(settings: settings, clients: [], orders: nil))
+            #expect(want["bill"] == .number(bill), why)
+        }
+    }
+
+    @Test("dinars with tax on top, every fils up to 20: under what was paid by less than a step of the bill, never over")
+    func dinarsNeverOver() {
+        let settings: [String: JSONValue] = ["currency": .string("KWD"), "tax": .object(["mode": .string("exclusive"),
+            "rates": .array([.object(["id": .string("t"), "label": .string("Tax"), "percent": .number(5)])])])]
+        var most = 0.0, over = 0
+        for k in 1..<20000 {
+            let price = StoreOrderPayment.priceOfPaid(Double(k) / 1000, settings, whole: true)
+            let bill = OrderFiguresRule.grossRaw(.object(["price": .number(price)]), .init(settings: settings, clients: [], orders: nil))
+            let under = (Double(k) - bill * 1000).rounded()
+            if under < 0 { over += 1 }
+            most = max(most, under)
+        }
+        #expect(over == 0)
+        #expect(most == 9)
+    }
 }

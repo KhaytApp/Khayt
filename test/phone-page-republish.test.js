@@ -290,7 +290,7 @@ test('wired: the pages are read before the book is, and a merge sends the marked
 test('"It wasn\'t paid" asks once; Cancel, or a job another device answered meanwhile, writes nothing', async () => {
   const src = fn(read('renderer/job-page.js'), 'async function answerStorePaid(id, wasPaid) {');
   const run = async (answer, meanwhile) => {
-    const ctx = { P, book: [job('A', { storePaidUnknown: true })], asked: [], ran: 0, drawn: 0, t: (k) => k, mayEditInvoicing: () => true,
+    const ctx = { P, book: [job('A', { storePaidUnknown: true })], asked: [], ran: 0, drawn: 0, t: (k) => k, mayEditInvoicing: () => true, ownerHere: () => true,
       byId: (id) => ctx.book.find((x) => x.id === id), render: () => { ctx.drawn++; },
       global: { KhaytOrderPayment: P, localDateStr: () => '2026-12-24', runPaymentEffects: async () => { ctx.ran++; },
         confirmModal: async (body, o) => { ctx.asked.push([o.title, body, o.okText]); if (meanwhile) meanwhile(ctx); return answer; } } };

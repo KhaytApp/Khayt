@@ -324,6 +324,12 @@ extension Shop {
             do {
                 try await Backups.writeChecked(for: build, engine: engine, holding: Set(ids))
                 lastBackup = Backups.lastBackupDay(in: Backups.directory(for: build))
+            } catch is Backups.JobsGone {
+                // The list on screen is older than the book: shown again as it is.
+                await load(source)
+                moveNotices = stayed.map { [$0] } ?? []
+                moveProblem = words.callIt("mac.delete_jobs_gone")
+                return
             } catch {
                 moveNotices = stayed.map { [$0] } ?? []
                 moveProblem = words.callIt("mac.delete_no_backup", ["why": .string(self.said(error))])

@@ -1,0 +1,1 @@
+- An order your store marked as partly paid, partly refunded, refunded or cancelled can now be settled on the job's page: record the payment that really arrived, or say it wasn't paid. Only the owner can say it wasn't paid.

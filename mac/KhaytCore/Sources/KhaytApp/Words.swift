@@ -6962,6 +6962,8 @@ final class Words {
                                        "ar": "ستُحذف من جميع أجهزتك. ينشئ خيط نسخة احتياطية أولًا."],
         "mac.delete_no_backup": ["en": "Nothing was deleted, because no backup could be written first: {why}",
                                  "ar": "لم يُحذف شيء، لأنه تعذّر إنشاء نسخة احتياطية أولًا: {why}"],
+        "mac.delete_jobs_gone": ["en": "Nothing was deleted, because some of the jobs you chose were just deleted on another device. Check the list and choose again.",
+                                 "ar": "لم يُحذف شيء، لأن بعض الطلبات التي اخترتها حُذفت للتو على جهاز آخر. راجع القائمة ثم اختر من جديد."],
         "mac.delete_jobs_goes": ["en": "Nothing goes but the job itself, with its print runs and photos.",
                                  "ar": "لا يُحذف إلا الطلب نفسه، مع سجلات طباعته وصوره."],
         "mac.delete_jobs_unlinked": ["en": "Its expenses, filament use, waste and time entries stay in the books, unlinked ({n}).",
@@ -7748,6 +7750,12 @@ final class Words {
         // A Salla or Zid order that may be billed with the tax twice (Dec 25), in the desktop's words.
         "store.over_line", "store.over_check", "store.over_invoiced", "dash.attn_store_over", "dash.attn_store_over_inv",
         "secret.area.salla", "secret.area.zid", "bnpl.checked",
+        // The payment only the store knows, settled by the owner (Dec 25), in the desktop's words.
+        "store.check_record", "store.check_kept", "store.check_first", "store.not_paid_owner", "store.not_paid_again",
+        "store.not_paid_partly_paid", "store.not_paid_partly_refunded", "store.not_paid_refunded",
+        "store.not_paid_cancelled", "store.not_paid_unknown",
+        "pay.store_state_partly_paid", "pay.store_state_partly_refunded", "pay.store_state_refunded",
+        "pay.store_state_cancelled", "pay.store_state_unknown",
         // Why nothing was sliced (Dec 25), in the desktop's words.
         "slicer.bambu_model", "slicer.bambu_project", "slicer.bed_cold", "slicer.no_printer_profile",
         "slicer.no_process_profile", "slicer.no_filament_profile", "slicer.no_printer_chosen", "slicer.no_profiles", "slicer.no_material_profile",

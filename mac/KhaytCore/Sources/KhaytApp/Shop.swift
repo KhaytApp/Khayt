@@ -2183,7 +2183,7 @@ final class Shop {
             let settings = settingsDict
             for row in orderRows {
                 guard case .object(let order) = row, StoreBilledOver.mayBe(order), let id = Self.rowId(order["id"]),
-                      let over = StoreBilledOver.found(order, settings: settings, orders: orderRows) else { continue }
+                      let over = StoreBilledOver.found(order, settings: settings, clients: clientRows, orders: orderRows) else { continue }
                 found[id] = over
             }
         }

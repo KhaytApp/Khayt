@@ -400,6 +400,33 @@ struct WebStoreOrdersTests {
         #expect(job["storePaidUnknown"] == .bool(true))
     }
 
+    /// `newOrder` keeps two decimals, so a price asked at the order's own total lost its third.
+    @Test("dinars: the order's own total keeps its third decimal in the price")
+    func dinarTotal() async throws {
+        let engine = try KhaytEngine()
+        let scratch = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.dir) }
+        var root = try scratch.read()
+        var settings = Shop.settings(root)
+        settings["currency"] = .string("KWD")
+        root["settings"] = .object(settings)
+        try JSONEncoder().encode(root).write(to: scratch.url)
+        guard case .object(var payload) = Self.payload() else { return }
+        payload["paidTotal"] = .number(12.345)
+        #expect(StoreOrderPayment.totalPrice(.object(payload), settings: settings) == 12.345)
+        var priced = Self.input
+        priced["priceOverride"] = .number(12.345)
+        _ = try await Self.put(.object(payload), intakeId: "1", input: priced, into: scratch, engine: engine)
+        let job = try #require(Self.jobs(try scratch.read()).first)
+        #expect(Shop.plainNumber(job["price"]) == 12.345)
+        // Another price is somebody's own, and stays.
+        priced["priceOverride"] = .number(14)
+        payload["ref"] = .string("medusa:#1043")
+        _ = try await Self.put(.object(payload), intakeId: "2", input: priced, into: scratch, engine: engine)
+        let other = try #require(Self.jobs(try scratch.read()).first { $0["sourceOrderId"] == .string("medusa:#1043") })
+        #expect(Shop.plainNumber(other["price"]) == 14)
+    }
+
     @Test("a price of ours is never recorded as what the store was paid")
     func neverTheJobsOwnBill() async throws {
         let engine = try KhaytEngine()

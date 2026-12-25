@@ -1030,6 +1030,14 @@ Order log slice. **Requires owner PIN.**
 
 **Response 200** — array with `id`, `project`, `client`, `status`, `material`, `price`, `dueDate`, `date`, `paymentStatus`.
 
+Only on the rows they apply to: `quoteExpiresAt`, `quoteAcceptedAt`, `jobNumber`, `currency`, `voidedAt`,
+`creditedAt` (credited in full), `priceToSet` (`true`: the job waits for its price, so `price` 0 isn't
+"free"), `storePaidUnknown` and `storePaidReserved` (`true`: the online store's payment is not known, or only
+reserved), `storePaymentState` (what the store said: `partly_paid`, `partly_refunded`,
+`refunded`, `cancelled` or `unknown`; read any other word as `unknown`) and `paidAmount` (in the job's currency).
+A job with one of the store's marks is not overdue until the shop has settled it. **Served by:** the desktop
+and the native Mac, from the same rule (`lib/lan-rest.js ordersList`).
+
 ### `PATCH /api/orders/:id`
 
 Update order status. **Requires owner PIN.**

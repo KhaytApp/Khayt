@@ -35,8 +35,9 @@ public enum StoreBilledOver {
         return !F.truthy(o["voidedAt"]) && !F.isString(o["status"], "cancelled") && o["nonBusiness"] != .bool(true)
     }
 
-    /// `orders`: the book, asked for only for a split job, whose parts carry the bill.
-    public static func found(_ o: [String: JSONValue], settings: [String: JSONValue],
+    /// `orders`: the book, asked for only for a split job, whose parts carry the bill. `clients`: the bill is
+    /// asked with the shop's customers, as every other bill is, for the day it reads the currency's decimals.
+    public static func found(_ o: [String: JSONValue], settings: [String: JSONValue], clients: [JSONValue],
                              orders: @autoclosure () -> [JSONValue]) -> Found? {
         guard mayBe(o), case .string(let platform)? = o["source"] else { return nil }
         var history: [JSONValue] = []
@@ -57,7 +58,7 @@ public enum StoreBilledOver {
             if ids.isEmpty || jobs.count != ids.count { return nil }
             jobs = jobs.filter { !F.truthy(F.field($0, "voidedAt")) && !F.isString(F.field($0, "status"), "cancelled") }
         }
-        let c = F.Ctx(settings: settings, clients: [], orders: nil)
+        let c = F.Ctx(settings: settings, clients: clients, orders: nil)
         guard jobs.contains(where: { row in
             let p = F.taxProfileOf(row, c)
             return p.mode == "exclusive" && !p.rates.isEmpty
@@ -103,16 +104,19 @@ public enum StoreBilledOver {
         return n.isFinite ? n : 0
     }
 
-    /// `+x.toFixed(2)`: the nearest two decimals, and an exact tie away from
-    /// zero. Only a figure in odd eighths can be one (0.125).
-    static func twoPlaces(_ x: Double) -> Double {
+    /// `+x.toFixed(2)`.
+    static func twoPlaces(_ x: Double) -> Double { toFixed(x, 2) }
+
+    /// `+x.toFixed(places)`: the nearest, and an exact tie away from zero. A double is one only when it is an
+    /// odd count of 1/2^(places + 1): 0.125 at two places, 0.0625 at three.
+    static func toFixed(_ x: Double, _ places: Int) -> Double {
         guard x.isFinite else { return x }
-        let size = abs(x), eighths = size * 8
-        if size < 1e15, eighths == eighths.rounded(), eighths.truncatingRemainder(dividingBy: 2) == 1 {
-            let up = ((size * 100).rounded(.down) + 1) / 100
+        let size = abs(x), halves = size * pow(2, Double(places + 1)), unit = pow(10, Double(places))
+        if size < 1e12, halves == halves.rounded(), halves.truncatingRemainder(dividingBy: 2) == 1 {
+            let up = ((size * unit).rounded(.down) + 1) / unit
             return x < 0 ? -up : up
         }
         // No locale: with one, Foundation rounds the shortest spelling (117.175 → 117.18, JavaScript 117.17).
-        return Double(String(format: "%.2f", x)) ?? x
+        return Double(String(format: "%.\(places)f", x)) ?? x
     }
 }

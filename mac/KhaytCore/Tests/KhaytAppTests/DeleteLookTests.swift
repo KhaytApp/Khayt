@@ -82,6 +82,40 @@ extension LibraryEditPerfTests {
             #expect(left.count == 21)
             #expect(shop.moveProblem != nil)
         }
+        // One of them went on another device since it was chosen: that is the reason said, no file name.
+        try await withPerfBook(Self.lookBook(jobs)) { shop, url in
+            var (_, root) = try StoreWriter.readBook(url)
+            root["printLog"] = .array(Shop.rows(root, "printLog").filter { Shop.recordId($0) != "J21" })
+            try JSONEncoder().encode(root).write(to: url, options: .atomic)
+            await shop.deleteJobs(ids) { .array([]) }
+            let left = try Self.idsOnDisk(url)
+            #expect(left.count == 20, "nothing was deleted")
+            #expect(shop.moveProblem == shop.words.callIt("mac.delete_jobs_gone"))
+            #expect(shop.orderRow("J21") == nil, "the list is the book's again")
+        }
+    }
+
+    @Test("refunded at the store: the owner says it wasn't paid, for the question they were shown only")
+    @MainActor func storeNotPaid_everyState() async throws {
+        let job = Self.publishedQuote("R1", ["status": .string("pending"), "cloudPublished": .bool(false),
+                                             "paidAmount": .number(0), "storePaymentState": .string("refunded")])
+        try await withPerfBook(Self.lookBook([job])) { shop, url in
+            let row = try #require(Shop.asObject(shop.orderRow("R1") ?? .null))
+            let said = try #require(StorePaidBlock.said(row))
+            #expect(said.what == "pay.store_state_refunded" && said.hint == "store.check_first")
+            let asked = StorePaymentAnswer.notPaidWords(row)
+            #expect(asked == ["store.not_paid_refunded", "store.not_paid_again"])
+            #expect(asked.allSatisfy { shop.words.callIt($0) != $0 })
+            // Asked about a cancelled order, and it is a refunded one by now: nothing is written.
+            await shop.storeOrderNotPaid("R1", asked: ["store.not_paid_cancelled", "store.not_paid_again"])
+            let kept = try DepositsAndRemindersTests.onDisk(url, "R1")
+            #expect(kept["storePaymentState"] == .string("refunded"))
+            await shop.storeOrderNotPaid("R1", asked: asked)
+            let done = try DepositsAndRemindersTests.onDisk(url, "R1")
+            #expect(done["storePaymentState"] == nil)
+            #expect(done["price"] == job["price"] && done["paidAmount"] == .number(0), "nothing but the mark")
+            #expect(shop.storeAllows("R1", .payLink))
+        }
     }
 
     @Test("the customer has just approved: the quote stays, moves on, and the shop is told")
