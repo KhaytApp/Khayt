@@ -6205,6 +6205,8 @@
   "op.deactivate": "Make inactive",
   "op.deactivate_confirm": "{name} is on {jobs} jobs and {entries} time entries, so they will be made inactive instead of deleted. Their name stays on that work.",
   "op.inactive": "Inactive",
+  "op.former": "Former operator",
+  "op.needs_pin": "Needs a new PIN",
   "calc.bd.overhead": "Overhead",
   "set.overhead_title": "Overhead per print hour",
   "set.overhead_on": "Add my fixed costs to quotes, per print hour",

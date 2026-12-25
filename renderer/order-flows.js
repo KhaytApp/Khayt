@@ -2198,7 +2198,7 @@ function openOrderEditor(orderId) {
           if (!draft.operatorId) return '';
           const cur = operators.find(o => o.id === draft.operatorId);
           if (cur && cur.active !== false) return '';
-          const label = cur ? `${cur.name} · ${t('op.inactive')}` : t('an.op_removed');
+          const label = cur ? `${cur.name} · ${t('op.inactive')}` : t('op.former');
           return `<option value="${escapeHtml(draft.operatorId)}" selected>${escapeHtml(label)}</option>`;
         })()}
       </select>

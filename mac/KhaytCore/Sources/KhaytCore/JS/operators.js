@@ -362,13 +362,20 @@ function remove(book, operatorId) {
   return { operators: next, outcome: 'deactivated' };
 }
 
+/** This person's PIN was left out of the file the book came from: they have one, and nobody here can check it. */
+const pinLeftOut = (o) => !!o && o.pinHash === '__KHAYT_MASKED__';
+/** Is there an active owner whose PIN can be given? */
+const canAsk = (people, levelOf) => people.some((o) => o.active !== false && o.pinHash && !pinLeftOut(o) && levelOf(o) === 'owner');
+
 /**
  * WHAT ONLY AN OWNER MAY CHANGE ABOUT THE PEOPLE, also with the PIN lock off at this computer. The list travels to every
  * device of the shop, the locked ones too: whoever could change the owner's PIN here, or make themselves an owner, would
  * be one there. It needs an owner's PIN (or this computer's recovery code) to:
  *   'pin'    set, change or remove anyone's PIN;        'level'  change anyone's access level;
  *   'owner'  add an owner;                              'person' delete, switch off or on a person who has a PIN.
- * Names, titles, rates and adding staff stay free. A book where no active owner has a PIN has nobody to ask: nothing.
+ * A new person above the operator's level is 'level', also without a PIN: anyone could pick them at a locked device.
+ * Names, titles, rates and adding staff stay free. A book where no active owner has a PIN has nobody to ask: nothing. A PIN
+ * an export left out (pinLeftOut) is nobody's to give, so it asks nobody; a new person who has one is 'pin' all the same.
  *
  * @param {object[]} before  the people as they are
  * @param {object[]} after   as they would be
@@ -382,7 +389,7 @@ function ownerOnly(before, after, deps) {
   const levelOf = deps.levelOf;
   const list = (l) => (Array.isArray(l) ? l : []).filter((o) => o && typeof o === 'object');
   const was = list(before), now = list(after);
-  if (!was.some((o) => o.active !== false && o.pinHash && levelOf(o) === 'owner')) return [];
+  if (!canAsk(was, levelOf)) return [];
   const out = [];
   const left = new Set(was.map((o) => str(o.id)));
   const rows = (l, id) => l.filter((x) => str(x.id) === id);
@@ -401,6 +408,7 @@ function ownerOnly(before, after, deps) {
     if (left.has(str(n.id)) || twice.has(str(n.id))) continue;
     if (levelOf(n) === 'owner') out.push({ id: str(n.id), what: 'owner' });
     else if (n.pinHash) out.push({ id: str(n.id), what: 'pin' });
+    else if (levelOf(n) === 'manager') out.push({ id: str(n.id), what: 'level' });
   }
   return out;
 }
@@ -413,12 +421,12 @@ function ownerOnly(before, after, deps) {
 function ownerOnlyInBook(before, after, deps) {
   const b = before || {}, a = after || {}, bs = b.settings || {}, as = a.settings || {};
   const out = ownerOnly(b.operators, a.operators, deps);
-  const asks = (Array.isArray(b.operators) ? b.operators : []).some((o) => o && o.active !== false && o.pinHash && deps.levelOf(o) === 'owner');
+  const asks = canAsk((Array.isArray(b.operators) ? b.operators : []).filter((o) => o && typeof o === 'object'), deps.levelOf);
   if (asks && ['recoveryCodeHash', 'adminPinHash'].some((k) => str(bs[k]) !== str(as[k]))) out.push({ id: '', what: 'code' });
   return out;
 }
 
-const api = { performance, timeTracking, references, remove, ownerOnly, ownerOnlyInBook, jobAccuracy };
+const api = { pinLeftOut, performance, timeTracking, references, remove, ownerOnly, ownerOnlyInBook, jobAccuracy };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytOperators = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
