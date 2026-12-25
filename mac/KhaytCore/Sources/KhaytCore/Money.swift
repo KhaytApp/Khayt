@@ -360,7 +360,8 @@ public struct WebhookEffect: Decodable, Sendable {
 /// would send — which the caller has already refused the move over if it has
 /// any of them.
 public struct PaymentRecorded: Decodable, Sendable {
-    public let order: JSONValue
+    /// The host may number it (`filed`) before anything goes out.
+    public var order: JSONValue
     public let effects: [String]
     /// The webhooks this payment owes, WITH their event names.
     ///
@@ -375,6 +376,9 @@ public struct PaymentRecorded: Decodable, Sendable {
     /// `recordPayment` below the plan's recorded rows says `plan_recorded`.
     /// A refused result's `order` is the order as it was: write nothing.
     public let refused: String?
+    /// A store order that waited for its payment is a job now (lib/order-payment.js filedAsJob), marked as
+    /// waiting for its invoice number: the host gives it in the same write, before anything goes out.
+    public var filed: Bool? = nil
     /// The rule's own words for the refusal (an i18n key), when it gives them.
     public var refusedKey: String? = nil
     /// The lowest total the rule would take, when the refusal is a floor.

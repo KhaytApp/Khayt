@@ -17734,7 +17734,8 @@ public actor KhaytEngine {
                               keepExcessAsOwedBack: Bool = false,
                               paymentKey: String? = nil,
                               answer: PriceCutAnswer? = nil,
-                              opening: Double? = nil) throws -> PaymentRecorded {
+                              opening: Double? = nil,
+                              now: Date? = nil, computer: String? = nil) throws -> PaymentRecorded {
         // `refuseOverCap`: a payment TYPED BY HAND above what is owed is refused
         // (`over_owed`, with the cap), as the desktop's Record payment sheet
         // does (#3055). Money a provider confirmed is never refused for it.
@@ -17748,6 +17749,9 @@ public actor KhaytEngine {
         // The DELTA rule (money fuzz r1, #3187): what the sheet OPENED at (paid + kept still held), so
         // the save is read by its change and never by the figure alone. Absent: the figure rule.
         if let opening { opt["opening"] = .number(opening) }
+        // When a store order becomes a job by this payment, and which computer is to number it.
+        if let now { opt["now"] = .number((now.timeIntervalSince1970 * 1000).rounded()) }
+        if let computer { opt["computer"] = .string(computer) }
         if let answer {
             var a: [String: JSONValue] = ["choice": .string(answer.choice.rawValue)]
             if let excess = answer.excess { a["excess"] = .number(excess) }
@@ -18804,6 +18808,7 @@ function khaytPaymentShape(order, r, settings, book, clients) {
     overpaid: typeof r.overpaid === 'number' && isFinite(r.overpaid) ? r.overpaid : 0,
     unapplied: r.unapplied === true,
     repeat: r.repeat === true,
+    filed: r.filed === true,
     // The currency the rule worked this job in (lib/order-money.js
     // orderCurrency: the job's, else its customer's, else the shop's), so the
     // refusal names its figures at THAT currency's digits (#3142 review).
@@ -18866,7 +18871,7 @@ private let PAYMENT_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
   var pay = { amount: amount, method: method, paidAt: paidAt };
   if (typeof opt.key === 'string') pay.key = opt.key;
   if (typeof opt.opening === 'number') pay.opening = opt.opening;
-  var ctx = { today: today, settings: settings, received: ARG6 === true,
+  var ctx = { now: opt.now, computer: opt.computer, today: today, settings: settings, received: ARG6 === true,
               // The book: a carry onto this job counts as paid (#2981).
               orders: book, refuseOverCap: ARG8 === true,
               // The customers: a job with no currency of its own is

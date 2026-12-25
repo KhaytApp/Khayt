@@ -963,6 +963,7 @@ extension Shop {
             moveProblem = words.callIt("inv.already_voided")
             return nil
         }
+        await storeOrderFirstSynced(id)
         var outward = PaymentOutward()
         var recorded: PaymentRecorded?
         let wrote = await writeToOneOrder(id, named: words.callIt("pay.modal_title"), as: .person("invoicing", "edit")) { order, engine, root in
@@ -983,7 +984,7 @@ extension Shop {
                                                             paymentKey: key, opening: opening, answer: answer)
             outward = out
             recorded = done
-            return OneOrderEdit(order: done.order)
+            return OneOrderEdit(order: done.order, settings: out.settings)
         }
         // After the write, like a move's: a delivery that went out for a
         // payment the book then refused to keep would be a lie told outward.
@@ -1028,6 +1029,8 @@ extension Shop {
     struct PaymentOutward {
         var owed: [KhaytEngine.WebhookDelivery] = []
         var mail: OrderEmail?
+        /// The settings with the counter moved on, when the payment made a store order a numbered job.
+        var settings: JSONValue?
     }
 
     /// Record payment's write, shared by every door that records money on a
@@ -1063,15 +1066,23 @@ extension Shop {
 
         // A payment is not a status change and Khayt writes no log line for
         // one, so neither does this.
-        let done = try await engine.recordPayment(
+        let now = Date()
+        var done = try await engine.recordPayment(
             order: order, amount: amount, method: method,
             paidAt: paidAt, today: Self.localDay(), settings: settings,
             orders: Self.rows(root, "printLog"),
             refuseOverCap: refuseOverCap, clients: Self.rows(root, "clients"),
             overpaidWrites: overpaidWrites, keepExcessAsOwedBack: keepExcess,
-            paymentKey: paymentKey, answer: answer, opening: opening)
+            paymentKey: paymentKey, answer: answer, opening: opening,
+            now: now, computer: Self.linkedComputerId())
         // Refused by the rule: nothing is written, and the shop is told why.
         try Self.throwIfRefused(done, words: self.words, settings: settings)
+        // A store order that waited for this money is a job now: numbered here, before anything goes out.
+        if done.filed == true {
+            let numbered = await Self.numberFiled(.accepted, done.order, in: root, engine: engine, now: now)
+            done.order = numbered.order
+            out.settings = numbered.settings
+        }
 
         // ── AND WHAT THE PAYMENT OWES OUTWARD ─────────────────────────
         //
@@ -1912,6 +1923,7 @@ extension Shop {
                 let actor = self.actor(for: gate)
                 let edit = try await change(target, engine, root)
                 Self.write(&root, "printLog", changed: [edit.order], before: orders, into: &undo)
+                if let settings = edit.settings { root["settings"] = settings }
                 // The rule asked, OR what the job is billed moved: every sheet
                 // that writes one job (Job, Order details, Recalculate…)
                 // republishes the way the desktop's editor does (#3067 review 1).
@@ -1949,6 +1961,8 @@ extension Shop {
         /// The rule's `republish_portal`: the customer's page (and the `due`
         /// the cloud matches payments against) must be put up again (#85).
         var republish = false
+        /// The settings, when the edit gave an invoice number and so moved the shop's counter.
+        var settings: JSONValue? = nil
     }
 
     /// What a job is billed, as the desktop's order editor compares it before

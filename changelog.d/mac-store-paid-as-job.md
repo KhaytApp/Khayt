@@ -1,0 +1,1 @@
+- Mac: a store order that waited for its payment becomes a job with its invoice number as soon as it is recorded as paid in full, here or from a phone. In a shop with several computers, a payment from a phone waits its turn for the number, so one order never gets two.

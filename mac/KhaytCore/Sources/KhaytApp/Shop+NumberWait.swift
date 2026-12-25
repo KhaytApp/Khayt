@@ -212,7 +212,7 @@ extension Shop {
         // A quote about to be approved is owed nothing yet: only looked for.
         if o["pendingNumber"] != .bool(true), InvoiceNumberOwed.owed(.object(o), settings: settingsDict) {
             let at = StoreWriter.iso(Date()), me = Self.linkedComputerId()
-            // lock: callers — issueInvoiceNumberIfOwed, quoteStillWaits
+            // lock: callers — issueInvoiceNumberIfOwed, quoteStillWaits, storeOrderFirstSynced
             try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
                 NumberWait.mark(&r, at: at, computer: me)
             }
@@ -226,6 +226,26 @@ extension Shop {
             try? await Task.sleep(for: .milliseconds(100))
         }
         _ = run   // left to finish: it is an ordinary send
+    }
+
+    /// A store order that waits for its payment becomes a job with a number when somebody here records it, so
+    /// the other computers are looked at first, as when a quote is approved by hand. Any other job: nothing.
+    // lock: callers — recordPaymentDone, recordPlanRow
+    func storeOrderFirstSynced(_ id: Order.ID) async {
+        guard isQuote(id), case .object(let o)? = orderRow(id),
+              StorePaymentAnswer.paidWaits(o) || StorePaymentAnswer.asksFirst(o) == "partly_paid" else { return }
+        await numberFirstSynced(id)
+    }
+
+    /// A STORE ORDER A PAYMENT MADE A JOB gets its invoice number inside that payment's write, by the one door:
+    /// `settings` when the counter moved. When it isn't this computer's turn, or no number can be given, the job
+    /// keeps its mark and is asked for again; the payment stands either way.
+    nonisolated static func numberFiled(_ road: NumberRoad, _ order: JSONValue, in root: [String: JSONValue],
+                                        engine: KhaytEngine, now: Date) async -> (order: JSONValue, settings: JSONValue?) {
+        guard let out = try? await askForInvoiceNumber(
+            road, order: order, settings: settings(root), orders: rows(root, "printLog"),
+            clients: rows(root, "clients"), engine: engine, computer: linkedComputerId(), now: now) else { return (order, nil) }
+        return (out.order, out.number == nil ? nil : out.settings)
     }
 
     /// Is this job a quote, as the book is loaded?

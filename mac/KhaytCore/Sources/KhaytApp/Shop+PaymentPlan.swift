@@ -256,6 +256,7 @@ extension Shop {
     @discardableResult
     func recordPlanRow(_ id: Order.ID, rows: [PlanDraftRow], rowId: JSONValue, method: String, paidAt: String) async -> Bool {
         guard permitted("invoicing", "edit") else { return false }
+        await storeOrderFirstSynced(id)
         var outward = PaymentOutward()
         let wrote = await writeToOneOrder(id, named: words.callIt("ppd.record"), as: .person("invoicing", "edit")) { order, engine, root in
             let c = try await self.planContext(order, root, engine)
@@ -277,7 +278,7 @@ extension Shop {
             guard case .object(var after) = done.order else { throw MoveRefused(sentence: self.words.callIt("mac.move_gone")) }
             PaymentPlanRules.stamp(&after, rowId: rowId, method: method, paidAt: paidAt, taken: taken, places: c.places)
             outward = out
-            return OneOrderEdit(order: .object(after))
+            return OneOrderEdit(order: .object(after), settings: out.settings)
         }
         guard wrote else { return false }
         await afterPayment(id, outward)

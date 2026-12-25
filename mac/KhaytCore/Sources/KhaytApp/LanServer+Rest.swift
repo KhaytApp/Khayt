@@ -640,8 +640,14 @@ extension Shop {
             }
         }
         let out = try await applyLanRest(into: &root, engine: engine, op: op, args: args)
-        guard out.changed != nil, let after = rows(root, "printLog").first(where: { recordId($0) == id }) else {
+        guard out.changed != nil, var after = rows(root, "printLog").first(where: { recordId($0) == id }) else {
             return LanRestApplied(outcome: out)
+        }
+        var reply = out
+        if op == "orderPayment", let filed = try await filedOverWifi(before: before, after: after, args: args,
+                                                                     settings: settings, root: &root, engine: engine) {
+            after = filed
+            reply = Self.said(out, of: filed)
         }
         var owed = LanOwed(jobId: id)
         switch op {
@@ -671,7 +677,45 @@ extension Shop {
         default:
             break
         }
-        return LanRestApplied(outcome: out, owed: owed)
+        return LanRestApplied(outcome: reply, owed: owed)
+    }
+
+    /// A STORE ORDER THIS PAYMENT MADE A JOB (lib/lan-rest.js numbers it itself, as the desktop may). Here only
+    /// the one door gives a number, and a phone's payment is nobody at this Mac: in a shop that syncs it waits
+    /// its turn. So the job is written again from the payment alone, with the counter as it was, and asks there.
+    /// Nil for any other payment.
+    static func filedOverWifi(before: JSONValue, after: JSONValue, args: [JSONValue], settings: [String: JSONValue],
+                              root: inout [String: JSONValue], engine: KhaytEngine) async throws -> JSONValue? {
+        guard let was = asObject(before), let given = asObject(after),
+              plainString(was["status"]) == "quote", plainString(given["status"]) == "pending" else { return nil }
+        let now = Date()
+        var log = rows(root, "printLog")
+        guard let at = log.firstIndex(where: { recordId($0) == recordId(before) }) else { return nil }
+        var total = 0.0, method = ""
+        if case .number(let n)? = given["paidAmount"] { total = n }
+        if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
+        log[at] = before
+        let done = try await engine.recordPayment(
+            order: before, amount: total, method: method, paidAt: keptDay(given) ?? localDay(), today: localDay(),
+            settings: settings, orders: log, clients: rows(root, "clients"), now: now, computer: linkedComputerId())
+        guard done.filed == true, case .object(var job) = done.order else { return nil }
+        root["settings"] = .object(settings)
+        job["paymentAudit"] = given["paymentAudit"]
+        log[at] = .object(job)
+        root["printLog"] = .array(log)
+        let numbered = await numberFiled(.movedOverWifi, .object(job), in: root, engine: engine, now: now)
+        log[at] = numbered.order
+        root["printLog"] = .array(log)
+        if let moved = numbered.settings { root["settings"] = moved }
+        return numbered.order
+    }
+
+    /// The reply, with the number the job was really given, or none yet.
+    nonisolated static func said(_ out: KhaytEngine.LanRestOutcome, of job: JSONValue) -> KhaytEngine.LanRestOutcome {
+        guard case .object(var body) = out.body, case .object(var order)? = body["order"], let o = asObject(job) else { return out }
+        order["invoiceNumber"] = plainString(o["invoiceNumber"]).map(JSONValue.string) ?? .null
+        body["order"] = .object(order)
+        return KhaytEngine.LanRestOutcome(status: out.status, body: .object(body), store: out.store)
     }
 
     /// The shared rule's own answer for a payment just added, on the job as it
@@ -686,9 +730,11 @@ extension Shop {
         if case .object(let o) = after, case .number(let n)? = o["paidAmount"] { total = n }
         var method = ""
         if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
-        let done = try await engine.recordPayment(order: before, amount: total, method: method,
+        var done = try await engine.recordPayment(order: before, amount: total, method: method,
                                                   paidAt: day, today: day, settings: settings,
                                                   orders: rows(root, "printLog"), clients: rows(root, "clients"))
+        // A store order it made a job: the receipt names the number the job was given.
+        if done.filed == true { done.order = after }
         guard let asked = done.webhookEffects, !asked.isEmpty else { return (done, []) }
         let clientName = await emailClientName(for: asObject(after) ?? [:], in: rows(root, "clients"))
         let currency = PortalPaymentQuestion.jobCurrency(after, settings: settings, clients: rows(root, "clients"))
