@@ -488,11 +488,10 @@ extension Shop {
         var kept: [String: JSONValue] = [:]
         var hasSnapshot = false
         var note = note
-        var keptSymbol = "", digits = 2, keptCode = "", asGiven = false
+        var keptSymbol = "", digits = 2, keptCode = ""
         if case .object(var n) = note, case .object(let k)? = n["issued"] {
             keptSymbol = Self.plainString(k["currencySymbol"]) ?? ""
             digits = Self.keptDigits(k)
-            asGiven = !keptSymbol.isEmpty && k["digits"] == nil
             // The code it kept; a note with its decimals but no code: today's, if that is still
             // the currency its symbol says.
             if k["digits"] != nil {
@@ -523,7 +522,7 @@ extension Shop {
                                      noQr: kept["zatcaQr"] == .string("0"))
         // The shared paper reads the note's decimals from the job, and does not know the
         // customer: a job that names no currency is given the one this note was issued in.
-        // Not for a note that kept no decimals: it prints as it was given.
+        // A note that kept no decimals: the shared rule decides by its day (`noteFromBeforePlaces`).
         var row = row
         if !keptCode.isEmpty, case .object(var job) = row,
            (Self.plainString(job["currency"]) ?? "").isEmpty {
@@ -537,7 +536,7 @@ extension Shop {
             jobRef: c.jobRef, clientName: c.clientName,
             clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint,
             tax: c.tax, digits: digits, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask,
-            clients: asGiven ? [] : clientRows) else { return nil }
+            clients: clientRows) else { return nil }
         guard doc.html.contains(CreditNotePrint.qrMarker) else { return doc }
         var image = ""
         if let f = doc.creditNote?.qr.fields,
