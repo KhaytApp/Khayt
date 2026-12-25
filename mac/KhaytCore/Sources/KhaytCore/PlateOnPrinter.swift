@@ -44,7 +44,7 @@ public enum PlateOnPrinter {
     private static func text(_ v: JSONValue?) -> String {
         switch v {
         case .string(let s)?: s.trimmingCharacters(in: .whitespacesAndNewlines)
-        case .number(let n)?: n == n.rounded() && abs(n) < 1e9 ? String(Int(n)) : ""
+        case .number(let n)?: n == n.rounded() && abs(n) < 1e9 ? String(Int(saturating: n)) : ""
         default: ""
         }
     }

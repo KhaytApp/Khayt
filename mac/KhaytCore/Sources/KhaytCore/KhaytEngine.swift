@@ -14109,7 +14109,7 @@ public actor KhaytEngine {
     @discardableResult
     public func markSynced(_ revs: [String: Double]) throws -> Int {
         guard !revs.isEmpty else { return 0 }
-        return Int(try runtime.call2("""
+        return Int(saturating: try runtime.call2("""
             (\(Self.noteAgreed))(ARG0)
             """, [.object(revs.mapValues { .number($0) })], as: Double.self))
     }
