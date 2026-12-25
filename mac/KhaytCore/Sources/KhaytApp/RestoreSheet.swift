@@ -128,20 +128,23 @@ struct RestoreButtons: View {
 
     var body: some View {
         let words = shop.words
-        HStack {
-            if working { ProgressView().controlSize(.small) }
-            Spacer()
-            Button(words.callIt("common.cancel")) { dismiss() }
-                .keyboardShortcut(ask.isEmpty ? .cancelAction : .defaultAction)
+        VStack(alignment: .trailing, spacing: 8) {
+            // Its own row: the three beside each other don't fit the sheet in most languages.
             if ask.owner {
                 Button(words.callIt("mac.restore_people_skip")) { run(asking: false) }
                     .disabled(working || !ready)
             }
-            Button(words.callIt(ask.lines.isEmpty ? "mac.restore_do" : "mac.restore_anyway"), role: .destructive) {
-                run(asking: ask.owner)
+            HStack {
+                if working { ProgressView().controlSize(.small) }
+                Spacer()
+                Button(words.callIt("common.cancel")) { dismiss() }
+                    .keyboardShortcut(ask.isEmpty ? .cancelAction : .defaultAction)
+                Button(words.callIt(ask.lines.isEmpty ? "mac.restore_do" : "mac.restore_anyway"), role: .destructive) {
+                    run(asking: ask.owner)
+                }
+                .keyboardShortcut(ask.isEmpty ? .defaultAction : nil)
+                .disabled(working || !ready || (ask.owner && entry.typed.isEmpty))
             }
-            .keyboardShortcut(ask.isEmpty ? .defaultAction : nil)
-            .disabled(working || !ready || (ask.owner && entry.typed.isEmpty))
         }
     }
 
