@@ -199,9 +199,28 @@
   let chosen = null;
   const extOf = (name) => (String(name).split('.').pop() || '').toLowerCase();
   const size = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+  /* What Khayt wrote into the form from a file or a model, and what a person typed: field → value. A value that is no
+   * longer in its field (another part was opened) counts for nothing. */
+  const wrote = new Map(), typed = new Map();
+  const isFile = (name) => /\.(gcode|gco|3mf|stl|obj|step|stp)$/i.test(name);
+  function wroteForm(values) { for (const [id, v] of Object.entries(values)) { wrote.set(id, v); typed.delete(id); } }
+  /** Another file: the name, weight, time and model of the one before go; what a person typed stays. */
+  function newFile(f) {
+    const ref = el('partFileRef'), edited = !!el('btnAddPart').dataset.editing && isFile(ref.value);
+    const byHand = (id) => typed.has(id) && typed.get(id) === val(id), ours = (id) => wrote.has(id) && wrote.get(id) === val(id);
+    for (const id of ['printWeight', 'printTime']) if (ours(id) || (edited && !byHand(id))) el(id).value = '';
+    if (!ref.value || ours('partFileRef') || (isFile(ref.value) && !byHand('partFileRef'))) { ref.value = f.name; wroteForm({ partFileRef: f.name }); }
+    const model = el('partPrintFile');
+    if (model.value && ours('partPrintFile')) {   // the model was only a guess from the file before
+      if (currentConsumableLines.length && wrote.get('consumables') === JSON.stringify(currentConsumableLines)) { currentConsumableLines = []; renderConsumableLines(); }
+      wrote.delete('partPrintFile'); model.value = ''; model.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    updateGrandTotal();
+  }
   /** The file the figures come from: its row takes the place of the drop zone until it is removed. */
   function file(f) {
     if (!here()) return;
+    if (f && f !== chosen) newFile(f);
     chosen = f || null;
     el('calcDropRow').hidden = !!chosen;
     el('calcFileRow').hidden = !chosen;
@@ -289,12 +308,15 @@
     el('btnCalcLibrary').addEventListener('click', () => { library(el('calcLibraryRow').hidden); if (!el('calcLibraryRow').hidden) el('partPrintFile').focus(); });
     el('btnCalcFileClear').addEventListener('click', () => { document.dispatchEvent(new CustomEvent('khayt:calc-file-cleared')); el('modelDrop').focus(); });
     for (const ev of ['khayt:calc-file-cleared', 'khayt:calc-part-added']) document.addEventListener(ev, () => file(null));
+    document.addEventListener('khayt:calc-part-added', () => { wrote.clear(); typed.clear(); });
+    el('partPrintFile').addEventListener('change', (e) => { if (e.isTrusted) wrote.delete('partPrintFile'); });   // a person's choice now
+    for (const id of ['partFileRef', 'printWeight', 'printTime']) el(id).addEventListener('input', () => typed.set(id, val(id)));
     document.addEventListener('khayt:calc-part-added', () => { volume(false); library(false); });
     el('calcMore').addEventListener('toggle', (e) => { if (e.target === el('calcMore') && el('calcMore').open) { el('calcMore').querySelectorAll('.cv-sub').forEach((d) => { d.open = false; }); lists(); } });
     for (const l of LISTS) el(l.host).addEventListener('click', (e) => onList(e, l));
   }
 
-  const api = { here, draw, wire, printers, file, theFile, split };
+  const api = { here, draw, wire, printers, file, theFile, wroteForm, split };
   global.KhaytCalculatorView = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

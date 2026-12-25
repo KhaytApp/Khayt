@@ -338,6 +338,7 @@ function wireEvents() {
       const tEl = $('#printTime');
       if (tEl) { tEl.value = Math.round(hours * 100) / 100; tEl.dispatchEvent(new Event('input', { bubbles: true })); }
     }
+    window.KhaytCalculatorView?.wroteForm?.({ ...(grams != null ? { printWeight: $('#printWeight')?.value } : {}), ...(hours != null ? { printTime: $('#printTime')?.value } : {}) });
     if (typeof updateGrandTotal === 'function') updateGrandTotal();
   }
 
@@ -569,11 +570,14 @@ function wireEvents() {
     // Still nothing chosen? The read above is async and the shop may have picked
     // one meanwhile.
     if (sel.value) return;
+    const View = window.KhaytCalculatorView;
+    if (View?.here?.() && View.theFile() !== file) return;   // another file has taken its place
     const hits = lib.filter((f) => f && f.geometryKey && f.geometryKey === key);
     if (hits.length !== 1) return;
     const rec = hits[0];
     if (!Array.from(sel.options).some((o) => o.value === rec.id)) return;
     sel.value = rec.id;
+    View?.wroteForm?.({ partPrintFile: rec.id });
     // The existing listener on this select recomputes the estimate, so the quote
     // picks up that file's own measured history rather than the machine median.
     sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -581,11 +585,12 @@ function wireEvents() {
     toast((t('link.matched_shape', { name }) || ('Linked to "' + name + '" from your library — clear it if that is not the same model')), 'info', 5000);
   }
 
+  let intakes = 0;
   /** Read a dropped/picked File and hand its bytes to the main process. */
   async function intakeFile(file) {
     if (!file) return;
     const name = file.name || '';
-    const ext = (name.split('.').pop() || '').toLowerCase();
+    const ext = (name.split('.').pop() || '').toLowerCase(), turn = ++intakes;
     const View = window.KhaytCalculatorView?.here?.() ? window.KhaytCalculatorView : null;
     // Only a slicer reads STEP: the file is kept for "Slice for exact quote".
     if (View && (ext === 'step' || ext === 'stp')) {
@@ -608,6 +613,7 @@ function wireEvents() {
         bytes = new Uint8Array(await file.arrayBuffer());
       }
       const res = await window.hubAPI.intakeModelBytes(name, bytes, riskOptsForQuote());
+      if (turn !== intakes) return;   // another file was chosen while this one was read
       if (!res || !res.ok) {
         // `res.error` is English wherever it is shown, in an app that is
         // translated into nine languages. The one refusal a shop actually meets
@@ -620,10 +626,7 @@ function wireEvents() {
       }
       if (View) {
         if (View.theFile() !== file) document.dispatchEvent(new CustomEvent('khayt:calc-file-cleared'));   // another file's note and plates go
-        View.file(file);
-        // As "Parse from file" did: the file is named on the part, unless it already says one.
-        const ref = $('#partFileRef');
-        if (ref && !ref.value) ref.value = name;
+        View.file(file);   // names it on the part too
       }
       applyIntake(res, name);
       // After the quote is on screen, not before: identifying a large g-code
@@ -760,11 +763,12 @@ function wireEvents() {
     const rec = ((typeof printFiles !== 'undefined' ? printFiles : []) || [])
       .find((f) => f.id === $('#partPrintFile').value);
     const ref = $('#partFileRef');
-    if (rec && ref && !ref.value) ref.value = rec.originalName || rec.name || '';
+    if (rec && ref && !ref.value) { ref.value = rec.originalName || rec.name || ''; window.KhaytCalculatorView?.wroteForm?.({ partFileRef: ref.value }); }
     // The model's consumables per print come with it, unless the part already
     // has its own.
     if (rec && Array.isArray(rec.consumables) && rec.consumables.length && !currentConsumableLines.length) {
       currentConsumableLines = rec.consumables.map((c) => ({ consumableId: c.consumableId, qty: c.qty, unitCost: c.unitCost, name: c.name }));
+      window.KhaytCalculatorView?.wroteForm?.({ consumables: JSON.stringify(currentConsumableLines) });
       renderConsumableLines();
       updateGrandTotal();
     }
@@ -834,6 +838,7 @@ function wireEvents() {
         if (!a) break;
         byHand = Object.assign({}, byHand, a.byHand);
       }
+      if (picked && window.KhaytCalculatorView.theFile() !== picked) return;   // the figures of a file that is no longer the part's
       if (typeof offeredConvert === 'function' && await offeredConvert(r)) return;
       if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
       // No weight is no estimate: the old one stayed in its field beside the new time, and the
@@ -841,8 +846,7 @@ function wireEvents() {
       if (!(Number(r.filamentGrams) > 0)) { toast(t('slicer.no_weight'), 'error', 9000); return; }
       const g = Math.round(r.filamentGrams * 10) / 10;
       const h = r.printTimeMins != null ? Math.round((r.printTimeMins / 60) * 100) / 100 : null;
-      if (g != null) { const w = $('#printWeight'); if (w) { w.value = g; w.dispatchEvent(new Event('input', { bubbles: true })); } }
-      if (h != null) { const tt = $('#printTime'); if (tt) { tt.value = h; tt.dispatchEvent(new Event('input', { bubbles: true })); } }
+      fillWeightTime(g, h);
       // The slicer's own figures now: changing the printer or the infill put the shape's estimate back over them.
       lastEstimate = null;
       // A weight the slicer stood behind and one worked out from its volume are

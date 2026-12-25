@@ -246,6 +246,36 @@ on('a chosen file takes the drop zone\'s place; what it can do depends on its ki
   assert.equal($('#printWeight').value, '120', 'the figures stay');
 });
 
+on('another file in its place brings its own name; the first one\'s figures and guessed model go, what a person typed stays', {}, {}, ({ $, doc }) => {
+  const V = globalThis.KhaytCalculatorView, F = (name) => ({ name, size: 10 });
+  const form = () => ['partFileRef', 'printWeight', 'printTime', 'partPrintFile'].map((id) => $('#' + id).value);
+  const type = (id, v) => { $('#' + id).value = v; $('#' + id).dispatchEvent(new window.Event('input', { bubbles: true })); };
+  // As wire-events.js fills it: the input event first, then said to be Khayt's.
+  const fill = (g, h) => { type('printWeight', g); type('printTime', h); V.wroteForm({ printWeight: g, printTime: h }); };
+  const clear = () => doc.dispatchEvent(new window.CustomEvent('khayt:calc-file-cleared'));
+  const fresh = () => { doc.dispatchEvent(new window.CustomEvent('khayt:calc-part-added')); for (const id of ['partFileRef', 'printWeight', 'printTime', 'partPrintFile']) $('#' + id).value = ''; };
+  $('#partPrintFile').innerHTML = '<option value=""></option><option value="PF1">Lid</option>';
+  $('#partFileRef').value = '';
+  V.file(F('first.stl')); assert.deepEqual(form().slice(0, 3), ['first.stl', '120', '4'], 'figures no file brought stay');
+  fresh();
+  V.file(F('lid_v1.3mf')); fill('42', '3');
+  $('#partPrintFile').value = 'PF1'; V.wroteForm({ partPrintFile: 'PF1' });
+  clear(); V.file(F('lid_v2.3mf'));
+  assert.deepEqual(form(), ['lid_v2.3mf', '', '', '']);
+  fill('50', '4'); clear(); V.file(F('lid.STEP'));
+  assert.deepEqual(form(), ['lid.STEP', '', '', ''], 'nothing in a STEP says these');
+  fill('51', '5'); type('printWeight', '55'); type('partFileRef', 'Lid for Ahmed'); $('#partPrintFile').value = 'PF1';
+  clear(); V.file(F('other.stl'));
+  assert.deepEqual(form(), ['Lid for Ahmed', '55', '', 'PF1'], 'typed or chosen by a person');
+  fresh(); type('partFileRef', 'mine.stl'); V.file(F('x.stl')); assert.equal(form()[0], 'mine.stl');
+  // The same file estimated again changes nothing.
+  fresh(); const one = F('one.stl'); V.file(one); fill('9', '1'); V.file(one); assert.deepEqual(form().slice(0, 3), ['one.stl', '9', '1']);
+  // A saved part opened again: its file's name and figures are those of the file that goes.
+  fresh(); $('#btnAddPart').dataset.editing = '1'; Object.assign($('#partFileRef'), { value: 'lid_v1.3mf' }); $('#printWeight').value = '42'; $('#printTime').value = '3'; type('printTime', '7');
+  V.file(F('lid.step')); assert.deepEqual(form().slice(0, 3), ['lid.step', '', '7']);
+  delete $('#btnAddPart').dataset.editing;
+});
+
 on('the "⋯" lists: choosing uses it, deleting asks for that one and leaves the chosen one chosen', {}, {}, async ({ $, doc, said }) => {
   $('#printerPreset').innerHTML = '<option value=""></option><option value="A">Workshop</option><option value="B">Garage &amp; co</option>';
   const used = []; $('#printerPreset').addEventListener('change', (e) => used.push(e.target.value));
