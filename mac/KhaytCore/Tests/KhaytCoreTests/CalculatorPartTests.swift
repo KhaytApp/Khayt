@@ -98,4 +98,19 @@ import KhaytCore
             }
         }
     }
+
+    /// `sizes` of spool-size-vectors.json, shared with the desktop: a missing or 0 size is 1,000, never what is left.
+    @Test("a spool is priced over its size, never over what is left of it")
+    func spoolSizes() throws {
+        let data = try Data(contentsOf: CrossAppFixtureTests.fixture("spool-size-vectors.json"))
+        let file = obj(try JSONDecoder().decode(JSONValue.self, from: data))
+        guard case .array(let cases)? = file["sizes"] else { Issue.record("no sizes"); return }
+        #expect(cases.count == 4)
+        for row in cases {
+            let x = obj(row), spool = obj(x["spool"] ?? .null)
+            var size: Double?
+            if case .number(let n)? = spool["spoolWeight"] { size = n }
+            #expect(JSONValue.number(CalculatorPart.size(grams: size)) == x["size"], "\(x["why"] ?? .null)")
+        }
+    }
 }

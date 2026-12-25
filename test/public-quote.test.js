@@ -51,6 +51,20 @@ test('it is OFF until the shop turns it on', () => {
   assert.equal(r.price, null, 'and no number leaks out of a refusal');
 });
 
+test('a spool without a size is 1,000, never what is left of it: 86 off it (shared cases)', () => {
+  const { sizes } = require('./fixtures/spool-size-vectors.json');
+  assert.equal(sizes.length, 4);
+  const AI = require('../lib/ai-quote.js');
+  const free = { id: 'P1', wearRate: 0, powerDraw: 0, elecRate: 0, laborRate: 0, failureRate: 0, prepTime: 0, postTime: 0 };
+  for (const x of sizes) {
+    assert.equal(require('../lib/public-quote.js').materialBasis({ filamentId: 'X' }, [x.spool]).spoolWeight, x.size, x.why);
+    const r = q({ exact: true, source: 'slicer', printTimeMins: 0.6, filamentGrams: 86 }, storeWith({ inventory: [x.spool], printers: [free] }, { filamentId: 'X', marginPct: 0 }));
+    assert.equal(r.ok, true, x.why);
+    assert.ok(Math.abs(r.price - x.material) < 0.02, `${x.why}: ${r.price}, not ${x.material}`);
+    assert.equal(AI.draftToPart({ qty: 1, materialGuess: x.spool.material, printWeightG: 86, printTimeMin: 1 }, { inventory: [x.spool], defaults: { spoolWeight: 750 } }).part.spoolWeight, x.size, x.why);
+  }
+});
+
 test('a sliced file prices from the slicer\'s own figures', () => {
   const r = q(SLICED);
   assert.equal(r.ok, true);
