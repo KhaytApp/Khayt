@@ -1881,13 +1881,15 @@ async function openStorefrontModal() {
  */
 function hasUnsentChanges() { return unsentChanges() > 0; }
 /** How many records this computer has changed or deleted since the cloud last had them. Not known (no change index): 1. */
-function unsentChanges() {
-  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return 1;
-  const snap = buildStoreSnapshot();
-  let since = null, n = 0;
+function unsentChanges() { const keys = unsentKeys(); return keys ? keys.length : 1; }
+/** Which: "list:id" of each, or null when it can't be known. */
+function unsentKeys() {
+  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return null;
+  const snap = buildStoreSnapshot(), out = [];
+  let since = null;
   try { since = localStorage.getItem(syncedAtKey()); } catch (e) { since = null; }
   for (const tomb of (Array.isArray(snap.tombstones) ? snap.tombstones : [])) {
-    if (tomb && (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since)) n++;
+    if (tomb && (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since)) out.push(tomb.collection + ':' + tomb.id);
   }
   for (const coll of Object.keys(snap)) {
     if (coll === 'settings' || coll === 'tombstones' || coll === 'meta' || !Array.isArray(snap[coll])) continue;
@@ -1895,10 +1897,10 @@ function unsentChanges() {
       if (!rec || typeof rec.id !== 'string') continue;
       const synced = KhaytSync.syncedRevOf(coll, rec.id);
       const rev = (typeof rec.rev === 'number' && rec.rev > 0) ? rec.rev : 0;
-      if (synced === null || rev > synced) n++;
+      if (synced === null || rev > synced) out.push(coll + ':' + rec.id);
     }
   }
-  return n;
+  return out;
 }
 
 /**
@@ -4093,7 +4095,9 @@ function renderCloudSettings() {
     const forget = () => window.hubAPI.cloudDiscardPull?.(r.pullId);
     let committed = false;
     if (!r.store) { await forget(); result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
-    const ok = await confirmModal(replaceCountsLine(KhaytBookSummary.summarize(r.store)) || t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
+    // The cloud's newest book: nothing of it is undone, and what this computer hasn't sent is lost.
+    await flushSave();
+    const ok = await askReplace([replaceCountsLine(KhaytBookSummary.summarize(r.store)) || t('cloud.restore_q'), unsentLine(unsentChanges())].filter(Boolean).join('\n\n'));
     if (!ok) { await forget(); return; }
     try {
       // Main writes it in its chain, after keeping the current book in Backups; this device's
@@ -7145,8 +7149,9 @@ async function openOffsiteRestoreModal() {
       const chosen = modal.querySelector('input[name="offsiteChoice"]:checked');
       if (!chosen) return false;
       if (restoreRefusedForRole()) return false;
-      const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value).catch(() => null) : null;
-      if (!(await confirmModal(replaceQuestion(theirs, t('set.restore_confirm')), { danger: true }))) return false;
+      const at = await beforeReplace();
+      const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value, at.unsent).catch(() => null) : null;
+      if (!(await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at)))) return false;
       await settleWindowSave();
       const got = await window.hubAPI.offsiteRestore(chosen.value).catch((e) => ({ ok: false, error: e.message }));
       if (!got || !got.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(got && got.code, got && got.error), 'error', 9000); return false; }
@@ -7217,8 +7222,9 @@ async function openRestoreBackupModal() {
       const chosen = modal.querySelector('input[name="backupChoice"]:checked');
       if (!chosen) return false;
       // What is replaced by what, in counts (desktop audit item 4).
-      const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value) : null;
-      const ok = await confirmModal(replaceQuestion(theirs, t('set.restore_confirm')), { danger: true });
+      const at = await beforeReplace();
+      const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value, at.unsent) : null;
+      const ok = await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at));
       if (!ok) return false;
       if (restoreRefusedForRole()) return false;
       try {
@@ -7295,8 +7301,9 @@ async function openRestorePointsModal() {
     });
     modal.querySelectorAll('.rpRestore').forEach((b) => b.addEventListener('click', async () => {
       if (restoreRefusedForRole()) return;
-      const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f) : null;
-      if (!(await confirmModal(replaceQuestion(theirs, t('rp.restore_q')), { danger: true }))) return;
+      const at = await beforeReplace();
+      const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f, at.unsent) : null;
+      if (!(await askReplace(replaceQuestion(theirs, t('rp.restore_q'), at)))) return;
       await settleWindowSave();
       const json = await window.hubAPI.readRestorePoint(b.dataset.f);
       if (!json) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
@@ -7327,11 +7334,13 @@ async function openRestorePointsModal() {
  *  ciphertext is decrypted in the main process with the session DEK. */
 async function applyCloudSnapshotRestore(store) {
   // This device's token, login and rev are kept; main writes it in its chain (#3078 review).
+  await forgetCloudServerView();   // as every restore: this book just went backwards
   const data = await restoreThroughMain(withThisDevicesCloud(store, {}));
   if (!data) return false;
   sayKept(data);
-  // Sync goes on: what the cloud lacks goes up, and what is newer or deleted there wins (replaceQuestion said so).
-  if (window.KhaytCloudSync) { KhaytCloudSync.configure(cloudSyncDeps()); KhaytCloudSync.syncNow(); }
+  // Sync goes on, the cloud's book FIRST: what is newer or deleted there wins (replaceQuestion said so). Sent first, a whole
+  // book would have put this older version in the cloud's place.
+  if (window.KhaytCloudSync) { KhaytCloudSync.configure(Object.assign(cloudSyncDeps(), { pullFirst: true })); KhaytCloudSync.syncNow(); }
   renderCloudSettings();
   return true;
 }
@@ -7371,8 +7380,9 @@ async function openCloudSnapshotsModal() {
       }
       // Fetched first, so the question can say what is replaced by what.
       const q = (t('cloud.snap_restore_q') || 'Replace all data on this computer with version {rev} from Khayt Cloud?').replace('{rev}', rev);
-      const counts = bookCounts(g.store);
-      if (!(await confirmModal(q + '\n\n' + replaceQuestion(counts, ''), { danger: true }))) { b.disabled = false; return; }
+      const at = await beforeReplace();
+      const counts = bookCounts(withThisDevicesCloud(g.store, {}), at.unsent);
+      if (!(await askReplace(q + '\n\n' + replaceQuestion(counts, '', at)))) { b.disabled = false; return; }
       try {
         if (!(await applyCloudSnapshotRestore(g.store))) { b.disabled = false; return; }
         toast(t('cloud.restored_here', { rev }), 'success');
@@ -7615,11 +7625,32 @@ async function pruneArchivedOrders() {
 function replaceCountsLine(theirs) {
   if (!theirs || typeof KhaytBookSummary === 'undefined') return '';
   const mine = KhaytBookSummary.summarize({ printLog, clients, products, expenses });
-  return t('set.replace_counts', {
-    jobs: mine.jobs, customers: mine.customers, products: mine.products, expenses: mine.expenses,
-    njobs: theirs.jobs, ncustomers: theirs.customers, nproducts: theirs.products, nexpenses: theirs.expenses,
-  });
+  return t('set.replace_lists', { mine: kindList(mine) || t('set.replace_empty'), theirs: kindList(theirs) || t('set.replace_empty') });
 }
+/** "Jobs: 3 · Customers: 2": the kinds a count holds, those with none left out. */
+function kindList(n) {
+  const label = { jobs: 'search.orders', customers: 'search.clients', products: 'search.products', expenses: 'search.expenses', spools: 'set.kind_spools', printers: 'search.machines', models: 'set.kind_models', other: 'conv.other' };
+  return KhaytBookSummary.KINDS.filter((k) => n[k]).map((k) => `${t(label[k])}: ${fmtCount(n[k])}`).join(' · ');
+}
+const askReplace = (words) => confirmModal(words, { danger: true, title: t('set.replace_title'), okText: t('rp.restore') });
+/**
+ * Before the question: what other devices sent since the last pull is taken in, so the counts are what the next sync really
+ * does. `sure: false`: the cloud could not be asked, so there may be more. `unsent`: what this computer hasn't sent ("list:id").
+ */
+async function beforeReplace() {
+  await flushSave();   // the last edit has its version, so it is counted
+  if (!(settings.cloud || {}).shopId) return { sure: true, unsent: [] };
+  let r = null;
+  if (window.KhaytCloudSync && KhaytCloudSync.isOn()) {
+    let late;
+    r = await Promise.race([window.KhaytCloudSync.pullOnce(), new Promise((done) => { late = setTimeout(done, 10000); })]);
+    clearTimeout(late);
+    await flushSave();
+  }
+  return { sure: !!(r && r.ok), unsent: unsentKeys() };
+}
+/** "Changes this computer hasn't sent yet are lost: 3", or ''. */
+const unsentLine = (n) => (n > 0 ? t('set.reset_unsent', { n: fmtCount(n) }) : '');
 
 async function importData(file) {
   let data;
@@ -7635,10 +7666,8 @@ async function importData(file) {
     toast(t('set.import_error') || 'Import failed — that file is not a Khayt backup', 'error');
     return;
   }
-  const ok = await confirmModal(
-    replaceQuestion(bookCounts(data), t('set.import_confirm')),
-    { danger: true },
-  );
+  const at = await beforeReplace();
+  const ok = await askReplace(replaceQuestion(bookCounts(data, at.unsent), t('set.import_confirm'), at));
   if (!ok) return;
   try {
     // An imported file is someone else's store, or an older copy of this one —
@@ -7654,27 +7683,30 @@ async function importData(file) {
   }
 }
 
-/** What a book holds, counted, and what the next sync undoes of it when the shop is linked (as main's copySummary), or null. */
-function bookCounts(book) {
+/** What a book holds, counted, whose cloud shop it is, and what the next sync undoes of it (as main's copySummary), or null. */
+function bookCounts(book, unsent) {
   if (!book || typeof KhaytBookSummary === 'undefined') return null;
-  const counts = KhaytBookSummary.summarize(book);
-  if ((settings.cloud || {}).shopId) counts.undone = KhaytBookSummary.undone(book, buildStoreSnapshot());
-  return counts;
+  return KhaytBookSummary.forRestore(book, buildStoreSnapshot(), unsent);
 }
 
 /**
- * The question before an earlier book replaces this one. IN A SHOP LINKED TO KHAYT CLOUD A RESTORE DOES NOT LAST: what is
- * newer there wins and what was deleted stays deleted, so the next sync undoes it. Said before, by kind and number.
+ * The question before an earlier book replaces this one. A restore takes the COPY's link to Khayt Cloud, so whose shop it is
+ * decides (lib/book-summary.js link). In the SAME shop a restore does not last: what is newer there wins and what was deleted
+ * stays deleted, so the next sync undoes it; said before, by kind and number. From before the link, or another shop's: this
+ * computer stops syncing with its shop. In all of them what it hasn't sent yet is lost.
  */
-function replaceQuestion(theirs, fallback) {
-  const ask = [replaceCountsLine(theirs), fallback].filter(Boolean)[0] || '';
-  if (!(settings.cloud || {}).shopId) return ask;
-  const lines = [ask, t('set.restore_linked')];
+function replaceQuestion(theirs, fallback, { sure = true, unsent = [] } = {}) {
+  const lines = [[replaceCountsLine(theirs), fallback].filter(Boolean)[0] || ''];
+  const mine = !!(settings.cloud || {}).shopId, link = theirs ? theirs.link : mine ? 'same' : 'none';
+  if (link === 'same') lines.push(t('set.restore_linked'));
+  if (link === 'joins') lines.push(t('set.restore_joins'));
+  if (link === 'unlinked') lines.push(t('set.restore_unlinks'));
+  if (link === 'other') lines.push(t('set.restore_other', { shop: '\u2068' + (theirs.shop || '—') + '\u2069' }));
   const u = theirs && theirs.undone;
-  const label = { jobs: 'search.orders', customers: 'search.clients', products: 'search.products', expenses: 'search.expenses', other: 'conv.other' };
-  const list = (n) => KhaytBookSummary.KINDS.filter((k) => n[k]).map((k) => `${t(label[k])}: ${fmtCount(n[k])}`).join(' · ');
-  if (u) for (const k of ['deleted', 'newer', 'added']) { const l = list(u[k]); if (l) lines.push(t('set.undone_' + k, { list: l })); }
-  return lines.join('\n\n');
+  if (u) for (const k of ['deleted', 'newer', 'added']) { const l = kindList(u[k]); if (l) lines.push(t('set.undone_' + k, { list: l })); }
+  if (link === 'same' && !sure) lines.push(t('set.undone_more'));
+  if (mine) lines.push(unsentLine(Array.isArray(unsent) ? unsent.length : 1));
+  return lines.filter(Boolean).join('\n\n');
 }
 
 /** A cloud copy put back on THIS device keeps this device's login and token (and `extra`). */
@@ -7717,12 +7749,29 @@ async function settleWindowSave() {
 }
 
 /**
+ * SYNC FOLLOWS THE BOOK. The session in main and the sync here belong to the shop of the book that was replaced. In another
+ * shop's book, or one with no shop, they would go on sending: this book into that shop. So they end, before the window
+ * takes the new book. In the same shop a round still under way ends too, and the next one takes the cloud's book first.
+ */
+async function syncAfterReplace(book) {
+  const sync = window.KhaytCloudSync;
+  if (!sync || !book || typeof book !== 'object') return;
+  if (KhaytBookSummary.link(book, { settings }) === 'same') {
+    if (sync.isOn()) sync.configure(Object.assign(cloudSyncDeps(), { pullFirst: true }));
+    return;
+  }
+  sync.stop('signed-out');
+  if (window.hubAPI && window.hubAPI.cloudLock) await window.hubAPI.cloudLock();
+}
+
+/**
  * After main restored the book ON DISK: the window shows it by READING THE DISK, never by saving
  * its own copy, so a phone's or LAN write landing just after the restore is kept, not overwritten
  * by a window save (#3078 review). → the restored book (its __refused/__reenter/__keptAs), or null.
  */
 async function showRestoredBook(json) {
   const restored = safeJsonParse(json);
+  await syncAfterReplace(restored);
   if (!replaceStoreFromSnapshot(restored)) return null;
   await giveReplacedBookAnId();   // main writes the id on disk: a replaced book never keeps this book's
   const fresh = await window.hubAPI.loadStore();

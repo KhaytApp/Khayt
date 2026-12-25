@@ -1,2 +1,4 @@
 - When you change your shop's name, address, tax, VAT number, currency, map link or pickup hours, the customer pages that this computer published get the new details by themselves. It begins 5 to 20 minutes after the change and sends about four pages a minute, open jobs first. Before, a page kept the old details until its job changed.
 - "Delete all jobs" leaves nothing behind that could delete the jobs of a shop you sign in to later.
+- The question before a restore or an import now says whose copy it is: from this shop, from before the shop was linked to Khayt Cloud, or from another shop. It also says what this computer hasn't sent yet and would lose.
+- After restoring a copy of another shop, or one from before the link, this computer stops syncing with the shop it held before. It used to go on until Khayt was restarted.
