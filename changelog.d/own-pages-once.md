@@ -1,1 +1,2 @@
 - When you change your shop's name, address, tax, VAT number, currency, map link or pickup hours, the customer pages that this computer published get the new details by themselves. It begins 5 to 20 minutes after the change and sends about four pages a minute, open jobs first. Before, a page kept the old details until its job changed.
+- "Delete all jobs" leaves nothing behind that could delete the jobs of a shop you sign in to later.

@@ -174,7 +174,7 @@ function asking(o, items, over = {}) {
       if (pay) order.portalPayments = [{ key: PO.portalPaymentQuestion(list, token, { ...order, portalPayments: [] }, {}) && 'k', amount: pay.amount }];
     },
   }, over);
-  Object.assign(w, { payStatus: () => 'unpaid', orderOwedBase: () => 10, fmtPrice: (n) => `${n} SAR`, fmtCount: String, buildExportPayload: () => ({ printLog: w.printLog }) });
+  Object.assign(w, { tombstones: [], payStatus: () => 'unpaid', orderOwedBase: () => 10, fmtPrice: (n) => `${n} SAR`, fmtCount: String, buildExportPayload: () => ({ printLog: w.printLog }) });
   s.backups = [];
   s.counters = [];
   w.numbersFromMain = async (req) => { s.counters.push([req.op, req.orders.length]); return { ok: true }; };
@@ -328,6 +328,31 @@ test('"Delete all jobs": linked to the cloud while the backup was written: nothi
   s.w.hubAPI.writeBackup = async () => { s.w.settings.cloud = { enabled: true, shopId: 's1' }; return '/b/1.json'; };
   await s.w.clearAllLogs();
   assert.deepEqual([s.w.printLog.length, s.w.saves, s.said.at(-1)], [1, 0, 'log.clear_linked']);
+});
+test('"Delete all jobs" on a trial copy, or in a backup from before the link, then signing in: the shop keeps its 40 jobs', async () => {
+  const S = require('../lib/sync.js');
+  require('../lib/cloud-inbox.js');
+  const at = '2026-12-01T10:00:00.000Z', jobs = () => Array.from({ length: 40 }, (_, i) => ({ id: 'J' + i, status: 'completed', price: 5, rev: 3, updatedAt: at }));
+  for (const how of ['trial copy', 'restored backup']) {
+    const s = asking({ orders: jobs(), cloud: {} }, [], { KhaytSync: S });
+    const w = s.w, book = () => ({ printLog: w.printLog, clients: w.clients, tombstones: w.tombstones });
+    w.clients = [{ id: 'C1', name: 'Noor', rev: 1, updatedAt: at }];
+    w.saveAll = () => S.stampChanges(book());
+    S.setScope(null); S.seedIndex(book(), undefined, { fresh: how !== 'trial copy' });
+    w.clients = []; w.saveAll();
+    assert.equal(w.tombstones.length, 1, 'an ordinary delete is still written down');
+    w.clients = [{ id: 'C2', name: 'Sami' }];   // typed, and not saved yet
+    await w.clearAllLogs();
+    assert.deepEqual([w.printLog.length, w.tombstones.map((x) => x.id), w.clients[0].rev], [0, ['C1'], 1], how + ': and the unsaved customer is still seen as new');
+    // Signed in to the shop: its own list of what is known, the cloud's book first, then the send.
+    if (!S.setScope('shop-' + how).seeded) S.seedIndex(book());
+    const local = book();
+    globalThis.KhaytCloudInbox.merge(local, { printLog: jobs(), clients: [], tombstones: [] }, {});
+    S.stampChanges(local);
+    assert.equal(local.printLog.length, 40, how);
+    assert.deepEqual(local.tombstones.filter((x) => x.collection === 'printLog'), [], how + ': nothing goes out as deleted');
+  }
+  S.setScope(null);
 });
 test('"Delete all jobs": the counters go past the book first; if that fails nothing is deleted', async () => {
   const s = asking({ orders: [quote(), quote({ id: 'Q2' })], cloud: {} }, []);

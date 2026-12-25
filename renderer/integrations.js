@@ -2029,6 +2029,11 @@ async function clearAllLogs() {
   const stays = (o) => !!o && saved.get(o.id) !== JSON.stringify(o);
   const gone = printLog.filter((o) => !stays(o));
   printLog = printLog.filter(stays);
+  /* NOT WRITTEN DOWN AS DELETED (review of Dec 25). This book has no shop to tell. Kept, the deletions would wait in it: a copy
+   * of a shop's book used for a trial, or a backup from before the link, signed in later, would delete the jobs everywhere. */
+  const ids = new Set(gone.map((o) => String(o.id)));
+  if (window.KhaytSync && KhaytSync.markKnown) KhaytSync.markKnown('printLog', [], undefined, [...ids]);
+  tombstones = tombstones.filter((x) => !(x && x.collection === 'printLog' && ids.has(String(x.id))));
   saveAll();
   takeDownDeletedPages(gone);
   renderLogs(); renderKanban(); renderAnalytics();
