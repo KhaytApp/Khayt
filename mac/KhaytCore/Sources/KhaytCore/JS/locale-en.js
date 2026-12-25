@@ -5451,6 +5451,7 @@
   "store.sold_out": "Sold out",
   "store.stock_qty": "In stock",
   "store.stock_hint": "How many are printed, boxed and ready to post today. Leave empty if this is made to order.",
+  "store.stock_whole": "Type a whole number, 0 or more.",
   "store.on_store": "On store",
   "store.on_store_hint": "Show this product on your web store",
   "store.hidden_n": "{n} hidden from the store",

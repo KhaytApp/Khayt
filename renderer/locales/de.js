@@ -5445,6 +5445,7 @@
   "store.sold_out": "Ausverkauft",
   "store.stock_qty": "Auf Lager",
   "store.stock_hint": "Wie viele fertig gedruckt und verpackt sind und heute versandt werden können. Leer lassen, wenn auf Bestellung gefertigt wird.",
+  "store.stock_whole": "Geben Sie eine ganze Zahl ein, 0 oder mehr.",
   "store.on_store": "Im Shop",
   "store.on_store_hint": "Dieses Produkt im Webshop zeigen",
   "store.hidden_n": "{n} im Shop ausgeblendet",

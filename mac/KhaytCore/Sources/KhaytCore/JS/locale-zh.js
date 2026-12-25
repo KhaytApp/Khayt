@@ -5445,6 +5445,7 @@
   "store.sold_out": "已售罄",
   "store.stock_qty": "现货",
   "store.stock_hint": "已打印、装箱并可于今日发货的数量。按需制作请留空。",
+  "store.stock_whole": "请输入整数，0 或以上。",
   "store.on_store": "在商店显示",
   "store.on_store_hint": "在网店中显示此商品",
   "store.hidden_n": "商店中隐藏 {n} 件",

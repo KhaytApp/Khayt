@@ -5446,6 +5446,7 @@
   "store.sold_out": "Esgotado",
   "store.stock_qty": "Em estoque",
   "store.stock_hint": "Quantas estão impressas, embaladas e prontas para enviar hoje. Deixe vazio se for feito sob encomenda.",
+  "store.stock_whole": "Digite um número inteiro, 0 ou mais.",
   "store.on_store": "Na loja",
   "store.on_store_hint": "Mostre este produto na sua loja online",
   "store.hidden_n": "{n} ocultos na loja",

@@ -5445,6 +5445,7 @@
   "store.sold_out": "Tükendi",
   "store.stock_qty": "Stokta",
   "store.stock_hint": "Kaç adedi basılmış, kutulanmış ve bugün gönderilmeye hazır. Sipariş üzerine üretiliyorsa boş bırakın.",
+  "store.stock_whole": "0 veya daha büyük bir tam sayı yazın.",
   "store.on_store": "Mağazada",
   "store.on_store_hint": "Bu ürünü web mağazanızda gösterin",
   "store.hidden_n": "Mağazada {n} gizli",

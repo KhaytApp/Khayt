@@ -5445,6 +5445,7 @@
   "store.sold_out": "売り切れ",
   "store.stock_qty": "在庫",
   "store.stock_hint": "印刷・梱包が済み、本日発送できる数。受注生産の場合は空欄にしてください。",
+  "store.stock_whole": "0以上の整数を入力してください。",
   "store.on_store": "ストアに表示",
   "store.on_store_hint": "この商品をウェブストアに表示します",
   "store.hidden_n": "ストアで非表示：{n}件",

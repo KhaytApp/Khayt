@@ -312,7 +312,25 @@
     return payload;
   }
 
-  const api = { build, publishable, review, parseOptionGroups, publishedPrice, unconfirmedZero, MAX_PRODUCTS };
+  /**
+   * The "In stock" box of one product: how many are boxed and ready to post.
+   *
+   * Empty is an answer (made to order: no count), 0 is another (sold out). Anything else that isn't a
+   * whole number is refused, never left out: a count that is dropped turns a stocked piece into a
+   * made-to-order one, and the customer is quoted a print's lead time.
+   *
+   * `bad`: the box holds something the browser can't read as a number and hands over as ''.
+   * @returns {{ count: number|null } | { refused: true }}
+   */
+  function stockCount(text, bad) {
+    const raw = String(text == null ? '' : text).trim();
+    if (bad) return { refused: true };
+    if (raw === '') return { count: null };
+    const n = Number(raw);
+    return Number.isSafeInteger(n) && n >= 0 ? { count: n + 0 || 0 } : { refused: true };
+  }
+
+  const api = { stockCount, build, publishable, review, parseOptionGroups, publishedPrice, unconfirmedZero, MAX_PRODUCTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytStorefrontCatalog = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

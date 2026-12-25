@@ -1684,10 +1684,8 @@ async function openStorefrontModal() {
          * wrong, so the empty string is checked before the number is. */
         const stockQty = {}, stockCountedAt = {};
         modal.querySelectorAll('.sfStock').forEach((inp) => {
-          const raw = inp.value.trim();
-          if (raw === '') return;
-          const n = Number(raw);
-          if (!Number.isInteger(n) || n < 0) return;
+          const n = SC.stockCount(inp.value, inp.validity?.badInput).count;
+          if (n == null) return;
           const pid = inp.dataset.pid;
           stockQty[pid] = n;
           // Touched in this dialog, or never dated before. Otherwise the shop
@@ -1827,6 +1825,14 @@ async function openStorefrontModal() {
          * front of customers, and nothing said so until someone opened the
          * website. SC.review asks the questions a shop would ask by eye; the
          * shop decides. */
+        // A count that can't be read is said here: left out, the piece would go up as made to order.
+        const wrong = Array.from(modal.querySelectorAll('.sfStock')).find((inp) => SC.stockCount(inp.value, inp.validity?.badInput).refused);
+        if (wrong) {
+          const p = pubProducts.find((x) => String(x.id) === wrong.dataset.pid);
+          setRes(`${(p && (p.nameEn || localName(p))) || wrong.dataset.pid}: ${t('store.stock_whole')}`, false);
+          wrong.focus();
+          return;
+        }
         captureConfig();
         const rv = SC.review(products, settings, sfLang);
         if (rv.listings.length) {

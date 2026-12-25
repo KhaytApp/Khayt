@@ -5445,6 +5445,7 @@
   "store.sold_out": "Épuisé",
   "store.stock_qty": "En stock",
   "store.stock_hint": "Combien sont imprimées, emballées et prêtes à expédier aujourd’hui. Laissez vide si la pièce est fabriquée à la commande.",
+  "store.stock_whole": "Saisissez un nombre entier, 0 ou plus.",
   "store.on_store": "En boutique",
   "store.on_store_hint": "Affichez ce produit dans votre boutique en ligne",
   "store.hidden_n": "{n} masqués dans la boutique",
