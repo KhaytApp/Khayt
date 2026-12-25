@@ -64,8 +64,7 @@ import KhaytCore
         }
     }
 
-    @Test("a payment taken elsewhere while this Mac gave the number: one job with both, at any revision, "
-          + "right after a launch too", arguments: [1, 2, 3], [false, true])
+    @Test("a payment taken elsewhere while this Mac gave the number: one job with both, whatever the revision", arguments: [1, 2, 3], [false, true])
     func paymentMeetsOurNumber(edits: Int, relaunched: Bool) async throws {
         try await Self.bench(Self.accepted()) { b in
             try await Self.claim(b)

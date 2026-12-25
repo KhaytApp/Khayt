@@ -92,14 +92,17 @@ extension LibraryEditPerfTests {
             let jobs = [Self.publishedQuote("A"), Self.publishedQuote("B", ["cloudPublished": .bool(false)])]
             try await withPerfBook(Self.lookBook(jobs)) { shop, url in
                 await shop.deleteJobs(["A", "B"], look: look)
-                #expect(try Self.idsOnDisk(url) == ["A"])
-                #expect(try DepositsAndRemindersTests.onDisk(url, "A")["cloudPublished"] == .bool(true))
+                let left = try Self.idsOnDisk(url)
+                #expect(left == ["A"])
+                let stays = try DepositsAndRemindersTests.onDisk(url, "A")
+                #expect(stays["cloudPublished"] == .bool(true))
                 #expect(shop.moveNotices.last == shop.saidKept(["A": .unchecked], ofOne: false))
                 await shop.deleteJobs(["A"], look: look)
                 #expect(shop.moveNotices == [shop.words.callIt("oe.not_checked")])
                 // The cloud answers again: nothing new, so it goes.
                 await shop.deleteJobs(["A"]) { .array([Self.page("tokA")]) }
-                #expect(try Self.idsOnDisk(url).isEmpty)
+                let after = try Self.idsOnDisk(url)
+                #expect(after.isEmpty)
             }
         }
     }
