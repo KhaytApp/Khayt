@@ -116,7 +116,7 @@ import KhaytCore
         r["paymentLog"] = .array([.object(["amount": .number(100), "at": .string("2026-12-24"), "method": .string("cash")])])
     }
     nonisolated static func note(_ s: String) -> (inout Book) -> Void { { $0["notes"] = .string(s) } }
-    static let paid: JSONValue = .number(100), early = "2026-12-24T08:00:00.000Z", late = "2099-01-01T00:00:00.000Z"
+    nonisolated static let paid: JSONValue = .number(100), early = "2026-12-24T08:00:00.000Z", late = "2099-01-01T00:00:00.000Z"
 
     static func start(_ shopId: String) -> Book {
         func job(_ id: String, _ name: String) -> JSONValue {

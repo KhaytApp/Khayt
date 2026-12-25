@@ -8,10 +8,10 @@ import KhaytCore
 @MainActor @Suite(.serialized) struct NumberClaimOnSyncTests {
     typealias Book = [String: JSONValue]
     typealias S = SendMergesFirstTests
-    static let id = "QUO-2026-0007"
+    nonisolated static let id = "QUO-2026-0007"
 
     /// A quote its customer accepted, waiting for its number.
-    static func accepted(at: String? = nil, by: String? = nil) -> JSONValue {
+    nonisolated static func accepted(at: String? = nil, by: String? = nil) -> JSONValue {
         var o: Book = ["id": .string(id), "project": .string("Lamp"), "status": .string("pending"), "price": .number(100),
                        "quoteAcceptedAt": .string("2026-12-24"), "timestamp": .string(S.made), "updatedAt": .string(S.made),
                        "rev": .number(5), "paidAmount": .number(0), "paymentStatus": .string("unpaid"), "parts": .array([]),
@@ -189,5 +189,5 @@ import KhaytCore
         }
     }
 
-    static func text(_ v: JSONValue?) -> String? { if case .string(let s)? = v, !s.isEmpty { return s }; return nil }
+    nonisolated static func text(_ v: JSONValue?) -> String? { if case .string(let s)? = v, !s.isEmpty { return s }; return nil }
 }
