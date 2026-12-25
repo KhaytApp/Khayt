@@ -685,13 +685,22 @@
     return cap > 0 ? cap : null;
   }
 
-  /** The shop says the order wasn't paid at the store: the job is an ordinary unpaid one. */
+  /**
+   * The shop says the order wasn't paid at the store: the job is an ordinary unpaid one. For every state the
+   * store gave, refunded and cancelled too (Dev Hub Dec 24), or such a job could never be settled here. The
+   * host lets only the owner say it, never says it by itself, and asks first with storeNotPaidWords.
+   */
   function storeNotPaid(order) {
-    if (!storePaidWaits(order)) return { ok: false, effects: [] };
-    delete order.storePaidUnknown;
-    delete order.storePaidReserved;
-    delete order.storePaidAt;
+    if (!storePaidWaits(order) && !storeAsksFirst(order)) return { ok: false, effects: [] };
+    for (const k of STORE_MARKS) delete order[k];
     return { ok: true, effects: [{ type: 'save' }, { type: 'render' }, { type: 'republish_portal' }] };
+  }
+
+  /** The question before it, as keys: what the store said, then what follows from "it wasn't paid". */
+  function storeNotPaidWords(order) {
+    if (storePaidWaits(order)) return ['store.paid_not_body'];
+    const state = storeAsksFirst(order);
+    return state ? ['store.not_paid_' + state, 'store.not_paid_again'] : [];
   }
 
   /**
@@ -2025,7 +2034,7 @@
     return { removed, effects: [{ type: 'save' }, { type: 'render' }, { type: 'republish_portal' }] };   // owes more again
   }
 
-  const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, applyStorePayment, storeAsksFirst, storePaymentAnswer, storePaidWaits, storePaidOffer, storePaidDay, storeNotPaid, paymentDelta, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
+  const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, applyStorePayment, storeAsksFirst, storePaymentAnswer, storePaidWaits, storeNotPaidWords, storePaidOffer, storePaidDay, storeNotPaid, paymentDelta, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
     logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, keepRepeatedAsk, answerAboveBill, aboveBillNow, planFloorOf, settingsAreTheShops, liveAgain, liveStatus, reverseKeptReceipt, correctionDay, resolvePaidAboveBill, minorDigitsOf };
