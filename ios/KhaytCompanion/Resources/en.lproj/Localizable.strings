@@ -1892,7 +1892,7 @@
 "send.why.no_job" = "The Mac doesn’t have this job.";
 "send.why.changed" = "That send was already made with other choices. Close this and try again.";
 "send.why.failed" = "The file didn’t reach the printer. Nothing was started.";
-"send.why.interrupted" = "The Mac closed during the send. Check the printer before sending again.";
+"send.why.interrupted" = "Khayt was closed while sending. Check the printer before you send again.";
 "send.why.unknown_send" = "The Mac no longer knows that send.";
 "send.why.stale" = "The start reached the Mac too late, so nothing was sent.";
 "send.why.too_old" = "That was too long ago to try again. Look at the printer, and send again if it isn't printing.";

@@ -1892,7 +1892,7 @@
 "send.why.no_job" = "Mac’te bu iş yok.";
 "send.why.changed" = "Bu gönderim başka seçimlerle zaten yapıldı. Bunu kapatıp yeniden deneyin.";
 "send.why.failed" = "Dosya yazıcıya ulaşmadı. Hiçbir şey başlatılmadı.";
-"send.why.interrupted" = "Gönderim sırasında Mac kapandı. Yeniden göndermeden önce yazıcıyı kontrol edin.";
+"send.why.interrupted" = "Gönderim sırasında Khayt kapandı. Yeniden göndermeden önce yazıcıyı kontrol edin.";
 "send.why.unknown_send" = "Mac artık bu gönderimi bilmiyor.";
 "send.why.stale" = "Başlatma Mac’e çok geç ulaştı, bu yüzden hiçbir şey gönderilmedi.";
 "send.why.too_old" = "Yeniden denemek için çok zaman geçti. Yazıcıya bakın, yazdırmıyorsa yeniden gönderin.";

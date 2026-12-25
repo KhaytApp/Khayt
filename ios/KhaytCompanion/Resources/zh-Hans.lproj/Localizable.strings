@@ -1892,7 +1892,7 @@
 "send.why.no_job" = "Mac 上没有这个订单。";
 "send.why.changed" = "这次发送已用其他选择完成过。请关闭后重试。";
 "send.why.failed" = "文件没有送达打印机。没有开始任何打印。";
-"send.why.interrupted" = "发送过程中 Mac 已关闭。请先检查打印机，再重新发送。";
+"send.why.interrupted" = "发送过程中 Khayt 已关闭。请先检查打印机，再重新发送。";
 "send.why.unknown_send" = "Mac 已不记得这次发送。";
 "send.why.stale" = "开始指令到达 Mac 太晚，因此没有发送任何内容。";
 "send.why.too_old" = "时间过去太久，无法重试。请查看打印机，如果没有在打印，请重新发送。";
