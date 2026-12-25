@@ -355,11 +355,13 @@ extension LibraryEditPerfTests {
         #expect(red != blue)
         var root: [String: JSONValue] = ["machines": .array([machine("#0000FF")]), "settings": .object([:])]
         let before = root
-        await #expect(throws: Shop.MachineRefused.coloursChanged) {
+        var refused = false
+        do {
             try await Shop.writeMachine(into: &root, input: ["name": .string("Bench"), "loaded": green], id: "M1",
                                         catalogId: nil, opened: ["name": .string("Bench"), "loaded": red],
                                         engine: engine, newId: "X")
-        }
+        } catch Shop.MachineRefused.coloursChanged { refused = true }
+        #expect(refused)
         #expect(root == before)
         try await Shop.writeMachine(into: &root, input: ["name": .string("Bench 2"), "loaded": red], id: "M1",
                                     catalogId: nil, opened: ["name": .string("Bench"), "loaded": red],
