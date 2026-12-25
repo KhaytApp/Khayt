@@ -17,11 +17,19 @@ for (const v of V.freeze) {
     assert.equal(JSON.stringify(passed), before, 'the caller\'s words are not touched');
   });
 }
-for (const v of V.places) test('decimals: ' + v.why, () => assert.equal(R.notePlaces({ issued: v.digits === null ? {} : { digits: v.digits } }, v.today), v.want));
+for (const v of V.places) test('decimals: ' + v.why, () => assert.equal(R.notePlaces({ issued: v.digits === null ? {} : { digits: v.digits }, issuedAt: v.issuedAt, amount: v.amount }, v.today), v.want));
 test('a note issued in dinars reprints three decimals after its customer moved to riyals', () => {
   const order = { id: 'J', price: 10, clientId: 'C', creditNotes: [] };
   const note = { id: 'CN1', number: 'CN-1', amount: 1.234, issuedAt: '2026-12-24T10:00:00Z', issued: { currencySymbol: 'KWD', currency: 'KWD', digits: '3' } };
   const html = R.creditNoteHtml(order, note, { t: (k) => k, escapeHtml: String, formatPrintDate: String, settings: { currency: 'SAR' },
     clients: [{ id: 'C', currency: 'SAR' }], fmtMoney: (n) => (+n).toFixed(2), digits: 2, reprint: true }).html;
   assert.match(html, /1\.234/);
+});
+
+test('an old note for a customer in dinars prints again as it was issued: 25.00, not 25.000', () => {
+  const note = { id: 'CN1', number: 'CN-1', amount: 25, issuedAt: '2026-12-23T10:00:00Z', issued: { currencySymbol: 'KWD' } };
+  const html = R.creditNoteHtml({ id: 'J', price: 25, clientId: 'C', creditNotes: [note] }, note, { t: (k) => k, settings: { currency: 'SAR' },
+    clients: [{ id: 'C', currency: 'KWD' }], fmtMoney: (n) => (+n).toFixed(2), digits: 2, reprint: true }).html;
+  assert.match(html, /25\.00\b/);
+  assert.doesNotMatch(html, /25\.000/);
 });
