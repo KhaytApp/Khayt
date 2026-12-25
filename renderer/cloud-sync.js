@@ -169,8 +169,10 @@
   // this book tied with before the launch, and the payment on it, went with nothing said. Not asked for by
   // a restored snapshot, which is meant to replace what the cloud holds.
   let needsPull = false;
+  let pulledNow = false;   // this session has seen the cloud's book (renderer/clients.js runPortalTakedowns)
   function configure(d) {
     deps = d || null;
+    pulledNow = false;
     needsPull = !!(deps && deps.pullFirst === true);
     signInNeeded = false;
     shopDeleted = false;
@@ -191,11 +193,13 @@
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
     clearResume();
-    deps = null; inFlight = false; pendingAfter = false; retryAttempt = 0;
+    deps = null; pulledNow = false; inFlight = false; pendingAfter = false; retryAttempt = 0;
     setStatus('off');
   }
 
   function isOn() { return !!deps; }
+  /** Has this session taken in the cloud's book since sync was switched on? */
+  function hasPulled() { return pulledNow; }
   function status() { return statusVal; }
   function error() { return lastError; }
   function refusalCode() { return lastCode; }
@@ -501,7 +505,7 @@
     const at = { merging: false };
     try {
       const r = await pullAndMerge(at);
-      if (r.ok) needsPull = false;   // merged, or nothing there: an answer alone is not enough
+      if (r.ok) { needsPull = false; if (deps) pulledNow = true; }   // merged, or nothing there: an answer alone is not enough
       return r;
     } catch (e) {
       if (!at.merging) throw e;
@@ -685,7 +689,7 @@
   }
 
   const api = {
-    configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
+    configure, stop, isOn, hasPulled, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
     scheduleSync, syncNow, pullMerge, pullOnce, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,

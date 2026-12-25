@@ -515,3 +515,19 @@ test('main hands the whole pull result to the renderer (tieStamp must reach pull
   assert.match(mainJs.slice(at, at + 300), /return \{ ok: true, \.\.\.\(await outboundGate\.lastPull\(\(\) => cloudBackend\.pull\(\)\)\) \}/,
     'the pull result is spread whole; picking fields would drop tieStamp and leave the gate off for good');
 });
+
+test('hasPulled: only a pull the cloud answered counts, and stopping or starting anew forgets it', async () => {
+  let answer = { ok: false, error: 'offline' };
+  const { deps } = makeDeps({ pull: async () => answer });
+  sync.configure(deps);
+  await sync.pullMerge();
+  assert.equal(sync.hasPulled(), false);
+  answer = { ok: true, store: null, rev: 0 };
+  await sync.pullMerge();
+  assert.equal(sync.hasPulled(), true);
+  sync.configure(deps);
+  assert.equal(sync.hasPulled(), false);
+  await sync.pullMerge();
+  sync.stop();
+  assert.equal(sync.hasPulled(), false);
+});
