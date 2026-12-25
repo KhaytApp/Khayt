@@ -7845,6 +7845,7 @@
   "dash.chip_tomorrow": "Yarın",
   "dash.not_started": "başlamadı",
   "dash.remind": "Hatırlat",
+  "dash.remind_which": "Hatırlat…",
   "dash.reorder": "Yeniden sipariş",
   "dash.printing": "Yazdırılıyor",
   "dash.late_jobs": "Geciken işler",

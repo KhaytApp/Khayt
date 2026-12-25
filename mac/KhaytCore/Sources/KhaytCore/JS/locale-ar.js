@@ -7888,6 +7888,7 @@
   "dash.chip_tomorrow": "غدًا",
   "dash.not_started": "لم يبدأ",
   "dash.remind": "ذكّر",
+  "dash.remind_which": "ذكّر…",
   "dash.reorder": "اطلب المزيد",
   "dash.printing": "قيد الطباعة",
   "dash.late_jobs": "طلبات متأخرة",

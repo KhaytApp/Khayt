@@ -7845,6 +7845,7 @@
   "dash.chip_tomorrow": "明天",
   "dash.not_started": "未开始",
   "dash.remind": "提醒",
+  "dash.remind_which": "提醒…",
   "dash.reorder": "补货",
   "dash.printing": "打印中",
   "dash.late_jobs": "逾期任务",

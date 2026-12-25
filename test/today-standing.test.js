@@ -122,6 +122,7 @@ test('one line per customer, opening to the jobs; opening sends nothing, each Re
   assert.equal(need(d, 1).title, 'Noura · 150.00SAR');
   assert.equal(need(d, 1).sub, 'dash.jobs_overdue(age=dash.overdue_age(n=29),n=2)');
   assert.equal(need(d, 1).act.getAttribute('aria-expanded'), 'false');
+  assert.equal(words(need(d, 1).act), '«dash.remind_which»', 'three dots: a list comes, no message goes');
   need(d, 1).act.click();
   const jobs = [...d.host.querySelectorAll('.td-need-jobs .td-act')];
   assert.deepEqual(jobs.map((b) => [b.dataset.act, b.dataset.id]), [['pay-remind', 'B'], ['pay-remind', 'A']], 'the oldest first');

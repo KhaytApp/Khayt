@@ -7845,6 +7845,7 @@
   "dash.chip_tomorrow": "明日",
   "dash.not_started": "未着手",
   "dash.remind": "リマインド",
+  "dash.remind_which": "リマインド…",
   "dash.reorder": "再注文",
   "dash.printing": "印刷中",
   "dash.late_jobs": "遅れているジョブ",

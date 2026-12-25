@@ -98,7 +98,7 @@ export function buildScreenshotDemoStore() {
 
   const printLog = [
     mkOrder('O-1042', 'Gearbox housing batch', 'C1', 'printing', 1, { machineId: 'M1', price: 480, printTime: 6.1 }),
-    mkOrder('O-1041', 'Figurine batch ×12', 'C2', 'printing', 2, { machineId: 'M1', price: 1240, material: 'PETG White' }),
+    mkOrder('O-1041', 'Figurine batch ×12', 'C2', 'printing', 2, { machineId: 'M2', price: 1240, material: 'PETG White' }),
     mkOrder('O-1040', 'Ring masters (resin)', 'C3', 'printing', 1, { machineId: 'M4', price: 720, material: 'Resin Grey 8K', printTime: 5.2 }),
     mkOrder('O-1039', 'Drone arm prototype', 'C4', 'pending', 3, { machineId: 'M3', price: 360 }),
     mkOrder('O-1038', 'Cable clip set', 'C5', 'pending', 4, { machineId: 'M2', price: 95, printTime: 1.6 }),

@@ -7845,6 +7845,7 @@
   "dash.chip_tomorrow": "Morgen",
   "dash.not_started": "nicht begonnen",
   "dash.remind": "Erinnern",
+  "dash.remind_which": "Erinnern…",
   "dash.reorder": "Nachbestellen",
   "dash.printing": "Druckt",
   "dash.late_jobs": "Verspätete Aufträge",

@@ -331,7 +331,7 @@
       const open = openCustomers.has(c.key);
       const remind = mayChase && jobs.some((j) => hasPhone(j.order));
       return { ...row, jobs: open ? jobs.map(jobRow) : null, action: {
-        label: open ? tr('common.close', 'Close') : remind ? tr('dash.remind', 'Remind') : tr('common.open', 'Open'),
+        label: open ? tr('common.close', 'Close') : remind ? tr('dash.remind_which', 'Remind…') : tr('common.open', 'Open'),
         attrs: `data-td="customer" data-key="${escapeHtml(c.key)}" aria-expanded="${open}"` } };
     });
     // A reminder due for a payment that isn't overdue by its own date (the shop's grace days are shorter than its terms).
