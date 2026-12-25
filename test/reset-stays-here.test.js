@@ -58,6 +58,31 @@ test('a reset in the middle of a send, or of a pull: nothing more goes out, and 
   assert.equal(sync.status(), 'off', 'and nothing says "offline" or "synced" for a computer that is signed out');
 });
 
+test('a reset without a network: it needs nothing from the cloud, and nothing is tried again later', async () => {
+  const sync = require('../renderer/cloud-sync.js');
+  const tick = (ms = 15) => new Promise((d) => setTimeout(d, ms));
+  let tries = 0, book = { printLog: jobs(), tombstones: [] };
+  const down = async () => { tries++; throw new Error('getaddrinfo ENOTFOUND'); };
+  sync.configure({ debounceMs: 1, appendOnly: [], buildSnapshot: () => JSON.parse(JSON.stringify(book)), applySnapshot: (x) => { book = x; }, save() {}, push: down, pull: down });
+  await sync.syncNow(); await tick();
+  assert.ok(tries > 0, 'it was trying');
+  const w = vm.createContext({ KhaytSync: S, KhaytCloudSync: sync, printLog: jobs(), tombstones: [], settings: { cloud: { shopId: 'S' } }, collectStoreCollections: () => ({ printLog: w.printLog, tombstones: w.tombstones }),
+    defaultSettings: () => ({}), defaultWaTemplates: () => [], syncScopeToShop() {}, giveReplacedBookAnId: async () => {}, saveAll: () => { book = { printLog: w.printLog, tombstones: w.tombstones }; sync.scheduleSync(); },
+    // The whole of the bridge a reset may use: signing out is this computer's own (main.js hub:cloud-lock asks no server).
+    hubAPI: { cloudLock: async () => ({ ok: true }) } });
+  w.window = w;
+  vm.runInContext(cut('clearAppDataForReset'), w);
+  await w.clearAppDataForReset();
+  const at = tries;
+  await sync.flush(); await tick(60);
+  assert.equal(tries, at, 'nothing goes out afterwards, not even a retry');
+  assert.deepEqual([book.printLog.length, book.tombstones.length, sync.status()], [0, 0, 'off']);
+  const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  const lock = main.slice(main.indexOf("ipcMain.handle('hub:cloud-lock'"), main.indexOf('\n', main.indexOf("ipcMain.handle('hub:cloud-lock'")));
+  assert.ok(lock.length > 100);
+  assert.doesNotMatch(lock, /fetch|await|transport/);
+});
+
 test('the reset asks what it leaves alone, and counts what is lost', async () => {
   const say = (k, v) => k + (v && v.n ? ':' + v.n : '');
   const ask = async (cloud, n) => {
