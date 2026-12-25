@@ -4627,6 +4627,8 @@
   "cloud.unlocked": "ロックを解除しました",
   "cloud.wrong_pass": "パスフレーズが正しくありません",
   "cloud.syncing": "同期中…",
+  "cloud.sent_not_fetched": "送信しました。取得できませんでした: {why}",
+  "cloud.fetched_not_sent": "取得しました。送信できませんでした: {why}",
   "cloud.synced": "同期しました",
   "cloud.conflict": "サーバーに新しいデータがあります",
   "cloud.locked": "先にロックを解除してください（パスフレーズを入力）",

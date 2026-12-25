@@ -531,3 +531,38 @@ test('hasPulled: only a pull the cloud answered counts, and stopping or starting
   sync.stop();
   assert.equal(sync.hasPulled(), false);
 });
+
+/* "Sync now" (syncBoth): fetch, then send. */
+test('Sync now with nothing to send still brings the other computer\'s work, and says synced only then', async () => {
+  const theirs = { clients: [{ id: 'c1', name: 'Theirs', rev: 3, updatedAt: 'b' }], tombstones: [] };
+  const order = [];
+  const { deps, getState } = makeDeps({ pull: async () => { order.push('pull'); return { ok: true, store: clone(theirs), rev: 5 }; }, push: async () => { order.push('push'); return { ok: true, noop: true, rev: 5 }; } });
+  sync.configure(deps);
+  await sync.syncNow();
+  assert.deepEqual([order.splice(0), getState().clients[0].name], [['push'], 'Local'], 'a send alone fetches nothing');
+  const r = await sync.syncBoth();
+  assert.deepEqual([r.ok, r.sent, r.fetched, r.rev, order, getState().clients[0].name, sync.status()], [true, true, true, 5, ['pull', 'push'], 'Theirs', 'synced']);
+});
+
+test('Sync now pressed twice, or beside a running send, is one round', async () => {
+  let pulls = 0, pushes = 0;
+  const slow = () => new Promise((d) => setTimeout(d, 30));
+  const { deps } = makeDeps({ pull: async () => { pulls++; await slow(); return { ok: true, store: null, rev: 0 }; }, push: async () => { pushes++; await slow(); return { ok: true, rev: 1 }; } });
+  sync.configure(deps);
+  const [a, b] = await Promise.all([sync.syncBoth(), sync.syncBoth()]);
+  assert.deepEqual([a, pulls, pushes], [b, 1, 1]);
+  const running = sync.syncNow(), c = await sync.syncBoth();
+  assert.deepEqual([(await running).ok, c.ok, pulls, pushes], [true, true, 2, 3], 'waits for it, then its own');
+});
+
+test('Sync now says which half failed: never "synced" for the send alone', async () => {
+  const go = async (pull, push) => { sync.stop(); const { deps } = makeDeps({ pull, push }); sync.configure(deps); const r = await sync.syncBoth(); return [r.ok, r.sent, r.fetched, r.error, sync.status()]; };
+  const yes = async () => ({ ok: true, store: null, rev: 1 }), took = async () => ({ ok: true, rev: 1 }), gone = async () => { throw new Error('offline'); };
+  assert.deepEqual(await go(async () => ({ ok: false, error: 'busy', status: 503 }), took), [false, true, false, 'busy', 'error']);
+  assert.deepEqual(await go(yes, async () => ({ ok: false, error: 'too large', status: 413 })), [false, false, true, 'too large', 'error']);
+  assert.deepEqual(await go(gone, gone), [false, false, false, 'offline', 'offline'], 'tried again by itself, as before');
+  assert.deepEqual(await go(async () => ({ ok: false, error: 'locked' }), async () => ({ ok: false, error: 'locked' })), [false, false, false, 'locked', 'locked']);
+  // The first fetch fails, the send finds the cloud newer and fetches after all.
+  let n = 0;
+  assert.deepEqual(await go(async () => (n++ ? { ok: true, store: null, rev: 1 } : { ok: false, error: 'busy' }), async () => (n < 2 ? { conflict: true } : { ok: true, rev: 2 })), [true, true, true, undefined, 'synced']);
+});

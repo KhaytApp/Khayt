@@ -4627,6 +4627,8 @@
   "cloud.unlocked": "Déverrouillé",
   "cloud.wrong_pass": "Phrase secrète incorrecte",
   "cloud.syncing": "Synchronisation…",
+  "cloud.sent_not_fetched": "Envoyé. Récupération impossible : {why}",
+  "cloud.fetched_not_sent": "Récupéré. Envoi impossible : {why}",
   "cloud.synced": "Synchronisé",
   "cloud.conflict": "Le serveur contient des données plus récentes",
   "cloud.locked": "Déverrouillez d'abord (saisissez la phrase secrète)",

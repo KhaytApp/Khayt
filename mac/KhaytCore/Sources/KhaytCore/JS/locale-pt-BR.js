@@ -4628,6 +4628,8 @@
   "cloud.unlocked": "Desbloqueado",
   "cloud.wrong_pass": "Frase secreta incorreta",
   "cloud.syncing": "Sincronizando…",
+  "cloud.sent_not_fetched": "Enviado. Não foi possível receber: {why}",
+  "cloud.fetched_not_sent": "Recebido. Não foi possível enviar: {why}",
   "cloud.synced": "Sincronizado",
   "cloud.conflict": "O servidor tem dados mais recentes",
   "cloud.locked": "Desbloqueie primeiro (informe a frase secreta)",

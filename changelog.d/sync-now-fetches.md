@@ -1,0 +1,1 @@
+- **"Sync now" fetches as well as sends.** Before, a computer with nothing of its own to send said "Synced" while changes from another computer were waiting. Now it fetches first and then sends, and says "Synced" only when both worked. Otherwise it says which one didn't, and why.

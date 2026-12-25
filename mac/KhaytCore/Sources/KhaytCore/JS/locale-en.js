@@ -4628,6 +4628,8 @@
   "cloud.unlocked": "Unlocked",
   "cloud.wrong_pass": "Wrong passphrase",
   "cloud.syncing": "Syncing\u2026",
+  "cloud.sent_not_fetched": "Sent. Couldn’t fetch: {why}",
+  "cloud.fetched_not_sent": "Fetched. Couldn’t send: {why}",
   "cloud.synced": "Synced",
   "cloud.conflict": "Server has newer data",
   "cloud.locked": "Unlock first (enter passphrase)",

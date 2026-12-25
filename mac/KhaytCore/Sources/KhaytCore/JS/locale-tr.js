@@ -4627,6 +4627,8 @@
   "cloud.unlocked": "Kilidi açıldı",
   "cloud.wrong_pass": "Yanlış parola",
   "cloud.syncing": "Eşitleniyor…",
+  "cloud.sent_not_fetched": "Gönderildi. Alınamadı: {why}",
+  "cloud.fetched_not_sent": "Alındı. Gönderilemedi: {why}",
   "cloud.synced": "Eşitlendi",
   "cloud.conflict": "Sunucuda daha yeni veri var",
   "cloud.locked": "Önce kilidi açın (parolayı girin)",

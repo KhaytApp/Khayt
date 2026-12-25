@@ -169,6 +169,7 @@
   // this book tied with before the launch, and the payment on it, went with nothing said. Not asked for by
   // a restored snapshot, which is meant to replace what the cloud holds.
   let needsPull = false;
+  let fetches = 0;   // merged, or nothing there
   let pulledNow = false;   // this session has seen the cloud's book (renderer/clients.js runPortalTakedowns)
   function configure(d) {
     deps = d || null;
@@ -510,7 +511,7 @@
     const at = { merging: false };
     try {
       const r = await pullAndMerge(at);
-      if (r.ok) { needsPull = false; if (deps) pulledNow = true; }   // merged, or nothing there: an answer alone is not enough
+      if (r.ok) { needsPull = false; fetches++; if (deps) pulledNow = true; }   // merged, or nothing there: an answer alone is not enough
       return r;
     } catch (e) {
       if (!at.merging) throw e;
@@ -527,6 +528,31 @@
     try { return await pullMerge(); }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
     finally { inFlight = false; if (pendingAfter) { pendingAfter = false; scheduleSync(); } }
+  }
+
+  /**
+   * "SYNC NOW": FETCH, THEN SEND. A send alone is refused only when the cloud is newer AND there is something to send:
+   * with nothing to send, the button said "Synced" while another computer's work waited (Dec 25). Two quick presses are
+   * one round. → { ok, sent, fetched, held, rev, error, code }: `ok` only when both are true; `error` is the one that isn't.
+   */
+  let round = null;
+  function syncBoth() {
+    round = round || fetchAndSend().finally(() => { round = null; });
+    return round;
+  }
+  async function fetchAndSend() {
+    for (let i = 0; inFlight && i < 600; i++) await new Promise((done) => setTimeout(done, 100));   // a round of its own first
+    if (!deps) return { ok: false, sent: false, fetched: false, error: 'off' };
+    const d = deps, before = fetches;
+    setStatus('syncing');
+    const got = await pullOnce();
+    const why = got.ok || deps !== d ? null : await noteRefusal(got.status, got.code, got);
+    const sent = await syncNow();
+    if (deps !== d) return { ok: false, sent: false, fetched: false, error: 'off' };
+    const fetched = fetches > before, held = sent.ok && statusVal === 'held';
+    if (!sent.ok) return { ok: false, sent: false, fetched, error: sent.error, code: lastCode };
+    if (!fetched) setStatus('error', { error: got.error, code: why || got.code });   // the send alone said "synced"
+    return { ok: fetched && !held, sent: true, fetched, held, rev: sent.rev, error: fetched ? undefined : got.error, code: lastCode };
   }
 
   /* A MERGE WHOSE NOTICES OR SAVE DID NOT HAPPEN: something failed after the shared rule had run. The rule has
@@ -699,7 +725,7 @@
   const api = {
     configure, stop, isOn, hasPulled, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, pullMerge, pullOnce, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
+    scheduleSync, syncNow, syncBoth, pullMerge, pullOnce, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 

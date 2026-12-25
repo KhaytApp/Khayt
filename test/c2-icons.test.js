@@ -59,7 +59,7 @@ const CEILING = {
   'renderer/quote-form-auto-import.js': 4,
   'renderer/quote-form-embed.js': 4,
   'renderer/send-checks-dialog.js': 2,
-  'renderer/settings.js': 98,
+  'renderer/settings.js': 97,
   'renderer/shell.js': 8,
   'renderer/slice-choice-sheet.js': 4,
   'renderer/themes/command/screens.js': 3,

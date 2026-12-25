@@ -4627,6 +4627,8 @@
   "cloud.unlocked": "Entsperrt",
   "cloud.wrong_pass": "Falsche Passphrase",
   "cloud.syncing": "Wird synchronisiert…",
+  "cloud.sent_not_fetched": "Gesendet. Abrufen nicht möglich: {why}",
+  "cloud.fetched_not_sent": "Abgerufen. Senden nicht möglich: {why}",
   "cloud.synced": "Synchronisiert",
   "cloud.conflict": "Server hat neuere Daten",
   "cloud.locked": "Zuerst entsperren (Passphrase eingeben)",

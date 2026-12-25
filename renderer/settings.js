@@ -2917,6 +2917,12 @@ function wireCloudSyncStatusOnce() {
   _cloudStatusWired = true;
   KhaytCloudSync.onStatus(paintCloudSyncStatus);
 }
+/** Why a round failed, in the shop's language when Khayt knows the reason. */
+function syncWhy(r) {
+  const key = { SIGN_IN_AGAIN: 'cloud.signin_needed', SHOP_DELETING: 'cloud.del.readonly', SHOP_DELETED: 'cloud.del.deleted', MERGE_FAILED: 'cloud.merge_failed', CLOUD_WENT_BACKWARDS: 'cloud.went_backwards' }[r.code]
+    || (r.error === 'locked' ? 'cloud.locked' : /fetch failed|failed to fetch|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i.test(String(r.error || '')) ? 'cloud.status_offline' : '');
+  return key ? t(key) : (r.error || 'sync failed');
+}
 /** The badge for a state. A settings page drawn again asks with the state alone: the reason is the last one. */
 function paintCloudSyncStatus(s, said) {
   const detail = said && said.code ? said : Object.assign({}, said, { code: s === 'error' && window.KhaytCloudSync ? window.KhaytCloudSync.refusalCode() : null });
@@ -4067,12 +4073,16 @@ function renderCloudSettings() {
 
   el.querySelector('#btnCloudSync')?.addEventListener('click', async () => {
     result(t('cloud.syncing') || 'Syncing…');
-    // Prefer the auto-sync controller (handles conflicts via pull+merge+re-push).
+    // Prefer the auto-sync controller: fetch and merge, then send.
     if (window.KhaytCloudSync && KhaytCloudSync.isOn()) {
-      const r = await KhaytCloudSync.syncNow();
-      if (r.ok) { settings.cloud.lastServerRev = r.rev; saveAll(); result('✓ ' + (t('cloud.synced') || 'Synced') + ' (rev ' + r.rev + ')', 'var(--success)'); }
-      else if (r.error === 'locked') result('✗ ' + (t('cloud.locked') || 'Unlock first (enter passphrase)'), 'var(--danger)');
-      else result('✗ ' + (r.error || 'sync failed'), 'var(--danger)');
+      await flushSave();   // the last edit has its version before another device's copy is laid beside it
+      const r = await KhaytCloudSync.syncBoth();
+      if (r.sent) { settings.cloud.lastServerRev = r.rev; saveAll(); }
+      if (r.ok) result('✓ ' + (t('cloud.synced') || 'Synced') + ' (rev ' + r.rev + ')', 'var(--success)');
+      else if (r.held) result(syncHeldText('cloud.status_held'), 'var(--warning, #d97706)');
+      else if (r.sent) result(t('cloud.sent_not_fetched', { why: syncWhy(r) }), 'var(--warning, #d97706)');
+      else if (r.fetched) result(t('cloud.fetched_not_sent', { why: syncWhy(r) }), 'var(--warning, #d97706)');
+      else result('✗ ' + syncWhy(r), 'var(--danger)');
       return;
     }
     // Fallback (not unlocked this session): a plain push.

@@ -4099,6 +4099,8 @@
   "cloud.unlocked": "تم الفتح",
   "cloud.wrong_pass": "عبارة مرور خاطئة",
   "cloud.syncing": "جارٍ المزامنة\u2026",
+  "cloud.sent_not_fetched": "تم الإرسال. تعذّر الجلب: {why}",
+  "cloud.fetched_not_sent": "تم الجلب. تعذّر الإرسال: {why}",
   "cloud.synced": "تمت المزامنة",
   "cloud.conflict": "توجد بيانات أحدث على الخادم",
   "cloud.locked": "افتح أولاً (أدخل عبارة المرور)",

@@ -4627,6 +4627,8 @@
   "cloud.unlocked": "已解锁",
   "cloud.wrong_pass": "口令错误",
   "cloud.syncing": "正在同步…",
+  "cloud.sent_not_fetched": "已发送。无法获取：{why}",
+  "cloud.fetched_not_sent": "已获取。无法发送：{why}",
   "cloud.synced": "已同步",
   "cloud.conflict": "服务器上有更新的数据",
   "cloud.locked": "请先解锁（输入口令）",
