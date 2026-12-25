@@ -660,6 +660,10 @@ final class KhaytAPIClient: ObservableObject {
     @Published private(set) var lastSync: SyncMark?
     /// Why the last cloud sync did not finish, in a sentence, or nil.
     @Published private(set) var cloudProblem: String?
+    /// Khayt Cloud takes no single changes until a computer has sent the whole
+    /// book. Stays through a round that never got an answer, so it is still
+    /// said when the phone is offline; gone once nothing waits.
+    @Published private(set) var cloudNeedsComputer = false
     /// "Is this your shop?", waiting for an answer: signed in, and nothing
     /// adopted or sent (Figma 589:2).
     @Published private(set) var cloudQuestion: CloudShopQuestion?
@@ -2692,6 +2696,7 @@ final class KhaytAPIClient: ObservableObject {
             }
             lastSync = SyncMark(route: .cloud, at: Date())
             cloudProblem = pushed == .needsTheMac ? L10n.tr("cloud.needs_mac") : nil
+            cloudNeedsComputer = pushed == .needsTheMac
             cloudNeedsSignIn = false
             await refreshPendingCount()
             return pushed
@@ -3018,6 +3023,7 @@ final class KhaytAPIClient: ObservableObject {
         cloudProblem = nil
         cloudNeedsSignIn = false
         if lastSync?.route == .cloud { lastSync = nil }
+        cloudNeedsComputer = false
     }
 
     /// Unpair, from Settings or the sample shop's banner: everything
@@ -3209,7 +3215,7 @@ final class KhaytAPIClient: ObservableObject {
         do { outbox = try await reader.pendingChanges() } catch { return }
         pendingCount = outbox?.count ?? 0
         // Nothing left that the refusal was about (#2914 D3).
-        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0; waitingForMacCheck = 0 }
+        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0; waitingForMacCheck = 0; cloudNeedsComputer = false }
         await refreshHeld()
     }
 
