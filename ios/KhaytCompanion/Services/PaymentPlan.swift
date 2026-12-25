@@ -199,7 +199,15 @@ extension BookWriter {
     }
 
     /// The draft saved onto a copy of the job (`applyPlan`), as the dialog saves first.
-    private func saved(_ rows: [PlanRow], _ c: PlanContext, engine: KhaytEngine) async throws -> [String: JSONValue] {
+    ///
+    /// `opened`: the rows as the sheet read them. The draft replaces every
+    /// unpaid row, so if another device has changed those since, nothing is
+    /// written and it says so. Paid rows are the rule's (`paid_row_locked`).
+    private func saved(_ rows: [PlanRow], _ c: PlanContext, opened: [PlanRow]?, engine: KhaytEngine) async throws -> [String: JSONValue] {
+        if let opened, Self.planMoved(since: opened, draft: rows, in: c.before) {
+            throw PlanRefused(code: "list_changed", sentence: L10n.tr("mac.list_changed")
+                .replacingOccurrences(of: "{what}", with: L10n.tr("mac.list_plan")))
+        }
         var after = c.before
         let applied = PaymentPlanRules.apply(&after, rows: rows.map(\.json), owedNow: c.owedNow, places: c.places)
         guard applied.ok else {
@@ -215,9 +223,17 @@ extension BookWriter {
     /// could not collect money that IS owed (plan-chase p1: r1 collects 400). The row's own rule
     /// (`rowPayment`: never more than owed, at least one smallest unit) guards the over-billing. A
     /// changed draft, or a plan with no base, is saved first as before.
-    private func onStoredOrSaved(_ rows: [PlanRow], _ c: PlanContext, engine: KhaytEngine) async throws -> [String: JSONValue] {
+    private func onStoredOrSaved(_ rows: [PlanRow], _ c: PlanContext, opened: [PlanRow]?, engine: KhaytEngine) async throws -> [String: JSONValue] {
         if Self.draftIsStored(rows, c.before) { return c.before }
-        return try await saved(rows, c, engine: engine)
+        return try await saved(rows, c, opened: opened, engine: engine)
+    }
+
+    /// The rows still to collect are neither the ones the sheet was opened
+    /// with nor the draft's own (the same change made twice is no clash).
+    static func planMoved(since opened: [PlanRow], draft: [PlanRow], in job: [String: JSONValue]) -> Bool {
+        let unpaid = { (rows: [PlanRow]) in rows.filter { !$0.paid }.map(\.json) }
+        let now = unpaid(PaymentPlanRules.rows(job).enumerated().map { PlanRow($1, index: $0) })
+        return now != unpaid(opened) && now != unpaid(draft)
     }
 
     /// The rule's handle on `rowId` in `plan`. A row the book stored with NO id is shown as
@@ -320,17 +336,19 @@ extension BookWriter {
     }
 
     /// Save the draft (`applyPlan`). Refused: nothing written, the rule's words.
-    func savePlan(orderId: String, rows: [PlanRow], engine: KhaytEngine, now: Date = Date()) async throws {
+    func savePlan(orderId: String, rows: [PlanRow], opened: [PlanRow]? = nil, engine: KhaytEngine, now: Date = Date()) async throws {
         let c = try await planContext(orderId, engine: engine)
-        let after = try await saved(rows, c, engine: engine)
+        // Nothing was changed here, and the plan was elsewhere: that one stands.
+        if let opened, opened == rows, Self.planMoved(since: opened, draft: rows, in: c.before) { return }
+        let after = try await saved(rows, c, opened: opened, engine: engine)
         if after != c.before { try writePlan(c, after, orderId: orderId) }
     }
 
     /// Stamp a row that money already recorded pays (`coverRow`): no money moves.
-    func coverPlanRow(orderId: String, rows: [PlanRow], rowId: String, engine: KhaytEngine,
+    func coverPlanRow(orderId: String, rows: [PlanRow], opened: [PlanRow]? = nil, rowId: String, engine: KhaytEngine,
                       now: Date = Date()) async throws {
         let c = try await planContext(orderId, engine: engine)
-        var after = try await onStoredOrSaved(rows, c, engine: engine)
+        var after = try await onStoredOrSaved(rows, c, opened: opened, engine: engine)
         let id = Self.address(&after, rows: rows, rowId: rowId)
         if let code = PaymentPlanRules.cover(&after, rowId: id, today: Self.localDay(now), places: c.places) {
             throw PlanRefused(code: code, sentence: await planWords(code, over: nil, c, engine: engine))
@@ -343,12 +361,12 @@ extension BookWriter {
     /// (`KhaytEngine.recordPayment`: its clamp, its status, its payment log
     /// row, the customer's currency). A payment the shop's settings would
     /// announce (a receipt email, a webhook) is refused first.
-    func recordPlanRow(orderId: String, rows: [PlanRow], rowId: String, method: String, paidAt: String,
+    func recordPlanRow(orderId: String, rows: [PlanRow], opened: [PlanRow]? = nil, rowId: String, method: String, paidAt: String,
                        engine: KhaytEngine, now: Date = Date()) async throws {
         let c = try await planContext(orderId, engine: engine)
         let reaches = try await engine.paymentOutbound(order: c.order, settings: c.settings, clients: c.clients)
         if !reaches.isEmpty { throw Refusal.paymentWouldReach(reaches.map(\.channel)) }
-        var plan = try await onStoredOrSaved(rows, c, engine: engine)
+        var plan = try await onStoredOrSaved(rows, c, opened: opened, engine: engine)
         let id = Self.address(&plan, rows: rows, rowId: rowId)
         let total: Double
         let taken: Double
@@ -412,24 +430,25 @@ extension KhaytAPIClient {
         return try await w.trimmedRows(orderId: orderId, rows: rows, engine: e)
     }
 
-    func savePlan(orderId: String, rows: [PlanRow]) async throws {
+    /// `opened` on the three writes: the rows as the sheet read them.
+    func savePlan(orderId: String, rows: [PlanRow], opened: [PlanRow]) async throws {
         let (w, e) = try await planWriter(writes: true)
-        try await w.savePlan(orderId: orderId, rows: rows, engine: e)
+        try await w.savePlan(orderId: orderId, rows: rows, opened: opened, engine: e)
         await refreshPendingCount()
         await deliverPending()
     }
 
-    func coverPlanRow(orderId: String, rows: [PlanRow], rowId: String) async throws {
+    func coverPlanRow(orderId: String, rows: [PlanRow], opened: [PlanRow], rowId: String) async throws {
         let (w, e) = try await planWriter(writes: true)
-        try await w.coverPlanRow(orderId: orderId, rows: rows, rowId: rowId, engine: e)
+        try await w.coverPlanRow(orderId: orderId, rows: rows, opened: opened, rowId: rowId, engine: e)
         await refreshPendingCount()
         await deliverPending()
     }
 
-    func recordPlanRow(orderId: String, rows: [PlanRow], rowId: String, method: String, paidAt: String) async throws {
+    func recordPlanRow(orderId: String, rows: [PlanRow], opened: [PlanRow], rowId: String, method: String, paidAt: String) async throws {
         try await recordingMoney(orderId, changed: BookWriter.PlanRefused(code: "changed", sentence: L10n.tr("above.changed"))) {
             let (w, e) = try await planWriter(writes: true)
-            try await w.recordPlanRow(orderId: orderId, rows: rows, rowId: rowId, method: method, paidAt: paidAt, engine: e)
+            try await w.recordPlanRow(orderId: orderId, rows: rows, opened: opened, rowId: rowId, method: method, paidAt: paidAt, engine: e)
         }
         await refreshPendingCount()
         await deliverPending()

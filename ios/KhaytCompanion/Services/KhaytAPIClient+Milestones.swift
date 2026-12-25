@@ -7,12 +7,19 @@ import KhaytCore
 /// `Milestones` — the same shape the desktop and the Mac write, held to
 /// test/fixtures/milestone-vectors.json — and sent to the Mac like any edit.
 extension BookWriter {
+    struct MilestoneGone: Error {}
+
     /// One change to a job's milestones, stamped and kept as an edit.
-    func changeMilestones(orderId: String, _ change: @Sendable (JSONValue) -> JSONValue) throws {
+    /// `of`: the milestone it is about, refused when it is there no more.
+    func changeMilestones(orderId: String, of milestone: String? = nil,
+                          _ change: @Sendable (JSONValue) -> JSONValue) throws {
+        var gone = false
         try book.updateRecord(BookEdit(.milestones, orderId), collection: "printLog", id: orderId) { job in
+            if let milestone, !Milestones.read(.object(job)).contains(where: { $0.id == milestone }) { gone = true; return }
             guard case .object(let next) = change(.object(job)) else { return }
             job = next
         }
+        if gone { throw MilestoneGone() }
     }
 }
 
@@ -49,7 +56,7 @@ extension KhaytAPIClient {
     func setMilestoneDue(orderId: String, milestone: String, day: Date?) async -> Bool {
         let stamp = day.map { BookWriter.localDay($0) }
         return (try? await writeLocally {
-            try $0.changeMilestones(orderId: orderId) { Milestones.settingDue(milestone, to: stamp, in: $0) }
+            try $0.changeMilestones(orderId: orderId, of: milestone) { Milestones.settingDue(milestone, to: stamp, in: $0) }
         }) == true
     }
 

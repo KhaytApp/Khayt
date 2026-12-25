@@ -18,6 +18,8 @@ struct PaymentPlanSheet: View {
 
     @State private var sheet: PlanSheetState?
     @State private var rows: [PlanRow] = []
+    /// The plan as last read: a write is refused if its unpaid rows moved since.
+    @State private var opened: [PlanRow] = []
     /// The plan read: the baseline.
     @State private var planRead = false
     @State private var busy = false
@@ -258,7 +260,7 @@ struct PaymentPlanSheet: View {
     private func load() async {
         do {
             let s = try await api.planSheet(orderId: orderId)
-            rows = s.rows; sheet = s; problem = nil
+            rows = s.rows; opened = s.rows; sheet = s; problem = nil
         } catch { problem = KhaytAPIClient.say(error) }
     }
 
@@ -276,17 +278,17 @@ struct PaymentPlanSheet: View {
     }
 
     private func save() async {
-        await run(write: true) { try await api.savePlan(orderId: orderId, rows: rows) }
+        await run(write: true) { try await api.savePlan(orderId: orderId, rows: rows, opened: opened) }
         if problem == nil { dismiss() }
     }
 
     private func cover(_ row: PlanRow) async {
-        await run(write: true) { try await api.coverPlanRow(orderId: orderId, rows: rows, rowId: row.id) }
+        await run(write: true) { try await api.coverPlanRow(orderId: orderId, rows: rows, opened: opened, rowId: row.id) }
     }
 
     private func record(_ row: PlanRow, method: String, paidAt: String) async -> Bool {
         do {
-            try await api.recordPlanRow(orderId: orderId, rows: rows, rowId: row.id, method: method, paidAt: paidAt)
+            try await api.recordPlanRow(orderId: orderId, rows: rows, opened: opened, rowId: row.id, method: method, paidAt: paidAt)
             CompanionHaptics.success()
             await onChanged()
             await load()

@@ -1667,6 +1667,8 @@
 "mac.js_markup_q" = "O cliente já viu o preço deste trabalho. Mudar para o novo acréscimo?";
 "mac.js_markup_change" = "Mudar o preço";
 "mac.js_new_total" = "Novo total";
+"mac.list_changed" = "Não salvo: outro dispositivo também alterou {what}. Anote suas alterações, feche esta tela e abra-a de novo.";
+"mac.list_plan" = "o plano de pagamento";
 
 /* Printer states, problems, waiting at the machine, filament per head (signed off by Turki, Nov 22). */
 "machines.state.paused" = "Pausada";
@@ -1813,6 +1815,7 @@
 "lock.reason.change" = "Confirme que é você para alterar o bloqueio do Khayt.";
 "alert.print.a_print" = "Uma impressão";
 "intake.remind.alert.hidden" = "Um pedido de cliente aguarda sua resposta.";
+"intake.remind.gone" = "Esta solicitação não está mais em espera: foi aceita ou recusada em outro dispositivo. Nenhum lembrete foi definido.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Uso da internet";
 "internet.switch" = "Não se conectar à internet";

@@ -1667,6 +1667,8 @@
 "mac.js_markup_q" = "رأى العميل سعر هذا الطلب. هل تغيّره إلى نسبة الإضافة الجديدة؟";
 "mac.js_markup_change" = "تغيير السعر";
 "mac.js_new_total" = "الإجمالي الجديد";
+"mac.list_changed" = "لم يُحفظ: جرى تغيير {what} على جهاز آخر أيضًا. دوّن تغييراتك، ثم أغلق هذه الشاشة وافتحها من جديد.";
+"mac.list_plan" = "خطة الدفع";
 
 /* Printer states, problems, waiting at the machine, filament per head (signed off by Turki, Nov 22). */
 "machines.state.paused" = "متوقفة مؤقتًا";
@@ -1813,6 +1815,7 @@
 "lock.reason.change" = "أكّد هويتك لتغيير قفل خيط.";
 "alert.print.a_print" = "طباعة";
 "intake.remind.alert.hidden" = "طلب عميل ينتظر ردّك.";
+"intake.remind.gone" = "هذا الطلب لم يعد في الانتظار: قُبل أو رُفض على جهاز آخر. لم يُضبط أي تذكير.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "استخدام الإنترنت";
 "internet.switch" = "عدم الاتصال بالإنترنت";

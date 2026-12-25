@@ -245,6 +245,7 @@ struct MilestoneDetail: View {
     @State private var due = Date()
     @State private var hasDue = false
     @State private var removing = false
+    @State private var failed = false
 
     var body: some View {
         List {
@@ -271,16 +272,19 @@ struct MilestoneDetail: View {
                     .environment(\.calendar, Calendar(identifier: .gregorian))
                     .onChange(of: due) { _, day in
                         hasDue = true
-                        Task { await api.setMilestoneDue(orderId: orderId, milestone: milestone.id, day: day); changed(false) }
+                        Task { await setDue(day) }
                     }
                 if hasDue {
                     Button(L10n.tr("milestones.due.clear")) {
                         hasDue = false
-                        Task { await api.setMilestoneDue(orderId: orderId, milestone: milestone.id, day: nil); changed(false) }
+                        Task { await setDue(nil) }
                     }
                 }
             } footer: {
-                Text(L10n.tr("milestones.due.footer"))
+                VStack(alignment: .leading, spacing: 6) {
+                    if failed { Text(L10n.tr("milestones.not_saved")).foregroundStyle(KhaytDesign.late) }
+                    Text(L10n.tr("milestones.due.footer"))
+                }
             }
             .disabled(!api.canWrite)
             Section {
@@ -300,12 +304,22 @@ struct MilestoneDetail: View {
                     if await api.removeMilestone(orderId: orderId, milestone: milestone.id) {
                         changed(false)
                         dismiss()
+                    } else {
+                        failed = true
+                        CompanionHaptics.warning()
                     }
                 }
             }
         } message: {
             if let warning = Self.removeWarning(milestone) { Text(warning) }
         }
+    }
+
+    /// Not saved (the job or this part was deleted on another device): said,
+    /// and the page stays with the day that was picked.
+    private func setDue(_ day: Date?) async {
+        failed = !(await api.setMilestoneDue(orderId: orderId, milestone: milestone.id, day: day))
+        if failed { CompanionHaptics.warning() } else { changed(false) }
     }
 
     static func removeTitle(_ m: Milestone) -> String { L10n.format("milestones.remove.q", m.label) }

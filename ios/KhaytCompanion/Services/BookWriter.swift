@@ -500,16 +500,13 @@ struct BookWriter {
         guard let machine = machines.first(where: { $0.id == machineId }) else {
             throw Refusal.noSuchMachine
         }
-        var found = false
         var printing = false
         try book.updateRecord(BookEdit(.printingOn, orderId), collection: "printLog", id: orderId) { record in
-            found = true
             guard case .string(OrderStatus.printing.rawValue)? = record["status"] else { return }
             printing = true
             record["machineId"] = .string(machineId)
             if let name = machine.name, !name.isEmpty { record["machine"] = .string(name) }
         }
-        guard found else { throw Refusal.noSuchOrder }
         guard printing else { throw NotPrinting() }
     }
 
@@ -675,10 +672,9 @@ struct BookWriter {
     /// and nowhere else. The next print deducted from the figure it had just
     /// replaced."
     ///
-    /// Writing fewer of them here would put that back, quietly, for any shop
-    /// whose records carry a name this did not update — `InventorySpool` reads
-    /// `remaining ?? weightRemaining ?? weight`, so one stale name is enough to
-    /// show the old figure.
+    /// Writing fewer of them here would put that back, quietly, for any reader
+    /// that still takes `remaining` or `weightRemaining` first (an older phone,
+    /// the desktop's filament totals). `InventorySpool` reads `weight` first.
     ///
     /// The clamp is the endpoint's, to the gram: a correction of half a tonne
     /// is a typo, and a negative one is not a spool.
@@ -689,6 +685,25 @@ struct BookWriter {
             record["remaining"] = .number(clamped)
             record["weightRemaining"] = .number(clamped)
         }
+    }
+
+    /// The ± buttons: `delta` on what the spool holds in the book NOW, never
+    /// on the figure the page was opened with. A finished job may have taken
+    /// filament since, and a total worked out from the old figure put it back.
+    /// Kept on the spool as the page shows it (`SpoolWeightEdit.clamped`).
+    /// Returns what the spool holds after.
+    func adjustSpool(spoolId: String, by delta: Int, held: Int = 0) throws -> Int {
+        var left: Int?
+        try book.updateRecord(BookEdit(.spoolRemaining, spoolId), collection: "inventory", id: spoolId) { record in
+            left = SpoolWeightEdit.adjusted(record, by: delta, held: held)
+            guard let left else { return }
+            let grams = JSONValue.number(Double(left))
+            record["weight"] = grams
+            record["remaining"] = grams
+            record["weightRemaining"] = grams
+        }
+        guard let left else { throw StoreWriter.Refusal.unreadable("this spool's weight can't be read") }
+        return left
     }
 
     /// Triage a walk-in request.
@@ -1470,11 +1485,15 @@ struct BookWriter {
                                          onlyIfUnchanged: Bool = false) throws -> Written {
         let content = { (r: [String: JSONValue]) in r.filter { $0.key != "rev" && $0.key != "updatedAt" } }
         var result = Written.gone
-        try book.updateRecord(edit, collection: "printLog", id: orderId) { record in
-            if onlyIfUnchanged, content(record) != content(before) { result = .moved; return }
-            result = .written
-            for (key, value) in after where before[key] != value { record[key] = value }
-            for key in before.keys where after[key] == nil { record[key] = nil }
+        do {
+            try book.updateRecord(edit, collection: "printLog", id: orderId) { record in
+                if onlyIfUnchanged, content(record) != content(before) { result = .moved; return }
+                result = .written
+                for (key, value) in after where before[key] != value { record[key] = value }
+                for key in before.keys where after[key] == nil { record[key] = nil }
+            }
+        } catch is CompanionBook.RecordGone {
+            return .gone
         }
         return result
     }
