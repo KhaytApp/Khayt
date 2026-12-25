@@ -19,11 +19,17 @@ struct SyncLossesSheet: View {
                     .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(shop.syncLossNotice?.losses ?? []) { loss in
+            let all = shop.syncLossNotice?.losses ?? []
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Self.shown(all)) { loss in
                     row(loss)
                     Divider()
                 }
+            }
+            if all.count > Self.most {
+                Text(shop.words.callIt("mac.losses_more", ["n": .number(Double(all.count - Self.most))]))
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let problem = shop.moveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
@@ -37,6 +43,20 @@ struct SyncLossesSheet: View {
                     .keyboardShortcut(.cancelAction)
             }
         }
+    }
+
+    /// Rows at most. Nobody reads thousands, and drawing them all at once hung the app (beta.49).
+    nonisolated static let most = 300
+
+    /// Money first, then jobs and customers; models, which a merge takes by the hundred, last.
+    nonisolated static func shown(_ losses: [SyncLoss]) -> [SyncLoss] {
+        guard losses.count > most else { return losses }
+        func rank(_ l: SyncLoss) -> Int {
+            if !(l.money ?? []).isEmpty { return 0 }
+            switch l.collection { case "printLog": return 1; case "clients": return 2; case "printFiles": return 4; default: return 3 }
+        }
+        let ranked = Dictionary(grouping: losses, by: rank)
+        return Array((0...4).flatMap { ranked[$0] ?? [] }.prefix(most))
     }
 
     private func row(_ loss: SyncLoss) -> some View {

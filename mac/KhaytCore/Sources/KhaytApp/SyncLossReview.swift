@@ -1,5 +1,6 @@
 import Foundation
 import KhaytCore
+import os
 
 /// Which of the kept merges in `sync-conflicts/` the shop has dealt with.
 ///
@@ -78,10 +79,37 @@ extension SyncLosses {
         let done = Set(review.reviewed)
         var notice: SyncLossNotice?
         for file in keptFiles(for: storeURL) where !done.contains(file.lastPathComponent) {
-            guard let kept = read(file)?.losses.filter({ $0.quiet != true }), !kept.isEmpty else { continue }
+            let kept = KeptLosses.of(file).told
+            guard !kept.isEmpty else { continue }
             notice = (notice ?? SyncLossNotice(files: [], losses: [])).adding(kept, file: file)
         }
         return (notice, Set(review.putBack))
+    }
+}
+
+/// A kept file, read once: it never changes after it is written, and one of a large merge is tens of
+/// megabytes. Every reload of the book used to read them all again, on the main thread (beta.49).
+enum KeptLosses {
+    struct Of: Sendable {
+        /// What there is to tell the shop: not the quiet ones, nor a model's own readings, which beta.49 kept
+        /// by the thousand. Those stay on disk.
+        var told: [SyncLoss] = []
+        var keys: Set<String> = []
+        fileprivate var size = -1, at = Date.distantPast
+    }
+    private static let read = OSAllocatedUnfairLock(initialState: [String: Of]())
+
+    static func of(_ file: URL) -> Of {
+        let v = try? URL(fileURLWithPath: file.path).resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let size = v?.fileSize ?? -1, at = v?.contentModificationDate ?? .distantPast
+        // Held while it reads: two at once would hold it in memory twice.
+        return read.withLock { held in
+            if let was = held[file.path], was.size == size, was.at == at { return was }
+            let losses = SyncLosses.read(file)?.losses ?? []
+            let now = Of(told: losses.filter { $0.quiet != true && !$0.onlyReadings }, keys: Set(losses.compactMap(\.key)), size: size, at: at)
+            held[file.path] = now
+            return now
+        }
     }
 }
 
@@ -100,13 +128,20 @@ extension Shop {
     /// What was put back this session is carried over and written down, so a
     /// reload in the middle of a review (putting a record back IS a write,
     /// and a write reloads) does not offer it again.
-    func reloadSyncLosses(for build: StoreReader.Build?) {
+    func reloadSyncLosses(for build: StoreReader.Build?) async {
         guard let build else {
             syncLossNotice = nil
             syncLossesPutBack = []
             return
         }
-        let disk = SyncLosses.unreviewed(for: build.storeURL)
+        let url = build.storeURL, book = source.build
+        var was: [URL]?, disk: (notice: SyncLossNotice?, putBack: Set<String>)
+        repeat {
+            was = syncLossNotice?.files
+            disk = await Task.detached { SyncLosses.unreviewed(for: url) }.value
+            guard source.build == book else { return }
+            // A sync told something, or the shop closed the notice, while it was read: read again.
+        } while syncLossNotice?.files != was
         // Only this book's: another book's put-back ids mean nothing here.
         let here = SyncLosses.directory(for: build.storeURL).standardizedFileURL.path
         let kept = syncLossNotice.map { notice in
@@ -118,7 +153,7 @@ extension Shop {
             review.putBack = putBack.sorted()
             try? review.save(for: build.storeURL)
         }
-        syncLossNotice = disk.notice
+        if syncLossNotice != disk.notice { syncLossNotice = disk.notice }
         syncLossesPutBack = putBack
     }
 
