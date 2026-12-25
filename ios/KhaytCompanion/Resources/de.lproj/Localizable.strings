@@ -2555,6 +2555,7 @@
 "job.price_to_set" = "Für %1$@ ist kein Preis festgelegt: Für %2$@ gibt es keine Kosten. Geben Sie einen Preis ein, oder 0, wenn der Auftrag kostenlos ist.";
 "job.price_to_set_bare" = "Für %@ ist kein Preis festgelegt. Geben Sie einen ein, oder 0, wenn der Auftrag kostenlos ist.";
 "job.price_not_set" = "Für diesen Auftrag ist noch kein Preis festgelegt. Bearbeiten Sie den Auftrag und geben Sie einen Preis ein, oder 0, wenn er kostenlos ist.";
+"job.price_range" = "Geben Sie einen Preis von 0 bis %@ ein.";
 "job.blocked.price_to_set" = "Für dieses Angebot ist noch kein Preis festgelegt.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

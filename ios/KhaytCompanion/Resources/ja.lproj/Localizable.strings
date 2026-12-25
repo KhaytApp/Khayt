@@ -2555,6 +2555,7 @@
 "job.price_to_set" = "%1$@の価格が未設定です。%2$@の原価がありません。価格を入力してください。無料の場合は0と入力します。";
 "job.price_to_set_bare" = "%@の価格が未設定です。価格を入力してください。無料の場合は0と入力します。";
 "job.price_not_set" = "この仕事にはまだ価格が設定されていません。編集して価格を入力してください。無料の場合は0と入力します。";
+"job.price_range" = "0から%@までの価格を入力してください。";
 "job.blocked.price_to_set" = "この見積もりにはまだ価格が設定されていません。";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

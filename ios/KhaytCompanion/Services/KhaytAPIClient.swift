@@ -5213,6 +5213,9 @@ final class KhaytAPIClient: ObservableObject {
     func createOrder(_ draft: NewOrderDraft, form: String? = nil, priceIn: String? = nil) async throws {
         let project = draft.project.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !project.isEmpty else { throw KhaytAPIError.server(L10n.tr("error.project_required")) }
+        // The computer refuses such a price; in the phone's own book it would
+        // come back refused later, away from the form.
+        if let why = PriceToSet.rangeProblem(draft.price) { throw KhaytAPIError.server(why) }
 
         // Into the phone's own book when it keeps one, and sent on — see
         // `BookWriter.addOrder`. A machine the shop does not have is refused
