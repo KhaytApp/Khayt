@@ -1,0 +1,1 @@
+- The orders list for phones and other apps on your network now says when a job still waits for its price, what the online store said about its payment, how much is paid, and whether it was credited.
