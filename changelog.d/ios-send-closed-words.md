@@ -1,0 +1,1 @@
+- iPhone: when Khayt was closed while a file was going to a printer, the phone no longer says "the Mac" did it. The shop's computer can also be a Windows or Linux one.
