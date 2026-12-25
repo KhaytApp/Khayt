@@ -1668,6 +1668,8 @@
   "inv.save": "Enregistrer dans l'inventaire",
   "inv.stock": "Liste des stocks",
   "inv.empty": "Aucun filament en stock. Ajoutez-en un pour commencer à estimer les impressions.",
+  "inv.small_bottle_q": "Cette bouteille contient-elle vraiment {n} ml ? Son prix est pris pour cette quantité.",
+  "inv.small_bottle_yes": "Oui, {n} ml",
   "inv.added": "Ajouté à l'inventaire",
   "inv.removed": "Filament supprimé",
   "inv.updated": "Bobine mise à jour",

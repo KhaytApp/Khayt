@@ -133,11 +133,12 @@ test('a project whose settings Bambu Studio would drop is not sliced there; its 
 test('a quote whose slice gives no weight changes nothing and never says it was applied', async () => {
   const src = read('renderer/wire-events.js');
   const from = src.indexOf("$('#btnSliceQuote')?.addEventListener('click', "), end = src.indexOf('\n  });\n', from);
+  const at = src.indexOf('function fillWeightTime('), fill = src.slice(at, src.indexOf('\n  }\n', at) + 4);
   const quote = async (answer) => {
     const el = () => ({ value: 'old', textContent: 'old', style: {}, dispatchEvent() {} });
     const page = { '#btnSliceQuote': Object.assign(el(), { addEventListener(_, f) { this.go = f; } }), '#printWeight': el(), '#printTime': el(), '#stlEstimateNote': el() };
     const said = [];
-    const kept = new Function('$', 'settings', 'toast', 't', 'window', 'Event', 'sliceFailureText', 'console', 'escapeHtml', 'setModelNote', `let lastEstimate = 'shape'; ${src.slice(from, end)}\n}); return () => lastEstimate;`)(
+    const kept = new Function('$', 'settings', 'toast', 't', 'window', 'Event', 'sliceFailureText', 'console', 'escapeHtml', 'setModelNote', `let lastEstimate = 'shape'; ${fill}\n${src.slice(from, end)}\n}); return () => lastEstimate;`)(
       (q) => page[q], { slicer: { path: '/x' } }, (m) => said.push(m), (k) => k, { hubAPI: { pickFile: async () => '/m.stl', slice: async () => answer } },
       class { }, (_, m) => m, { error() {} }, (x) => x, (write) => { page['#stlEstimateNote'].textContent = write(); });
     await page['#btnSliceQuote'].go();

@@ -1668,6 +1668,8 @@
   "inv.save": "Guardar en inventario",
   "inv.stock": "Lista de stock",
   "inv.empty": "Sin filamentos en inventario. Añade uno para empezar a estimar impresiones.",
+  "inv.small_bottle_q": "¿Esta botella es realmente de {n} ml? Su precio se calcula para esa cantidad.",
+  "inv.small_bottle_yes": "Sí, {n} ml",
   "inv.added": "Añadido al inventario",
   "inv.removed": "Filamento eliminado",
   "inv.updated": "Carrete actualizado",

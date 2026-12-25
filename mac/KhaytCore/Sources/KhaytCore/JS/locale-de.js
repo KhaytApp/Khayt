@@ -1668,6 +1668,8 @@
   "inv.save": "Im Bestand speichern",
   "inv.stock": "Bestandsliste",
   "inv.empty": "Kein Filament im Lager. Fügen Sie eines hinzu, um Drucke kalkulieren zu können.",
+  "inv.small_bottle_q": "Fasst diese Flasche wirklich {n} ml? Ihr Preis gilt für diese Menge.",
+  "inv.small_bottle_yes": "Ja, {n} ml",
   "inv.added": "Zum Bestand hinzugefügt",
   "inv.removed": "Filament entfernt",
   "inv.updated": "Spule aktualisiert",

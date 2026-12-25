@@ -1668,6 +1668,8 @@
   "inv.save": "Save to inventory",
   "inv.stock": "Stock list",
   "inv.empty": "No filaments in stock. Add one to start estimating prints.",
+  "inv.small_bottle_q": "Is this bottle really {n} mL? Its price is taken for that amount.",
+  "inv.small_bottle_yes": "Yes, {n} mL",
   "inv.added": "Added to inventory",
   "inv.removed": "Removed from inventory",
   "inv.updated": "Spool updated",

@@ -3,3 +3,4 @@
 - Price on the shelf, purchase orders, other consumables and suppliers are folded below the list, each with a short word on how it stands. Khayt remembers which ones you left open on this computer.
 - "Add spool" opens the form, with the manufacturer catalogue and the label scan at the top. Everything a row's buttons did is in its "⋯" menu, and labels, imports, the export and lot recall are in the list's "⋯" menu. "Select spools" there lets you tick several at once.
 - An open "⋯" menu closes when you click elsewhere or press Escape.
+- A bottle of resin saved with less than 50 mL is asked back first, because the size is usually meant in litres then and every mL would cost far too much.

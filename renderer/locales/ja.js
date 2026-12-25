@@ -1668,6 +1668,8 @@
   "inv.save": "在庫に保存",
   "inv.stock": "在庫リスト",
   "inv.empty": "在庫にフィラメントがありません。追加して印刷の見積を始めましょう。",
+  "inv.small_bottle_q": "このボトルは本当に {n} mL ですか？ 価格はこの量に対するものとして計算されます。",
+  "inv.small_bottle_yes": "はい、{n} mL です",
   "inv.added": "在庫に追加しました",
   "inv.removed": "在庫から削除しました",
   "inv.updated": "スプールを更新しました",

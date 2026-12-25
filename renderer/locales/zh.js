@@ -1668,6 +1668,8 @@
   "inv.save": "保存至库存",
   "inv.stock": "库存列表",
   "inv.empty": "库存中暂无耗材。添加一个即可开始估算打印。",
+  "inv.small_bottle_q": "这瓶真的是 {n} mL 吗？价格将按这个容量计算。",
+  "inv.small_bottle_yes": "是，{n} mL",
   "inv.added": "已添加至库存",
   "inv.removed": "耗材已删除",
   "inv.updated": "线盘已更新",

@@ -976,7 +976,15 @@ async function openFilamentScanner() {
   });
 }
 
-function addInventoryItem() {
+/** A bottle of resin under 50 mL is most likely litres typed in the mL field, and each mL would cost a thousand times too much. */
+async function smallBottleOk(type, size) {
+  const n = num(size, 0);
+  if (type !== 'resin' || !(n > 0 && n < 50)) return true;
+  return !!(await confirmModal(t('inv.small_bottle_q', { n: fmtCount(n) }), { okText: t('inv.small_bottle_yes', { n: fmtCount(n) }), focusCancel: true }));
+}
+
+async function addInventoryItem() {
+  if ($('#invMaterial').value.trim() && !(await smallBottleOk($('#invMaterialType')?.value, $('#invWeight').value))) { $('#invWeight').focus(); return; }
   // The record is lib/spool-edit.js's, so the Mac app writes the same one.
   const made = SpoolEdit.newSpool({
     material:     $('#invMaterial').value,
@@ -1144,7 +1152,9 @@ function openInventoryEditor(id) {
     title: t('inv.edit_title'),
     saveLabel: t('common.save'),
     bodyHtml,
-    onSave() {
+    async onSave() {
+      const size = document.getElementById('ieSpoolWeightInput'), type = document.getElementById('ieMaterialType')?.value;
+      if (size && (num(size.value, 0) !== num(item.spoolWeight, 0) || type !== item.materialType) && !(await smallBottleOk(type, size.value))) { size.focus(); return false; }
       // The rule is lib/spool-edit.js: the same clamps, the same "a blank
       // optional field is absent", the same price history when the cost moves,
       // and the same colour added to the shop's library. It was fifty lines

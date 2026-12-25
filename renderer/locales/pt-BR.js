@@ -1669,6 +1669,8 @@
   "inv.save": "Salvar no estoque",
   "inv.stock": "Lista de estoque",
   "inv.empty": "Nenhum filamento em estoque. Adicione um para começar a estimar impressões.",
+  "inv.small_bottle_q": "Este frasco tem mesmo {n} mL? O preço vale para essa quantidade.",
+  "inv.small_bottle_yes": "Sim, {n} mL",
   "inv.added": "Adicionado ao estoque",
   "inv.removed": "Removido do estoque",
   "inv.updated": "Carretel atualizado",
