@@ -1250,12 +1250,7 @@ function partGramsConsumed(p) {
 // grams are split across the assigned colour filaments (× qty); for a normal part
 // it's the whole part when the spool matches its chosen spool/filament, else 0.
 function partGramsForSpool(p, spoolId) {
-  if (p && p.colours && p.colours.length) {
-    const q = +p.qty || 1;
-    return p.colours.filter(c => c.filamentId === spoolId)
-      .reduce((s, c) => s + (+c.grams || 0) * q, 0);
-  }
-  return ((p.spoolId || p.filamentId) === spoolId) ? partGramsConsumed(p) : 0;
+  return KhaytReorder.partGramsForSpool(p, spoolId, partGramsConsumed);
 }
 
 /** Consumption-aware reorder suggestions modal (uses lib/reorder.js). */
@@ -1472,33 +1467,11 @@ function openReorderSuggestions() {
  * one Map lookup a row instead of scanning every job once per spool.
  */
 function spoolReservedIndex() {
-  const out = new Map();
-  const add = (id, g) => { if (id && g) out.set(id, (out.get(id) || 0) + g); };
-  for (const o of (typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [])) {
-    if (!o || o.archived || !KhaytOrderStatus.isOpen(o)) continue;
-    for (const p of (o.parts || [])) {
-      if (!p) continue;
-      if (p.colours && p.colours.length) {
-        const q = +p.qty || 1;
-        for (const c of p.colours) if (c) add(c.filamentId, (+c.grams || 0) * q);
-      } else {
-        add(p.spoolId || p.filamentId, partGramsConsumed(p));
-      }
-    }
-  }
-  return out;
+  return new Map(Object.entries(KhaytReorder.committedByItem(printLog, { partGrams: partGramsConsumed })));
 }
 
 function getSpoolReservedGrams(spoolId, index) {
-  if (index instanceof Map) return index.get(spoolId) || 0;
-  // Key on the same id the deduction uses: the explicitly chosen spool when set,
-  // otherwise the part's filament (most parts only carry filamentId).
-  return printLog
-    .filter(o => KhaytOrderStatus.isOpen(o) && !o.archived)
-    .reduce((s, o) =>
-      s + (o.parts || [])
-        .reduce((ps, p) => ps + partGramsForSpool(p, spoolId), 0)
-    , 0);
+  return (index instanceof Map ? index : spoolReservedIndex()).get(String(spoolId)) || 0;
 }
 
 // Helper: return YYYY-MM-DD string n days from now
@@ -1558,69 +1531,30 @@ function renderMaterialCostCard() {
 function renderPipelineDemand() {
   const el = $('#pipelineDemand');
   if (!el) return;
-
-  const activeOrders = printLog.filter(o => KhaytOrderStatus.isOpen(o) && !o.archived);
-  if (activeOrders.length === 0) {
-    el.innerHTML = '';
-    return;
-  }
-
-  // Aggregate by material + colour
-  const demand = {};
-  for (const o of activeOrders) {
-    for (const p of (o.parts || [])) {
-      const mat = p.material || p.filament || '';
-      const col = p.colour || p.color || '';
-      const key = mat ? (col ? `${mat} / ${col}` : mat) : (col || t('inv.unknown_material') || 'Unknown');
-      const grams = +(p.printWeight || p.weight || 0);
-      if (!demand[key]) demand[key] = { grams: 0, count: 0, mat, col };
-      demand[key].grams += grams;
-      demand[key].count++;
-    }
-  }
-
-  const entries = Object.entries(demand)
-    .filter(([, d]) => d.grams > 0)
-    .sort((a, b) => b[1].grams - a[1].grams);
-
-  if (entries.length === 0) {
-    el.innerHTML = '';
-    return;
-  }
-
-  const rows = entries.map(([key, d]) => {
-    // Check if we have enough stock
-    const totalStock = inventory
-      .filter(spool => {
-        const spoolMat = spool.material || spool.filament || '';
-        const spoolCol = spool.colour || spool.color || '';
-        return spoolMat.toLowerCase() === d.mat.toLowerCase() &&
-               (!d.col || spoolCol.toLowerCase() === d.col.toLowerCase());
-      })
-      .reduce((s, spool) => s + (+spool.remaining || +spool.weight || 0), 0);
-    const deficit = totalStock - d.grams;
-    const color = deficit >= 0 ? 'var(--success)' : 'var(--danger)';
-    const icon  = deficit >= 0 ? _iIco('check', '✅') : _iIco('alert', '⚠');
-    return html`<div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--border);">
-      <span style="font-size:var(--fs-body, 13px);color:${color};">${icon}</span>
-      <div style="flex:1;min-width:0;">
-        <span style="font-size:var(--fs-meta, 12.5px);font-weight:500;">${key}</span>
-      </div>
-      <div style="font-size:var(--fs-meta, 12px);text-align:end;white-space:nowrap;">
-        <span style="color:var(--text);">${d.grams.toFixed(0)}g ${t('inv.needed') || 'needed'}</span>
-        <span style="color:${color};margin-inline-start:8px;font-size:var(--fs-eyebrow, 11px);">${deficit >= 0 ? `${totalStock.toFixed(0)}g ${t('inv.in_stock') || 'in stock'}` : `${Math.abs(deficit).toFixed(0)}g ${t('inv.short') || 'short'}`}</span>
-      </div>
-    </div>`;
+  // By spool, by the reorder list's own rule (lib/reorder.js demandByItem).
+  const d = KhaytReorder.demandByItem(printLog, inventory, { partGrams: partGramsConsumed });
+  const here = (typeof filterInventoryByLocation === 'function')
+    ? new Set(filterInventoryByLocation(inventory, settings.activeLocationId).map((i) => i.id)) : null;
+  const spools = d.spools.filter((r) => !here || here.has(r.id));
+  if (!spools.length && !d.unchosen) { el.innerHTML = ''; return; }
+  const row = (cls, name, sub, figures) => html`<div class="pd-row ${cls}">
+      <div class="pd-name">${name}${sub ? html`<span class="pd-sub">${sub}</span>` : ''}</div>
+      <div class="pd-figures">${figures}</div></div>`;
+  const rows = spools.map((r) => {
+    const unit = r.item.materialType === 'resin' ? 'mL' : t('common.grams');
+    const g = (n) => html`<bdi>${fmtCount(Math.round(n))} ${unit}</bdi>`;
+    const colour = spoolColourWord(r.item), name = r.item.material || r.item.name || t('inv.unknown_material');
+    return row(r.shortG > 0 ? 'short' : '', name, colour && !name.toLowerCase().includes(colour.toLowerCase()) ? colour : '',
+      html`${g(r.needG)} ${t('inv.needed')} <span class="pd-stock">${r.shortG > 0 ? html`${g(Math.max(1, r.shortG))} ${t('inv.short')}` : html`${g(r.haveG)} ${t('inv.in_stock')}`}</span>`);
   });
-
-  el.innerHTML = html`
-    <div class="card" style="margin-bottom:16px;border-inline-start:3px solid var(--primary);">
-      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch" style="background:var(--primary);"></span>
-        ${t('inv.pipeline_title')}
-        <span class="count" style="margin-inline-start:6px;">${activeOrders.length}</span>
-      </h3>
-      ${rows}
-    </div>`;
+  if (d.unchosen) {
+    const names = d.unchosen.jobs.map((j) => j.project || j.id), more = names.length - 3;
+    rows.push(row('unchosen', t('inv.no_spool_chosen'), names.slice(0, 3).map((n) => `\u2068${n}\u2069`).join(', ') + (more > 0 ? ' ' + t('plib.lh_more', { n: fmtCount(more) }) : ''),
+      html`<bdi>${fmtCount(Math.round(d.unchosen.needG))} ${t('common.grams')}</bdi> ${t('inv.needed')}`));
+  }
+  el.innerHTML = html`<div class="card pd-card">
+      <h3 class="card-head"><span class="swatch"></span>${t('inv.pipeline_title')} <span class="count">${fmtCount(d.jobs)}</span></h3>
+      ${rows}</div>`;
 }
 
 // Feature F2: Render a prominent amber alert banner listing all low-stock items
@@ -4568,18 +4502,13 @@ function computeMaterialForecast() {
   const now = new Date();
   const thirtyDaysAgo = new Date(now); thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
   const thirtyAgoStr = localDateStr(thirtyDaysAgo);
+  const reserved = spoolReservedIndex();
 
   for (const item of inventory) {
     // Sum weight queued (non-completed, non-quote orders using this material)
-    let queued = 0;
+    let queued = getSpoolReservedGrams(item.id, reserved);
     for (const o of printLog) {
-      if (KhaytOrderStatus.isFinished(o) || o.status === 'quote') continue;
-      for (const p of (o.parts || [])) {
-        queued += partGramsForSpool(p, item.id); // colour-aware: splits multicolour parts per spool
-      }
-      if (!o.parts || o.parts.length === 0) {
-        if (o.material && o.material === item.material) queued += (+o.weight || 0);
-      }
+      if (KhaytReorder.reserves(o) && !(o.parts || []).length && o.material && o.material === item.material) queued += (+o.weight || 0);
     }
     const available = (item.weight || 0) - queued;
 

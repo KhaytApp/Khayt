@@ -2714,6 +2714,7 @@
   "inv.in_stock": "verfügbar",
   "inv.short": "fehlt",
   "inv.unknown_material": "Unbekannt",
+  "inv.no_spool_chosen": "Keine Spule gewählt",
   "exp.budget_exceeded": "⚠ {cat}-Budget überschritten: {spent} ausgegeben von {budget} Budget diesen Monat",
   "ord.due_extended": "Fälligkeitsdatum verlängert +{days}T (zurückgestellt): jetzt {date}",
   "ord.filament_returned": "{weight} g Filament zurück ins Lager gebucht",

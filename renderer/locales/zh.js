@@ -2714,6 +2714,7 @@
   "inv.in_stock": "库存",
   "inv.short": "不足",
   "inv.unknown_material": "未知",
+  "inv.no_spool_chosen": "未选择线盘",
   "exp.budget_exceeded": "⚠ {cat} 预算超支：本月已支出 {spent}，预算为 {budget}",
   "ord.due_extended": "截止日期延长 +{days}天（待处理）：现为 {date}",
   "ord.filament_returned": "已将 {weight} 克耗材放回库存",

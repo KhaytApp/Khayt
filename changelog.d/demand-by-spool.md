@@ -1,0 +1,2 @@
+- "Pipeline demand" on Inventory now goes by spool and counts the way the reorder list does: every piece of a job, support, and each colour of a multicolour part from its own spool. Parts without a chosen spool are listed with their jobs.
+- The reorder list and the run-out dates count each colour of a multicolour part on its own spool, and leave out archived and cancelled jobs and material that was already taken off the shelf.

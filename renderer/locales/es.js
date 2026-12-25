@@ -2714,6 +2714,7 @@
   "inv.in_stock": "en stock",
   "inv.short": "faltante",
   "inv.unknown_material": "Desconocido",
+  "inv.no_spool_chosen": "Ningún carrete elegido",
   "exp.budget_exceeded": "⚠ Presupuesto de {cat} superado: {spent} gastados de {budget} de presupuesto este mes",
   "ord.due_extended": "Fecha de vencimiento extendida +{days}d (retenido): ahora {date}",
   "ord.filament_returned": "{weight} g de filamento devueltos al inventario",

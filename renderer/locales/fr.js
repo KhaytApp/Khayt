@@ -2714,6 +2714,7 @@
   "inv.in_stock": "en stock",
   "inv.short": "manquant",
   "inv.unknown_material": "Inconnu",
+  "inv.no_spool_chosen": "Aucune bobine choisie",
   "exp.budget_exceeded": "⚠ Budget {cat} dépassé : {spent} dépensés sur {budget} de budget ce mois",
   "ord.due_extended": "Échéance prolongée +{days}j (en attente) : maintenant {date}",
   "ord.filament_returned": "{weight} g de filament remis en stock",

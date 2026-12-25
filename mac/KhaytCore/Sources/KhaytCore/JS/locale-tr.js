@@ -2714,6 +2714,7 @@
   "inv.in_stock": "stokta",
   "inv.short": "eksik",
   "inv.unknown_material": "Bilinmiyor",
+  "inv.no_spool_chosen": "Makara seçilmedi",
   "exp.budget_exceeded": "⚠ {cat} bütçesi aşıldı: bu ay {budget} bütçenin {spent} kadarı harcandı",
   "ord.due_extended": "Termin +{days}g uzatıldı (askıya alındı): şimdi {date}",
   "ord.filament_returned": "{weight} g filament stoğa geri kondu",

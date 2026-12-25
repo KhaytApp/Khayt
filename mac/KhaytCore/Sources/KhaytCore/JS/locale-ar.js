@@ -2578,6 +2578,7 @@
   "inv.in_stock": "متوفر",
   "inv.short": "ناقص",
   "inv.unknown_material": "غير محدد",
+  "inv.no_spool_chosen": "لم تُختر بكرة",
   "exp.budget_exceeded": "⚠ تجاوز ميزانية {cat}: {spent} صُرف من {budget} هذا الشهر",
   "ord.due_extended": "تم تمديد تاريخ التسليم +{days} يوم (بسبب الإيقاف): الآن {date}",
   "ord.filament_returned": "أُعيد {weight} غ من الخيط إلى المخزون",

@@ -2715,6 +2715,7 @@
   "inv.in_stock": "in stock",
   "inv.short": "short",
   "inv.unknown_material": "Unknown",
+  "inv.no_spool_chosen": "No spool chosen",
   "exp.budget_exceeded": "⚠ {cat} budget exceeded: {spent} spent of {budget} budget this month",
   "ord.due_extended": "Due date extended +{days}d (held): now {date}",
   "ord.filament_returned": "{weight} g of filament put back on the shelf",

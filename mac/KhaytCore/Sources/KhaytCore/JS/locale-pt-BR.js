@@ -2715,6 +2715,7 @@
   "inv.in_stock": "em estoque",
   "inv.short": "faltando",
   "inv.unknown_material": "Desconhecido",
+  "inv.no_spool_chosen": "Nenhum carretel escolhido",
   "exp.budget_exceeded": "⚠ Orçamento de {cat} excedido: {spent} gastos de {budget} previstos neste mês",
   "ord.due_extended": "Prazo estendido em +{days}d (em espera): agora {date}",
   "ord.filament_returned": "{weight} g de filamento devolvidos ao estoque",
