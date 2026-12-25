@@ -1668,7 +1668,7 @@
   "inv.save": "Envantere kaydet",
   "inv.stock": "Stok Listesi",
   "inv.empty": "Stokta filament yok. Baskı maliyetlerini hesaplamaya başlamak için bir tane ekleyin.",
-  "inv.small_bottle_q": "Bu şişe gerçekten {n} mL mi? Fiyatı bu miktar için alınır.",
+  "inv.small_bottle_q": "Bu şişe gerçekten {n} mL mi? Fiyatı bu miktara göre hesaplanır.",
   "inv.small_bottle_yes": "Evet, {n} mL",
   "inv.added": "Envantere eklendi",
   "inv.removed": "Envanterden kaldırıldı",
