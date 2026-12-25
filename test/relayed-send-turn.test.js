@@ -35,7 +35,20 @@ const SEND = 'send-cccccccccccccccc';
 /** An answer in one word: how the send stands, or why not. */
 const said = (b) => (b.ok ? (['not-claimed', 'elsewhere', 'start-refused', 'stale'].includes(b.reason) ? b.reason : b.state) : b.reason);
 const byId = (list) => [...list].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-const settle = () => new Promise((r) => setTimeout(r, 5));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const settle = () => sleep(5);
+/** Waits until something HAS happened, however busy the machine is; a sleep is only for "nothing more happens". */
+async function until(happened, what) {
+  const end = Date.now() + 10000;
+  while (!happened()) {
+    assert.ok(Date.now() < end, `still waiting after 10 s: ${what}`);
+    await sleep(2);
+  }
+}
+
+/** Holds something until it is opened; shop() opens the ones a failed test left shut. */
+const gates = new Set();
+const gate = () => { let open; const shut = new Promise((r) => { open = r; }); gates.add(open); return { shut, open }; };
 
 /** The shop's cloud: rows in order, an event id taken once. */
 function cloud() {
@@ -60,7 +73,7 @@ function cloud() {
 function computer(c, w, name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-turn-'));
   const gcode = path.join('/shop', 'a.gcode');
-  const pc = { dir, uploads: 0, stops: [], did: [], state: 'ready', prints: null, bedClear: true, fails: false, hang: false, word: name };
+  const pc = { dir, uploads: 0, looks: 0, timers: new Set(), stops: [], did: [], state: 'ready', prints: null, bedClear: true, fails: false, hang: false, word: name };
   const store = {
     printLog: [{ id: 'J1', status: 'printing', parts: [] }],
     machines: [{ id: 'M1', printerModelName: 'Snapmaker U1', printerApi: { type: 'moonraker', host: '192.168.1.50' }, clearsOwnBed: true }],
@@ -70,7 +83,7 @@ function computer(c, w, name) {
       getStore: () => store, now: () => w.t,
       getLive: () => (pc.unseen ? {} : { state: pc.bedClear ? pc.state : 'printing', filename: pc.prints || '', lastUpdated: w.t }),
       stopLookMs: 2, stopSayMs: 60,
-      fresh: async () => (pc.silent ? null : { state: pc.state, filename: pc.prints || '', lastUpdated: w.t }),
+      fresh: async () => (pc.looks += 1, pc.silent ? null : { state: pc.state, filename: pc.prints || '', lastUpdated: w.t }),
       command: async (m, verb) => {
         pc.did.push(verb);
         if (pc.onCommand) await pc.onCommand(verb);
@@ -105,7 +118,11 @@ function computer(c, w, name) {
       host: () => pc.host, roleAllows: () => true, computer: () => 'PC-1', word: pc.word,
       memory: Relay.createRelayMemory({ fs, path: path.join(dir, 'relay.json') }),
       now: () => w.t, setInterval: () => ({ unref() {} }), clearInterval: () => {},
-      setTimeout: (fn, ms) => setTimeout(fn, (pc.fast && ms === Relay.CLAIM_MS) || (pc.soon && ms >= 5000 && ms <= 20000 && ms !== Relay.CLAIM_MS) ? 5 : ms),
+      setTimeout: (fn, ms) => {
+        const timer = setTimeout(fn, (pc.fast && ms === Relay.CLAIM_MS) || (pc.soon && ms >= 5000 && ms <= 20000 && ms !== Relay.CLAIM_MS) ? 5 : ms);
+        pc.timers.add(timer);
+        return timer;
+      },
     });
     return pc.relay.start();
   };
@@ -116,7 +133,16 @@ async function shop(names, run) {
   const w = { t: T };
   const c = cloud();
   const pcs = names.map((n) => computer(c, w, n));
-  try { await run({ w, c, pcs }); } finally { for (const p of pcs) fs.rmSync(p.dir, { recursive: true, force: true }); }
+  try { await run({ w, c, pcs }); } finally {
+    // A test that failed halfway leaves a Stop asking every few ms, and the process would never end:
+    // past every limit it gives up, once what it waits for is let go.
+    w.t += 24 * 3600 * 1000;
+    for (const open of gates) open();
+    gates.clear();
+    for (const p of pcs) { if (p.relay) p.relay.stop(); for (const timer of p.timers) clearTimeout(timer); }
+    await settle();
+    for (const p of pcs) fs.rmSync(p.dir, { recursive: true, force: true });
+  }
 }
 
 for (const v of V.turns) test(`a turn: ${v.name}`, () => shop(['one'], async ({ w, c, pcs: [pc] }) => {
@@ -241,7 +267,6 @@ test('each start of the app answers under a word of its own', () => {
 
 /* ── A STOP WHILE THE START IS UNDER WAY ─────────────────────────────────────────────── */
 
-const gate = () => { let open; const shut = new Promise((r) => { open = r; }); return { shut, open }; };
 const stopRow = (c, w, id = 'c2') => c.say({ id, verb: 'stop' }, w);
 const words = (c) => byId(c.answers()).map((a) => [a.id, a.ok, a.ok ? (a.reason || a.state) : (a.why || a.reason)]);
 
@@ -375,7 +400,7 @@ test('the upload fails and the print starts after all: the phone hears that it i
   await pc.relay.tick();   // past stopSayMs
   assert.deepEqual(words(c)[1], ['c2', false, 'stopping']);
   Object.assign(pc, { state: 'printing', prints: 'a.gcode' });
-  await new Promise((r) => setTimeout(r, 20));
+  await until(() => pc.stops.length, 'the print is stopped');
   assert.deepEqual(pc.stops, ['a.gcode']);
 }));
 
@@ -391,9 +416,9 @@ for (const [name, change] of [
   assert.deepEqual(pc.did, []);
   change(pc, w);
   await p;
-  await new Promise((r) => setTimeout(r, 20));
+  await sleep(20);
   Object.assign(pc, { state: 'printing', prints: 'a.gcode' });
-  await new Promise((r) => setTimeout(r, 20));
+  await sleep(20);
   assert.deepEqual(pc.did, []);
 }));
 
@@ -522,7 +547,8 @@ test('a newer start went out after the failed upload: the old Stop does not end 
   await p;
   pc.onUpload = () => { Object.assign(pc, { state: 'printing', prints: 'a.gcode' }); return { ok: true, started: true }; };
   assert.equal((await pc.host.send('M1', { ...pc.body(true), sendId: 'send-gggggggggggggggg' }, 'device:x')).status, 202);
-  await new Promise((r) => setTimeout(r, 30));
+  await until(() => pc.state === 'printing', 'the newer start prints');
+  await sleep(30);
   assert.deepEqual([pc.uploads, pc.did, pc.state], [2, [], 'printing']);
 }));
 
@@ -548,7 +574,8 @@ test('a laptop away from the shop sees the send first: it does not take it, and 
   c.say({ id: 'c1', verb: 'send', ...here.body(true) }, w);
   await away.start();
   await here.start();
-  await new Promise((r) => setTimeout(r, 60));
+  await until(() => here.uploads && c.answers().length, 'the shop\'s computer sends it and says so');
+  await sleep(60);
   assert.deepEqual([away.uploads, here.uploads], [0, 1]);
   assert.deepEqual(c.answers().map((a) => [a.id, a.state]), [['c1', 'sending']], 'the laptop\'s refusal is not said');
 }));
@@ -558,11 +585,11 @@ test('the shop\'s only computer, the printer off: the phone hears the refusal, a
   hurry(pc);
   c.say({ id: 'c1', verb: 'send', ...pc.body(true) }, w);
   await pc.start();
-  await new Promise((r) => setTimeout(r, 60));
+  await until(() => c.answers().length, 'the refusal is said');
   assert.deepEqual(words(c), [['c1', false, 'not-idle']]);
   c.say({ id: 'c2', verb: 'send', ...pc.body(true) }, w);
   await pc.relay.tick();
-  await new Promise((r) => setTimeout(r, 60));
+  await until(() => c.answers().length > 1, 'the second answer is said');
   assert.deepEqual(words(c)[1], ['c2', false, 'not-idle']);
   assert.ok(!c.ids.has('s.' + SEND), 'never claimed');
 }));
@@ -579,7 +606,7 @@ for (const [name, set, want] of [
   Object.assign(pc, set);
   stopRow(c, w);
   await pc.relay.tick();
-  await new Promise((r) => setTimeout(r, 60));
+  await until(() => c.answers().length > 1, 'the second answer is said');
   assert.deepEqual(words(c)[1], ['c2', ...want]);
 }));
 
@@ -591,10 +618,12 @@ test('the printer prints our file and refuses the waiting Stop: asked for a minu
   g.open();
   Object.assign(pc, { state: 'printing', prints: 'a.gcode' });
   await p;
-  assert.ok(pc.did.length > 1, 'asked again');
+  await until(() => pc.did.length > 1, 'the printer is asked again');
   w.t += 60001;
-  await new Promise((r) => setTimeout(r, 20));
+  const looks = pc.looks;
+  await until(() => pc.looks > looks, 'one more look, now that the minute is over');
+  await settle();
   const n = pc.did.length;
-  await new Promise((r) => setTimeout(r, 30));
+  await sleep(30);
   assert.equal(pc.did.length, n);
 }));
