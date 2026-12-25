@@ -2856,6 +2856,8 @@
  "mac.restore_no_cloud": "Khayt Cloud est injoignable. Si vous continuez, les modifications d’autres appareils pourront plus tard l’emporter sur cette sauvegarde.",
  "mac.restore_deleted_customers": "{n} clients supprimés depuis cette sauvegarde reviennent. Si l’un d’eux a demandé l’effacement de ses données, effacez-les de nouveau ensuite.",
  "mac.restore_deleted_customers_one": "Un client supprimé depuis cette sauvegarde revient. S’il a demandé l’effacement de ses données, effacez-les de nouveau ensuite.",
+ "mac.restore_maybe_twice": "{n} commandes supprimées de cette sauvegarde sont peut-être déjà revenues dans le livre. Les deux copies sont conservées ; vérifiez-les après la restauration et supprimez celle en trop.",
+ "mac.restore_maybe_twice_one": "Une commande supprimée de cette sauvegarde est peut-être déjà revenue dans le livre. Les deux copies sont conservées ; vérifiez-les après la restauration et supprimez celle en trop.",
  "mac.restore_anyway": "Restaurer quand même",
  "mac.restored": "Restauré depuis",
  "mac.reveal": "Afficher",

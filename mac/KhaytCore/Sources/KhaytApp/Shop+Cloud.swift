@@ -1732,10 +1732,13 @@ extension Shop {
         if Self.cloudConnected(settingsDict), !(await syncedForRestore()) {
             ask.append(words.callIt("mac.restore_no_cloud"))
         }
-        if let engine, let found = try? await RestoreErased.look(
-            backup: backup, book: await Shop.readBookOffMain(build.storeURL), engine: engine), !found.unmarked.isEmpty {
+        let book = await Shop.readBookOffMain(build.storeURL)
+        if let engine, let found = try? await RestoreErased.look(backup: backup, book: book, engine: engine),
+           !found.unmarked.isEmpty {
             ask.append(words.counting(found.unmarked.count, "mac.restore_deleted_customers"))
         }
+        let twice = RestoreGuard.maybeTwice(backup: backup, book: book)
+        if twice > 0 { ask.append(words.counting(twice, "mac.restore_maybe_twice")) }
         return ask
     }
 

@@ -2856,6 +2856,8 @@
  "mac.restore_no_cloud": "No se pudo conectar con Khayt Cloud. Si continúas, los cambios de otros dispositivos pueden imponerse más tarde a esta copia.",
  "mac.restore_deleted_customers": "Vuelven {n} clientes eliminados después de esta copia. Si alguno pidió que se borraran sus datos, bórralos de nuevo después.",
  "mac.restore_deleted_customers_one": "Vuelve un cliente eliminado después de esta copia. Si pidió que se borraran sus datos, bórralos de nuevo después.",
+ "mac.restore_maybe_twice": "Puede que {n} trabajos eliminados de esta copia ya estén de nuevo en el libro. Se conservan ambas copias; revísalas después de restaurar y elimina la que sobre.",
+ "mac.restore_maybe_twice_one": "Puede que un trabajo eliminado de esta copia ya esté de nuevo en el libro. Se conservan ambas copias; revísalas después de restaurar y elimina la que sobre.",
  "mac.restore_anyway": "Restaurar de todos modos",
  "mac.restored": "Restaurado desde",
  "mac.reveal": "Mostrar",

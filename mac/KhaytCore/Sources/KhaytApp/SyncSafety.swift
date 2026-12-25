@@ -274,7 +274,7 @@ enum RestoreGuard {
             let deadThere = BookRecords.tombstoneKeys(other), brought = BookRecords.index(out)
             for case .object(let o) in dead where o["collection"] == .string("printLog") {
                 guard case .string(let id)? = o["id"], let mine = brought["printLog:" + id],
-                      case .string(let now)? = sameJob(mine, id: id, in: theirs, dead: deadThere)?["id"], now != id else { continue }
+                      case .string(let now)? = sameJob(mine, id: id, in: theirs, dead: deadThere, others: present)?["id"], now != id else { continue }
                 known["printLog:" + id] = now
             }
             let back = StoreWriter.reviveUnderNewIds(before: ["tombstones": .array(dead)], after: &out,
@@ -312,27 +312,47 @@ enum RestoreGuard {
     }
 
     /// The job `old` is in another book: under its own id, under the id it came back with, or (brought back by a
-    /// version that chose ids at random) the one taken at the same moment with the same number.
+    /// version that chose ids at random) the ONE taken at the same moment with the same number. Never a guess:
+    /// two that fit, a job without a number, or one the backup itself holds beside `old` (`others`) is no match.
     static func sameJob(_ old: [String: JSONValue], id: String, in jobs: [String: [String: JSONValue]],
-                        dead: Set<String> = []) -> [String: JSONValue]? {
+                        dead: Set<String> = [], others: Set<String> = []) -> [String: JSONValue]? {
         if let same = jobs["printLog:" + id] { return same }
         let next = StoreWriter.revivedId(id, in: "printLog") { dead.contains("printLog:" + $0) }
         if let same = jobs["printLog:" + next] { return same }
-        func number(_ o: [String: JSONValue]) -> [String] {
-            ["invoiceNumber", "invoiceNum", "jobNumber", "quoteNumber"].map { key in
-                if case .string(let s)? = o[key] { return s }
-                return ""
-            }
+        let fits = takenTogether(old, in: jobs, others: others).filter { o in
+            zip(numbers(old), numbers(o)).contains { !$0.isEmpty && $0 == $1 }
         }
-        guard case .string(let at)? = old["timestamp"], !at.isEmpty else { return nil }
-        let mine = number(old)
-        guard mine.contains(where: { !$0.isEmpty }) else { return nil }
-        return jobs.first { key, o in
-            guard key.hasPrefix("printLog:"), o["timestamp"] == .string(at) else { return false }
-            let theirs = number(o)
-            return zip(mine, theirs).contains { !$0.isEmpty && $0 == $1 }
-                && !zip(mine, theirs).contains { !$0.isEmpty && !$1.isEmpty && $0 != $1 }
-        }?.value
+        return fits.count == 1 ? fits[0] : nil
+    }
+
+    private static func numbers(_ o: [String: JSONValue]) -> [String] {
+        ["invoiceNumber", "invoiceNum", "jobNumber", "quoteNumber"].map { key in
+            if case .string(let s)? = o[key] { return s }
+            return ""
+        }
+    }
+
+    /// Jobs taken at the same moment as `old`, none of whose numbers says it is another one.
+    private static func takenTogether(_ old: [String: JSONValue], in jobs: [String: [String: JSONValue]],
+                                      others: Set<String>) -> [[String: JSONValue]] {
+        guard case .string(let at)? = old["timestamp"], !at.isEmpty else { return [] }
+        let mine = numbers(old)
+        return jobs.compactMap { key, o in
+            guard key.hasPrefix("printLog:"), !others.contains(key), o["timestamp"] == .string(at),
+                  !zip(mine, numbers(o)).contains(where: { !$0.isEmpty && !$1.isEmpty && $0 != $1 }) else { return nil }
+            return o
+        }
+    }
+
+    /// How many deleted jobs of the backup may be in the book already under an id nobody can match for certain.
+    /// Both are kept, and the shop is told.
+    static func maybeTwice(backup: [String: JSONValue], book: [String: JSONValue]) -> Int {
+        let gone = BookRecords.tombstoneKeys(book), jobs = BookRecords.index(book), held = BookRecords.keys(backup)
+        return Shop.rows(backup, "printLog").filter { row in
+            guard case .object(let old) = row, case .string(let id)? = old["id"], gone.contains("printLog:" + id),
+                  sameJob(old, id: id, in: jobs, dead: gone, others: held) == nil else { return false }
+            return !takenTogether(old, in: jobs, others: held).isEmpty
+        }.count
     }
 
     /// The replaced book's deletes, carried into the restored one. A delete

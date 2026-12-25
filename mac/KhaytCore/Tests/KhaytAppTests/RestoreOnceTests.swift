@@ -139,6 +139,113 @@ extension SendMergesFirstTests {
         }
     }
 
+    /// What the shop is told it earned, is owed and has, with each job named by its number, not its id.
+    static func figures(_ book: Book, _ engine: KhaytEngine) async throws -> [String] {
+        let jobs = Shop.rows(book, "printLog"), settings = Shop.settings(book), clients = Shop.rows(book, "clients")
+        let vat = try await engine.vatReturn(orders: jobs, expenses: Shop.rows(book, "expenses"), settings: settings, clients: clients,
+                                             currencies: [:], from: "2026-12-01", to: "2026-12-31", shopName: "Shop", periodTitle: "December")
+        let owed = try await engine.receivables(orders: jobs, settings: settings, clients: clients, currencies: [:], language: "en",
+                                                now: ISO8601DateFormatter().date(from: "2026-12-25T10:00:00Z")!)
+        var out = [vat.html, "\(owed)"]
+        for collection in ["printLog", "clients", "inventory", "giftCards", "loyaltyLedger", "expenses"] {
+            out.append("\(collection) \(Shop.rows(book, collection).count)")
+        }
+        func sum(_ c: String, _ k: String) -> Double {
+            Shop.rows(book, c).compactMap { Shop.plainNumber(Shop.asObject($0)?[k]) }.reduce(0, +)
+        }
+        out.append("stock \(sum("inventory", "weight")) cards \(sum("giftCards", "balance"))")
+        for case .object(let row) in jobs {
+            guard case .string(let id)? = row["id"], case .string(let number)? = row["invoiceNumber"] else { continue }
+            out = out.map { $0.replacingOccurrences(of: id, with: number) }
+        }
+        return out
+    }
+
+    @Test("the same backup put back twice: VAT, what customers owe, stock and gift cards are what they were")
+    func figuresOnce() async throws {
+        try await Self.bench({ book in
+            Self.withCustomer(&book)
+            book["inventory"] = .array([.object(["id": .string("SP-1"), "material": .string("PLA"), "weight": .number(640), "cost": .number(90),
+                                                 "rev": .number(1), "updatedAt": .string(Self.made)])])
+            book["giftCards"] = .array([.object(["id": .string("GC-1"), "code": .string("GIFT-1"), "balance": .number(75), "amount": .number(75),
+                                                 "issuedTo": .string("C-2"), "rev": .number(1), "updatedAt": .string(Self.made)])])
+            if case .object(var s)? = book["settings"] {
+                s["enableVat"] = .bool(true); s["vatPct"] = .number(15); s["currency"] = .string("SAR")
+                book["settings"] = .object(s)
+            }
+        }) { b in
+            // One paid bill, one still owed, both with a customer.
+            try await b.edit("INV-2026-0043") { Self.pay(&$0); $0["clientId"] = .string("C-2"); $0["status"] = .string("completed"); $0["completedAt"] = .string("2026-12-20T09:00:00.000Z") }
+            try await b.edit("INV-2026-0042") { $0["clientId"] = .string("C-2"); $0["status"] = .string("completed"); $0["completedAt"] = .string("2026-12-20T09:00:00.000Z") }
+            #expect(await b.sync() == nil)
+            let url = try Self.backup(await b.book)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let was = try await Self.figures(await b.book, b.engine)
+            let a = try await b.other()
+            var tombs: [JSONValue] = []
+            for (collection, id) in [("printLog", "INV-2026-0042"), ("printLog", "INV-2026-0043"), ("inventory", "SP-1"), ("giftCards", "GC-1"), ("clients", "C-2")] {
+                a.book[collection] = .array(Shop.rows(a.book, collection).filter { Shop.recordId($0) != id })
+                tombs.append(.object(["collection": .string(collection), "id": .string(id), "rev": .number(9),
+                                      "deletedAt": .string("2099-01-01T00:00:00.000Z")]))
+            }
+            a.book["tombstones"] = .array(tombs)
+            try await a.send()
+            #expect(await b.sync() == nil)
+            let without = try await Self.figures(await b.book, b.engine)
+            #expect(without != was, "the deletes are here, and the figures show it")
+            for round in 1...2 {
+                try await Self.putBack(url, b)
+                #expect(await b.sync() == nil)
+                let here = try await Self.figures(await b.book, b.engine)
+                let cloud = try await Self.figures(try await b.cloud.book(b.engine), b.engine)
+                for (i, line) in was.enumerated() {
+                    #expect(here[i] == line, "this Mac, \(round)")
+                    #expect(cloud[i] == line, "the cloud, \(round)")
+                }
+            }
+        }
+    }
+
+    @Test("two jobs without a number, taken at the same moment, are never joined: both stay, and the shop is told")
+    func neverJoined() async throws {
+        func bare(_ id: String, _ name: String) -> JSONValue {
+            .object(["id": .string(id), "project": .string(name), "status": .string("pending"), "timestamp": .string(Self.made),
+                     "updatedAt": .string(Self.made), "rev": .number(2), "price": .number(20), "paidAmount": .number(0), "notes": .string("")])
+        }
+        try await Self.bench({ _ in }, adding: [bare("ORD-a", "Hook")]) { b in
+            let held = await b.book
+            let url = try Self.backup(held)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let a = try await b.other()
+            a.delete("ORD-a")
+            if case .array(let log)? = a.book["printLog"] { a.book["printLog"] = .array(log + [bare("ORD-b", "Shelf")]) }
+            try await a.send()
+            #expect(await b.sync() == nil)
+            #expect(await b.shop.beforeRestore(held, build: .shipped) == [b.shop.words.counting(1, "mac.restore_maybe_twice")])
+            try await Self.putBack(url, b)
+            #expect(await b.sync() == nil)
+            for book in [await b.book, try await b.cloud.book(b.engine)] {
+                #expect(Self.rows(book).filter { $0["project"] == .string("Hook") }.count == 1)
+                #expect(Self.rows(book).filter { $0["project"] == .string("Shelf") }.count == 1, "the other job is not written over")
+            }
+        }
+    }
+
+    @Test("two jobs of the backup that fit the same one: neither is joined with it")
+    func twoThatFit() {
+        func job(_ id: String, _ number: String) -> [String: JSONValue] {
+            ["id": .string(id), "invoiceNumber": .string(number), "timestamp": .string(Self.made)]
+        }
+        let old = job("J-1", "INV-1")
+        let one = BookRecords.index(["printLog": .array([.object(job("J-x", "INV-1"))])])
+        #expect(RestoreGuard.sameJob(old, id: "J-1", in: one)?["id"] == .string("J-x"))
+        let two = BookRecords.index(["printLog": .array([.object(job("J-x", "INV-1")), .object(job("J-y", "INV-1"))])])
+        #expect(RestoreGuard.sameJob(old, id: "J-1", in: two) == nil)
+        let other = BookRecords.index(["printLog": .array([.object(job("J-x", "INV-2"))])])
+        #expect(RestoreGuard.sameJob(old, id: "J-1", in: other) == nil)
+        #expect(RestoreGuard.sameJob(old, id: "J-1", in: one, others: ["printLog:J-x"]) == nil, "the backup holds both: two jobs")
+    }
+
     // MARK: - Erased customers
 
     nonisolated static let person = "Nouf Test"
@@ -194,6 +301,43 @@ extension SendMergesFirstTests {
                 #expect(Shop.plainString(quote["clientErasedAt"]) != nil, "\(name)")
                 #expect(Self.job(book, "J-HIND")["client"] == .string("Hind Test"), "\(name)")
                 if full { #expect(!said.contains("0501111111"), "\(name): the phone on the request too") }
+            }
+        }
+    }
+
+    @Test("an erase undone since the backup: the customer is there whole, once, and nothing is asked")
+    func eraseUndone() async throws {
+        try await Self.bench({ Self.withCustomer(&$0) }) { b in
+            let held = await b.book
+            let url = try Self.backup(held)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let engine = b.engine, store = StoreReader.Build.shipped.storeURL
+            var erased: ErasedCustomer?
+            try await StoreWriter.update(storeURL: store, owns: { true }, whoHasIt: { nil }) { root in
+                erased = try await Shop.applyCustomerErase(to: &root, clientId: "C-1", full: true, engine: engine)
+            }
+            let taken = try #require(erased)
+            await b.shop.load(b.shop.source)
+            #expect(await b.sync() == nil)
+            try StoreWriter.update(storeURL: store, owns: { true }, whoHasIt: { nil }) { root in
+                Shop.applyCustomerUnerase(to: &root, taken)
+            }
+            await b.shop.load(b.shop.source)
+            #expect(await b.sync() == nil)
+            #expect(await b.shop.beforeRestore(held, build: .shipped).isEmpty)
+            try await Self.putBack(url, b)
+            #expect(await b.sync() == nil)
+            for book in [await b.book, try await b.cloud.book(engine)] {
+                let nouf = Shop.rows(book, "clients").compactMap(Shop.asObject).filter { $0["nameEn"] == .string(Self.person) }
+                #expect(nouf.count == 1)
+                #expect(nouf.first?["phone"] == .string("0501111111"))
+                for id in ["J-QUOTE", "J-PAID"] {
+                    let job = Self.job(book, id)
+                    #expect(job["client"] == .string(Self.person))
+                    #expect(job["clientId"] == nouf.first?["id"])
+                    #expect(Shop.plainString(job["clientErasedAt"]) == nil)
+                }
+                #expect(Shop.rows(book, "waitingList").count == 1)
             }
         }
     }

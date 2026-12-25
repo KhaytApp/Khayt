@@ -2856,6 +2856,8 @@
  "mac.restore_no_cloud": "Khayt Cloud war nicht erreichbar. Wenn Sie fortfahren, können Änderungen von anderen Geräten diese Sicherung später überschreiben.",
  "mac.restore_deleted_customers": "{n} seit dieser Sicherung gelöschte Kunden kommen zurück. Hat jemand davon um Löschung der Daten gebeten, löschen Sie sie danach erneut.",
  "mac.restore_deleted_customers_one": "Ein seit dieser Sicherung gelöschter Kunde kommt zurück. Wurde um Löschung der Daten gebeten, löschen Sie sie danach erneut.",
+ "mac.restore_maybe_twice": "{n} gelöschte Aufträge in dieser Sicherung sind vielleicht schon wieder im Geschäftsbuch. Beide Kopien bleiben; prüfen Sie sie nach dem Wiederherstellen und löschen Sie die überzählige.",
+ "mac.restore_maybe_twice_one": "Ein gelöschter Auftrag in dieser Sicherung ist vielleicht schon wieder im Geschäftsbuch. Beide Kopien bleiben; prüfen Sie sie nach dem Wiederherstellen und löschen Sie die überzählige.",
  "mac.restore_anyway": "Trotzdem wiederherstellen",
  "mac.restored": "Wiederhergestellt aus",
  "mac.reveal": "Anzeigen",

@@ -2856,6 +2856,8 @@
  "mac.restore_no_cloud": "Não foi possível acessar o Khayt Cloud. Se você continuar, alterações de outros dispositivos poderão prevalecer sobre este backup depois.",
  "mac.restore_deleted_customers": "{n} clientes excluídos depois deste backup voltam. Se algum deles pediu que os dados fossem apagados, apague-os novamente depois.",
  "mac.restore_deleted_customers_one": "Um cliente excluído depois deste backup volta. Se ele pediu que os dados fossem apagados, apague-os novamente depois.",
+ "mac.restore_maybe_twice": "{n} trabalhos excluídos deste backup talvez já tenham voltado ao livro. As duas cópias são mantidas; confira-as depois da restauração e exclua a que sobrar.",
+ "mac.restore_maybe_twice_one": "Um trabalho excluído deste backup talvez já tenha voltado ao livro. As duas cópias são mantidas; confira-as depois da restauração e exclua a que sobrar.",
  "mac.restore_anyway": "Restaurar mesmo assim",
  "mac.restored": "Restaurado de",
  "mac.reveal": "Mostrar",

@@ -23,13 +23,16 @@ enum RestoreErased {
     static func look(backup: [String: JSONValue], book: [String: JSONValue], engine: KhaytEngine) async throws -> Found {
         var out = Found()
         let gone = BookRecords.tombstoneKeys(book), here = BookRecords.keys(book)
-        let jobsNow = BookRecords.index(book)
+        let jobsNow = BookRecords.index(book), held = BookRecords.keys(backup)
         for row in Shop.rows(backup, "clients") {
             guard let id = Shop.recordId(row), gone.contains("clients:" + id), !here.contains("clients:" + id) else { continue }
+            // Put back already, by Undo or a restore: not erased, and not coming back either.
+            let back = StoreWriter.revivedId(id, in: "clients") { gone.contains("clients:" + $0) }
+            if here.contains("clients:" + back) { continue }
             var marked = false, unlinkedOnly = false
             var asOpen: [JSONValue] = []
             for case .object(let old) in Shop.rows(backup, "printLog") where old["clientId"] == .string(id) {
-                guard case .string(let jobId)? = old["id"], let now = RestoreGuard.sameJob(old, id: jobId, in: jobsNow),
+                guard case .string(let jobId)? = old["id"], let now = RestoreGuard.sameJob(old, id: jobId, in: jobsNow, dead: gone, others: held),
                       case .string(let at)? = now["clientErasedAt"], !at.isEmpty else { continue }
                 marked = true
                 // Another customer was chosen since: this job says nothing about how the first one went.
@@ -56,14 +59,14 @@ enum RestoreErased {
     static func apply(to backup: inout [String: JSONValue], book: [String: JSONValue], engine: KhaytEngine) async throws {
         let found = try await look(backup: backup, book: book, engine: engine)
         guard !found.erased.isEmpty else { return }
-        let jobsNow = BookRecords.index(book)
+        let jobsNow = BookRecords.index(book), gone = BookRecords.tombstoneKeys(book), held = BookRecords.keys(backup)
         for person in found.erased {
             guard let done = try await Shop.applyCustomerErase(to: &backup, clientId: person.id, full: person.full,
                                                                engine: engine) else { continue }
             let theirs = Set(done.jobs.map(\.id))
             backup["printLog"] = .array(Shop.rows(backup, "printLog").map { row in
                 guard case .object(var o) = row, case .string(let id)? = o["id"], theirs.contains(id),
-                      let at = RestoreGuard.sameJob(o, id: id, in: jobsNow)?["clientErasedAt"], at != .null else { return row }
+                      let at = RestoreGuard.sameJob(o, id: id, in: jobsNow, dead: gone, others: held)?["clientErasedAt"], at != .null else { return row }
                 o["clientErasedAt"] = at
                 return .object(o)
             })
