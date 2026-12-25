@@ -27,6 +27,9 @@ enum AutoSync {
     /// One save is rarely one save. Khayt's `DEFAULT_DEBOUNCE_MS`.
     static let debounce: Duration = .milliseconds(2500)
 
+    /// How long after a sync with nothing left to do the Mac looks at the cloud again.
+    static let idle: Duration = .seconds(300)
+
     /// After a failure — offline, a refused token, a service having a bad
     /// minute. Doubling, capped, exactly as `scheduleRetry` does.
     static let retryBase: Duration = .seconds(5)

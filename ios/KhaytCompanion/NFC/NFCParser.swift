@@ -81,7 +81,7 @@ enum NFCParser {
     private static func intValue(_ value: Any?) -> Int? {
         switch value {
         case let n as Int: return n > 0 ? n : nil
-        case let n as Double: return n > 0 ? Int(n.rounded()) : nil
+        case let n as Double: return n > 0 ? Int(held: n.rounded()) : nil
         case let s as String: return Int(s.trimmingCharacters(in: .whitespaces))
         default: return nil
         }
@@ -159,7 +159,7 @@ enum NFCParser {
             material: material,
             colorName: nil,
             hex: hex,
-            weight: weightVal.map { Int($0.rounded()) },
+            weight: weightVal.map { Int(held: $0.rounded()) },
             printTemp: printT,
             bedTemp: bedT,
             sku: data[12] as? String,
@@ -170,7 +170,7 @@ enum NFCParser {
     private static func intCelsius(_ value: Any?) -> Int? {
         guard let value else { return nil }
         if let n = value as? Int { return n > 0 && n < 80 ? n * 5 : (n > 80 ? n : nil) }
-        if let n = value as? Double { return intCelsius(Int(n)) }
+        if let n = value as? Double { return intCelsius(Int(held: n)) }
         return nil
     }
 

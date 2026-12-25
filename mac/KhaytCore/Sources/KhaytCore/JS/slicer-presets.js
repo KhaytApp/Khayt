@@ -66,17 +66,20 @@
   /**
    * Every directory a preset of `kind` can sit in, most specific first: the
    * shop's own (user/<id>/<kind>), the slicer's synced copy (system/<Vendor>/<kind>),
-   * then the app's bundled profiles (<Vendor>/<kind>).
+   * then the app's bundled profiles (<Vendor>/<kind>). With `near`, a folder of these: that one first,
+   * then the rest of its maker's. Elegoo, FlyingBear and InfiMech keep some printers one folder deeper.
    */
-  function presetDirs(io, roots, kind) {
-    const out = [];
+  function presetDirs(io, roots, kind, near) {
+    const homes = [];
     const sub = (dir) => { try { return io.listDir(dir) || []; } catch (_) { return []; } };
-    if (roots.user) for (const id of sub(roots.user)) out.push(io.join(roots.user, id, kind));
+    const add = (home) => homes.push([home].concat(sub(home).filter((n) => !/\./.test(n)).map((n) => io.join(home, n))));
+    if (roots.user) for (const id of sub(roots.user)) add(io.join(roots.user, id, kind));
     for (const base of [roots.system, roots.bundled]) {
       if (!base) continue;
-      for (const vendor of sub(base)) out.push(io.join(base, vendor, kind));
+      for (const vendor of sub(base)) if (!/\.(opc|json)$/i.test(vendor)) add(io.join(base, vendor, kind));
     }
-    return out;
+    const own = near ? homes.find((h) => h.indexOf(near) >= 0) : null;
+    return (own ? [near].concat(own) : near ? [near] : []).concat(...homes);
   }
 
   function readPreset(io, file) {
@@ -90,23 +93,62 @@
     } catch (_) { return null; }
   }
 
-  /** A preset by name, flattened along `inherits`; null when it or a parent is missing. */
-  function resolve(io, roots, kind, name, seen) {
-    seen = seen || new Set();
-    if (!isSafeName(name) || seen.has(name) || seen.size >= MAX_INHERITS) return null;
-    seen.add(name);
-    let own = null;
-    for (const dir of presetDirs(io, roots, kind)) {
+  /**
+   * The file a preset name stands for: { own, dir }, or null. `near` is the folder of the preset that
+   * asks for it, looked in first: nearly every maker ships its own "fdm_machine_common", and the first
+   * one on the disk gave a Creality another maker's speed limits (Dec 24 2026).
+   */
+  function find(io, roots, kind, name, near) {
+    if (!isSafeName(name)) return null;
+    for (const dir of presetDirs(io, roots, kind, near)) {
       const f = io.join(dir, name + '.json');
-      if (io.isFile(f)) { own = readPreset(io, f); if (own) break; }
+      if (!io.isFile(f)) continue;
+      const own = readPreset(io, f);
+      if (own) return { own, dir };
     }
-    if (!own) return null;
-    const parent = own.inherits ? resolve(io, roots, kind, String(own.inherits), seen) : {};
-    if (parent === null) return null;
-    const out = Object.assign({}, parent);
-    for (const k of Object.keys(own)) if (!PROTO.has(k)) out[k] = own[k];
-    delete out.inherits;
-    out.name = name;
+    return null;
+  }
+
+  /**
+   * A preset by name, flattened; null when it, a parent or a template it needs is missing.
+   *
+   * In the slicer's own order (Bambu Studio, PresetBundle.cpp): the parent, then each template named in
+   * `include`, one after another, then the preset's own values. Bambu Studio 2.9 keeps a printer's start,
+   * end and filament-change code there, and Khayt, which read `inherits` alone, wrote one bare start code
+   * for every Bambu. The slicer passes over a template it can't find; Khayt says no.
+   */
+  function resolve(io, roots, kind, name, seen, near) {
+    const path = seen || new Set();
+    if (path.has(name) || path.size >= MAX_INHERITS) return null;
+    const at = find(io, roots, kind, name, near);
+    if (!at) return null;
+    const memo = io.flat && kind + '\n' + at.dir + '\n' + name;
+    if (memo && io.flat.has(memo)) return io.flat.get(memo);
+    const own = at.own;
+    const on = new Set(path).add(name);
+    const listed = own.include == null || own.include === '' ? [] : [].concat(own.include);
+    let out = own.inherits ? resolve(io, roots, kind, String(own.inherits), on, at.dir) : {};
+    if (out) out = Object.assign({}, out);
+    for (const t of listed) {
+      const inc = out && typeof t === 'string' ? resolve(io, roots, kind, t, on, at.dir) : null;
+      if (out && !inc && io.gaps) io.gaps.add(name);
+      out = inc ? Object.assign(out, withoutLabels(inc)) : null;
+    }
+    if (out) {
+      for (const k of Object.keys(own)) if (!PROTO.has(k)) out[k] = own[k];
+      delete out.inherits;
+      delete out.include;
+      out.name = name;
+    } else if (io.gaps && own.inherits && io.gaps.has(String(own.inherits))) io.gaps.add(name);
+    if (memo) io.flat.set(memo, out);
+    return out;
+  }
+
+  /** What a template says about itself is not the preset's. */
+  const LABELS = ['name', 'type', 'from', 'instantiation', 'setting_id', 'filament_id', 'description', 'version'];
+  function withoutLabels(preset) {
+    const out = Object.assign({}, preset);
+    for (const k of LABELS) delete out[k];
     return out;
   }
 
@@ -138,15 +180,12 @@
    */
   function machineLineage(io, roots, name) {
     const out = [];
-    let n = name;
+    let n = name, near;
     while (n && isSafeName(n) && out.indexOf(n) < 0 && out.length < MAX_INHERITS) {
       out.push(n);
-      let own = null;
-      for (const dir of presetDirs(io, roots, 'machine')) {
-        const f = io.join(dir, n + '.json');
-        if (io.isFile(f)) { own = readPreset(io, f); if (own) break; }
-      }
-      n = own && own.inherits ? String(own.inherits) : '';
+      const at = find(io, roots, 'machine', n, near);
+      near = at && at.dir;
+      n = at && at.own.inherits ? String(at.own.inherits) : '';
     }
     return out;
   }
@@ -201,7 +240,7 @@
    * every preset whose name carries the machine's "@tag" (or the machine name). `prefer` ranks
    * the fallback candidates. Never reads the whole tree: a fork ships thousands of presets.
    */
-  function pick(io, roots, kind, machineName, wanted, tag, prefer, lineage) {
+  function pick(io, roots, kind, machineName, wanted, tag, prefer, lineage, accept, near) {
     const names = lineage && lineage.length ? lineage : [machineName];
     const usable = listNames(io, roots, kind)
       .filter((n) => !/^fdm_|_old\b|template|\bbase$/i.test(n))
@@ -218,8 +257,9 @@
     // printer"; an "any printer" one is taken only when nothing names it.
     let loose = null;
     for (const n of order) {
-      const p = resolve(io, roots, kind, n);
+      const p = resolve(io, roots, kind, n, undefined, near);
       if (!p || (p.instantiation === 'false' && wanted.indexOf(n) < 0)) continue;
+      if (accept && !accept(p)) continue;
       const f = fit(p, names);
       if (f === 2) return p;
       if (f === 1 && !loose) loose = p;
@@ -309,24 +349,43 @@
       return { ok: false, code: 'process-missing', error: `No print profile in the slicer fits "${machineName}".` };
     }
     const df = asList(machine.default_filament_profile);
-    const filament = pick(io, roots, 'filament', machineName, [w.filament].concat(used.filaments, df), tag,
-      (n) => (/\bpla\b/i.test(n) ? 2 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage);
+    const LC = typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours;
+    const slots = Array.isArray(w.filaments) ? w.filaments : [];
+    const asked = slots.some((x) => x && String(x.type || '').trim());
+    // NEVER ANOTHER MATERIAL'S (Dec 24): the filament last used in the slicer and the printer's default
+    // came first whatever the job or the head held, so a U1 printed PETG with PLA's settings. The
+    // preset's own type decides, not its name; a support filament only when it is asked for by name.
+    // The printer's maker first, then the slicer's general ones: a slicer ships hundreds of PETGs, and only so many are read.
+    const home = lineage.map((n) => find(io, roots, 'machine', n)).filter(Boolean).map((a) => a.dir).find((d) => !(roots.user && d.indexOf(roots.user) === 0));
+    const near = home ? home.replace(/([\\/])machine([\\/][^\\/]*)?$/, '$1filament') : undefined;
+    const makers = new Set(near ? listNames({ listDir: (d) => (d.indexOf(near) === 0 ? io.listDir(d) : near.indexOf(d) === 0 ? io.listDir(d) : []), join: io.join }, roots, 'filament') : []);
+    const pickFor = (type, preset) => {
+      const raw = String(type || '').trim().toUpperCase(), want = LC ? LC.kind(raw) : raw;
+      const fits = (p) => {
+        // A preset that names no type is PLA to the slicer (PrintConfig.cpp).
+        const t = String(asList(p.filament_type)[0] || 'PLA').trim().toUpperCase();
+        return ((want && t === want) || t === raw) && (p.name === preset || String(asList(p.filament_is_support)[0]) !== '1');
+      };
+      const named = new RegExp('(^|[^A-Z])' + (want || raw).replace(/[^A-Z0-9]/g, '.') + '($|[^A-Z-])');
+      return pick(io, roots, 'filament', machineName, [preset, w.filament].concat(used.filaments, df), tag,
+        raw ? (n) => (named.test(n.toUpperCase()) ? 4 : 0) + (/generic/i.test(n) ? 1 : /basic/i.test(n) ? 0.5 : 0) + (makers.has(n) ? 3 : /@System$/i.test(n) ? 2 : 0)
+          : (n) => (/\bpla\b/i.test(n) ? 2 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage, raw ? fits : null, near);
+    };
+    // One per head slot (P0, Nov 29), or one for a printer that reports no heads
+    // (lib/head-map.js needWithoutHeads). With no material said anywhere: the one last used.
+    const filaments = slots.map((slot) => (slot ? pickFor(slot.type, slot.preset) : null));
+    const none = slots.findIndex((slot, i) => slot && String(slot.type || '').trim() && !filaments[i]);
+    if (none >= 0 && !packed.length) {
+      const params = { material: String(slots[none].type).trim(), printer: machineName };
+      return { ok: false, code: 'material-missing', key: 'slicer.no_material_profile', params,
+        error: `The slicer has no ${params.material} profile that fits "${machineName}".` };
+    }
+    const filament = none >= 0 ? null : asked ? filaments.find(Boolean) : pickFor('', '');
     if (!filament) {
       if (packed.length) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'filament-missing', error: `No filament profile in the slicer fits "${machineName}".` };
     }
-    if (!Array.isArray(w.filaments) || !w.filaments.length) return { ok: true, machine, process, filament };
-    // One per head slot (P0, Nov 29: a U1 job was sliced for ONE filament on T0
-    // whatever the heads held). Its own preset when it fits this printer, else
-    // the best of its family, else the filament chosen above.
-    const LC = typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours;
-    const famOf = (n) => (LC ? LC.family(n) : '');
-    const filaments = w.filaments.map((slot) => {
-      if (!slot) return null;
-      const fam = famOf(slot.type);
-      return pick(io, roots, 'filament', machineName, [slot.preset].concat(used.filaments, df), tag,
-        (n) => (fam && famOf(n) === fam ? 4 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage) || filament;
-    });
+    if (!slots.length) return { ok: true, machine, process, filament };
     const first = filaments.find(Boolean) || filament;
     return { ok: true, machine, process, filament: first, filaments: filaments.map((f) => f || first) };
   }
@@ -337,6 +396,7 @@
     const files = new Map();
     const sets = new Map();
     const cached = {
+      flat: new Map(),
       readText: (p) => io.readText(p),
       join: io.join,
       listDir: (p) => {
@@ -384,6 +444,43 @@
   }
 
   /**
+   * THE PLATE A PROJECT SAYS IS ON THE PRINTER (Dec 24 2026). Without one the slicers' command lines take
+   * their first, "Cool Plate": a U1 printed PLA at 35 °C and PETG, ABS and ASA with the bed off.
+   * plateFor(machine, model): what the slicer's own window starts with for that printer, read in the
+   * source of Bambu Studio 2.9, OrcaSlicer 2.5 and Snapmaker Orca 2.4.1 (Preset::get_default_bed_type):
+   * the maker's default, in the profile or its model file, else by model id, else the High Temp Plate.
+   */
+  const PLATES = { 'Cool Plate': 'cool_plate_temp', 'Engineering Plate': 'eng_plate_temp', 'High Temp Plate': 'hot_plate_temp',
+    'Textured PEI Plate': 'textured_plate_temp', 'Textured Cool Plate': 'textured_cool_plate_temp', 'Supertack Plate': 'supertack_plate_temp', '3D Effect Plate': 'effect_plate_temp' };
+  const PLATE_OF_ID = { 'BL-P001': 'Cool Plate', 'BL-P002': 'Cool Plate', C13: 'Cool Plate', SM_U1: 'Textured PEI Plate' };
+  function plateFor(machine, model) {
+    for (const o of [machine, model]) {
+      const v = String(asList(o && o.default_bed_type)[0] || '').trim();
+      if (PLATES[v]) return v;
+      if (/^[1-4]$/.test(v)) return Object.keys(PLATES)[v - 1];   // the older way of writing it; 5 and 6 differ between the slicers
+    }
+    return PLATE_OF_ID[String((model && model.model_id) || '')] || 'High Temp Plate';
+  }
+  /** The maker's file of a printer model (`type: machine_model`), beside its presets; null when there is none. */
+  function modelOf(rawIo, roots, machine) {
+    const name = String((machine && machine.printer_model) || '').trim();
+    if (!name || /[\\/]/.test(name)) return null;
+    for (const dir of presetDirs(rawIo, roots, 'machine')) {
+      const o = readPreset(rawIo, rawIo.join(dir, name + '.json'));
+      if (o && o.type === 'machine_model') return o;
+    }
+    return null;
+  }
+  /** Whether this filament would print on a cold `plate` though its own profile wants a warm one. */
+  function bedStaysCold(filament, plate) {
+    const at = (k) => (filament && filament[k] !== undefined ? Math.max(0, ...asList(filament[k]).map((v) => Number(v) || 0)) : null);
+    const low = (k) => (filament && filament[k] !== undefined ? Math.min(...asList(filament[k]).map((v) => Number(v) || 0)) : null);
+    if (!Object.values(PLATES).some((k) => at(k) > 0)) return false;
+    const key = PLATES[plate];
+    return !(low(key) > 0) || asList(filament[key + '_initial_layer']).some((v) => /^0+(\.0+)?$/.test(String(v).trim()));
+  }
+
+  /**
    * The three chosen presets as ONE project config: what a project 3MF carries in
    * `Metadata/project_settings.config`, so an Orca fork slices it with no preset flags.
    *
@@ -398,6 +495,7 @@
    * project saved by the slicer does.
    */
   function projectSettingsJson(machine, print, filament, opts) {
+    const plate = opts && opts.plate ? String(opts.plate) : null;
     // A LIST of filament presets is one per head slot: their per-filament
     // values (every filament key is an array) are joined in slot order, and
     // `opts.colours` (one per slot) is what each slot is said to hold.
@@ -431,6 +529,7 @@
     out.print_settings_id = String(print.name || '');
     out.filament_settings_id = (list || [filament]).map((f) => String((f && f.name) || ''));
     out.from = 'project';
+    if (plate) out.curr_bed_type = plate;
     return JSON.stringify(out, null, 1);
   }
 
@@ -501,7 +600,7 @@
     return !!printer && fits.indexOf(printer) < 0;
   }
 
-  const api = { presetRoots, needsPresets, foreignProject, printerFor, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
+  const api = { PLATES, plateFor, modelOf, bedStaysCold, presetRoots, needsPresets, foreignProject, printerFor, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerPresets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

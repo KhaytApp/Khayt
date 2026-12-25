@@ -168,7 +168,7 @@ private struct IntakeCard: View {
         var parts: [String] = [item.displayTitle]
         if let notes = item.notes, !notes.isEmpty, notes != item.project { parts.append(notes) }
         if let material = item.material, !material.isEmpty { parts.append(material) }
-        return parts.joined(separator: " · ")
+        return parts.joinedLine()
     }
 
     var body: some View {

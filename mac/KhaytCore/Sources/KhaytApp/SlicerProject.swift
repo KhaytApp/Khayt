@@ -34,6 +34,9 @@ enum SlicerProject {
         /// slicer's own defaults, not the shop's printer — G-code that looks
         /// fine and is for the wrong machine. `problem` says why.
         var stops = false
+        /// The sentence for it, when it isn't the packed profiles'.
+        var key: String? = nil
+        var params: [String: JSONValue] = [:]
         /// Already in the shop's language: why the slice did not run (a
         /// printer's heads that cannot take this job — `KhaytEngine.headCheck`).
         var said: String? = nil
@@ -131,6 +134,30 @@ enum SlicerProject {
     /// (a mesh this size takes minutes to slice in any case).
     nonisolated static let stlLimit = 150 << 20
 
+    /// The settings with the plate that is on the printer (`PlateOnPrinter`).
+    nonisolated static func naming(_ plate: String, in settings: String) throws -> String {
+        var all = try JSONDecoder().decode([String: JSONValue].self, from: Data(settings.utf8))
+        all["curr_bed_type"] = .string(plate)
+        let out = JSONEncoder()
+        out.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return String(decoding: try out.encode(all), as: UTF8.self)
+    }
+
+    /// The maker's file of a printer model, beside its presets.
+    nonisolated static func printerModel(of machine: [String: JSONValue], user: String, system: String, bundled: String) -> [String: JSONValue]? {
+        guard case .string(let raw)? = machine["printer_model"] else { return nil }
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains("/"), !name.contains("\\") else { return nil }
+        for root in [user, system, bundled] where !root.isEmpty {
+            for maker in (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? [] {
+                guard var data = try? Data(contentsOf: URL(fileURLWithPath: root).appending(path: "\(maker)/machine/\(name).json")) else { continue }
+                if data.starts(with: [0xEF, 0xBB, 0xBF]) { data = Data(data.dropFirst(3)) }
+                if let o = try? JSONDecoder().decode([String: JSONValue].self, from: data), o["type"] == .string("machine_model") { return o }
+            }
+        }
+        return nil
+    }
+
     /// A model that needs presets, as a project 3MF in `outDir` with the
     /// shop's chosen presets inside; or the model as it is, with the reason
     /// when nothing could be done. `presets` is the rule's choice
@@ -139,12 +166,12 @@ enum SlicerProject {
     /// `modelSettings` the project's `Metadata/model_settings.config` with
     /// its objects moved onto their heads (`KhaytEngine.remapExtruders`).
     static func prepare(_ model: URL, plan: String, machine: JSONValue, process: JSONValue, filament: JSONValue,
-                        colours: [String]? = nil, modelSettings: String? = nil,
+                        colours: [String]? = nil, modelSettings: String? = nil, plate: String,
                         engine: KhaytEngine, outDir: URL) async -> Prepared {
         let settings: String
-        do { settings = try await engine.projectSettingsJson(machine: machine, process: process, filament: filament,
-                                                             colours: colours) }
-        catch { return Prepared(model: model, problem: nil) }
+        do { settings = try naming(plate, in: await engine.projectSettingsJson(machine: machine, process: process,
+                                                                              filament: filament, colours: colours)) }
+        catch { return Prepared(model: model, problem: ErrorText.plain(error), stops: true) }
         let out = outDir.appending(path: "khayt-project.3mf")
         do {
             switch plan {
@@ -155,16 +182,16 @@ enum SlicerProject {
             case "stl":
                 guard let size = (try? FileManager.default.attributesOfItem(atPath: model.path))?[.size] as? Int,
                       size <= stlLimit else {
-                    return Prepared(model: model, problem: "This STL is too large to slice from Khayt. Open it in the slicer itself.")
+                    return Prepared(model: model, problem: "This STL is too large to slice from Khayt. Open it in the slicer itself.", stops: true)
                 }
                 try await stlProject(model, settings: settings, modelSettings: modelSettings,
                                      machine: machine, engine: engine, writing: out)
             default:
                 return Prepared(model: model, problem: plan == "unsupported"
-                                ? "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself." : nil)
+                                ? "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself." : nil, stops: true)
             }
         } catch {
-            return Prepared(model: model, problem: "Khayt could not prepare this model for the slicer: \(ErrorText.plain(error))")
+            return Prepared(model: model, problem: "Khayt could not prepare this model for the slicer: \(ErrorText.plain(error))", stops: true)
         }
         return Prepared(model: out, problem: nil)
     }

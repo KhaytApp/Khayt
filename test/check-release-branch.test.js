@@ -92,9 +92,20 @@ for (const product of ['mac', 'desktop']) {
   on('the tested head of a release branch cut from the version that is out', (r) => {
     const notes = [];
     assert.equal(r.ask(r.branch(), notes), null);
-    assert.equal(notes.length, 2);
     assert.match(notes[0], /not from main/);
-    assert.match(notes[1], /must also be on main/);
+    // Every file that differs from the release, and nothing else.
+    assert.deepEqual(notes.slice(1, -1), (product === 'mac' ? ['mac/version.json', 'note', 'package-lock.json'] : ['note', 'package-lock.json', 'package.json']).map((f) => `- changed: ${f}`));
+    assert.match(notes[notes.length - 1], /must also be on main/);
+  });
+  on('files added and deleted are named too, a test only once', (r) => {
+    const notes = [];
+    r.git('checkout', '-q', 'main');
+    assert.equal(r.ask(r.branch({ before: () => { r.write('lib/fix.js', 'new'); r.write('test/fix.test.js', 'new'); } }), notes), null);
+    assert.ok(notes.includes('- added: lib/fix.js'));
+    assert.equal(notes.filter((n) => n.includes('test/fix.test.js')).length, 1);
+    r.world.runs = []; const more = [];
+    assert.equal(r.ask(r.branch({ before: () => fs.rmSync(path.join(r.repo, 'note')) }), more), null);
+    assert.ok(more.includes('- changed: note'));
   });
   on('a commit on main brings nothing to say', (r) => { const notes = []; r.ask(r.cut, notes); assert.deepEqual(notes, []); });
   on('tests added and changed are allowed, and named', (r) => {
@@ -113,6 +124,18 @@ for (const product of ['mac', 'desktop']) {
     assert.equal(r.ask(r.branch({ from: sha, version: after, build: 137 })), null);
     r.world.runs = [];
     assert.match(String(r.ask(r.branch({ from: r.cut, version: after, build: 138 }))), /not branched from/);
+  });
+  on('refused: from an urgent fix whose own branch is gone or has moved on', (r) => {
+    const v = NEXT[product], sha = r.branch(), after = next(v), name = PRODUCTS[product].prefix + v;
+    r.world.releases.push(r.rel(`v${v}`)); r.world.built[`v${v}`] = sha;
+    if (product === 'desktop') { r.git('tag', `v${v}`, sha); r.git('push', '-q', 'origin', `v${v}`); }
+    r.world.runs = [];
+    const fix = r.branch({ from: sha, version: after, build: 137 });
+    assert.equal(r.ask(fix), null);
+    r.git('push', '-q', '-f', 'origin', `${r.after}:refs/heads/${name}`);
+    assert.match(String(r.ask(fix)), /is neither on main nor the head of release\//);
+    r.git('push', '-q', 'origin', `:refs/heads/${name}`);
+    assert.match(String(r.ask(fix)), /is neither on main nor the head of release\//);
   });
   on('a branch whose name only ends the same is another branch', (r) => {
     const sha = r.branch(), name = PRODUCTS[product].prefix + NEXT[product];

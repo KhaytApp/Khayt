@@ -69,7 +69,7 @@ struct PairAgainSheet: View {
                         .pinEntry()
                 }
                 Section(footer: Text(L10n.tr("pair.phone_name.foot"))) {
-                    TextField(L10n.tr("pair.phone_name"), text: $settings.phoneName)
+                    TextField(L10n.tr("pair.phone_name"), text: $settings.phoneName, prompt: .hint(L10n.tr("pair.phone_name")))
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
                 }

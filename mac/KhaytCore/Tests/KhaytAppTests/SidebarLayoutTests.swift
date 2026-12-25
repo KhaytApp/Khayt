@@ -138,28 +138,32 @@ struct SidebarLayoutTests {
     }
 
     @Test("every line the sidebar can show about sync fits the column")
-    func theCloudLineIsShort() {
+    @MainActor func theCloudLineIsShort() {
         // Under thirty characters at caption size fits the column's 190pt
         // minimum. This began as one string — the sentence that wrapped was
         // forty-eight — and is now eight, one per state sync can be in. Each of
         // them lands in exactly the same label, so each of them has to fit;
         // checking only the one that was long once is how the next long one
         // ships.
-        let words = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "Sources/KhaytApp/Words.swift")
-        let text = (try? String(contentsOf: words, encoding: .utf8)) ?? ""
-        let labels = text.split(separator: "\n").filter {
-            $0.contains("\"mac.sync_") && !$0.contains("mac.sync_auto_why")
+        //
+        // Named, not found by "mac.sync_": the banner's and the sheet's sentences
+        // share the prefix and have room to be sentences. What the label can say is
+        // `Shop.syncLine`, and nothing else reaches it, so its keys must be these.
+        let labels: Set<String> = [
+            "mac.sync_off", "mac.sync_locked", "mac.sync_on", "mac.sync_sending",
+            "mac.sync_waiting", "mac.sync_done", "mac.sync_retrying", "mac.sync_sign_in",
+        ]
+        let source = MenuCoverageTests.source("Shop+Money.swift")
+        guard let start = source.range(of: "    var syncLine: "),
+              let end = source.range(of: "\n    }\n", range: start.upperBound..<source.endIndex) else {
+            Issue.record("could not find Shop.syncLine"); return
         }
-        // The tooltip is deliberately excluded above; everything else here is a
-        // label. If this count drops, a state stopped being checked.
-        #expect(labels.count == 8)
-        for line in labels {
-            guard let english = line.split(separator: "\"").dropFirst(3).first else {
-                Issue.record("could not read the string in: \(line)"); continue
-            }
+        // Every key in it, whatever it starts with.
+        let said = source[start.lowerBound..<end.lowerBound].components(separatedBy: "callIt(\"").dropFirst()
+            .compactMap { $0.split(separator: "\"").first.map(String.init) }
+        #expect(Set(said) == labels, "a sync state shows a line this test doesn't measure")
+        for key in labels.sorted() {
+            guard let english = Words.own[key]?["en"] else { Issue.record("no \(key)"); continue }
             #expect(english.count < 30, "this sync line is long enough to wrap: \(english)")
         }
     }

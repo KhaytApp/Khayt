@@ -45,13 +45,13 @@ struct SettingsPayLinkPage: View {
                 SettingsPieces.eyebrow(L10n.tr("paylink.title"))
                 V2FieldCard {
                     V2Field(label: L10n.tr("paylink.url")) {
-                        TextField(L10n.tr("paylink.url"), text: $url, prompt: Text(verbatim: "https://"))
+                        TextField(L10n.tr("paylink.url"), text: $url, prompt: .hint("https://"))
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .font(.khayt(15, relativeTo: .body))
                             .disabled(!mayWrite || busy)
                     }
                     V2Field(label: L10n.tr("paylink.label"), last: true) {
-                        TextField(L10n.tr("paylink.label"), text: $label)
+                        TextField(L10n.tr("paylink.label"), text: $label, prompt: .hint(L10n.tr("paylink.label")))
                             .font(.khayt(15, relativeTo: .body))
                             .disabled(!mayWrite || busy)
                     }

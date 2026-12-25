@@ -251,7 +251,8 @@
     "clients": [
      {
       "id": "C1",
-      "rev": 3
+      "rev": 3,
+      "name": "Our name"
      }
     ]
    },
@@ -259,7 +260,8 @@
     "clients": [
      {
       "id": "C1",
-      "rev": 5
+      "rev": 5,
+      "name": "Second name"
      }
     ]
    },
@@ -269,7 +271,8 @@
       "collection": "clients",
       "record": {
        "id": "C1",
-       "rev": 4
+       "rev": 4,
+       "name": "First name"
       },
       "baseRev": 2
      },
@@ -277,7 +280,8 @@
       "collection": "clients",
       "record": {
        "id": "C1",
-       "rev": 5
+       "rev": 5,
+       "name": "Second name"
       },
       "baseRev": 2
      }
@@ -290,11 +294,13 @@
      "recordId": "C1",
      "record": {
       "id": "C1",
-      "rev": 3
+      "rev": 3,
+      "name": "Our name"
      },
      "replacedBy": {
       "id": "C1",
-      "rev": 5
+      "rev": 5,
+      "name": "Second name"
      }
     }
    ]

@@ -41,6 +41,23 @@
     return '';
   }
 
+  /**
+   * The material a slicer's settings are written for: the family with what is mixed into it, "PETG-CF"
+   * is not "PETG" (Dec 24 2026). "PLA+" and "PLA Silk" are asked for as PLA; "PA6" is not "PA". '' when
+   * the name says no material Khayt knows, or two of them. `family` stays the looser question.
+   */
+  function kind(material) {
+    const s = String(material || '').toUpperCase();
+    const bases = new Set();
+    for (const m of s.matchAll(/(?:^|[^A-Z])(PETG|PCTG|PET|PLA|ABS|ASA|TPU|PC|PAHT|PPA|PPS|PA[ -]?(?:612|66|6|11|12)|PA|NYLON|PVA|BVOH|HIPS|PP|PE)(?=$|[^A-Z])/g)) {
+      bases.add(m[1] === 'NYLON' ? 'PA' : m[1].replace(/[ -]/, ''));
+    }
+    if (bases.size !== 1) return '';
+    const mixed = /(^|[^A-Z])(CF\d*|CARBON)($|[^A-Z])/.test(s) ? '-CF' : /(^|[^A-Z])(GF\d*|GLASS)($|[^A-Z])/.test(s) ? '-GF'
+      : /(^|[^A-Z])(AERO|LW|FOAM(ING)?)($|[^A-Z])/.test(s) ? '-AERO' : '';
+    return [...bases][0] + mixed;
+  }
+
   function hex(value) {
     const s = String(value || '').trim().replace(/^#/, '');
     if (/^[0-9a-f]{8}$/i.test(s)) return '#' + s.slice(0, 6).toUpperCase(); // RRGGBBAA
@@ -144,7 +161,7 @@
   function total(f) { return f.matched.reduce((n, m) => n + m.deltaE, 0); }
   function round1(n) { return Math.round(n * 10) / 10; }
 
-  const api = { DEFAULT_TOLERANCE, family, normalizeLoaded, fromPrintTaskConfig, needed, fit, rank };
+  const api = { DEFAULT_TOLERANCE, family, kind, normalizeLoaded, fromPrintTaskConfig, needed, fit, rank };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytLoadedColours = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
