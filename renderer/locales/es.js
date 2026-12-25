@@ -5328,6 +5328,7 @@
   "slicer.material_unsaid": "Khayt no laminó esto. «{printer}» no indica qué material tiene cargado (cabezal {heads}) y el trabajo no nombra ninguno. Elige la bobina en la pieza del trabajo y vuelve a laminar.",
   "slicer.no_material_profile": "Khayt no laminó esto. Tu laminador no tiene ningún perfil de {material} que sirva para «{printer}». Si el material está mal en la bobina o en el trabajo, corrígelo allí, o lamina el archivo en tu laminador.",
   "slicer.bambu_project": "Bambu Studio ignoraría los ajustes de este proyecto, porque lo guardó otro programa. Ábrelo en Bambu Studio, elige tu impresora y lamínalo allí. Puedes enviarlo desde allí, o guardar el archivo laminado y enviarlo desde Khayt.",
+  "slicer.bambu_lists": "A este proyecto le faltan ajustes de filamento que Bambu Studio necesita aquí, así que su peso y su tiempo podrían ser incorrectos. Ábrelo una vez en Bambu Studio, guárdalo y vuelve a laminarlo.",
   "slicer.bambu_convert": "Otro programa guardó este proyecto, así que Bambu Studio ignoraría sus ajustes. ¿Quieres convertirlo antes para tu impresora?",
   "slicer.no_weight": "El laminador no dio ningún peso, así que Khayt no cambió nada aquí. Lamina el archivo en tu laminador y escribe el peso y el tiempo.",
   "slicer.no_settings": "{slicer} no tiene aquí ajustes para tu impresora. Lamina el archivo en {slicer} y envía el G-code terminado. O añade tus ajustes exportados al «Comando de laminado» en Ajustes → Laminador: --load /path/to/profile.ini",

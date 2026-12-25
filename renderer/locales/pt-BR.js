@@ -5329,6 +5329,7 @@
   "slicer.material_unsaid": "O Khayt não fatiou este arquivo. “{printer}” não informa qual material está carregado (cabeçote {heads}), e o trabalho não indica nenhum. Escolha o carretel na peça do trabalho e fatie de novo.",
   "slicer.no_material_profile": "O Khayt não fatiou este arquivo. O seu fatiador não tem um perfil de {material} que sirva para “{printer}”. Se o material estiver errado no carretel ou no trabalho, corrija-o lá, ou fatie o arquivo no seu fatiador.",
   "slicer.bambu_project": "O Bambu Studio ignoraria as configurações deste projeto, porque outro programa o salvou. Abra-o no Bambu Studio, escolha a sua impressora e fatie por lá. Você pode enviá-lo de lá ou salvar o arquivo fatiado e enviá-lo pelo Khayt.",
+  "slicer.bambu_lists": "Faltam neste projeto configurações de filamento de que o Bambu Studio precisa aqui, então o peso e o tempo podem estar errados. Abra-o uma vez no Bambu Studio, salve e fatie de novo.",
   "slicer.bambu_convert": "Outro programa salvou este projeto, então o Bambu Studio ignoraria as configurações dele. Quer convertê-lo para a sua impressora antes?",
   "slicer.no_weight": "O fatiador não informou o peso, por isso o Khayt não mudou nada aqui. Fatie o arquivo no seu fatiador e digite o peso e o tempo.",
   "slicer.no_settings": "O {slicer} não tem aqui as configurações da sua impressora. Fatie o arquivo no {slicer} e envie o G-code pronto. Ou adicione as suas configurações exportadas ao “Comando de fatiamento” em Configurações → Fatiador: --load /path/to/profile.ini",
