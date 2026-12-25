@@ -26,6 +26,28 @@ body.khayt-workbench .khayt-top .khayt-bdot {
   box-shadow: 0 0 0 2px var(--surface);
 }
 
+/* The bell's open list: the thing first, under it who and how late (notifications.js openRefinedList). */
+.nl { padding-block: 14px 8px; font-size: var(--fs-body, 14px); color: var(--ink, var(--text)); }
+/* Ends inside a row, so that a long list says there is more below. */
+body.khayt-workbench #notifPanel { max-height: 456px !important; }
+.nl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-inline: 16px; }
+.nl-head h2 { margin: 0; font-family: var(--font-display, inherit); font-size: var(--fs-head, 16px); font-weight: 600; }
+.nl-head span, .nl-sub { font-size: var(--fs-meta, 12px); color: var(--ink-3, var(--text-muted)); }
+.nl-group { margin: 16px 0 4px; padding-inline: 16px; font-size: var(--fs-meta, 12px); font-weight: 400; color: var(--ink-3, var(--text-muted)); }
+.nl-rows { list-style: none; margin: 0; padding: 0; }
+.nl-row { display: flex; align-items: baseline; gap: 10px; padding-inline: 16px 8px; }
+.nl-row:hover { background: var(--bg-2, var(--surface-2, transparent)); }
+.nl-row.is-late > .td-dot { background: var(--st-late-dot); }
+.nl button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.nl .nl-main { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; text-align: start; }
+.nl-name { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nl .nl-new, .nl-foot button { font-weight: 600; color: var(--accent); }
+.nl .nl-hide { flex: none; inline-size: 28px; block-size: 28px; padding: 0; border-radius: 6px; font-size: var(--fs-head, 16px); line-height: 1; color: var(--ink-3, var(--text-muted)); }
+.nl .nl-hide:hover { background: var(--line, var(--border)); color: var(--ink, var(--text)); }
+.nl button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+.nl-foot { margin-block-start: 8px; padding: 8px 16px 4px; border-block-start: 1px solid var(--line, var(--border)); }
+.nl-foot button { padding: 4px 0; }
+
 /* In every theme the controls stand at the far end, however few there are. */
 .khayt-top .topbar-actions { margin-inline-start: auto; }
 body.khayt-workbench .khayt-top .topbar-actions { margin-inline-start: 0; }

@@ -70,11 +70,14 @@ function buildNotifications() {
   const overdue = printLog.filter(o =>
     o.dueDate && KhaytOrderStatus.isOpen(o) &&
     new Date(o.dueDate + 'T00:00:00') < today
-  );
+  ).sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));   // the longest late first: only eight show
+  // `name` and `sub` are the refined look's two lines; the other looks read `title` and `body`.
+  const customerOf = (o) => { const c = biz && o.clientId ? clients.find((x) => x && x.id === o.clientId) : null; return c ? localName(c) : (biz && o.client) || ''; };
   firstOf(overdue, (o) => 'overdue:' + o.id, 8, (o) => ({
     type: 'overdue', icon: '🔴',
     title: t('notif.overdue') || 'Overdue',
     body:  o.project || jobRef(o),
+    sub:   [customerOf(o), counted('dash.days_late', Math.round((today - new Date(o.dueDate + 'T00:00:00')) / 86400000))].filter(Boolean).join(' · '),
     action() { switchTab('queue-tab'); }
   }));
 
@@ -116,6 +119,7 @@ function buildNotifications() {
           type: 'service', icon: '🔧',
           title: svc.due ? (t('notif.service_due') || 'Service due') : (t('notif.service_soon') || 'Service soon'),
           body:  m.name,
+          name:  m.name, sub: svc.due ? t('notif.service_due') : t('notif.service_soon'),
           action() { switchTab('settings-tab'); }
         });
       }
@@ -138,6 +142,7 @@ function buildNotifications() {
         title: (overdue ? (t('notif.maint_overdue') || 'Maintenance overdue')
                         : (t('notif.maint_due') || 'Maintenance due')) + ': ' + (task.name || ''),
         body: machineName(task.machineId),
+        name: task.name || t('notif.maint_due'), sub: [machineName(task.machineId), overdue ? t('notif.maint_overdue') : t('notif.maint_due')].filter(Boolean).join(' · '),
         action() { switchTab('settings-tab'); },
       });
     }
@@ -156,6 +161,7 @@ function buildNotifications() {
         key, type: 'service', icon: '🔁',
         title: t('notif.recurring_due') || 'Recurring order due',
         body: sub._name || '',
+        name: sub._name || t('notif.recurring_due'), sub: sub._name ? t('notif.recurring_due') : '',
         action() { switchTab('clients-tab'); },
       });
     }
@@ -175,7 +181,8 @@ function buildNotifications() {
       const key = 'instdue:' + o.id;
       if (isDismissed(key)) continue;
       alerts.push({
-        key, stage: String(due.length), type: 'overdue', icon: '💸',
+        key, stage: String(due.length), type: 'overdue', pay: true, icon: '💸',
+        name: o.orderName || o.project || jobRef(o), sub: customerOf(o),
         title: t('notif.installment_due') || 'Installment due',
         body: (o.orderName || o.project || jobRef(o)) + ' · ' + due.length,
         action() { switchTab('logs-tab'); },
@@ -188,6 +195,7 @@ function buildNotifications() {
     type: 'stale', icon: '⚠️',
     title: t('notif.stale_order') || 'Order stalled',
     body:  `${o.project || jobRef(o)} — ${t('queue.' + o.status) || o.status}`,
+    name:  o.project || jobRef(o), sub: [customerOf(o), t('queue.' + o.status) || o.status].filter(Boolean).join(' · '),
     action() { switchTab('queue-tab'); }
   }));
 
@@ -227,13 +235,14 @@ function buildNotifications() {
 
 const noticeCount = (alerts) => alerts.reduce((n, a) => n + (a.n || 1), 0);
 
-/** "6 notices", in the language's own plural. */
-function noticesText(n) {
+/** "5 days late", in the language's own plural. */
+function counted(key, n) {
   let form = 'other';
   try { form = new Intl.PluralRules(i18n.current).select(n); } catch (_) { /* the plain text */ }
-  const k = 'notif.count_' + form, v = t(k, { n });
-  return v && v !== k ? v : t('notif.count', { n });
+  const k = key + '_' + form, v = t(k, { n });
+  return v && v !== k ? v : t(key, { n });
 }
+const noticesText = (n) => counted('notif.count', n);
 
 /* What this computer has already shown in the open list. A key that is gone is dropped, so a notice
    that comes back is new again; a stage (service soon, then due) makes a known one new. */
@@ -289,12 +298,14 @@ function openNotifPanel() {
   const html = HT().html;
   if (alerts.length === 0) {
     panel.innerHTML = html`<div style="padding:24px 16px;text-align:center;color:var(--text-muted);font-size:13px;">
-      ✅ ${t('notif.all_clear') || 'All clear — no active alerts'}
+      ${document.body.classList.contains('khayt-workbench') ? '' : '✅ '}${t('notif.all_clear') || 'All clear — no active alerts'}
     </div>`;
     panel.style.display = 'block';
     setNotifBellExpanded(true);
     return;
   }
+
+  if (document.body.classList.contains('khayt-workbench')) { openRefinedList(panel, alerts); return; }
 
   // Group by type
   const groups = [
@@ -369,30 +380,71 @@ function openNotifPanel() {
   panel.querySelectorAll('.notif-dismiss-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const key = btn.dataset.key;
-      if (!settings.dismissedNotifs) settings.dismissedNotifs = {};
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      tomorrow.setHours(8, 0, 0, 0);
-      settings.dismissedNotifs[key] = tomorrow.toISOString();
-      saveAll();
-      updateNotifBadge();
+      snooze([btn.dataset.key]);
       panel.style.display = 'none';   // it is a toggle: the list stays open, without this row
       openNotifPanel();
     });
   });
 
   panel.querySelector('#notifDismissAll')?.addEventListener('click', () => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(8, 0, 0, 0);
-    const exp = tomorrow.toISOString();
-    if (!settings.dismissedNotifs) settings.dismissedNotifs = {};
-    alerts.forEach(a => { for (const k of a.keys || [a.key]) settings.dismissedNotifs[k] = exp; });
-    saveAll();
-    updateNotifBadge();
+    snooze(alerts.flatMap((a) => a.keys || [a.key]));
     panel.style.display = 'none';
   });
+}
+
+/** Hidden until tomorrow, eight in the morning. */
+function snooze(keys) {
+  const until = new Date();
+  until.setDate(until.getDate() + 1);
+  until.setHours(8, 0, 0, 0);
+  if (!settings.dismissedNotifs) settings.dismissedNotifs = {};
+  for (const k of keys) settings.dismissedNotifs[k] = until.toISOString();
+  saveAll();
+  updateNotifBadge();
+}
+
+/**
+ * The open list in the refined look (approved Dec 25): what it is about first, under it who and how late; Today's small dot
+ * for a mark. Every row and every ✕ is a button, so the keyboard reaches them all.
+ */
+function openRefinedList(panel, alerts) {
+  const html = HT().html;
+  const groups = [
+    ['dash.late_jobs', (a) => a.type === 'overdue' && !a.pay], ['notif.installment_due', (a) => a.pay], ['notif.group_quotes', (a) => a.type === 'quote'],
+    ['notif.group_stock', (a) => a.type === 'stock'], ['notif.group_service', (a) => a.type === 'service'],
+    ['notif.group_recurring', (a) => a.type === 'recurring'], ['notif.group_stale', (a) => a.type === 'stale'],
+  ];
+  const row = (a) => html`<li class="nl-row${a.type === 'overdue' ? ' is-late' : ''}">
+    <span class="td-dot" aria-hidden="true"></span>
+    <button type="button" class="nl-main" data-at="${alerts.indexOf(a)}"><bdi class="nl-name">${a.name || a.body}</bdi>${a.sub ? html`<span class="nl-sub">${a.sub}</span>` : ''}</button>
+    ${a.type === 'recurring' && a.clientId ? html`<button type="button" class="nl-new" data-client="${a.clientId}">${t('common.new_order')}</button>` : ''}
+    ${a.key ? html`<button type="button" class="nl-hide" data-key="${a.key}" title="${t('notif.dismiss')}" aria-label="${t('notif.dismiss') + t('notif.sep') + (a.name || a.body)}"><span aria-hidden="true">×</span></button>` : ''}
+  </li>`;
+  const parts = groups.map(([label, is]) => [label, alerts.filter(is)]).filter(([, list]) => list.length)
+    .map(([label, list]) => html`<h3 class="nl-group">${t(label)}</h3><ul class="nl-rows">${list.map(row)}</ul>`);
+  panel.innerHTML = html`<div class="nl"><div class="nl-head"><h2>${t('notif.title')}</h2><span>${noticesText(noticeCount(alerts))}</span></div>
+    ${parts}<div class="nl-foot"><button type="button" id="notifDismissAll">${t('notif.dismiss_all')}</button></div></div>`;
+  panel.style.display = 'block';
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-label', t('notif.title') + t('notif.sep') + noticesText(noticeCount(alerts)));
+  setNotifBellExpanded(true);
+  const close = () => { panel.style.display = 'none'; setNotifBellExpanded(false); };
+  panel.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); $('#btnNotifBell')?.focus(); } };
+  panel.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    e.stopPropagation();   // the row may be gone by the time the page asks where the click was
+    if (b.id === 'notifDismissAll') { snooze(alerts.flatMap((a) => a.keys || [a.key])); close(); $('#btnNotifBell')?.focus(); return; }
+    if (b.dataset.client != null) { close(); logClientFilter = b.dataset.client; switchTab('calculator-tab'); return; }
+    if (b.dataset.at != null) { close(); alerts[+b.dataset.at]?.action(); return; }
+    const at = [...panel.querySelectorAll('.nl-hide')].indexOf(b), top = panel.scrollTop;
+    snooze([b.dataset.key]);
+    panel.style.display = 'none';
+    openNotifPanel();   // the list stays open, without this row
+    panel.scrollTop = top;
+    const next = [...panel.querySelectorAll('.nl-hide')];
+    (next[Math.min(at, next.length - 1)] || $('#btnNotifBell'))?.focus();
+  };
 }
 
 function updateTabBadges() {

@@ -1,3 +1,4 @@
 - The bell shows a dot when something new has come, instead of a number that stays. The open list says how many notices there are, and so does the bell for a screen reader.
 - The list counts every notice now: what doesn't fit is in a "+3 more" row, in your language, and snoozing one brings the next one in.
 - Fixed: snoozing one notice closed the whole list.
+- **The bell's list says what is late.** Each row starts with the job, with the customer and the days late under it, and the job that has been late the longest comes first. Every row can be reached with the keyboard, and Escape closes the list.

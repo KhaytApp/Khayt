@@ -84,6 +84,10 @@ function wireEvents() {
     e.stopPropagation();
     openNotifPanel();
   });
+  // Escape closes the open list from the bell too; inside it the list does so itself (notifications.js).
+  $('#btnNotifBell')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('#notifPanel')?.style.display !== 'none') { e.stopPropagation(); openNotifPanel(); }
+  });
   // Close notification panel when clicking outside
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#btnNotifBell') && !e.target.closest('#notifPanel')) {

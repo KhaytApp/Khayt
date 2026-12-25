@@ -77,7 +77,7 @@ test('the count is true: what the list cuts off is counted, and a new one among 
 test('snoozing one brings the next one in and keeps the list open; "Snooze all" takes the cut-off ones too', () => {
   for (let i = 0; i < 10; i++) printLog.push(late('J' + i));
   open();
-  $('#notifPanel .notif-dismiss-btn').click();
+  $('#notifPanel .nl-hide').click();
   assert.notEqual($('#notifPanel').style.display, 'none');
   assert.equal(name(), 'Notifications, 9 notices');
   assert.match($('#notifPanel').textContent, /J8/);
@@ -113,4 +113,33 @@ test('a storage that refuses or holds something else only costs the dot', () => 
   localStorage.setItem('khayt.notifSeen.v1', '{"a":1}'); N.updateNotifBadge(); assert.equal(dot(), true);
   global.localStorage = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
   open(); assert.equal(name(), 'Notifications, 1 notice, something new');
+});
+
+test('the open list: the job first, under it the customer and how late, the latest first, and no emoji', () => {
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  clients.push({ id: 'C', name: 'Najd Robotics' });
+  printLog.push({ ...late('Arm'), clientId: 'C', dueDate: day(1) }, { ...late('Case'), dueDate: day(5) });
+  const rows = () => [...document.querySelectorAll('.nl-row')].map((r) => [r.querySelector('.nl-name').textContent, r.querySelector('.nl-sub')?.textContent]);
+  open();
+  assert.deepEqual(rows(), [['Case', '5 days late'], ['Arm', 'Najd Robotics · 1 day late']]);
+  assert.equal($('.nl-group').textContent, 'Late jobs');
+  i18n.current = 'ar'; open();
+  assert.deepEqual([$('.nl-group').textContent, rows()[0][1]], [TEXT.ar['dash.late_jobs'], 'متأخر 5 أيام']);
+  assert.doesNotMatch($('#notifPanel').textContent, /\p{Extended_Pictographic}/u);
+  // A hobbyist's list names no customer.
+  i18n.current = 'en'; settings.mode = 'enthusiast'; open();
+  assert.deepEqual(rows()[1], ['Arm', '1 day late']);
+});
+
+test('the open list by keyboard: every row and its × are buttons, × says what it does, Escape closes', () => {
+  printLog.push(late('A'), late('B')); open();
+  const buttons = [...document.querySelectorAll('.nl button')];
+  assert.equal(buttons.length, 5);
+  assert.equal(document.querySelector('.nl-hide').getAttribute('aria-label'), 'Snooze until tomorrow, A');
+  document.querySelector('.nl-hide').click();
+  assert.deepEqual([...document.querySelectorAll('.nl-name')].map((x) => x.textContent), ['B']);
+  assert.equal(document.activeElement, $('.nl-hide'), 'the next one has the focus');
+  assert.ok(Date.parse(settings.dismissedNotifs['overdue:A']) > Date.now());
+  document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.deepEqual([$('#notifPanel').style.display, document.activeElement.id], ['none', 'btnNotifBell']);
 });
