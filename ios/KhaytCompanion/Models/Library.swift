@@ -192,7 +192,7 @@ struct LibraryFacets: Decodable, Equatable, Sendable {
         func counts(_ k: CodingKeys, _ keys: [String]) throws -> [String: Int] {
             let raw = try c.decode([String: Lenient<Double>].self, forKey: k)
             var out: [String: Int] = [:]
-            for key in keys { out[key] = raw[key]?.value.map { max(0, Int($0)) } ?? 0 }
+            for key in keys { out[key] = raw[key]?.value.map { max(0, Int(held: $0)) } ?? 0 }
             return out
         }
         colour = try counts(.colour, LibraryFilter.colourKeys)

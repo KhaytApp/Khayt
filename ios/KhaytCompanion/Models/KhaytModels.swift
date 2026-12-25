@@ -1,5 +1,17 @@
 import Foundation
 
+extension Int {
+    /// A figure from the shop's book, a printer, a server, a spool's tag or a
+    /// photographed label, as a whole number. `Int(x)` ends the app when x is
+    /// not finite or past about 9.2e18, and one such figure on Today would end
+    /// it at every start. This is 0 when x is not finite and stops at 1e15.
+    /// Like `Int(x)` it drops the fraction: round first where that is meant.
+    /// `HeldNumbersTests` looks for places that don't use it.
+    nonisolated init(held x: Double) {
+        self = x.isFinite ? Int(Swift.min(Swift.max(x, -1e15), 1e15)) : 0
+    }
+}
+
 struct ShopStatus: Codable, Sendable {
     let queued: Int
     let pending: Int
@@ -315,7 +327,7 @@ struct MachineLiveStatus: Codable, Identifiable, Sendable {
         state = try? c.decodeIfPresent(String.self, forKey: .state)
         func int(_ key: CodingKeys) -> Int? {
             if let i = try? c.decodeIfPresent(Int.self, forKey: key) { return i }
-            if let d = try? c.decodeIfPresent(Double.self, forKey: key) { return Int(d.rounded()) }
+            if let d = try? c.decodeIfPresent(Double.self, forKey: key) { return Int(held: d.rounded()) }
             return nil
         }
         progress = int(.progress)
@@ -360,7 +372,7 @@ struct MachineLiveStatus: Codable, Identifiable, Sendable {
     /// ETA formatted like the desktop: "2h 14m" / "45m".
     var etaText: String? {
         guard let secs = timeRemaining, secs > 0 else { return nil }
-        let mins = Int((Double(secs) / 60).rounded())
+        let mins = Int(held: (Double(secs) / 60).rounded())
         if mins < 1 { return "<1m" }
         return mins > 60 ? "\(mins / 60)h \(mins % 60)m" : "\(mins)m"
     }

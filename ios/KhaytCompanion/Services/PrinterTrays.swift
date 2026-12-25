@@ -69,8 +69,8 @@ struct PrinterTray: Decodable, Equatable, Identifiable, Sendable {
     /// "1 kg" / "500 g", when the tag says a weight.
     var weightWords: String? {
         guard let g = tag?.weightG, g > 0, g.isFinite else { return nil }
-        if g >= 1000, g.truncatingRemainder(dividingBy: 1000) == 0 { return L10n.format("tray.kg", Int(g / 1000)) }
-        return L10n.format("tray.g", Int(g.rounded()))
+        if g >= 1000, g.truncatingRemainder(dividingBy: 1000) == 0 { return L10n.format("tray.kg", Int(held: g / 1000)) }
+        return L10n.format("tray.g", Int(held: g.rounded()))
     }
 
     /// The tag's first colour, when it is a plain `#RRGGBB`.

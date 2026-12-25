@@ -162,11 +162,11 @@ test('cross-family retarget (Bambu → Prusa) warns and does NOT rewrite the pri
 });
 
 test('same-family Bambu retarget writes printable_height', () => {
-  const r = convert(makeMeshBambu(), { targetId: 'bambu-x1c' }); // 256×256×256
+  const r = convert(makeMeshBambu(), { targetId: 'bambu-x1c' }); // 256×256×250
   assert.equal(r.ok, true);
   assert.equal(r.report.crossFamily, undefined);
   const proj = JSON.parse(openZip(r.buffer).file('Metadata/project_settings.config').toString('utf8'));
-  assert.equal(proj.printable_height, '256');
+  assert.equal(proj.printable_height, '250');
   assert.ok(r.report.fieldsChanged.includes('printable_height'));
 });
 

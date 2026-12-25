@@ -25,6 +25,11 @@ extension Shop {
         var customer: String?? = .none
         /// The whole new parts list, each part costed; nil leaves the parts.
         var parts: [JSONValue]? = nil
+        /// Parts whose cost could not be worked out. Saved without one, the job's price would leave
+        /// them out without a word, so the save is refused and names them.
+        var notCosted: [String] = []
+        /// …and why, in the shop's words.
+        var notCostedText: String? = nil
         /// The Not business box, when the shop moved it.
         var nonBusiness: Bool? = nil
         /// The printer a PRINTING job is on, when the shop chose or changed it
@@ -59,6 +64,10 @@ extension Shop {
     nonisolated static func jobSaved(_ order: JSONValue, _ save: JobSave, clients: [JSONValue],
                                      settings: [String: JSONValue], engine: KhaytEngine,
                                      refusals: [String: String], now: Date) async throws -> JSONValue {
+        if !save.notCosted.isEmpty {
+            throw MoveRefused(sentence: save.notCostedText ?? (refusals["not_costed"] ?? "")
+                .replacingOccurrences(of: "{parts}", with: save.notCosted.joined(separator: ", ")), code: "not_costed")
+        }
         var fields = save.fields
         if case .some(let to) = save.customer { fields["clientId"] = to.map(JSONValue.string) ?? .null }
         if let parts = save.parts { fields["parts"] = .array(parts) }
@@ -160,7 +169,15 @@ extension Shop {
     /// the job's rate, as `newOrder` does (`lib/order-new.js priced`).
     func partsForSave(_ orderId: Order.ID, drafts: [JobSheet.PartDraft],
                       clientId: String? = nil) async -> [JSONValue] {
+        await costedPartsForSave(orderId, drafts: drafts, clientId: clientId).parts
+    }
+
+    /// `partsForSave`, and the parts whose cost could not be worked out.
+    func costedPartsForSave(_ orderId: Order.ID, drafts: [JobSheet.PartDraft],
+                            clientId: String? = nil, priceTyped: Bool = false) async
+        -> (parts: [JSONValue], notCosted: [String], why: String?) {
         var out: [JSONValue] = []
+        var notCosted: [PartWithoutCost] = []
         let added = drafts.filter { d in !(d.storedId.map { rawPart(orderId, partId: $0, at: d.storedIndex) != nil } ?? false) }
         let agreements = await agreedPrices(for: added.map(\.name), clientId: clientId)
         var agreedByName: [String: Double] = [:]
@@ -185,6 +202,12 @@ extension Shop {
                 let recost = Self.needsCost(raw, now, opened: d.opened)
                 let (spool, costed): (Spool?, KhaytEngine.CostedPart?) = recost
                     ? await partEditCost(raw: raw, now, opened: d.opened) : (nil, nil)
+                if recost, costed == nil {
+                    // With a price typed for the job the part may stand without a cost of its own.
+                    let why = withoutCost(d.name, spoolId: now.spoolId, grams: now.grams, raw: raw)
+                    if !priceTyped || (why.spools.isEmpty && !why.noSpool) { notCosted.append(why) }
+                    else { raw["baseCost"] = nil; raw["unitCost"] = nil }
+                }
                 let one = JSONValue.object(["parts": .array([.object(raw)])])
                 let edited = Self.orderWithPartEdited(one, partId: stored, now, opened: d.opened,
                                                       spool: spool, costed: costed, reclaimsTax: reclaimsTax)
@@ -208,8 +231,12 @@ extension Shop {
                 for (key, value) in marks { fresh.raw[key] = value }
                 fresh.name = d.name; fresh.spoolId = d.spoolId
                 fresh.grams = d.grams; fresh.hours = d.hours; fresh.qty = d.qty
-                fresh.cost = costed?.cost ?? 0
-                fresh.rates = costed?.rates
+                fresh.take(costed)
+                let without = lacksFilamentPrice(fresh)
+                if without { fresh.uncosted = true }
+                if costed == nil || (without && !priceTyped && agreedByName[d.name] == nil) {
+                    notCosted.append(withoutCost(d.name, spoolId: d.spoolId, grams: d.grams, raw: fresh.raw))
+                }
                 if let agreed = agreedByName[d.name] {
                     fresh.agreedPrice = Self.inJobCurrency(agreed, fxRate: fx)
                 }
@@ -217,7 +244,8 @@ extension Shop {
                                      unnamed: words.callIt("mac.a_part"))
             }
         }
-        return out
+        return (out, notCosted.map(\.name),
+                notCosted.isEmpty ? nil : noCostText(notCosted, other: "mac.part_not_costed"))
     }
 
     /// A shop-currency figure as the job holds it: divided by its rate, to

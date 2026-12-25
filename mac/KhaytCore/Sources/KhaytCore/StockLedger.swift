@@ -385,7 +385,7 @@ public enum StockLedger {
     /// The id whose winner a return or an undo negates.
     static func targetId(_ r: Record) -> String? {
         if str(r["kind"]) == "job", str(r["transition"]) == "return", let j = str(r["jobId"]),
-           let s = integer(r["seq"]) { return Ids.finish(j, Int(s)) }
+           let s = integer(r["seq"]).flatMap({ Int(exactly: $0) }) { return Ids.finish(j, s) }
         if str(r["kind"]) == "waste-undo", let w = str(r["wasteId"]) { return Ids.waste(w) }
         return nil
     }
@@ -569,8 +569,9 @@ public enum StockLedger {
     static func finishes(_ idx: Index, _ jobId: String) -> (finished: Set<Int>, returned: Set<Int>) {
         var f = Set<Int>(), r = Set<Int>()
         for x in idx.all where str(x["kind"]) == "job" && eq(str(x["jobId"]), jobId) {
-            guard let s = integer(x["seq"]) else { continue }
-            if str(x["transition"]) == "finish" { f.insert(Int(s)) } else { r.insert(Int(s)) }
+            // Exact or not at all: a held figure would make two finishes one.
+            guard let s = integer(x["seq"]).flatMap({ Int(exactly: $0) }) else { continue }
+            if str(x["transition"]) == "finish" { f.insert(s) } else { r.insert(s) }
         }
         return (f, r)
     }

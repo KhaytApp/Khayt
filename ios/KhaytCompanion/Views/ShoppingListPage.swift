@@ -86,10 +86,10 @@ struct ShoppingListPage: View {
                 .lineLimit(2)
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(L10n.format("shop.buy", L10n.grams(Int(item.buy))))
+                Text(L10n.format("shop.buy", L10n.grams(Int(held: item.buy))))
                     .font(.khayt(14, .semibold, relativeTo: .subheadline).monospacedDigit())
                     .foregroundStyle(KhaytDesign.ink)
-                Text(L10n.format("shop.have", L10n.grams(Int(item.have))))
+                Text(L10n.format("shop.have", L10n.grams(Int(held: item.have))))
                     .font(.khayt(12, relativeTo: .caption).monospacedDigit())
                     .foregroundStyle(KhaytDesign.attention)
             }

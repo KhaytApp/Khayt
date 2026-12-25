@@ -297,7 +297,8 @@ test('R3: a step that throws fails its key only, and a malformed part never stop
 test('R4: a phone part is cleaned to the part allowlist; a negative weight refuses the job', () => {
   const parts = run(byName('R4: a phone part')).root.printLog[0].parts;
   assert.equal(parts.length, 1);
-  for (const k of ['delivered', 'baseCost', 'additionalSpools', 'junk']) assert.equal(parts[0][k], undefined, k);
+  for (const k of ['delivered', 'additionalSpools', 'junk']) assert.equal(parts[0][k], undefined, k);
+  assert.equal('baseCost' in parts[0], false, 'a cost that came without the price of its filament is not taken');
   assert.notEqual(parts[0].partStatus, 'done');
   assert.equal(parts[0].printWeight, 12);
   assert.equal(run(byName('R4: a negative part')).losses[0].reason, 'bad_part');

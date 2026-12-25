@@ -511,6 +511,37 @@ extension Snapshot {
         }
         shop.cloudProblem = nil
 
+        // A web order without a known price: the job list, the job, the Online orders sheet
+        // and the arrival banner's sentence. The sample's newest open job, changed in memory only.
+        if let unpriced = shop.orders.filter({ $0.owesAtAll && $0.paidAmount <= 0.005 }).max(by: { $0.date < $1.date }) {
+            shop.pretendWebOrderWithoutPrice(unpriced.id, reference: "#1042")
+            shop.shelf = .jobs(nil)
+            await settle()
+            let job = shop.orders.first { $0.id == unpriced.id } ?? unpriced
+            let said = shop.webStoreArrivedText([WebStoreArrival(intakeId: "1042", reference: "#1042", jobId: job.id,
+                                                                 customer: job.client, automatic: true)])
+            let priceless: [(name: String, view: AnyView, size: CGSize?)] = [
+                ("price-to-set-list", AnyView(OrdersTable(shop: shop)), CGSize(width: 980, height: 600)),
+                ("price-to-set-job", AnyView(MoneyBlock(shop: shop, job: job, split: nil)
+                    .padding(19).frame(width: 380).background(Khayt.surface)), nil),
+                ("price-to-set-sheet", AnyView(OnlineOrdersSheet(shop: shop).background(Khayt.surface)),
+                 CGSize(width: 520, height: 420)),
+                ("price-to-set-banner", AnyView(Text(said).font(TypeScale.body()).padding(19)
+                    .frame(width: 520, alignment: .leading).background(Khayt.surface)), nil),
+            ]
+            for (name, view, size) in priceless {
+                let url = langDir.appending(path: "review-\(name).png")
+                // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+                try? FileManager.default.removeItem(at: url)
+                let ok = await helpHosted(view, shop: shop, rtl: rtl, size: size, to: url)
+                say("\(name) \(ok ? "ok" : "FAILED")")
+                if ok { files[name] = "\(lang)/review-\(name).png" }
+                notes.append("[\(lang)] \(name): \(job.reference), price to be set, in memory")
+            }
+        } else {
+            notes.append("[\(lang)] price-to-set: the sample has no unpaid open job")
+        }
+
         let url = dir.appending(path: "manifest.json")
         var manifest = (try? Data(contentsOf: url))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]

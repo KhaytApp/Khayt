@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@ via the Mac";
 "cloud.footer.off" = "Keeps this phone in step when the Mac is not on the same Wi-Fi. Changes still go straight to the Mac whenever it answers.";
 "cloud.footer.on" = "The phone reads the shop from Khayt Cloud and sends changes to the Mac when it answers, through the cloud when it does not.";
-"cloud.needs_mac" = "Khayt Cloud is not taking changes one at a time right now. They are kept on this phone; open Khayt on the Mac to let it sync.";
+"cloud.needs_mac" = "Khayt Cloud can't take them right now. Open Khayt on a computer and let it sync. After that, this phone sends them by itself.";
+"cloud.needs_mac.title" = "Your changes are waiting on this phone";
 "cloud.signin.email" = "Email";
 "cloud.signin.password" = "Password";
 "cloud.signin.account_footer" = "The account the shop uses for Khayt Cloud. This phone gets a sign-in of its own that can be signed out on its own.";
@@ -451,7 +452,6 @@
 "pulse.title" = "Shop Pulse";
 "pulse.money" = "Money";
 "pulse.tap_to_filter" = "tap to filter";
-"pulse.jobs" = "%d jobs";
 "pulse.swipe_hint" = "Swipe a job forward to advance it. Tap to open.";
 "pulse.printing" = "Printing";
 "pulse.done_today" = "Done today";
@@ -464,7 +464,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "History";
-"orders.window.count" = "%1$@ / %2$@ jobs";
+"orders.window.count" = "%1$d / %2$d jobs";
 "orders.window.body" = "Every unfinished one, and the newest %@ finished. Older history stays on the Mac.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Quantity";
@@ -504,7 +504,7 @@
 "spool.detail.g_remaining" = "g remaining";
 "spool.detail.low_warn" = "Low stock — worth ordering a replacement";
 "inventory.search.v2" = "Search brand, material, colour…";
-"inventory.whole.count" = "%@ spools";
+"inventory.whole.count" = "%d spools";
 "inventory.whole.body" = "The phone holds every spool the shop has.";
 "po.amount" = "Amount";
 "po.ap_matched" = "AP matched";
@@ -575,7 +575,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ open";
 "clients.orders" = "jobs";
-"clients.window.count" = "%@ customers";
+"clients.window.count" = "%d customers";
 "clients.window.body" = "Every customer travels. Their job totals do not — those need history the phone does not hold.";
 "clients.call" = "Call";
 "clients.whatsapp" = "WhatsApp";
@@ -1192,12 +1192,12 @@
 "care.not_needed.help" = "Inspected and fine for now: pushes the task out by half its interval without marking it done.";
 "care.deferred" = "Inspected, not needed yet";
 "care.hours" = "%@ h";
-"care.days" = "%@ days";
+"care.days" = "%d days";
 "care.every" = "Every %@";
 "care.hours_left" = "%@ h left";
 "care.hours_over" = "%@ h over";
-"care.days_left" = "%@ days left";
-"care.days_over" = "%@ days over";
+"care.days_left" = "%d days left";
+"care.days_over" = "%d days over";
 "care.hours_unknown" = "This phone holds only the newest jobs, so it cannot count this printer’s hours. Update Khayt on the Mac to see them here; tasks counted by days still show.";
 "care.needs" = "Needs care · %d";
 "care.unnamed" = "Unnamed task";
@@ -2536,7 +2536,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Total (incl.)";
-"job.money.days_overdue" = "Overdue by %@d";
+"job.money.days_overdue" = "Overdue by %dd";
 "job.money.remind" = "Send reminder";
 "job.money.paid_so_far" = "Paid so far";
 "job.money.owed_after" = "Owed after this";
@@ -2555,6 +2555,7 @@
 "job.price_to_set" = "No price is set for %1$@: there is no cost for %2$@. Type a price, or type 0 if it’s free.";
 "job.price_to_set_bare" = "No price is set for %@. Type one, or type 0 if it’s free.";
 "job.price_not_set" = "No price is set for this job yet. Edit the job and type one, or type 0 if it’s free.";
+"job.price_range" = "Type a price from 0 to %@.";
 "job.blocked.price_to_set" = "No price is set for this quote yet.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

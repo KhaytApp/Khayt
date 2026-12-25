@@ -28,8 +28,8 @@ const slice = (file, name) => {
   assert.ok(at !== -1, file + ' ' + name);
   return src.slice(at + 1, src.indexOf('\n}\n', at) + 3);
 };
-const CODE = [slice('order-flows.js', 'copyCarryFor'), slice('order-flows.js', 'duplicateOrder'),
-  slice('order-flows.js', 'logPrintOnce'), ...['syncFixedCosts', 'uncostedInForm', 'uncostedInCart', 'addPart'].map((n) => slice('build.js', n))].join('\n')
+const CODE = [slice('order-flows.js', 'copyCarryFor'), slice('order-flows.js', 'reprintInCart'), slice('order-flows.js', 'freeReprintInCart'), slice('order-flows.js', 'saidLabourOnly'), slice('order-flows.js', 'duplicateOrder'),
+  slice('order-flows.js', 'logPrintOnce'), ...['syncFixedCosts', 'uncostedInForm', 'filamentPriceBlank', 'unknownFilamentInForm', 'noCostText', 'uncostedInCart', 'addPart'].map((n) => slice('build.js', n))].join('\n')
   + '\nthis.api = { duplicateOrder, logPrintOnce, addPart, uncostedInCart };';
 
 /** The calculator, dirty from the job before, over a copy of `book`. */
@@ -178,9 +178,13 @@ test('Edit then Update: the mark goes only when the part costs something', async
   assert.deepEqual(plain(box.api.uncostedInCart()), ['Lantern']);
   box.api.addPart();
   assert.equal(box.currentBuild[1].uncosted, true);
-  // Figures and rates.
+  // Rates now, but nothing typed for its filament: the cost would leave the material out.
   edit();
   box.calculateLivePartCost = () => 12;
+  box.$('#spoolCost'); els.spoolCost.value = '';
+  assert.deepEqual(plain(box.api.uncostedInCart()), ['Lantern']);
+  // Figures, rates and the filament's price.
+  els.spoolCost.value = '80';
   box.snapshotPartFromForm = () => ({ name: 'Lantern', qty: 1, printWeight: 50, printTime: 3, unitCost: 12, baseCost: 12 });
   await box.api.logPrintOnce(false);
   assert.equal(saved.length, 1);

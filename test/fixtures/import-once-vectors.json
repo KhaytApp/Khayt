@@ -2249,6 +2249,13 @@
               "parts": [
                 {
                   "partStatus": "pending",
+                  "wearRate": 0.75,
+                  "powerDraw": 150,
+                  "elecRate": 0.18,
+                  "prepTime": 0.25,
+                  "postTime": 0.5,
+                  "laborRate": 90,
+                  "failureRate": 10,
                   "id": "PRT-arm",
                   "name": "Arm",
                   "filamentId": "s1",
@@ -5589,7 +5596,7 @@
       }
     },
     {
-      "name": "R4: a phone part is cleaned to the part allowlist (no status, no cost, no delivered)",
+      "name": "R4: a phone part is cleaned to the part allowlist (no status, no delivered; its cost stays)",
       "root": {
         "settings": {
           "bookId": "00000000-0000-4000-8000-000000000001"
@@ -5754,6 +5761,13 @@
               "parts": [
                 {
                   "partStatus": "pending",
+                  "wearRate": 0.75,
+                  "powerDraw": 150,
+                  "elecRate": 0.18,
+                  "prepTime": 0.25,
+                  "postTime": 0.5,
+                  "laborRate": 90,
+                  "failureRate": 10,
                   "id": "PRT-x",
                   "name": "Cap",
                   "filamentId": "s1",

@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@ عبر الماك";
 "cloud.footer.off" = "يُبقي هذا الهاتف متزامناً حين لا يكون الماك على نفس الشبكة. وتذهب التغييرات مباشرة إلى الماك متى أجاب.";
 "cloud.footer.on" = "يقرأ الهاتف الورشة من سحابة خيط، ويرسل التغييرات إلى الماك حين يجيب، وعبر السحابة حين لا يجيب.";
-"cloud.needs_mac" = "لا تقبل سحابة خيط التغييرات منفردة الآن. هي محفوظة على هذا الهاتف؛ افتح تطبيق خيط على الماك ليُكمل المزامنة.";
+"cloud.needs_mac" = "لا تستطيع سحابة خيط استقبالها الآن. افتح تطبيق خيط على كمبيوتر ودعه يُكمل المزامنة، وبعدها يرسلها هذا الهاتف تلقائيًا.";
+"cloud.needs_mac.title" = "تغييراتك تنتظر على هذا الهاتف";
 "cloud.signin.email" = "البريد الإلكتروني";
 "cloud.signin.password" = "كلمة المرور";
 "cloud.signin.account_footer" = "حساب الورشة في سحابة خيط. يحصل هذا الهاتف على دخول خاص به يمكن إنهاؤه وحده.";
@@ -451,7 +452,6 @@
 "pulse.title" = "نبض الورشة";
 "pulse.money" = "المال";
 "pulse.tap_to_filter" = "اضغط للتصفية";
-"pulse.jobs" = "%d طلبات";
 "pulse.swipe_hint" = "اسحب الطلب للأمام لتقديمه. اضغط لفتحه.";
 "pulse.printing" = "قيد الطباعة";
 "pulse.done_today" = "أُنجز اليوم";
@@ -464,7 +464,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "السجل";
-"orders.window.count" = "%1$@ / %2$@ طلب";
+"orders.window.count" = "%1$d / %2$d طلب";
 "orders.window.body" = "كل غير المنتهية، وأحدث %@ منتهية. باقي السجل يبقى على الماك.";
 "order.field.filament" = "الخيط";
 "order.field.quantity" = "الكمية";
@@ -504,7 +504,7 @@
 "spool.detail.g_remaining" = "غ متبقٍ";
 "spool.detail.low_warn" = "مخزون منخفض — يُستحسن طلب بديل";
 "inventory.search.v2" = "ابحث بالعلامة أو المادة أو اللون…";
-"inventory.whole.count" = "%@ بكرات";
+"inventory.whole.count" = "%d بكرات";
 "inventory.whole.body" = "الهاتف يحتفظ بكل بكرات الورشة.";
 "po.amount" = "المبلغ";
 "po.ap_matched" = "متطابق";
@@ -575,7 +575,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ مفتوحة";
 "clients.orders" = "طلبات";
-"clients.window.count" = "%@ عملاء";
+"clients.window.count" = "%d عملاء";
 "clients.window.body" = "كل العملاء يُنقلون. أما مجاميع طلباتهم فلا — تحتاج سجلاً لا يحمله الهاتف.";
 "clients.call" = "اتصال";
 "clients.whatsapp" = "واتساب";
@@ -1192,12 +1192,12 @@
 "care.not_needed.help" = "فُحصت وهي سليمة الآن: يؤجّل المهمة نصف فترتها دون تعليمها كمنجزة.";
 "care.deferred" = "فُحصت، غير لازمة بعد";
 "care.hours" = "%@ س";
-"care.days" = "%@ يوم";
+"care.days" = "%d يوم";
 "care.every" = "كل %@";
 "care.hours_left" = "باقٍ %@ س";
 "care.hours_over" = "متأخرة %@ س";
-"care.days_left" = "باقٍ %@ يوم";
-"care.days_over" = "متأخرة %@ يوم";
+"care.days_left" = "باقٍ %d يوم";
+"care.days_over" = "متأخرة %d يوم";
 "care.hours_unknown" = "يحمل هذا الهاتف أحدث الأعمال فقط، فلا يستطيع عدّ ساعات هذه الطابعة. حدّث تطبيق خيط على الماك لتظهر هنا؛ أما المهام المحسوبة بالأيام فتظهر كما هي.";
 "care.needs" = "تحتاج عناية · %d";
 "care.unnamed" = "مهمة بلا اسم";
@@ -2536,7 +2536,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "الإجمالي (شامل)";
-"job.money.days_overdue" = "متأخر %@ يومًا";
+"job.money.days_overdue" = "متأخر %d يومًا";
 "job.money.remind" = "إرسال تذكير";
 "job.money.paid_so_far" = "المدفوع حتى الآن";
 "job.money.owed_after" = "المتبقي بعد هذه الدفعة";
@@ -2555,6 +2555,7 @@
 "job.price_to_set" = "لم يُحدَّد سعر %1$@: لا توجد تكلفة لـ %2$@. اكتب السعر، أو اكتب 0 إذا كان مجانياً.";
 "job.price_to_set_bare" = "لم يُحدَّد سعر %@. اكتب السعر، أو اكتب 0 إذا كان مجانياً.";
 "job.price_not_set" = "لم يُحدَّد سعر هذا الطلب بعد. عدّل الطلب واكتب السعر، أو اكتب 0 إذا كان مجانياً.";
+"job.price_range" = "اكتب سعرًا من 0 إلى %@.";
 "job.blocked.price_to_set" = "لم يُحدَّد سعر لهذا العرض بعد.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

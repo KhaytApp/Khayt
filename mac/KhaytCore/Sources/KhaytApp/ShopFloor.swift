@@ -1821,7 +1821,7 @@ struct SpoolCard: View {
     /// underneath carries the number. A rack of forty sheets drawn to scale is
     /// a solid block, which says less than eight lines do.
     private var sheets: some View {
-        let count = min(8, max(1, Int((spool.weight ?? 1).rounded())))
+        let count = min(8, max(1, Int(saturating: (spool.weight ?? 1).rounded())))
         let sheetH = 5.0, gap = 2.0, width = 52.0
         return VStack(spacing: gap) {
             ForEach(0..<count, id: \.self) { _ in

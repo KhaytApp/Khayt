@@ -1,0 +1,1686 @@
+{
+ "about": "copies: jobInput(order, { settings, inventory, rates }) and KhaytReprint.input(order, the same): rates on each new part (null: none written) and its baseCost, a line total (null: none; a copy names such a part by refusal, a reprint in `uncosted`). imports: orderImport({ settings, inventory }, order). Written by scripts/write-copy-rates-vectors.js; do not edit by hand.",
+ "copies": [
+  {
+   "why": "no rates saved",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "all rates saved: nothing changes",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      },
+      "baseCost": 15.9075
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "some rates saved: only the missing ones are filled",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "laborRate": 40
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 40,
+       "failureRate": 10
+      },
+      "baseCost": 40.7891
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "labour saved as 0 stays 0",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "laborRate": 0
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 0,
+       "failureRate": 10
+      },
+      "baseCost": 6.9641
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "every rate saved as 0: filament alone, as saved",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "wearRate": 0,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0,
+       "powerDraw": 0,
+       "elecRate": 0,
+       "prepTime": 0,
+       "postTime": 0,
+       "laborRate": 0,
+       "failureRate": 0
+      },
+      "baseCost": 4
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "null, blank and text rates are missing",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "wearRate": null,
+      "laborRate": "",
+      "powerDraw": " "
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "three pieces",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 3,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 243.6423
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "the shop's own tariff",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30,
+    "elecRate": 0.32
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.32,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2834
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "a time, no weight and no rate: its material is not known, named",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 0,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": null
+     }
+    ],
+    "uncosted": [
+     "Lantern"
+    ]
+   }
+  },
+  {
+   "why": "a time, no weight, with its own rates: costed as before",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 0,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      },
+      "baseCost": 11.7075
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "no price saved for its filament, but its spool has one: the spool's, without the tax the shop gets back",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30,
+    "tax": {
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "inventory": [
+    {
+     "id": "s9",
+     "material": "PLA",
+     "cost": 92,
+     "vatAmount": 12,
+     "spoolWeight": 1000
+    }
+   ],
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "filamentId": "s9"
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "a filament price saved as 0 stays 0, whatever its spool costs",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s9",
+     "material": "PLA",
+     "cost": 92,
+     "spoolWeight": 1000
+    }
+   ],
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "filamentId": "s9",
+      "spoolCost": 0
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 76.8141
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "the calling app gives a new job other rates: a copy gets those",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "rates": {
+    "laborRate": 60,
+    "wearRate": 1
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 60,
+       "failureRate": 10
+      },
+      "baseCost": 57.2891
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "the parts of an assembly, each with its own",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     },
+     {
+      "id": "PB",
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 10,
+      "printTime": 1,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ],
+    "assemblyQty": 2
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     },
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      },
+      "baseCost": 10.3425
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "a product's parts: labour stays once on the job",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "orderLevelCosts": true
+     },
+     {
+      "id": "PB",
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "orderLevelCosts": true
+     }
+    ],
+    "labourCost": 67.5,
+    "packagingCost": 3
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 6.9641
+     },
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 6.9641
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "a product's part and one added by hand: the hand part has its own labour",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "orderLevelCosts": true
+     },
+     {
+      "id": "PB",
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     }
+    ],
+    "labourCost": 67.5,
+    "packagingCost": 3
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 6.9641
+     },
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "a job in dollars: rates and costs are the shop's money",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30,
+    "exchangeRates": {
+     "USD": 3.75
+    }
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     }
+    ],
+    "currency": "USD",
+    "fxRate": 3.75
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     }
+    ],
+    "uncosted": []
+   }
+  },
+  {
+   "why": "a weight, but no price for its filament and no rate: named, not priced without its material",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     },
+     {
+      "id": "PB",
+      "name": "Lid",
+      "printFileId": "PF2",
+      "qty": 1,
+      "printWeight": 10,
+      "printTime": 1,
+      "baseCost": 4
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     },
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": null
+     }
+    ],
+    "uncosted": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "why": "the same with rates of its own: still named",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     },
+     {
+      "id": "PB",
+      "name": "Lid",
+      "printFileId": "PF2",
+      "qty": 1,
+      "printWeight": 10,
+      "printTime": 1,
+      "baseCost": 4,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     },
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      },
+      "baseCost": null
+     }
+    ],
+    "uncosted": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "why": "neither weight nor time: no rates and no cost made up, named",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20,
+      "spoolCost": 80,
+      "spoolWeight": 1000
+     },
+     {
+      "id": "PB",
+      "name": "Lid",
+      "printFileId": "PF2",
+      "qty": 1
+     }
+    ]
+   },
+   "want": {
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 81.2141
+     },
+     {
+      "rates": null,
+      "baseCost": null
+     }
+    ],
+    "uncosted": [
+     "Lid"
+    ]
+   }
+  }
+ ],
+ "imports": [
+  {
+   "why": "figures and a spool, no price: costed at today's rates, priced at the shop's markup",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2
+     }
+    ]
+   },
+   "want": {
+    "price": 211.16,
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 162.4282
+     }
+    ]
+   }
+  },
+  {
+   "why": "the phone's price stays, the cost is worked out",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2
+     }
+    ],
+    "price": 90
+   },
+   "want": {
+    "price": 90,
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 162.4282
+     }
+    ]
+   }
+  },
+  {
+   "why": "the phone's own rates stay",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ]
+   },
+   "want": {
+    "price": 41.36,
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      },
+      "baseCost": 31.815
+     }
+    ]
+   }
+  },
+  {
+   "why": "the phone's own cost stays when the filament's price came with it: it is the whole line's",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 30
+     }
+    ]
+   },
+   "want": {
+    "price": 39,
+    "unitCost": 15,
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 30
+     }
+    ]
+   }
+  },
+  {
+   "why": "a cost without the filament's price may be hours and labour alone: worked out again with the spool's price",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2,
+      "baseCost": 30
+     }
+    ]
+   },
+   "want": {
+    "price": 211.16,
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 162.4282
+     }
+    ]
+   }
+  },
+  {
+   "why": "a cost without the filament's price, and no spool: named, the price waits",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2,
+      "baseCost": 30
+     }
+    ]
+   },
+   "want": {
+    "price": 0,
+    "priceToSet": [
+     "Lantern"
+    ],
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": null
+     }
+    ]
+   }
+  },
+  {
+   "why": "a filament price of 0 from a phone is not known: the spool's",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2,
+      "spoolCost": 0,
+      "baseCost": 30
+     }
+    ]
+   },
+   "want": {
+    "price": 211.16,
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 162.4282
+     }
+    ]
+   }
+  },
+  {
+   "why": "a filament price of 0 and no spool: named, the price waits",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2,
+      "spoolCost": 0,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ]
+   },
+   "want": {
+    "price": 0,
+    "priceToSet": [
+     "Lantern"
+    ],
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      },
+      "baseCost": null
+     }
+    ]
+   }
+  },
+  {
+   "why": "a time, no weight and no rate: named, the price waits",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 0,
+      "printTime": 3,
+      "qty": 2
+     }
+    ]
+   },
+   "want": {
+    "price": 0,
+    "priceToSet": [
+     "Lantern"
+    ],
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": null
+     }
+    ]
+   }
+  },
+  {
+   "why": "no price known for the filament: no cost, the price waits",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2
+     }
+    ]
+   },
+   "want": {
+    "price": 0,
+    "priceToSet": [
+     "Lantern"
+    ],
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": null
+     }
+    ]
+   }
+  },
+  {
+   "why": "neither weight nor time: no cost, the price waits",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PB",
+      "name": "Lid",
+      "qty": 1,
+      "material": "PLA"
+     }
+    ]
+   },
+   "want": {
+    "price": 0,
+    "priceToSet": [
+     "Lid"
+    ],
+    "parts": [
+     {
+      "rates": null,
+      "baseCost": null
+     }
+    ]
+   }
+  },
+  {
+   "why": "a rate or cost below 0, or a word, is not said",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": 50,
+      "printTime": 3,
+      "qty": 2,
+      "laborRate": -1,
+      "wearRate": "x",
+      "baseCost": -3
+     }
+    ]
+   },
+   "want": {
+    "price": 211.16,
+    "parts": [
+     {
+      "rates": {
+       "wearRate": 0.75,
+       "powerDraw": 150,
+       "elecRate": 0.18,
+       "prepTime": 0.25,
+       "postTime": 0.5,
+       "laborRate": 90,
+       "failureRate": 10
+      },
+      "baseCost": 162.4282
+     }
+    ]
+   }
+  },
+  {
+   "why": "a weight below 0 refuses the job",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "inventory": [
+    {
+     "id": "s1",
+     "material": "PLA",
+     "cost": 80,
+     "spoolWeight": 1000,
+     "weight": 300
+    }
+   ],
+   "order": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lantern",
+    "parts": [
+     {
+      "id": "PA",
+      "name": "Lantern",
+      "filamentId": "s1",
+      "printWeight": -1,
+      "printTime": 3,
+      "qty": 2
+     }
+    ]
+   },
+   "want": {
+    "refused": "bad_part"
+   }
+  }
+ ]
+}

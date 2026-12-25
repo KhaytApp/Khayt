@@ -24,12 +24,13 @@ on:
         type: boolean
         default: true
       sha:
-        description: 'The commit the build was made from (release-local.sh sends it). Empty means main''s tip, as before'
+        description: 'The commit the build was made from (release-local.sh sends it). Empty means the commit this run was started on'
         type: string
         default: ''
 
 permissions:
   contents: read
+  actions: read   # did this commit's Mac tests pass (scripts/check-release-branch.js)
 
 concurrency:
   group: mac-release
@@ -44,20 +45,27 @@ jobs:
       # The commit the build was made from, not main's tip: main may have
       # moved on since (another cut, a new changelog section, a new Sparkle),
       # and the version check, the notes and the feed must be the build's
-      # (review Nov 26, L2). It must still be on main.
+      # (review Nov 26, L2). It must still be on main,
+      # or be a tested release branch.
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha || github.sha }}
           fetch-depth: 0
-      - name: The commit is on main
+      - name: The commit is on main, or is a tested release branch
         env:
-          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha || github.sha }}
         run: |
           set -euo pipefail
-          [ -z "$SHA" ] && exit 0
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40-character commit"; exit 1; }
           git fetch -q origin main
-          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main — publish only what main holds"; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main && exit 0
+          # Or the head of a tested release/mac-<version> branch cut from the beta that is out.
+          # MAIN's copy of the check: the checkout above is the branch's own.
+          git show origin/main:scripts/check-release-branch.js > "$RUNNER_TEMP/check-release-branch.js"
+          said="$(node "$RUNNER_TEMP/check-release-branch.js" mac "$SHA" origin 2>&1 || true)"
+          [ "${said%%$'\n'*}" = "may be released" ] || { echo "::error::${said:-$SHA is not on main} — publish only what main holds"; exit 1; }
+          echo "$said"
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
 
@@ -65,13 +73,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.KHAYT_MAC_RELEASE_TOKEN }}
           TAG: ${{ inputs.tag }}
+          SHA: ${{ inputs.sha || github.sha }}
         run: |
           set -euo pipefail
           [ -n "$GH_TOKEN" ] || { echo "::error::KHAYT_MAC_RELEASE_TOKEN is not set."; exit 1; }
           IS_DRAFT="$(gh release view "$TAG" -R KhaytApp/khayt-mac --json isDraft --jq .isDraft)"
           [ "$IS_DRAFT" = "true" ] || { echo "::error::$TAG is not a draft — it is already published, or does not exist"; exit 1; }
           mkdir dist
-          gh release download "$TAG" -R KhaytApp/khayt-mac -p '*.zip' -D dist
+          gh release download "$TAG" -R KhaytApp/khayt-mac -p '*.zip' -p commit.txt -D dist
+          # Built from the commit checked above, not from an earlier one with the same version.
+          FROM="$(cat dist/commit.txt)"
+          [ "$FROM" = "$SHA" ] || { echo "::error::the draft was built from $FROM, not from $SHA — build it again"; exit 1; }
           ls -l dist
 
       # The checks mac-release.yml makes on the bundle, made again on the bytes
@@ -100,6 +112,19 @@ jobs:
           "$A/Contents/MacOS/Khayt" --check-resources
           echo "$V (build $BUILD): signed, stapled, self-contained, able to update"
 
+      # Sparkle offers an update by its build number alone: one that isn't higher than what is
+      # out reaches nobody. MAIN's copy of the check, on the number inside the app itself.
+      - name: The build number must be higher than what is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          A=x/Khayt.app/Contents/Info.plist
+          git show origin/main:scripts/check-mac-build-number.js > "$RUNNER_TEMP/check-mac-build-number.js"
+          said="$(node "$RUNNER_TEMP/check-mac-build-number.js" "$(plutil -extract CFBundleShortVersionString raw "$A")" "$(plutil -extract CFBundleVersion raw "$A")" 2>&1 || true)"
+          [ "${said%%$'\n'*}" = "the build number may go out" ] || { echo "::error::${said:-the build number could not be checked}"; exit 1; }
+          echo "$said"
+
       # sign_update from Sparkle's own release, at the version the app embeds —
       # no Swift build needed to get it.
       - name: Sign the archive
@@ -110,6 +135,7 @@ jobs:
           set -euo pipefail
           [ -n "$SPARKLE_PRIVATE_KEY" ] || { echo "::error::SPARKLE_PRIVATE_KEY is not set"; exit 1; }
           SV="$(node -e "const p=JSON.parse(require('fs').readFileSync('mac/KhaytCore/Package.resolved','utf8'));console.log(p.pins.find(x=>x.identity==='sparkle').state.version)")"
+          [[ "$SV" =~ ^[0-9.]+$ ]] || { echo "::error::\"$SV\" is not a Sparkle version"; exit 1; }
           curl -fsSL -o sparkle.tar.xz "https://github.com/sparkle-project/Sparkle/releases/download/$SV/Sparkle-$SV.tar.xz"
           mkdir sparkle && tar -xf sparkle.tar.xz -C sparkle
           ARCHIVE="$(ls dist/*.zip | head -1)"
@@ -193,12 +219,16 @@ jobs:
           node scripts/mac-appcast-verify.js --feed site/mac/appcast.xml
           node scripts/mac-site-version.js site/index.html || echo "::warning::could not update the Mac version on the site"
           cd site
-          # ar/index.html is generated from index.html, so the version just written
-          # reaches the Arabic page too (the site's sync-release.yml does the same).
-          node scripts/make-ar.js || echo "::warning::could not regenerate ar/index.html"
+          # The other eight languages are generated from index.html, so the version just
+          # written reaches them too (the site's sync-release.yml does the same).
+          node scripts/make-ar.js || echo "::warning::could not regenerate the home page in the other languages"
           git config user.name  "khayt-release"
           git config user.email "release@khaytapp.com"
-          git add mac/appcast.xml index.html ar/index.html
+          git add mac/appcast.xml
+          # All nine home pages, checked one by one. One that can't be changed is named in a
+          # warning; the feed goes out all the same.
+          node ../scripts/mac-site-pages.js . "${TAG#v}" \
+            || echo "::warning::the home pages were not all changed: look at the Mac version on khaytapp.com in every language"
           git commit -m "Khayt for macOS ${TAG#v}: the Sparkle feed" || { echo "the feed already names this build"; exit 0; }
           git push
           echo "### Khayt for macOS ${TAG#v} — built on a Mac, published here" >> "$GITHUB_STEP_SUMMARY"

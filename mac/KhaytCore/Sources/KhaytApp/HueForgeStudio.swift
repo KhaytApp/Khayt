@@ -439,7 +439,7 @@ final class HueForgeModel {
         ids = []
         filaments = picked
         // The desktop's opaque foundation, ~0.4 mm (`autoPalette`).
-        settings.baseLayers = min(20, max(2, Int((0.4 / settings.layerH).rounded())))
+        settings.baseLayers = min(20, max(2, Int(saturating: (0.4 / settings.layerH).rounded())))
     }
 
     func setColour(_ id: UUID, _ hex: String?) {

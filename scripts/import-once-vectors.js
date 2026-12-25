@@ -199,7 +199,7 @@ function applyCases() {
       root: baseRoot(),
       request: req('r42', [delta('printLog', job('n3', { parts: [null], rev: 1 })), delta('waitingList', { id: 'w6', project: 'Lamp', status: 'active' })]),
       ticks: { 'printLog:n3': { create: true }, 'waitingList:w6': { create: true } } },
-    { name: 'R4: a phone part is cleaned to the part allowlist (no status, no cost, no delivered)',
+    { name: 'R4: a phone part is cleaned to the part allowlist (no status, no delivered; its cost stays)',
       root: baseRoot(),
       request: req('r43', [delta('printLog', job('n4', { price: 200, rev: 1, parts: [{ id: 'PRT-x', name: 'Cap', filamentId: 's1', printWeight: 12, qty: 2,
         partStatus: 'done', delivered: true, baseCost: 3, additionalSpools: [{ weight: 5 }], junk: 'x' }] }))]),

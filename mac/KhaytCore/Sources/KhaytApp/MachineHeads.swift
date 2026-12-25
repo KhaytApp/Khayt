@@ -167,7 +167,7 @@ enum HeadWords {
             let kg = g / 1000
             return words.callIt("mach.heads_kg", ["n": .string(Money.quantity(kg, decimals: kg == kg.rounded() ? 0 : 1))])
         }
-        return words.callIt("mach.heads_g", ["n": .string(words.numeral(Int(g.rounded())))])
+        return words.callIt("mach.heads_g", ["n": .string(words.numeral(Int(saturating: g.rounded())))])
     }
 
     /// A spool as the shop knows it: brand, material and colour variant, or its id.

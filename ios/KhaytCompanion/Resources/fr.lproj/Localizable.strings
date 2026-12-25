@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@ via le Mac";
 "cloud.footer.off" = "Garde cet iPhone à jour quand le Mac n’est pas sur le même Wi‑Fi. Les modifications vont toujours directement au Mac dès qu’il répond.";
 "cloud.footer.on" = "L’iPhone lit l’atelier depuis Khayt Cloud et envoie les modifications au Mac quand il répond, via le cloud sinon.";
-"cloud.needs_mac" = "Khayt Cloud n’accepte pas les modifications une par une pour le moment. Elles restent sur cet iPhone ; ouvrez Khayt sur le Mac pour lancer la synchronisation.";
+"cloud.needs_mac" = "Khayt Cloud ne peut pas les recevoir pour le moment. Ouvrez Khayt sur un ordinateur et laissez-le se synchroniser. Cet iPhone les envoie ensuite tout seul.";
+"cloud.needs_mac.title" = "Vos modifications attendent sur cet iPhone";
 "cloud.signin.email" = "E-mail";
 "cloud.signin.password" = "Mot de passe";
 "cloud.signin.account_footer" = "Le compte que l’atelier utilise pour Khayt Cloud. Cet iPhone reçoit une connexion à part, qui peut être déconnectée séparément.";
@@ -451,7 +452,6 @@
 "pulse.title" = "Pouls de l’atelier";
 "pulse.money" = "Argent";
 "pulse.tap_to_filter" = "touchez pour filtrer";
-"pulse.jobs" = "%d tâches";
 "pulse.swipe_hint" = "Faites glisser une tâche vers l’avant pour la faire avancer. Touchez pour l’ouvrir.";
 "pulse.printing" = "En impression";
 "pulse.done_today" = "Terminées aujourd’hui";
@@ -464,7 +464,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Historique";
-"orders.window.count" = "%1$@ / %2$@ commandes";
+"orders.window.count" = "%1$d / %2$d commandes";
 "orders.window.body" = "Toutes les commandes non terminées et les %@ plus récentes terminées. L’historique plus ancien reste sur le Mac.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Quantité";
@@ -504,7 +504,7 @@
 "spool.detail.g_remaining" = "g restants";
 "spool.detail.low_warn" = "Stock bas : pensez à commander une bobine de remplacement";
 "inventory.search.v2" = "Rechercher marque, matière, couleur…";
-"inventory.whole.count" = "%@ bobines";
+"inventory.whole.count" = "%d bobines";
 "inventory.whole.body" = "L’iPhone contient toutes les bobines de l’atelier.";
 "po.amount" = "Montant";
 "po.ap_matched" = "AP correspondant";
@@ -575,7 +575,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ ouvertes";
 "clients.orders" = "commandes";
-"clients.window.count" = "%@ clients";
+"clients.window.count" = "%d clients";
 "clients.window.body" = "Chaque client est transmis. Pas leurs totaux de commandes : ils nécessitent un historique que l’iPhone ne contient pas.";
 "clients.call" = "Appeler";
 "clients.whatsapp" = "WhatsApp";
@@ -1192,12 +1192,12 @@
 "care.not_needed.help" = "Inspecté et correct pour l’instant : repousse la tâche d’un demi-intervalle sans la marquer comme faite.";
 "care.deferred" = "Inspecté, pas encore nécessaire";
 "care.hours" = "%@ h";
-"care.days" = "%@ jours";
+"care.days" = "%d jours";
 "care.every" = "Tous les %@";
 "care.hours_left" = "encore %@ h";
 "care.hours_over" = "%@ h de retard";
-"care.days_left" = "encore %@ jours";
-"care.days_over" = "%@ jours de retard";
+"care.days_left" = "encore %d jours";
+"care.days_over" = "%d jours de retard";
 "care.hours_unknown" = "Ce téléphone ne contient que les travaux les plus récents et ne peut pas compter les heures de cette imprimante. Mettez à jour Khayt sur le Mac pour les voir ici ; les tâches en jours restent affichées.";
 "care.needs" = "Entretien requis · %d";
 "care.unnamed" = "Tâche sans nom";
@@ -2536,7 +2536,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Total (incl.)";
-"job.money.days_overdue" = "%@ jours de retard";
+"job.money.days_overdue" = "%d jours de retard";
 "job.money.remind" = "Envoyer la relance";
 "job.money.paid_so_far" = "Déjà payé";
 "job.money.owed_after" = "Reste dû après";
@@ -2555,6 +2555,7 @@
 "job.price_to_set" = "Aucun prix n’est fixé pour %1$@ : il n’y a pas de coût pour %2$@. Saisissez un prix, ou 0 si c’est gratuit.";
 "job.price_to_set_bare" = "Aucun prix n’est fixé pour %@. Saisissez-en un, ou 0 si c’est gratuit.";
 "job.price_not_set" = "Ce travail n’a pas encore de prix. Modifiez-le et saisissez-en un, ou 0 si c’est gratuit.";
+"job.price_range" = "Saisissez un prix entre 0 et %@.";
 "job.blocked.price_to_set" = "Ce devis n’a pas encore de prix.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

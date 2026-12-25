@@ -417,7 +417,7 @@ public struct VaultClient: Sendable {
     func int(_ v: Any?) -> Int? {
         guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
         let d = n.doubleValue
-        return d.rounded() == d ? Int(d) : nil
+        return Int(exactly: d)
     }
 
     func call(_ method: String, _ tail: String, body: [String: Any]?, expect: Set<Int>) async throws -> [String: Any] {

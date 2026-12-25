@@ -252,7 +252,7 @@ struct InventoryView: View {
 
     private var wholeLine: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.format("inventory.whole.count", spools.count.formatted(.number.locale(L10n.locale))))
+            Text(L10n.format("inventory.whole.count", spools.count))
                 .font(.khayt(12.5, .semibold, relativeTo: .footnote).monospacedDigit())
                 .foregroundStyle(KhaytDesign.ink)
             Text(L10n.tr("inventory.whole.body"))
@@ -332,7 +332,7 @@ private struct SpoolRow: View {
         let c = spool.color?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !c.isEmpty, !c.hasPrefix("#") else { return nil }
         let parts = [spool.material, spool.brand].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joinedLine()
     }
 
     var body: some View {
@@ -361,7 +361,7 @@ private struct SpoolRow: View {
                 if let left = spool.remainingGrams {
                     // Not forced left-to-right: in Arabic the unit is
                     // a word, "١٢٠ غ", and reads in the line's own direction.
-                    Text(L10n.grams(Int(left.rounded())))
+                    Text(L10n.grams(Int(held: left.rounded())))
                         .font(.khaytMono(13, .medium, relativeTo: .caption))
                         .foregroundStyle(spool.isLowStock ? KhaytDesign.attention : KhaytDesign.ink)
                 }

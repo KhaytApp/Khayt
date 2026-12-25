@@ -205,7 +205,7 @@ struct VoidInvoiceSheet: View {
                             V2Field(label: L10n.tr("reversal.void.waste"), last: true) {
                                 Toggle(isOn: $logWaste) {
                                     Text(L10n.format("reversal.void.waste.amount",
-                                                     Int(material.weight.rounded()).formatted(.number.locale(L10n.locale)),
+                                                     Int(held: material.weight.rounded()).formatted(.number.locale(L10n.locale)),
                                                      material.material))
                                         .font(.khayt(14.5, relativeTo: .subheadline))
                                         .foregroundStyle(KhaytDesign.ink)

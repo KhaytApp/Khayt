@@ -65,6 +65,25 @@ struct MessageTemplateTests {
                 == Money.figure(job.price) + " " + Money.mark(shop.currency))
     }
 
+    @Test("a job whose price is still to be set says so, never 0.00; a foreign job names its own currency")
+    func noPriceYetIsSaid() async throws {
+        let shop = await Self.loaded()
+        func job(_ extra: [String: JSONValue]) throws -> Order {
+            let row: [String: JSONValue] = ["id": .string("m1"), "status": .string("quote"),
+                                            "project": .string("Bracket")]
+            return try JSONDecoder().decode(
+                Order.self, from: JSONEncoder().encode(JSONValue.object(row.merging(extra) { $1 })))
+        }
+        let template = MessageTemplate(id: "t", name: "t", body: "{{price}} {{currency}}")
+        let unset = try job(["price": .number(0), "priceToSet": .bool(true)])
+        #expect(unset.needsPrice)
+        let said = shop.fillMessage(template, for: unset)
+        #expect(said.trimmingCharacters(in: .whitespaces) == shop.words.callIt("job.price_tbd"))
+        #expect(!said.contains("0"), Comment(rawValue: "a price nobody set reached a customer: \(said)"))
+        let foreign = try job(["price": .number(40), "currency": .string("EUR")])
+        #expect(shop.fillMessage(template, for: foreign) == Money.figure(40) + " " + Money.mark("EUR"))
+    }
+
     @Test("the status is the word this app uses, not the raw field")
     func statusIsAWord() async throws {
         let shop = await Self.loaded()

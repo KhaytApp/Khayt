@@ -587,7 +587,7 @@ enum LibraryImport {
         Set(files.compactMap { f in
             guard let size = f.size, size > 0,
                   let name = f.originalName ?? f.sourceFile?.originalName, !name.isEmpty else { return nil }
-            return nameSize(Int(size), name)
+            return nameSize(Int(saturating: size), name)
         })
     }
 

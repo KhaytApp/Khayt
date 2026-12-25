@@ -240,7 +240,7 @@ struct EditOrderSheet: View {
     /// A figure as a box shows it to be edited: no grouping, no trailing zeros.
     static func plain(_ n: Double, places: Int = 2) -> String {
         guard n != 0 else { return "" }
-        if n == n.rounded() { return String(Int(n)) }
+        if n == n.rounded(), abs(n) < 1e15 { return String(Int(n)) }
         return String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), n)
     }
 
@@ -250,6 +250,16 @@ struct EditOrderSheet: View {
     static func moved(_ typed: Double, from start: Double, shown: String) -> Bool {
         let opened = shown.isEmpty ? 0 : PhoneCalculator.parse(shown) ?? start
         return abs(typed - opened) > 0.000_001 && abs(typed - start) > 0.000_001
+    }
+
+    /// What to say of the price typed here. Nothing while the box still shows
+    /// what it opened with: an old job may hold a figure no price can be now
+    /// (a credit line below 0), and its due date is still changed.
+    static func priceProblem(start: KhaytAPIClient.OrderEditState, typed: String) -> String? {
+        guard let why = PriceToSet.rangeProblem(typed), let now = PriceToSet.signed(typed) else { return nil }
+        guard !start.priceToSet else { return why }
+        let opened = PriceToSet.signed(Money.figure(start.price, places: start.places)) ?? start.price
+        return abs(now - opened) > 0.000_001 && abs(now - start.price) > 0.000_001 ? why : nil
     }
 
     /// Only the fields that moved: a key left out is left alone by the rule.
@@ -284,6 +294,11 @@ struct EditOrderSheet: View {
     }
 
     private func save(priceSeenOk: Bool = false) async {
+        if let why = Self.priceProblem(start: start, typed: price) {
+            problem = why
+            CompanionHaptics.warning()
+            return
+        }
         let typed = start.priceToSet ? PriceToSet.typed(price) : SpoolDraft.price(price)
         let day = hasDue ? Self.dayFormat.string(from: due) : nil
         var fields: [String: JSONValue]

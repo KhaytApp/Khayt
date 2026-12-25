@@ -129,7 +129,7 @@ test('an unverified quote is not noted', async () => {
 
 test('a verified quote opens costed at the shop\'s rates from the per-piece grams and hours, priced at cost + default margin', async () => {
   stubApp(() => ({ ok: true, gone: false, attached: { filename: 'f.stl', originalName: 'bracket.stl', size: BYTES.length } }));
-  require('../lib/print-rates.js'); require('../lib/calculator-cost.js'); require('../lib/pricing.js');
+  require('../lib/print-rates.js'); require('../lib/part-from-print-file.js'); require('../lib/calculator-cost.js'); require('../lib/pricing.js');
   Object.assign(global, {
     inventory: [{ id: 'SP1', material: 'PETG', cost: 100, spoolWeight: 1000 }],
     printers: [{ id: 'PR1', wearRate: 1, powerDraw: 0, elecRate: 0, prepTime: 0, postTime: 0, laborRate: 0, failureRate: 0 }],
@@ -180,7 +180,7 @@ test('an unverified or unmeasured quote adds no part', async () => {
 
 test('a verified quote becomes a job part on the new rule (labourPerLine), and re-costs to what it was opened at (#2586)', async () => {
   stubApp(() => ({ ok: true, gone: false, attached: { filename: 'f.stl', originalName: 'bracket.stl', size: BYTES.length } }));
-  require('../lib/order-money.js'); require('../lib/print-rates.js'); require('../lib/calculator-cost.js'); require('../lib/pricing.js');
+  require('../lib/order-money.js'); require('../lib/print-rates.js'); require('../lib/part-from-print-file.js'); require('../lib/calculator-cost.js'); require('../lib/pricing.js');
   Object.assign(global, {
     inventory: [{ id: 'SP1', material: 'PETG', cost: 100, spoolWeight: 1000 }],
     printers: [{ id: 'PR1', wearRate: 0, powerDraw: 0, elecRate: 0, prepTime: 0.25, postTime: 0.5, laborRate: 90, failureRate: 0 }],

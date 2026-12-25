@@ -232,6 +232,14 @@ function renderPluginSettings() {
   }));
 }
 
+/** Why an event stands in the failed list: the provider's words, or a reason of ours in the shop's. */
+function pluginFailedText(item) {
+  const why = item.failed.message;
+  if (why === 'not_confirmed') return t('plg.not_confirmed_failed');
+  if (why === 'price_to_set') return pluginRefusalText(null, why, (printLog || []).find((o) => o && o.id === item.orderId));
+  return why || t('plg.failed_nomsg');
+}
+
 /**
  * Events a service turned down (a 2xx with success:false): the provider's
  * words, the job, and Retry / Dismiss. They are never retried on their own.
@@ -250,7 +258,7 @@ function pluginFailedHtml() {
     return html`
       <div class="plg-failed-row" style="border-top:1px solid var(--border-soft);padding:8px 0;">
         <div style="font-size:var(--fs-meta, 12.5px);"><strong>${name}</strong>${job ? ' · ' + job : ''} · <span style="color:var(--text-muted);">${item.event || ''}${when ? ' · ' + when : ''}</span></div>
-        <div style="font-size:var(--fs-meta, 12px);margin:4px 0 6px;">${item.failed.message === 'not_confirmed' ? t('plg.not_confirmed_failed') : (item.failed.message || t('plg.failed_nomsg'))}</div>
+        <div style="font-size:var(--fs-meta, 12px);margin:4px 0 6px;">${pluginFailedText(item)}</div>
         <div style="display:flex;gap:8px;">
           <button class="btn small" type="button" data-plugin-failed="${d}" data-act="retry">${t('plg.failed_retry')}</button>
           <button class="btn ghost small" type="button" data-plugin-failed="${d}" data-act="dismiss">${t('plg.failed_dismiss')}</button>
@@ -482,8 +490,12 @@ function wirePluginEditor(modal, attach, getRecords) {
  * developer's key ("setting senderPhone is not set"); the shop is shown the
  * label the manifest gives it, in their language.
  */
-function pluginRefusalText(entry, why) {
+function pluginRefusalText(entry, why, order) {
   const m = entry && entry.manifest;
+  // The amount this button sends doesn't exist yet: the same sentence an invoice gives.
+  if (why === 'price_to_set' && typeof KhaytPartFromPrintFile !== 'undefined' && typeof priceNeededText === 'function') {
+    return priceNeededText(order || {}, KhaytPartFromPrintFile.priceNeeded(order) || { parts: [] });
+  }
   if (why === 'not_confirmed') return t('plg.not_confirmed_failed');
   const set = /^setting (\S+) is not set$/.exec(String(why || ''));
   if (set && m) {
@@ -517,7 +529,7 @@ async function runPluginAction(id, actionId, attach, recs) {
   const r = await window.hubAPI.pluginSend({ id, action: actionId, delivery: pluginDeliveryId(),
     records: { order: recs.order, customer: recs.customer } });
   if (!r || (!r.ok && r.refused)) {
-    toast(pluginRefusalText(entry, r && r.refused), 'error', 6000);
+    toast(pluginRefusalText(entry, r && r.refused, recs.order), 'error', 6000);
     return r;
   }
   if (r.method === 'OPEN') return r;
@@ -753,6 +765,14 @@ async function deliverPluginEventNow(item) {
       return;
     }
     clearPluginOutbox(item.delivery);
+    return;
+  }
+  if (r && r.refused === 'price_to_set') {
+    // The job has no price yet and this event sends one: never a 0, and not lost either. It stays in the
+    // list with its reason, and Retry sends it once the price is there.
+    settings.pluginOutbox = PluginHost().withFailed(settings.pluginOutbox, item, new Date().toISOString(), 'price_to_set');
+    saveAll();
+    if (typeof renderPluginSettings === 'function') renderPluginSettings();
     return;
   }
   if (r && r.refused) { clearPluginOutbox(item.delivery); return; }

@@ -1,0 +1,34 @@
+{
+ "about": "lib/print-rates.js. spools: spoolPrice(spool, settings), what choosing the spool writes on a part; {} when the book has no price for it, never 0. parts: unpricedSpools(parts, { inventory, settings: {} }), the names for the message. grams: gramPrice(spool, settings), what one gram costs a job, for every colour and material alike. A 0 saved on a part was typed and names no spool. Written by hand.",
+ "grams": [
+  { "why": "over the spool's size, never what is left on it", "spool": { "id": "S", "cost": 92, "weight": 50, "spoolWeight": 1000 }, "settings": {}, "want": 0.092 },
+  { "why": "without the tax the shop gets back", "spool": { "id": "S", "cost": 92, "vatAmount": 12, "weight": 50, "spoolWeight": 1000 }, "settings": { "enableVat": true, "vatRate": 15 }, "want": 0.08 },
+  { "why": "a shop that gets none back pays it", "spool": { "id": "S", "cost": 92, "vatAmount": 12, "spoolWeight": 1000 }, "settings": {}, "want": 0.092 },
+  { "why": "no size on record: a kilo", "spool": { "id": "S", "cost": 50, "weight": 20 }, "settings": {}, "want": 0.05 },
+  { "why": "no price", "spool": { "id": "S", "weight": 20, "spoolWeight": 1000 }, "settings": {}, "want": 0 }
+ ],
+ "inventory": [
+  { "id": "P", "material": "PLA priced", "cost": 100, "spoolWeight": 1000 },
+  { "id": "N", "material": "PLA unpriced", "cost": 0, "spoolWeight": 1000 },
+  { "id": "M", "material": "PETG no field" }
+ ],
+ "spools": [
+  { "why": "a price", "spool": { "id": "P", "cost": 100, "spoolWeight": 750 }, "settings": {}, "want": { "spoolCost": 100, "spoolWeight": 750 } },
+  { "why": "a price of 0", "spool": { "id": "N", "cost": 0, "spoolWeight": 1000 }, "settings": {}, "want": {} },
+  { "why": "no price field", "spool": { "id": "M" }, "settings": {}, "want": {} },
+  { "why": "a blank price", "spool": { "id": "B", "cost": "" }, "settings": {}, "want": {} },
+  { "why": "no size: 1000 g", "spool": { "id": "S", "cost": 80 }, "settings": {}, "want": { "spoolCost": 80, "spoolWeight": 1000 } }
+ ],
+ "parts": [
+  { "why": "a spool with a price", "parts": [{ "filamentId": "P" }], "want": [] },
+  { "why": "a spool without one", "parts": [{ "filamentId": "N" }], "want": ["PLA unpriced"] },
+  { "why": "the part says null", "parts": [{ "filamentId": "M", "spoolCost": null }], "want": ["PETG no field"] },
+  { "why": "a 0 typed on the part", "parts": [{ "filamentId": "N", "spoolCost": 0 }], "want": [] },
+  { "why": "a price typed on the part", "parts": [{ "filamentId": "N", "spoolCost": 90 }], "want": [] },
+  { "why": "each spool once", "parts": [{ "filamentId": "N" }, { "filamentId": "N" }, { "filamentId": "M" }], "want": ["PLA unpriced", "PETG no field"] },
+  { "why": "a second colour", "parts": [{ "filamentId": "P", "spoolCost": 100, "colourLines": [{ "filamentId": "N", "grams": 12 }] }], "want": ["PLA unpriced"] },
+  { "why": "a second colour with no grams", "parts": [{ "filamentId": "P", "spoolCost": 100, "colourLines": [{ "filamentId": "N", "grams": 0 }] }], "want": [] },
+  { "why": "blended colours without the lines", "parts": [{ "filamentId": "P", "spoolCost": 4, "colours": [{ "filamentId": "P", "grams": 40 }, { "filamentId": "M", "grams": 5 }] }], "want": ["PETG no field"] },
+  { "why": "no spool, and a spool not in the book", "parts": [{}, { "filamentId": "X" }], "want": [] }
+ ]
+}

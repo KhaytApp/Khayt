@@ -1,0 +1,1 @@
+- **iPhone: changes that can't reach Khayt Cloud are said at the top of the screen**, with what to do: open Khayt on a computer and let it sync. Until now only the Khayt Cloud page in Settings explained it.

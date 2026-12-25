@@ -103,6 +103,14 @@ function NewOrderRules() {
   return NewOrderRules.cached;
 }
 
+/** Is the cart a linked reprint at the shop's cost? (build.js shows its price as usual.) */
+function freeReprintInCart() { const m = reprintInCart(); return !!m && m.cost === 'shop'; }
+/** The reprint the cart is, or null: once every part of it is gone, the next job is not one. */
+function reprintInCart() {
+  const m = pendingReprintMeta;
+  return m && (!m.partIds.length || currentBuild.some(p => p && m.partIds.includes(p.id))) ? m : null;
+}
+
 let _loggingPrint = false;
 async function logPrint(asQuote = false) {
   // ONE AT A TIME (#3178 review 5): it awaits a number before it builds the job, so a double click
@@ -117,14 +125,22 @@ async function logPrintOnce(asQuote = false) {
   // edited (taken out of the cart while it is in the form) was dropped.
   if (currentBuild.length === 0 || formHasPendingPart() || uncostedInForm()) {
     const before = currentBuild.length;
+    const fromProduct = typeof catalogPriceActive === 'function' && catalogPriceActive();
     addPart();
     if (currentBuild.length === before) return;
+    // The part still in the form ended the product's price: the total on screen
+    // was the old one, so the shop sees the new one before the job is made.
+    if (fromProduct && !catalogPriceActive()) { toast(t('calc.price_product_ended'), 'warning', 9000); return; }
   }
+  if (+String($('#priceOverride')?.value ?? '').trim() < 0) { toast(t('oe.price_negative'), 'error', 7000); return; }
   // A copied part with no cost: no job at the price of the rest, or of labour
   // alone. A typed price is the shop's own, 0 included.
-  const noCost = uncostedInCart();
+  // A reprint the shop pays for has no price to get wrong: its part is saved
+  // with no cost. As a quote it would be one with a price, so that one waits.
+  const free = freeReprintInCart() && !asQuote;
+  const noCost = free ? [] : uncostedInCart();
   if (noCost.length && String($('#priceOverride')?.value ?? '').trim() === '') {
-    toast(t('calc.no_part_cost', { parts: noCost.join(', ') }), 'error', 9000);
+    toast(noCostText(noCost), 'error', 9000);
     return;
   }
 
@@ -186,7 +202,7 @@ async function logPrintOnce(asQuote = false) {
     tokens: { tracking: bytes(N.TOKEN_BYTES), quoteApproval: bytes(N.TOKEN_BYTES), id: bytes(4) },
     allocated,
   });
-  const reprint = pendingReprintMeta;
+  const reprint = reprintInCart();
   pendingReprintMeta = null;
   pendingCopyCarry = null;
   recordNewJob(entry, asQuote, {
@@ -491,6 +507,8 @@ function reportStatusGate(decision, order) {
   } else if (b.code === 'assembly_not_assembled') {
     toast(t('asm.gate_not_assembled')
       || 'All parts passed QC — mark the assembly as assembled to complete this order.', 'warning', 5000);
+  } else if (b.code === 'price_to_set') {
+    toast(priceNeededText(order, { parts: b.params.count ? [b.params.parts] : [] }), 'warning', 9000);
   } else if (b.code === 'qc_fail_not_cancel') {
     toast(t('oe.qc_no_cancel', { id: (order && order.id) || '' }), 'warning', 8000);
   } else if (b.code === 'assembly_parts') {
@@ -2758,7 +2776,7 @@ function openOrderEditor(orderId) {
       {
         const typed = String(document.querySelector('[data-f="priceOverride"]')?.value ?? '').trim();
         const next = { discountPct: draft.discountPct, shippingCost: draft.shippingCost, extraLines: draft.extraLines };
-        if (typed !== '') next.price = Math.max(0, +typed || 0);
+        if (typed !== '') next.price = +typed || 0;
         const trial = JSON.parse(JSON.stringify(order));
         const verdict = EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings, clients: typeof clients !== 'undefined' ? clients : [] });
         if (!verdict.ok && verdict.reason === 'paid_exceeds_price') {
@@ -2766,6 +2784,7 @@ function openOrderEditor(orderId) {
           oeShowRefusal(t('oe.paid_exceeds_price', { paid: fmtMoneyIn(+order.paidAmount || 0, code) }));
           return false;
         }
+        if (!verdict.ok && verdict.reason === 'bad_price') { oeShowRefusal(t('oe.price_negative')); return false; }
         oeShowRefusal('');
       }
 
@@ -3206,7 +3225,15 @@ function duplicateOrder(orderId) {
   updateGrandTotal(); // populates #calcCurrency options
   if ($('#calcCurrency')) $('#calcCurrency').value = order.currency || '';
   if (refused) toast(t('calc.no_part_cost', { parts: refused.parts.join(', ') }), 'warning', 9000);
+  else if (saidLabourOnly()) return;
   else toast(t('oe.duplicated'), 'success');
+}
+
+/** A copy at the cost of labour alone, as its original was sold: priced the same way, and said (Dev Hub, Dec 24). */
+function saidLabourOnly() {
+  const parts = KhaytPartFromPrintFile.labourOnlyParts({ parts: currentBuild });
+  if (parts.length) toast(t('js.labour_only', { parts: parts.join(', ') }), 'warning', 9000);
+  return parts.length > 0;
 }
 
 // Load an order's parts into the calculator as a NEW order, remembering the
@@ -3227,8 +3254,8 @@ function createLinkedReprint(original, reason, costMode) {
   if (typeof currentFixedCosts !== 'undefined') currentFixedCosts = onceJob
     ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
     : { labourCost: 0, packagingCost: 0 };
-  currentBuild = (shop.parts || []).map(p => {
-    const copy = { ...p, id: uid('PRT') };
+  const costed = (shop.parts || []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => {
+    const copy = { ...KhaytPrintRates.forCopy(p, { settings, inventory }), id: uid('PRT') };   // as lib/reprint.js input
     // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
     // when the part is first added. Using the per-unit cost here re-quoted a duplicated
     // or reprinted order at 1/qty of its real cost while still printing every unit.
@@ -3237,14 +3264,26 @@ function createLinkedReprint(original, reason, costMode) {
     if (onceJob) { copy.orderLevelCosts = true; copy.onceGroup = 'JOB'; }
     return copy;
   });
+  // A part with nothing to cost it from is named and marked, as Duplicate does
+  // (lib/reprint.js input has the same rule for a reprint made without this
+  // window). A billable one has no price until it has its figures, or a price
+  // is typed; one the shop pays for is saved as it is (logPrintOnce).
+  const refused = KhaytPartFromPrintFile.copyRefusal(original, costed);
+  const uncosted = (refused && refused.parts) || [];
+  currentBuild = KhaytPartFromPrintFile.copyMarked(original, costed)
+    .map(p => (p.uncosted ? KhaytPrintRates.withRates(p, { settings }) : p));
+  const editBtn = $('#btnAddPart');
+  if (editBtn && editBtn.dataset) delete editBtn.dataset.editingUncosted; // a part of the job copied before
   currentBuildFromProductId = original.productId || null;
   currentClientId = original.clientId || null;
   currentExtraLines = (shop.extraLines || []).map(l => ({ ...l }));
+  if ($('#priceOverride')) $('#priceOverride').value = ''; // typed for the job before
   pendingReprintMeta = {
     of: original.id,
     reason: reason || 'manual',
     cost: costMode || 'billable',
     chain: original.reprintChain || original.id,
+    partIds: currentBuild.map(p => p.id),
   };
   switchTab('calculator-tab');
   if ($('#clientInput')) $('#clientInput').value = original.project || '';
@@ -3256,7 +3295,8 @@ function createLinkedReprint(original, reason, costMode) {
   if ($('#calcCurrency')) $('#calcCurrency').value = original.currency || '';
   const msg = reason === 'rma' ? (t('qc.rma_reprint_toast') || 'RMA reprint loaded — review and save')
     : (t('oe.reprint_toast') || 'Reprint loaded — review and save');
-  toast(msg, 'success');
+  if (uncosted.length && pendingReprintMeta.cost !== 'shop') toast(t('calc.no_part_cost', { parts: uncosted.join(', ') }), 'warning', 9000);
+  else if (pendingReprintMeta.cost === 'shop' || !saidLabourOnly()) toast(msg, 'success');
 }
 
 function reprintOrder(orderId) {
@@ -3695,8 +3735,9 @@ function openEditHistoryModal(orderId) {
         <tbody>${[...history].reverse().map(h => {
           const d = new Date(h.at);
           const dateStr = d.toLocaleDateString(localeTag(), { day:'2-digit', month:'short', year:'numeric' }) + ' ' + d.toTimeString().slice(0,5);
-          const fieldRows = Object.entries(h.fields).map(([k, v]) =>
-            `<div style="margin-bottom:2px;"><strong>${escapeHtml(k)}:</strong> <span style="color:var(--danger);">${escapeHtml(String(v.from ?? ''))}</span> → <span style="color:var(--success);">${escapeHtml(String(v.to ?? ''))}</span></div>`
+          const fieldRows = Object.entries(h.fields).map(([k, v]) => k === 'ratesFilled'
+            ? `<div style="margin-bottom:2px;">${escapeHtml(t('js.reprice_rates', { parts: String(v.to ?? '') }))}</div>`
+            : `<div style="margin-bottom:2px;"><strong>${escapeHtml(k)}:</strong> <span style="color:var(--danger);">${escapeHtml(String(v.from ?? ''))}</span> → <span style="color:var(--success);">${escapeHtml(String(v.to ?? ''))}</span></div>`
           ).join('');
           return `<tr>
             <td style="white-space:nowrap; color:var(--text-dim); vertical-align:top;">${escapeHtml(dateStr)}</td>
@@ -3716,6 +3757,8 @@ function openEditHistoryModal(orderId) {
 async function splitOrderAcrossMachines(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order || !order.parts || order.parts.length < 2) return;
+  // Each part gets an invoice number and a share of the price: there must be one.
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
 
   const machineOptions = `<option value="">${escapeHtml(t('mach.unassigned'))}</option>` +
     activeMachines().map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
@@ -3996,6 +4039,7 @@ async function captureFailurePhoto(orderId) {
     measuredWasteFor,
     promptScrapOrReprint,
     createLinkedReprint,
+    freeReprintInCart,
     openRmaModal,
     // QC pure helpers (unit-tested; also used by kanban/analytics at runtime)
     qcStatusOf,

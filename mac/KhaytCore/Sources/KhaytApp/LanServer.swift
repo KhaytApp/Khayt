@@ -2459,10 +2459,17 @@ final class LanServer {
         let shopName = (try? await engine.lanQuoteShopName(store: store)) ?? "Khayt"
         var currency = ""
         if case .object(let settings)? = host.store()["settings"], case .string(let c)? = settings["currency"] { currency = c }
+        // The customer's language, else the shop's: only the "price will follow" sentence is translated.
+        let book = host.store()
+        let customer = order["clientId"].flatMap { id in
+            Shop.rows(book, "clients").compactMap(Shop.asObject).first { $0["id"] == id }
+        }
+        var lang = Shop.plainString(customer?["messageLang"]) ?? ""
+        if lang.isEmpty, case .object(let settings)? = book["settings"] { lang = Shop.plainString(settings["lang"]) ?? "" }
         let page = (try? await engine.lanQuotePage(order: .object(order), shopName: shopName,
                                                     approvePath: "/order/\(id)/approve", approvalToken: expected,
                                                     alreadyApproved: alreadyApproved, expired: expired,
-                                                    currencyLabel: currency)) ?? ""
+                                                    currencyLabel: currency, lang: lang.isEmpty ? "en" : lang)) ?? ""
         return html(200, page)
     }
 
@@ -4981,6 +4988,9 @@ extension Shop {
                 .filter { $0.kind == .replaced }
             losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
+            // And the other way: the phone's payment on a job this book holds a newer copy of.
+            losses += SyncLosses.overWifi(book: folded.store, payload: guarded, kept: SyncLosses.keptKeys(for: build.storeURL))
+            losses = SyncLosses.ownMoney(losses, before: before, after: folded.store)
             var after = folded.store
             // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): a number the book held is never
             // dropped by the phone's stale copy, and a job a phone made offline naming THIS Mac is
@@ -5210,7 +5220,7 @@ extension Shop {
         // Minting a customer-facing link into the job is editing it (the
         // staff lock); the note that said "the inspector decides" was not
         // true — the inspector asked only whether the book was writable.
-        guard permitted("orders", "edit") else { return nil }
+        guard permitted("orders", "edit"), priceNotSet(jobId) == nil else { return nil }
         guard let base = lanURL, let build = source.build else { return nil }
         let token: String
         do {

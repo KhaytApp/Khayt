@@ -37,7 +37,7 @@ struct RecalculateSheet: View {
                 Text(shop.words.callIt("mac.rc_markup_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             switch preview {
-            case .ready(_, let was, let now, _)?:
+            case .ready(_, let was, let now, _, let notes)?:
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                     // The repriced job's cost (Figma 174:235) by the shared
                     // rule, in the JOB's currency: `Shop.repriceCost`.
@@ -56,6 +56,8 @@ struct RecalculateSheet: View {
                         Text(Money.text(now, currency)).monospacedDigit().fontWeight(.semibold)
                     }
                 }
+                note("js.reprice_rates", notes.ratesFilled)
+                note("js.reprice_kept", notes.costKept)
                 Text(shop.words.callIt("mac.rc_terms")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 Text(shop.words.callIt("mac.rc_typed_dropped")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -65,7 +67,7 @@ struct RecalculateSheet: View {
             default:
                 ProgressView().controlSize(.small)
             }
-            if let asking, case .ready(_, let was, let now, _)? = preview {
+            if let asking, case .ready(_, let was, let now, _, _)? = preview {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(asking == "ask_price"
                          ? shop.words.callIt("mac.rc_seen_title", ["price": .string(Money.text(was, currency))])
@@ -91,7 +93,7 @@ struct RecalculateSheet: View {
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { done(false) }.keyboardShortcut(.cancelAction)
-                if case .ready(_, _, let now, _)? = preview, asking == nil {
+                if case .ready(_, _, let now, _, _)? = preview, asking == nil {
                     Button(shop.words.callIt("mac.rc_use", ["price": .string(Money.text(now, currency))])) {
                         Task { await save(saidYes: nil) }
                     }
@@ -109,7 +111,7 @@ struct RecalculateSheet: View {
     private func open() async {
         // The markup the rule would use (the job's, else the shop's default),
         // shown so the shop sees what it is pricing at and may change it.
-        if case .ready(_, _, _, let used)? = await shop.previewReprice(jobId, marginPct: nil), let used,
+        if case .ready(_, _, _, let used, _)? = await shop.previewReprice(jobId, marginPct: nil), let used,
            // Only into an empty field: a markup typed while this was being
            // worked out is the shop's, and is not replaced.
            markup.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -130,7 +132,7 @@ struct RecalculateSheet: View {
             return
         }
         preview = await shop.previewReprice(jobId, marginPct: typedMarkup)
-        if case .ready(let out, _, _, _)? = preview, let engine = shop.engine {
+        if case .ready(let out, _, _, _, _)? = preview, let engine = shop.engine {
             cost = await Shop.repriceCost(out, engine: engine)
         } else {
             cost = nil
@@ -154,6 +156,21 @@ struct RecalculateSheet: View {
         // the sheet never sits there as if it had saved.
         case nil: preview = .refused(shop.words.callIt("mac.rc_not_saved"))
         }
+    }
+
+    /// What the rates did to these parts, named; nothing when it is none.
+    @ViewBuilder private func note(_ key: String, _ parts: [String]) -> some View {
+        if !parts.isEmpty {
+            Text(shop.words.callIt(key, ["parts": .string(Self.named(parts, words: shop.words))]))
+                .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// At most three names, then how many more.
+    static func named(_ parts: [String], words: Words) -> String {
+        let shown = parts.prefix(3).joined(separator: words.isRTL ? "، " : ", ")
+        guard parts.count > 3 else { return shown }
+        return shown + " " + words.callIt("mac.stk_more", ["n": .number(Double(parts.count - 3))])
     }
 
     /// Typed, and not a number the field can read.

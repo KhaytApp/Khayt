@@ -316,13 +316,18 @@ actor BookReader {
     /// owed again if the edit moves the page (what was published does not show
     /// it), and that copy's rev as its base.
     ///
+    /// The same for any record that came back with nothing but a higher rev: a
+    /// computer that settles a tie sends the copy it kept one rev up (`lib/sync.js
+    /// applyDeltas`, `stampTies`), and an edit made here on that very copy is no
+    /// conflict with it. A delete has no copy to move: it is refused and named.
+    ///
     /// Only an edit made from the baseline's own copy (`noted`): one already
     /// waiting on a real conflict has an older base, and stays refused however
     /// often the page is published after it.
     nonisolated static func pageOnly(_ edited: Set<String>, local: [String: JSONValue], baseline: [String: JSONValue],
                                      upstream: [String: JSONValue], held: Set<String>, noted: [String: Double]) -> PageOnly {
         var out = PageOnly()
-        for key in edited.subtracting(held) where key.hasPrefix("printLog/") {
+        for key in edited.subtracting(held) {
             guard let mine = ImportHold.row(local, key), let was = ImportHold.row(baseline, key),
                   let theirs = ImportHold.row(upstream, key), rev(theirs) > rev(was), noted[key] ?? rev(was) == rev(was),
                   PortalMark.same(theirs, was) else { continue }
@@ -563,7 +568,7 @@ actor BookReader {
                              orderId: order.isEmpty ? nil : order)
             }.sorted { $0.at > $1.at }.prefix(30).map { $0 }
         }()
-        let terms = Int(number(client["paymentTermsDays"]))
+        let terms = Int(held: number(client["paymentTermsDays"]))
         // Owed is `owedByOrder`'s, in the shop's currency.
         let code = text(settings["currency"])
         return CustomerSummary(
@@ -696,7 +701,7 @@ actor BookReader {
             }
             func number(_ v: JSONValue?) -> Int? {
                 switch v {
-                case .number(let n)? where n > 0: return Int(n.rounded())
+                case .number(let n)? where n > 0: return Int(held: n.rounded())
                 case .string(let t)?: return Int(t).flatMap { $0 > 0 ? $0 : nil }
                 default: return nil
                 }
@@ -1051,6 +1056,8 @@ actor BookReader {
         return parts.isEmpty ? id : parts.joined(separator: " · ")
     }
 
+    /// The rev each edit started from: noted before, else the baseline's. None for a record the
+    /// baseline never had: this phone made it.
     nonisolated static func baseRevs(of outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                      held: [String: Double]) -> [String: Double] {
         var out: [String: Double] = [:]
@@ -1060,7 +1067,10 @@ actor BookReader {
             if let rev = held[key] { out[key] = rev; continue }
             guard case .array(let rows)? = baseline[collection] else { continue }
             for case .object(let row) in rows where row["id"] == .string(id) {
-                if case .number(let rev)? = row["rev"], rev.isFinite { out[key] = rev }
+                // A record saved before records had a rev is at 0, as `lib/sync.js revOf` reads it. Left
+                // unnoted, its edit took the base from the copy the next pull brought, looked made
+                // from it, and replaced it (a payment the computer took).
+                if case .number(let rev)? = row["rev"], rev.isFinite, rev > 0 { out[key] = rev } else { out[key] = 0 }
                 break
             }
         }

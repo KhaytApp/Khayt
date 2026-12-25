@@ -37,7 +37,7 @@ extension Shop {
     /// The version a quote is on now: 1 before it was ever revised.
     func quoteVersion(_ id: Order.ID) -> Int {
         guard case .object(let o)? = orderRow(id), let n = Self.plainNumber(o["quoteVersion"]), n >= 1 else { return 1 }
-        return Int(n)
+        return Int(saturating: n)
     }
 
     /// Whether the quote has kept versions to show.
@@ -75,7 +75,7 @@ extension Shop {
     /// How many follow-ups this quote has had (`followUpCount`).
     func followUpCount(_ id: Order.ID) -> Int {
         guard case .object(let o)? = orderRow(id), let n = Self.plainNumber(o["followUpCount"]) else { return 0 }
-        return Int(n)
+        return Int(saturating: n)
     }
 
     /// The follow-up's words: `quote.followup_msg`, the desktop's own.
@@ -100,6 +100,7 @@ extension Shop {
         guard let job = orders.first(where: { $0.id == id }), job.status == "quote" else {
             moveProblem = words.callIt("mac.move_gone"); return
         }
+        if let why = priceNotSet(id) { moveProblem = why; return }
         guard let phone = clientRecord(for: job)?.client.phone,
               !phone.filter(\.isNumber).isEmpty else {
             moveProblem = words.callIt("quote.followup_no_phone"); return
@@ -180,9 +181,10 @@ extension Shop {
         guard case .store(let build) = source, ownership != nil, engine != nil,
               lockAllows("orders", "edit") else { return }
         if let last = chaseRuns[build.rawValue], now.timeIntervalSince(last) < Self.chaseEvery { return }
-        guard !quotesToChase.isEmpty else { return }
+        // No price to follow up on yet.
+        let due = quotesToChase.map(\.id).filter { priceNotSet($0) == nil }
+        guard !due.isEmpty else { return }
         chaseRuns[build.rawValue] = now
-        let due = quotesToChase.map(\.id)
         Task { [weak self] in
             guard let self else { return }
             let stamped = await self.recordFollowUps(due, onlyIfDue: true, now: now)

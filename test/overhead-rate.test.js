@@ -303,13 +303,13 @@ function calculatorContext(settings, form, extra = {}) {
     clampPositive: (v) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.max(0, n) : 0; },
     fmtMoney: (n) => (+n).toFixed(2), escapeHtml: (s) => String(s), t: (k) => k,
     localDateStr: () => '2026-10-15',
-    KhaytPricing: P, KhaytOrderNew: N, KhaytOverheadRate: OH, KhaytPartFromPrintFile: require('../lib/part-from-print-file.js'),
+    KhaytPricing: P, KhaytPrintRates: require('../lib/print-rates.js'), currentColourLines: [], inventory: [], KhaytOrderNew: N, KhaytOverheadRate: OH, KhaytPartFromPrintFile: require('../lib/part-from-print-file.js'),
     ...extra,
   };
   vm.createContext(ctx);
   vm.runInContext(fnSource('renderer/build.js', 'clearOverheadCache'), ctx);
   vm.runInContext(fnSource('renderer/build.js', 'shopOverheadPerHour'), ctx);
-  for (const f of ['uncostedInForm', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
+  for (const f of ['uncostedInForm', 'filamentPriceBlank', 'unknownFilamentInForm', 'noCostText', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
   vm.runInContext(fnSource('renderer/app-helpers.js', 'marginToneOf'), ctx);
   return { ctx, els };
 }
@@ -363,6 +363,7 @@ test('the Electron calculator\'s real logPrint hands the job the rate the screen
   const src = fnSource('renderer/order-flows.js', 'logPrintOnce');
   // Save reads a Duplicate's carried notes through copyCarryFor (#3373); none held here.
   ctx.pendingCopyCarry = null;
+  ctx.freeReprintInCart = () => false; // no reprint in the cart
   vm.runInContext(fnSource('renderer/order-flows.js', 'copyCarryFor') + '\n'
     + (src.startsWith('async ') ? src : 'async ' + src) + '\nglobalThis.logPrint = logPrintOnce;', ctx);
   await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);
