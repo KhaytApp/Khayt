@@ -10,6 +10,7 @@
  "renderer/bedready/icons.js": 1,
  "renderer/bedready/ui.js": 3,
  "renderer/build.js": 16,
+ "renderer/calculator-view.js": 1,
  "renderer/calibration.js": 6,
  "renderer/colorstudio.js": 3,
  "renderer/converter-spools.js": 3,

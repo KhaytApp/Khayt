@@ -205,7 +205,8 @@ function wireEvents() {
     chooseAppearance(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
 
-  // Calculator
+  // Calculator (its view first: "Another printer…" is no printer to the listeners after it)
+  window.KhaytCalculatorView?.wire?.();
   $('#filamentSelect')?.addEventListener('change', handleFilamentChange);
   $('#filamentSelect')?.addEventListener('change', updateFailureRateHint);
   $('#partMachineId')?.addEventListener('change', updateFailureRateHint);
@@ -418,7 +419,7 @@ function wireEvents() {
     box.style.display = '';
   }
   // A new part starts with no file, so no plates to choose from.
-  document.addEventListener('khayt:calc-part-added', () => { const b = $('#calcPlatePick'); if (b) b.style.display = 'none'; });
+  for (const ev of ['khayt:calc-part-added', 'khayt:calc-file-cleared']) document.addEventListener(ev, () => { const b = $('#calcPlatePick'); if (b) b.style.display = 'none'; });
 
   function applyIntake(res, filename, { quiet = false } = {}) {
     const over = {
@@ -482,7 +483,7 @@ function wireEvents() {
   // Adding the part clears the weight, the time and the infill, so an estimate
   // left behind would describe a part that is no longer in the form — and worse,
   // the next infill the shop typed would pull the previous part's model back in.
-  document.addEventListener('khayt:calc-part-added', () => {
+  for (const ev of ['khayt:calc-part-added', 'khayt:calc-file-cleared']) document.addEventListener(ev, () => {
     lastEstimate = null;
     const note = $('#stlEstimateNote');
     if (note) { note.innerHTML = ''; note.style.display = 'none'; }
@@ -581,6 +582,12 @@ function wireEvents() {
     if (!file) return;
     const name = file.name || '';
     const ext = (name.split('.').pop() || '').toLowerCase();
+    const View = window.KhaytCalculatorView?.here?.() ? window.KhaytCalculatorView : null;
+    // Only a slicer reads STEP: the file is kept for "Slice for exact quote".
+    if (View && (ext === 'step' || ext === 'stp')) {
+      document.dispatchEvent(new CustomEvent('khayt:calc-file-cleared'));
+      View.file(file); setModelNote(escapeHtml(t('intake.step_slice'))); return;
+    }
     if (!MODEL_EXTS.includes(ext)) { toast(t('intake.unsupported'), 'warning'); return; }
     if (typeof window.hubAPI?.intakeModelBytes !== 'function') { toast(t('calc.parse_failed'), 'warning'); return; }
     try {
@@ -607,6 +614,13 @@ function wireEvents() {
         else toast((res && res.error) || t('calc.parse_failed'), 'warning');
         return;
       }
+      if (View) {
+        if (View.theFile() !== file) document.dispatchEvent(new CustomEvent('khayt:calc-file-cleared'));   // another file's note and plates go
+        View.file(file);
+        // As "Parse from file" did: the file is named on the part, unless it already says one.
+        const ref = $('#partFileRef');
+        if (ref && !ref.value) ref.value = name;
+      }
       applyIntake(res, name);
       // After the quote is on screen, not before: identifying a large g-code
       // file means reading its whole toolpath, and the shop should not wait for
@@ -622,17 +636,20 @@ function wireEvents() {
   const dropZone = $('#modelDrop');
   if (dropZone) {
     const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
-    ['dragenter', 'dragover'].forEach((ev) => dropZone.addEventListener(ev, (e) => {
-      stop(e); e.dataTransfer.dropEffect = 'copy'; dropZone.classList.add('drop-hot');
-    }));
-    ['dragleave', 'dragend'].forEach((ev) => dropZone.addEventListener(ev, (e) => {
-      stop(e); dropZone.classList.remove('drop-hot');
-    }));
-    dropZone.addEventListener('drop', (e) => {
-      stop(e); dropZone.classList.remove('drop-hot');
-      const f = e.dataTransfer?.files && e.dataTransfer.files[0];
-      if (f) intakeFile(f);
-    });
+    // The chosen file's row (Khayt's Calculator) takes another file in its place.
+    for (const zone of [dropZone, $('#calcFileRow')].filter(Boolean)) {
+      ['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, (e) => {
+        stop(e); e.dataTransfer.dropEffect = 'copy'; zone.classList.add('drop-hot');
+      }));
+      ['dragleave', 'dragend'].forEach((ev) => zone.addEventListener(ev, (e) => {
+        stop(e); zone.classList.remove('drop-hot');
+      }));
+      zone.addEventListener('drop', (e) => {
+        stop(e); zone.classList.remove('drop-hot');
+        const f = e.dataTransfer?.files && e.dataTransfer.files[0];
+        if (f) intakeFile(f);
+      });
+    }
     // Keyboard and click reach the same thing — a drop-only control is
     // unreachable for anyone not using a mouse.
     dropZone.addEventListener('click', () => $('#stlFileInput')?.click());
@@ -773,7 +790,10 @@ function wireEvents() {
   $('#btnDeletePreset')?.addEventListener('click', deleteCurrentPreset);
 
   // Estimate print weight + time from an uploaded STL (parse + heuristic).
-  $('#btnEstimateStl')?.addEventListener('click', () => $('#stlFileInput')?.click());
+  $('#btnEstimateStl')?.addEventListener('click', () => {
+    const f = window.KhaytCalculatorView?.theFile?.();
+    if (f) intakeFile(f); else $('#stlFileInput')?.click();
+  });
   $('#stlFileInput')?.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = ''; // allow re-picking the same file
@@ -787,7 +807,9 @@ function wireEvents() {
   $('#btnSliceQuote')?.addEventListener('click', async () => {
     const sl = (typeof settings !== 'undefined' && settings.slicer) || {};
     if (!sl.path) { toast(t('slicer.no_config'), 'error'); return; }
-    const modelPath = await window.hubAPI?.pickFile?.({ filters: [{ name: '3D model', extensions: ['stl', '3mf', 'obj', 'step', 'stp'] }] });
+    // The file already chosen, when it has a place on this computer; else asked for, as before.
+    const picked = window.KhaytCalculatorView?.theFile?.();
+    const modelPath = (picked && await window.hubAPI?.droppedFilePath?.(picked)) || await window.hubAPI?.pickFile?.({ filters: [{ name: '3D model', extensions: ['stl', '3mf', 'obj', 'step', 'stp'] }] });
     if (!modelPath) return;
     const btn = $('#btnSliceQuote');
     const orig = btn.textContent; btn.disabled = true; btn.textContent = t('slicer.slicing');

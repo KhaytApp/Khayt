@@ -39,7 +39,8 @@ const ALLOWED = {
   'lib/record-duplicate.js': 3, // jobInput costs a copy's parts (a cart, not a job's sum); carries the once-costs
   'lib/store-order-job.js': 3, // a store order: no product rates
   'renderer/analytics.js': 9, // the printed report's margin (+ jobFixedCost); COGS + once packaging; partCostOf handed to product profit / break-even, which add it
-  'renderer/build.js': 4, // the cart: + onceFixedCost() × costedShare
+  // the cart: + onceFixedCost() × costedShare; two for the refined Calculator's group lines: the one part in the form, no job
+  'renderer/build.js': 6,
   'renderer/color-planner.js': 3,
   'renderer/expenses.js': 2, // profitability card: + jobFixedCost
   'renderer/integrations.js': 1,

@@ -85,6 +85,7 @@ try {
   await window.evaluate(() => { renderMachineDropdown(); populateFilamentDropdown(); });
   await window.selectOption('#partMachineId', 'M-e2e');
   await window.selectOption('#filamentSelect', 'INV-pla');
+  await window.click('#calcGFailure > summary');   // folded in the refined Calculator
   await window.fill('#failureRate', '10');
   await window.evaluate(() => updateFailureRateHint());
   await window.waitForSelector('#btnUseFailureRate', { state: 'visible', timeout: 10_000 });

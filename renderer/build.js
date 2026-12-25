@@ -642,6 +642,7 @@ function updateGrandTotal() {
     extraMaterials: currentExtraMaterials.filter(m => m.material && m.weight > 0),
     qty: $('#partQty')?.value || 1,
   };
+  const bare = { ...snap, extraMaterials: [] };   // the plain part, for the refined Calculator's own lines
   applyPartExtras(snap);
   const bd = computePartBreakdown(snap);
   const liveBase = bd.material + bd.machine + bd.labor + bd.buffer;
@@ -914,6 +915,23 @@ function updateGrandTotal() {
     breakdownScope,
   });
 
+  // The refined Calculator (calculator-view.js): the same figures, written out. `cost` is what the
+  // margin below is measured against.
+  if (globalThis.KhaytCalculatorView?.here?.()) {
+    const named = (id) => { const it = inventory.find((i) => i.id === id); return it ? it.material : ''; };
+    globalThis.KhaytCalculatorView.draw({
+      bd, bare, bareBd: computePartBreakdown(bare), qty, quote: _q, finalPrice, discountPct, overhead: _q.overhead || 0, noCost: noCost.length > 0,
+      pending: currentBuild.length > 0 && formHasPendingPart(),
+      all: currentBuild.length ? bdForChart : { material: bd.material * qty, machine: bd.machine * qty, labor: bd.labor * qty, buffer: bd.buffer * qty },
+      cost: totalCost + (_q.overhead || 0) + shippingCost + finalPrice * (_q.feePct || 0) / 100,
+      packaging: Math.max(0, computePartBreakdown({ ...bare, spoolCost: 0 }).material) * qty,
+      purge: currentPurgeGrams, tiers: !!activeTier,
+      extraNames: currentColourLines.filter((l) => l.filamentId && +l.grams > 0).map((l) => named(l.filamentId))
+        .concat(currentExtraMaterials.filter((m) => m.material && m.weight > 0).map((m) => m.material), (snap.consumables || []).map((c) => c.name)),
+      extraLabels: (currentExtraLines || []).map((l) => l && l.label).filter(Boolean),
+    });
+  }
+
   const discountLine = $('#discountLine');
   if (discountLine) {
     if (discountPct > 0) {
@@ -1172,7 +1190,7 @@ function addPart() {
   renderPriceTiers();
   const addBtn = $('#btnAddPart');
   if (addBtn && addBtn.dataset.editing) {
-    addBtn.textContent = t('calc.quote.add_part');
+    addBtn.textContent = globalThis.KhaytCalculatorView?.here?.() ? t('calc.add_another') : t('calc.quote.add_part');
     delete addBtn.dataset.editing;
     delete addBtn.dataset.editingId;
     delete addBtn.dataset.editingAt;
@@ -1293,7 +1311,7 @@ function editPart(index) {
   // Scroll form into view and highlight the add button
   const addBtn = $('#btnAddPart');
   if (addBtn) {
-    addBtn.textContent = t('calc.cart.update');
+    addBtn.textContent = globalThis.KhaytCalculatorView?.here?.() ? t('calc.update_part') : t('calc.cart.update');
     addBtn.dataset.editing = '1';
     // The part's id and place, so Update puts back the same part (addPart).
     if (part.id) addBtn.dataset.editingId = String(part.id); else delete addBtn.dataset.editingId;
@@ -1308,7 +1326,9 @@ function editPart(index) {
 
 function renderBuild() {
   const tbody = $('#buildTableBody');
-  if (currentBuild.length === 0) {
+  if (globalThis.KhaytCalculatorView?.here?.()) {
+    // Its parts are drawn with the price (updateGrandTotal, below).
+  } else if (currentBuild.length === 0) {
     tbody.innerHTML = `<tr><td colspan="3" class="empty" style="text-align:center;padding:14px;color:var(--text-muted);font-size:12.5px;">${escapeHtml(t('calc.quote.empty'))}</td></tr>`;
   } else {
     tbody.innerHTML = currentBuild.map((part, i) => {

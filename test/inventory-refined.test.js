@@ -156,7 +156,7 @@ on('folded below: price, orders, consumables, suppliers, each with its state and
   assert.equal(state('invFoldOrders'), '1 waiting');
   assert.equal(state('invFoldConsumables'), '2 · 1 running short'); assert.ok($('#invFoldConsumables .iv-state').classList.contains('iv-warn'));
   assert.equal(state('invFoldSuppliers'), '1');
-  assert.deepEqual([...doc.querySelectorAll('.iv-fold')].map((d) => d.open), [false, true, false, false], 'what this computer left open is open');
+  assert.deepEqual([...doc.querySelectorAll('#inventory-tab .iv-fold')].map((d) => d.open), [false, true, false, false], 'what this computer left open is open');
   for (const [fold, inside] of [['invFoldPrice', '#materialCostCard'], ['invFoldOrders', '#poSection'], ['invFoldConsumables', '#btnAddConsumable'], ['invFoldConsumables', '#consCategoryFilter'],
     ['invFoldSuppliers', '#supplierSearch'], ['invFoldSuppliers', '#btnAddSupplier'], ['invFoldSuppliers', '#supplierPriceHistoryChart']]) assert.ok($(`#${fold} ${inside}`), inside);
   assert.match(text('#suppliersTable tbody'), /Nylon House/); assert.match(text('#consumablesTable tbody'), /Glue/); assert.match(text('#poSection'), /PETG/);
