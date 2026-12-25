@@ -251,7 +251,9 @@ function renewReady() {
   return typeof KhaytPortalRefresh !== 'undefined' && !!KhaytPortalRefresh.renewTurn && portalWatchConfigured() && shopNamed()
     && typeof knownComputer === 'function' && !!knownComputer();
 }
-const renewSetup = () => JSON.stringify([KhaytPortalRefresh.renewPrint(settings), settings.cloud]);
+/** What a refusal can change with: the details, the shop, its plan and the sign-in. Not all of settings.cloud: every sync writes there. */
+const renewSetup = () => {
+  const c = settings.cloud || {};
   return JSON.stringify([KhaytPortalRefresh.renewPrint(settings), c.url, c.shopId, c.enabled === true, c.planActive === true, c.token]);
 };
 function endRenew() { if (_renew) clearTimeout(_renew.timer); _renew = null; }
