@@ -14,6 +14,9 @@ let currentExtraLines = [];
 let lastQuote = null;
 // Extra material rows for the current part being configured
 let currentExtraMaterials = [];
+// The calculator's own example is no longer in the form (formIsExample): somebody typed, or something filled it.
+let calcExampleOver = false;
+function endExample() { calcExampleOver = true; }
 // Multicolour and bought-in pieces for the part in the form (from a tester's
 // report; the shapes are the Mac's, #1743). Extra colour lines beyond the main
 // filament: [{filamentId, grams}]. Purge grams shared over the colours by
@@ -274,6 +277,7 @@ if (typeof document !== 'undefined') {
         if ($('#partName') && fs.partName)         $('#partName').value     = fs.partName;
         if ($('#printWeight') && fs.printWeight)   $('#printWeight').value  = fs.printWeight;
         if ($('#printTime') && fs.printTime)       $('#printTime').value    = fs.printTime;
+        if (fs.typed) endExample();
         if ($('#resinLayers') && fs.resinLayers)           $('#resinLayers').value           = fs.resinLayers;
         if ($('#resinLayerHeight') && fs.resinLayerHeight) $('#resinLayerHeight').value       = fs.resinLayerHeight;
         if ($('#resinExposure') && fs.resinExposure)       $('#resinExposure').value          = fs.resinExposure;
@@ -311,6 +315,8 @@ function saveBuildDraft() {
       spoolCost:   $('#spoolCost')?.value || '',
       spoolWeight: $('#spoolWeight')?.value || '',
       partQty:     $('#partQty')?.value || '1',
+      // 150 g typed by a person is still theirs after a restart; an emptied form comes back as the example.
+      typed: calcExampleOver && !!($('#printWeight')?.value || $('#printTime')?.value),
       partName:    $('#partName')?.value || '',
       printWeight: $('#printWeight')?.value || '',
       printTime:   $('#printTime')?.value || '',
@@ -1076,20 +1082,31 @@ function snapshotPartFromFormRaw() {
  * being edited, which editPart takes OUT of the cart while it is in the form.
  */
 function formHasPendingPart() {
+  const example = formIsExample();   // asked every time: seeing other values there once ends it
   return (clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0)
-    && !(currentBuild.length > 0 && formIsExample());
+    && !(currentBuild.length > 0 && example);
 }
 
 /**
  * The form still holds the page's own example (150 g, 5.5 h) and nobody has touched it. Beside parts that came
  * from elsewhere, a copied job's or a product's, it is no part: copying a job of 16.00 right after the start
  * saved 198.65, with a second part named after the box's hint. In an empty cart it counts, as it always did.
+ *
+ * It ends for good, until the next start, once anything is typed in these fields (the same figures too), or they
+ * have held anything else (a file, an emptied form): 150 g and 5.5 h typed by a person are a part. Choosing a
+ * printer or a spool doesn't end it: the page chooses those itself, and neither says there is a second part.
  */
+const EXAMPLE_FIELDS = ['printWeight', 'printTime', 'supportWeight', 'partQty', 'partName', 'partFileRef'];
+if (typeof document !== 'undefined' && document.addEventListener) {
+  for (const kind of ['input', 'change']) document.addEventListener(kind, (e) => { if (EXAMPLE_FIELDS.includes(e.target?.id)) endExample(); }, true);
+}
 function formIsExample() {
-  const own = (id) => { const el = $(id); return !el || el.value === el.defaultValue; };
-  return !!$('#printWeight')?.defaultValue && !$('#btnAddPart')?.dataset?.editing
-    && ['#printWeight', '#printTime', '#supportWeight', '#partQty', '#partName', '#partFileRef'].every(own)
+  if (calcExampleOver || !$('#printWeight')?.defaultValue) return false;
+  const own = (id) => { const el = $('#' + id); return !el || el.value === el.defaultValue; };
+  const shown = !$('#btnAddPart')?.dataset?.editing && EXAMPLE_FIELDS.every(own)
     && ![currentExtraMaterials, currentColourLines, currentConsumableLines, currentPriceTiers].some((l) => l.length > 0);
+  if (!shown) endExample();
+  return shown;
 }
 
 /**
@@ -1837,6 +1854,7 @@ function applyJobTemplate(tplId) {
   if (tpl.margin      !== undefined && $('#margin'))      $('#margin').value      = tpl.margin;
   if (tpl.spoolCost   !== undefined && $('#spoolCost'))   $('#spoolCost').value   = tpl.spoolCost;
   if (tpl.spoolWeight !== undefined && $('#spoolWeight')) $('#spoolWeight').value = tpl.spoolWeight;
+  endExample();   // the template's figures, whatever they are
   if (tpl.printWeight !== undefined && $('#printWeight')) $('#printWeight').value = tpl.printWeight;
   if (tpl.printTime   !== undefined && $('#printTime'))   $('#printTime').value   = tpl.printTime;
   if (tpl.wearRate    !== undefined && $('#wearRate'))    $('#wearRate').value    = tpl.wearRate;
@@ -2262,6 +2280,7 @@ function updateResinFieldsVisibility() {
           // field named `printTime`, and this line was the only thing standing
           // between that and a ninety-minute job quoted as ninety hours.
           if (part.printTime && $('#printTime')) $('#printTime').value = part.printTime.toFixed(2);
+          endExample();
           if (part.printWeight && $('#printWeight')) $('#printWeight').value = part.printWeight.toFixed(1);
           if (typeof updateGrandTotal === 'function') updateGrandTotal();
           const note = assumptions.length ? '\n• ' + assumptions.join('\n• ') : '';
