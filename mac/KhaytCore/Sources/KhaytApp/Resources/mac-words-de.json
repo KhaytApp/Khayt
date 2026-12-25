@@ -2859,7 +2859,7 @@
  "mac.restore_maybe_twice": "{n} gelöschte Aufträge in dieser Sicherung sind vielleicht schon wieder im Geschäftsbuch. Beide Kopien bleiben; prüfen Sie sie nach dem Wiederherstellen und löschen Sie die überzählige.",
  "mac.restore_maybe_twice_one": "Ein gelöschter Auftrag in dieser Sicherung ist vielleicht schon wieder im Geschäftsbuch. Beide Kopien bleiben; prüfen Sie sie nach dem Wiederherstellen und löschen Sie die überzählige.",
  "mac.restore_people": "Diese Kopie ändert Ihre Bediener, deren PINs, Zugriffsebenen, die Bedienersperre oder den Wiederherstellungscode. Um sie aus der Kopie zu übernehmen, geben Sie die aktuelle PIN eines Inhabers ein.",
- "mac.restore_people_skip": "Bediener unverändert lassen",
+ "mac.restore_people_skip": "Wiederherstellen, Bediener unverändert lassen",
  "mac.restore_people_kept": "Wiederhergestellt, außer den Bedienern, ihren PINs, Zugriffsebenen, der Bedienersperre und dem Wiederherstellungscode: Sie bleiben, wie sie waren, weil keine Inhaber-PIN eingegeben wurde.",
  "mac.restore_anyway": "Trotzdem wiederherstellen",
  "mac.restored": "Wiederhergestellt aus",

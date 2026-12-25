@@ -116,7 +116,8 @@ struct RestoreAsk: View {
     }
 }
 
-/// Cancel, going on with the people as they are here, and going on. Something to decide: Return is Cancel.
+/// Cancel, going on with the people as they are here, and going on. Something to decide: Return is Cancel,
+/// until a PIN is typed.
 struct RestoreButtons: View {
     let shop: Shop
     let ask: RestoreQuestion
@@ -138,7 +139,7 @@ struct RestoreButtons: View {
                 if working { ProgressView().controlSize(.small) }
                 Spacer()
                 Button(words.callIt("common.cancel")) { dismiss() }
-                    .keyboardShortcut(ask.isEmpty ? .cancelAction : .defaultAction)
+                    .keyboardShortcut(ask.isEmpty || typing ? .cancelAction : .defaultAction)
                 Button(words.callIt(ask.lines.isEmpty ? "mac.restore_do" : "mac.restore_anyway"), role: .destructive) {
                     run(asking: ask.owner)
                 }
@@ -147,6 +148,9 @@ struct RestoreButtons: View {
             }
         }
     }
+
+    /// A PIN is being typed: Return neither closes the window over it nor restores.
+    private var typing: Bool { ask.owner && !entry.typed.isEmpty }
 
     private func run(asking: Bool) {
         guard !working else { return }
