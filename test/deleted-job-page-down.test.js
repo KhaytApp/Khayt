@@ -28,6 +28,7 @@ function shop({ orders, disk = {}, cloud, answer = async () => ({ ok: true }), p
     hubAPI: { cloudUnpublish: async (o) => { asked.push(plain(o)); return answer(o); } },
     saves: 0, saveAll() { w.saves += 1; }, confirmModal: async () => true, t: (k) => k,
     toast: (m, kind, ms, o) => { said.push(m); if (o && o.undo) undo.push(o.undo); },
+    replaceTrackingToken: (o) => { o.trackingToken = 'new-' + o.id; o.trackingCodeAt = '2026-12-25T08:00:00.000Z'; },
     downloadBlob: () => {}, Blob: class {}, updateStatus: () => {}, answersBeforeDelete: async () => new Map(), saidKept: () => {},
   };
   for (const f of ['renderKanban', 'renderLogs', 'renderAnalytics', 'renderPortfolio', 'renderDashboard', 'renderStorageUsage']) w[f] = () => {};

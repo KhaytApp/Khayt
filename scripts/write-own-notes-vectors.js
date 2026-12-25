@@ -58,7 +58,8 @@ const cases = [
   c('the code empty on one copy', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa' }, { id: 'J1', rev: 4, trackingToken: '' }, true),
   c('two different codes', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa' }, { id: 'J1', rev: 4, trackingToken: 'bb' }, false),
   c('a code and a price', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa', price: 5 }, { id: 'J1', rev: 4, price: 6 }, false),
-  c('a code and a published page', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa', cloudPublished: true }, { id: 'J1', rev: 4 }, false),
+  c('a code and a published page', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa', cloudPublished: true }, { id: 'J1', rev: 4 }, true),
+  c('two different codes, one published', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa', cloudPublished: true }, { id: 'J1', rev: 4, trackingToken: 'bb' }, false),
   c('a spool', 'inventory', { id: 'S1', rev: 3 }, { id: 'S1', rev: 4 }, false),
 ].map((x) => JSON.parse(JSON.stringify(x)));
 

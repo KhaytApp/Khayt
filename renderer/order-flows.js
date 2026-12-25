@@ -3916,6 +3916,7 @@ async function splitOrderAcrossMachines(orderId) {
     const subOrder = {
       id: subId,
       parentOrderId: order.id,
+      trackingToken: randomCode(),
       project: `${order.project} — Parts ${partIndices.map(i => i + 1).join(',')}`,
       clientId: order.clientId,
       machineId: mid || null,

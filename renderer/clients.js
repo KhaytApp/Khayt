@@ -633,6 +633,7 @@ async function deleteClient(clientId) {
   // another customer who happens to share it (the Mac's Customer.swift).
   const erasedAt = new Date().toISOString();
   let takedowns = 0;
+  const priorCodes = new Map();
   for (const o of printLog) {
     if (o.clientId === clientId) {
       unlinked.push(o);
@@ -647,6 +648,12 @@ async function deleteClient(clientId) {
         o.cloudPublished = false;
         o.portalTakedownPending = true;
         takedowns += 1;
+      }
+      // The link they had opens nothing again, and another computer's copy never brings it back
+      // (lib/sync.js keepCode). One whose page is still coming down gets its new code after that.
+      else if (fullErase && !o.portalTakedownPending && typeof replaceTrackingToken === 'function') {
+        priorCodes.set(o, o.trackingToken);
+        replaceTrackingToken(o);
       }
     }
   }
@@ -696,6 +703,7 @@ async function deleteClient(clientId) {
       for (const o of unlinked) {
         o.clientId = clientId;
         delete o.clientErasedAt;
+        if (priorCodes.get(o)) { replaceTrackingToken(o); o.trackingToken = priorCodes.get(o); }   // the customer's own link again, dated now
         if (priorNames.has(o.id)) o.client = priorNames.get(o.id);
       }
       for (const [g, to, name] of priorCards) { g.issuedTo = to; g.issuedToName = name; }
@@ -806,6 +814,7 @@ async function runPortalTakedowns() {
       if (cur && cur.trackingToken === d.token && cur.portalTakedownPending) {
         delete cur.portalTakedownPending;
         delete cur.portalTakedownElsewhere;
+        if (cur.clientErasedAt) replaceTrackingToken(cur);
         forgetTakedown(shop, d.token);
         cleared += 1;
       }
@@ -855,10 +864,11 @@ const forgetTakedown = (shop, token) => setTakedowns(shop, takedownList(shop).fi
 const hasPortalPage = (o) => !!(o && o.trackingToken && (o.cloudPublished === true || o.portalTakedownPending === true));
 
 /** Jobs that were just deleted: their pages come down, now or when the cloud can be reached. */
-function takeDownDeletedPages(orders) {
+function takeDownDeletedPages(orders, moved) {
   const pages = (orders || []).filter(hasPortalPage).map((o) => ({
     token: String(o.trackingToken), id: String(o.id), name: String(o.project || ''), quote: o.status === 'quote',
     clientId: o.clientId ? String(o.clientId) : '',
+    ...(moved ? { moved: true } : {}),
     seen: (Array.isArray(o.portalPayments) ? o.portalPayments : []).map((p) => p && p.key).filter((k) => typeof k === 'string'),
   }));
   if (!pages.length) return 0;
@@ -886,6 +896,17 @@ function takeDownSyncedDeletes(before) {
     && !tokens.has(String(o.trackingToken)) && (KhaytPortalRefresh.pageBy(o) || {}).id === self));
 }
 
+/**
+ * ONE JOB HAD TWO CODES, and a pull settled it (lib/sync.js keepCode, `codes`): the page under the code that went
+ * is nobody's now. The computer that published it takes it down; what the customer did there is the job's still.
+ */
+function takeDownLostCodes(codes) {
+  const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  if (!self || typeof KhaytPortalRefresh === 'undefined') return 0;
+  return takeDownDeletedPages((codes || []).map((x) => x && x.lost).filter((o) => hasPortalPage(o)
+    && !printLog.some((j) => j && j.trackingToken === o.trackingToken) && (KhaytPortalRefresh.pageBy(o) || {}).id === self), true);
+}
+
 /** A customer fully erased: their name leaves the entries, their pages still come down. */
 function forgetNameOnTakedowns(clientId) {
   for (const shop of Object.keys(takedownsAll())) {
@@ -911,7 +932,8 @@ function forgetNamesOnTakedowns() {
  */
 function heldAsItWentDown(token, held, entry) {
   if (!held || typeof held !== 'object' || typeof KhaytPortalOwner === 'undefined') return;
-  const job = printLog.find((o) => o && o.trackingToken === token);
+  // `moved`: the job is here under another code (takeDownLostCodes).
+  const job = printLog.find((o) => o && (o.trackingToken === token || (!!entry && entry.moved === true && String(o.id) === entry.id)));
   if (job) {
     const erased = !!job.clientErasedAt;
     const item = erased ? { token, payment: held.payment || null } : { ...held, token };
@@ -1679,6 +1701,7 @@ async function checkSubscriptionBilling() {
           parts: [], tags: ['subscription'], notes: '',
           internalNotes: `↳ ${sub.planName || (t('subs.plan') || 'Subscription')}`,
           subscriptionId: sub.id, recurringCycle: cycle,
+          trackingToken: randomCode(),
           // The amount was typed in the shop's currency (the plan's own, if
           // it has one), not the customer's.
         }, sub.currency);
@@ -2287,6 +2310,7 @@ function openCampaignModal() {
     deleteClient,
     runPortalTakedowns,
     takeDownSyncedDeletes,
+    takeDownLostCodes,
     forgetNamesOnTakedowns, pageOfAnotherShop, sayPageElsewhere, pageKnownElsewhere,
     takeDownDeletedPages,
     takeDownIfDeleted, heldAsItWentDown,

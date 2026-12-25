@@ -167,6 +167,8 @@ function processRecurringOrders() {
       timerPausedMs: null,
       // Clear fields that must not carry over from the parent order
       survey: null,
+      // Its own customer link, not the parent's, and no page yet.
+      trackingToken: randomCode(), trackingCodeAt: undefined, cloudPublished: false, portalPageBy: undefined, portalTakedownPending: undefined,
       // The parent's timelapse is a video of THAT print, not of this one.
       printerTimelapse: null,
       paymentStatus: null,

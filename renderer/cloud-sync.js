@@ -546,7 +546,7 @@
       .map((c) => { const n = Object.assign({}, c); for (const k of ['kept', 'stands', 'heldBack', 'notKept']) delete n[k]; return n; }).concat(again);
     for (const k of ['applied', 'removed', 'recorded']) merged[k] = (merged[k] || 0) + (was[k] || 0);
     for (const k of ['keptNumbers', 'droppedMarkers', 'settledNumbers']) if (was[k] || merged[k]) merged[k] = [...new Set((was[k] || []).concat(merged[k] || []))];
-    for (const k of ['resend', 'touched']) if (was[k] || merged[k]) merged[k] = (was[k] || []).concat(merged[k] || []);
+    for (const k of ['resend', 'touched', 'codes']) if (was[k] || merged[k]) merged[k] = (was[k] || []).concat(merged[k] || []);
     return merged;
   }
   async function pullAndMerge(at) {

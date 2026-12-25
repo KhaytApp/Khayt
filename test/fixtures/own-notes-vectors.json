@@ -1342,6 +1342,22 @@
     "id": "J1",
     "rev": 4
    },
+   "only": true
+  },
+  {
+   "why": "two different codes, one published",
+   "collection": "printLog",
+   "a": {
+    "id": "J1",
+    "rev": 3,
+    "trackingToken": "aa",
+    "cloudPublished": true
+   },
+   "b": {
+    "id": "J1",
+    "rev": 4,
+    "trackingToken": "bb"
+   },
    "only": false
   },
   {

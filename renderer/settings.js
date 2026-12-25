@@ -2632,6 +2632,7 @@ function cloudSyncDeps() {
     // Only the jobs the merge applied (#3213 review), plus ONE first pass over the whole book per device
     // (a cut that arrived before this settle existed).
     afterMerge: (merged) => {
+      if (typeof takeDownLostCodes === 'function') takeDownLostCodes(merged && merged.codes);
       // A preset marked, switched off or deleted elsewhere ("Use for new jobs"): the list shows it, and says so once.
       if (typeof newJobPresetsMerged === 'function') newJobPresetsMerged();
       const P = window.KhaytOrderPayment;

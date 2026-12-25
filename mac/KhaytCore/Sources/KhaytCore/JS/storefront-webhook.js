@@ -127,6 +127,8 @@
     // be recognised without parsing prose. Absent, not empty, when the
     // platform sent no id — as the Node server has always written it.
     if (ref) order.sourceOrderId = ref;
+    // Born with the code of its customer link; the host gives it, as it gives the id.
+    if (typeof ctx.trackingToken === 'string' && ctx.trackingToken) order.trackingToken = ctx.trackingToken;
     // What the platform reported, tax in it. Also what tells this job from one priced at that total
     // before Dec 2026 (lib/store-order-job.js billedOver).
     if (price !== null) order.platformTotal = price;
@@ -160,7 +162,7 @@
   /**
    * The book with this delivery in it.
    *
-   * `ctx` is `{ id, day, at }`: the new row's id, the shop's calendar day
+   * `ctx` is `{ id, day, at, trackingToken? }`: the new row's id, the shop's calendar day
    * (`YYYY-MM-DD`, local — not UTC, which names the wrong day for three hours
    * of every Riyadh night) and the moment as ISO-8601.
    *

@@ -114,15 +114,42 @@
     return `${base}/order/${encodeURIComponent(order.id)}/quote?token=${encodeURIComponent(token)}`;
   }
 
-  /** Per-order LAN live tracking secret; persists when newly generated. */
+  function randomCode() {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** The code every computer of this shop works out for the job (lib/customer-code.js), or '': no sync, or no key here. */
+  function sharedCode(order) {
+    const c = (typeof settings !== 'undefined' && settings && settings.cloud) || {};
+    const hub = typeof window !== 'undefined' && window.hubAPI;
+    if (!c.shopId || !c.url || !hub || typeof hub.customerCode !== 'function') return '';
+    // A customer who was erased had that one: it opens nothing again.
+    if (order.clientErasedAt) return '';
+    let code = '';
+    try { code = hub.customerCode({ url: c.url, shopId: c.shopId, id: order.id }); } catch { return ''; }
+    if (typeof code !== 'string' || !/^[0-9a-f]{32}$/.test(code)) return '';
+    // Never one that another job has: two customers would open one page.
+    return typeof printLog !== 'undefined' && Array.isArray(printLog) && printLog.some((o) => o && o !== order && o.trackingToken === code) ? '' : code;
+  }
+
+  /** The code of a job's customer link. One it has always stands; without one it gets the shop's shared one, else a random one, saved. */
   function ensureTrackingToken(order) {
     if (!order) return '';
     if (!order.trackingToken) {
-      const bytes = new Uint8Array(16);
-      crypto.getRandomValues(bytes);
-      order.trackingToken = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      order.trackingToken = sharedCode(order) || randomCode();
       if (typeof saveAll === 'function') saveAll();
     }
+    return order.trackingToken;
+  }
+
+  /** ANOTHER CODE ON PURPOSE: random, and dated, so the old one never comes back in a merge (lib/sync.js keepCode). Not saved here. */
+  function replaceTrackingToken(order) {
+    if (!order) return '';
+    const was = Date.parse(order.trackingCodeAt || '');
+    order.trackingToken = randomCode();
+    order.trackingCodeAt = new Date(Number.isFinite(was) ? Math.max(Date.now(), was + 1) : Date.now()).toISOString();
     return order.trackingToken;
   }
 
@@ -308,6 +335,8 @@
     ensureQuoteApprovalToken,
     ensureTrackingToken,
     buildLanOrderTrackingUrl,
+    replaceTrackingToken,
+    randomCode,
     buildLanQuoteApprovalUrl,
     safeImageSrc,
     safeHttpUrl,

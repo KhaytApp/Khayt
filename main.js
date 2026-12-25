@@ -9460,10 +9460,29 @@ ipcMain.handle('hub:cloud-recover', async (_e, { url, shopId, token, keyset, rec
   return { ok: false, error: 'changed' };
 });
 
+/** The key this computer makes customer codes with (lib/customer-code.js): beside the cloud cache, sealed. */
+const customerCodes = (() => {
+  const file = () => path.join(ensureDir('cloud-cache'), 'customer-key.json');
+  return require('./lib/customer-code').createCustomerCodes({
+    read: () => (fs.existsSync(file()) ? fs.readFileSync(file(), 'utf8') : null),
+    write: (text) => writePrivateSync(fs, file(), text),
+    remove: () => fs.rmSync(file(), { force: true }),
+    seal: (text) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : null),
+    unseal: (b) => safeStorage.decryptString(b),
+  });
+})();
+// Answered at once, so a job gets its code in the same step that needs it: no save or merge comes between.
+ipcMain.on('hub:customer-code', (e, q) => {
+  let code = '';
+  try { code = customerCodes.code(q && q.url, q && q.shopId, q && q.id); } catch (err) { console.error('hub:customer-code:', err && err.message); }
+  e.returnValue = code;
+});
+
 /** Open this session's cloud backend with the data key (a passphrase or a recovery key opened it). */
 function startCloudSession(url, shopId, token, dek) {
   cloudDek = dek;
   cloudSessionInfo = { url, shopId, token };
+  try { customerCodes.open(url, shopId, dek); } catch (e) { console.error('customer key:', e && e.message); }
   cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
     // Warm launch: let this session start from the server view the last one
     // left behind, so the first pull asks for a slice instead of the base and
@@ -9689,7 +9708,7 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
+ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); customerCodes.forget(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
 ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {

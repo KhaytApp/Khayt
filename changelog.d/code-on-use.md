@@ -1,2 +1,3 @@
 - A job that came from an online store or a phone no longer brings up "An edit you made was replaced by a newer version from another device" each time Khayt starts, when nobody edited it.
-- A QR label for such a job carries the same customer link afterwards. Before, the link could change at the next start.
+- The link to a customer's page stays the same on every computer of a shop that uses Khayt Cloud. Before, two computers could each give one job its own link, or an edit on one of them could remove the link the customer already had. Update all your computers: one that still runs 4.17.2 or older can remove a link until it is updated.
+- When a customer is erased completely, the links to their jobs change too, so an old link opens nothing even after another computer syncs.

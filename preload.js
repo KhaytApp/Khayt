@@ -420,6 +420,7 @@ const hubAPI = {
   orgInvite: (opts) => ipcRenderer.invoke('hub:org-invite', opts),
   orgJoin: (opts) => ipcRenderer.invoke('hub:org-join', opts),
   orgMembers: (opts) => ipcRenderer.invoke('hub:org-members', opts),
+  customerCode: (q) => ipcRenderer.sendSync('hub:customer-code', q),
   cloudLock: () => ipcRenderer.invoke('hub:cloud-lock'),
   cloudPush: (snapshot) => ipcRenderer.invoke('hub:cloud-push', snapshot),
   cloudPull: () => ipcRenderer.invoke('hub:cloud-pull'),
