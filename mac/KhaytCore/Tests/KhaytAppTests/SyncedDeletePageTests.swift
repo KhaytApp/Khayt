@@ -112,6 +112,35 @@ extension SendMergesFirstTests {
         }
     }
 
+    @Test("deleted at 9:00, its page taken down here at 9:10, the job restored on the other computer at 9:30: its page is owed again, once")
+    func syncedDelete_backTooLate() async throws {
+        let mine = Self.paged("P-LATE", by: Shop.linkedComputerId())
+        try await Self.bench(adding: [.object(mine), .object(Self.paged("P-CONTROL", by: Shop.linkedComputerId()))]) { b in
+            try await Self.deletedThere("P-LATE", b)
+            #expect(await Self.turn(b) == ["tokP-LATE"])
+            // As the other computer's restore sends it: a new id, and still "published". Written, not synced:
+            // a merge would send the owed page to a cloud that isn't there.
+            try await StoreWriter.updateOffMain(.shipped) { root in
+                var back = mine
+                back["id"] = .string("P-LATE~2")
+                back["rev"] = .number(9)
+                root["printLog"] = .array(Self.rows(root).map(JSONValue.object) + [.object(back)])
+            }
+            await b.shop.load(b.shop.source)
+            #expect(await Self.turn(b).isEmpty, "it stays up from here")
+            var book = await b.book
+            #expect(PortalRepublish.due(Self.job(book, "P-LATE~2"), nowMs: Shop.nowMs(Date())))
+            #expect(Self.job(book, "P-CONTROL")["portalRepublishOwed"] == nil, "a page that never came down is not sent")
+
+            // Sent: not owed a second time by the same take-down.
+            _ = try await StoreWriter.updateRecordOffMain(.shipped, collection: "printLog", id: "P-LATE~2") { PortalRepublish.settled.apply(to: &$0) }
+            await b.shop.load(b.shop.source)
+            #expect(await Self.turn(b).isEmpty)
+            book = await b.book
+            #expect(Self.job(book, "P-LATE~2")["portalRepublishOwed"] == nil)
+        }
+    }
+
     @Test("signed in to a branch, with a copy of the book: the main shop's page is left alone, and waits for the main shop")
     func syncedDelete_otherShop() async throws {
         try await Self.bench(adding: [.object(Self.paged("P-MAIN", by: Shop.linkedComputerId()))]) { b in

@@ -50,6 +50,33 @@ enum PagesToTakeDown {
         try PrivateFile.write(try enc.encode(entries), to: url(beside: storeURL))
     }
 
+    /// A deleted job's page this Mac took down. The delete may be undone elsewhere later: a computer that didn't
+    /// hear of the take-down restores the job as published, with a page that is gone.
+    struct Down: Codable, Equatable, Sendable {
+        var shop: String
+        var token: String
+        var at: String
+    }
+
+    static let downFileName = "pages-taken-down.json"
+    static let mostDown = 2000
+
+    static func downURL(beside storeURL: URL) -> URL {
+        storeURL.deletingLastPathComponent().appending(path: downFileName)
+    }
+
+    /// Damaged, it is empty: it costs a page that is not sent again, and nothing of the shop's.
+    static func down(beside storeURL: URL) -> [Down] {
+        guard let data = try? Data(contentsOf: downURL(beside: storeURL)) else { return [] }
+        return (try? JSONDecoder().decode([Down].self, from: data)) ?? []
+    }
+
+    static func save(down: [Down], beside storeURL: URL) throws {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.sortedKeys]
+        try PrivateFile.write(try enc.encode(Array(down.suffix(mostDown))), to: downURL(beside: storeURL))
+    }
+
     /// What the customer did that nobody here has seen: "paid", "approved" or nil.
     static func news(_ entry: Entry, page: JSONValue) -> String? {
         guard case .object(let o) = page else { return nil }
@@ -231,6 +258,7 @@ extension Shop {
                               unpublish: (@MainActor @Sendable (String) async throws -> JSONValue?)? = nil) async {
         guard let build = source.build, let engine, !takingPagesDown else { return }
         let shop = pagesShop
+        await owePagesOfReturnedJobs(shop: shop, build: build)
         guard let all = pagesOnList(build) else { return }
         // A job back in the book with its page (a restored backup), or another job's page now: wanted.
         let wanted = Set(all.filter { $0.shop == shop && pageIsWanted($0.token) }.map(\.token))
@@ -261,6 +289,8 @@ extension Shop {
                 guard await sayDeletedAnswer(entry, page: page, build: build, gone: false) else { continue }
             }
             do {
+                // Before it goes: a stop in between must not lose it. Still up after all, it is only sent once more.
+                rememberDown([entry.token], shop: shop, build: build)
                 let held: JSONValue?
                 if let unpublish { held = try await unpublish(entry.token) } else {
                     held = try await PortalClient.unpublish(pubToken: entry.token, baseUrl: creds.url, shopId: creds.shopId,
@@ -270,6 +300,43 @@ extension Shop {
                 forgetPages([entry.token], shop: shop, build: build)
             } catch {}
         }
+    }
+
+    /// Deleted jobs' pages that come down, kept for `owePagesOfReturnedJobs`.
+    func rememberDown(_ tokens: [String], shop: String, build: StoreReader.Build) {
+        guard !tokens.isEmpty else { return }
+        let had = PagesToTakeDown.down(beside: build.storeURL).filter { !($0.shop == shop && tokens.contains($0.token)) }
+        let at = StoreWriter.iso(Date())
+        // lock: callers — takeDownLinks, takeDownDeletedPages
+        try? PagesToTakeDown.save(down: had + tokens.map { .init(shop: shop, token: $0, at: at) }, beside: build.storeURL)
+    }
+
+    /// A JOB THAT CAME BACK AS PUBLISHED AFTER ITS PAGE CAME DOWN (Fable, Dec 25): deleted on one computer, the page
+    /// taken down here, and the job restored on the first, which never heard of that. Its page is owed again, and
+    /// the ordinary look sends it. An Undo here takes the mark off itself, so it is not one of these.
+    private func owePagesOfReturnedJobs(shop: String, build: StoreReader.Build) async {
+        let down = PagesToTakeDown.down(beside: build.storeURL)
+        let tokens = Set(down.filter { $0.shop == shop }.map(\.token))
+        guard !tokens.isEmpty, cloudRoleCanWrite, StoreLock.weOwnIt(build) else { return }
+        let back = orderRows.compactMap { Self.asObject($0) }.filter {
+            $0["cloudPublished"] == .bool(true) && tokens.contains(Self.plainString($0["trackingToken"]) ?? "")
+        }
+        guard !back.isEmpty else { return }
+        var owed: Set<String> = []
+        for job in back {
+            guard let id = Self.plainString(job["id"]), let token = Self.plainString(job["trackingToken"]) else { continue }
+            // lock: system — the customer's page this Mac took down is sent again; no person acts here.
+            let wrote = try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
+                PortalRepublish.Fields(owed: true).apply(to: &r)
+            }
+            if wrote != nil { owed.insert(token) }
+        }
+        guard !owed.isEmpty else { return }
+        // lock: system — this Mac's own note beside the book.
+        try? PagesToTakeDown.save(down: PagesToTakeDown.down(beside: build.storeURL).filter {
+            !($0.shop == shop && owed.contains($0.token))
+        }, beside: build.storeURL)
+        await load(source)
     }
 
     private func forgetPages(_ tokens: Set<String>, shop: String, build: StoreReader.Build) {

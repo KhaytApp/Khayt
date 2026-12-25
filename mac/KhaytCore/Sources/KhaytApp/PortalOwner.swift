@@ -179,6 +179,7 @@ extension Shop {
         guard looked, portalReachable, let creds = try? await portalCredentials() else {
             keepPagesToTakeDown(pages); return
         }
+        rememberDown(pages.map(\.token), shop: pagesShop, build: build)
         var held: [String: JSONValue] = [:]
         let down = await Self.takeDown(pages.map(\.token)) { tok in
             held[tok] = try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
