@@ -59,7 +59,8 @@ enum PortalMark {
     }
 
     /// Two copies of a job that differ at most in those notes, the stamps, and a code only one of
-    /// them has (`lib/sync.js onlyCoded`): nothing a person did is in one and not in the other.
+    /// them has: nothing a person did is in one and not in the other. A code is made by a computer,
+    /// never typed, so one that stands on one side alone is nobody's edit, and `takingPage` keeps it.
     static func same(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
         let oneCode = code(a) == nil || code(b) == nil
         func bare(_ o: [String: JSONValue]) -> [String: JSONValue] {

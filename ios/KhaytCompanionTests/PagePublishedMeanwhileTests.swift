@@ -314,7 +314,8 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         XCTAssertEqual(there["status"], .string("ready"))
     }
 
-    /// The shared cases of `onlyCoded` (test/fixtures/own-notes-vectors.json).
+    /// The phone's own rule: a code on one side alone is nobody's edit; two codes, or a code beside
+    /// a price or a page, are a difference.
     func testOnlyACodeOnOneSideIsNobodysEdit() {
         func job(_ more: [String: JSONValue]) -> [String: JSONValue] { ["id": .string("J1")].merging(more) { $1 } }
         let aa = job(["rev": .number(3), "trackingToken": .string("aa")])
