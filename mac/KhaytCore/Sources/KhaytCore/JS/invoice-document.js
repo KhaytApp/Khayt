@@ -395,6 +395,8 @@ function stampInvoiceTax(order, settings, opts) {
     // written later for an invoice already issued (its first credit note, a release after lost
     // settings, a renumber) is that invoice's, and it printed today's words (#3396 review).
     if (opts && opts.newlyIssued === true && !(settings && settings.enableZatca)) st.ownWords = true;
+    // Issued now, under ZATCA, with no VAT charged: a plain "Invoice" for good (zatcaPaper).
+    if (opts && opts.newlyIssued === true && settings && settings.enableZatca && chargesNoTax(settings)) st.untaxed = true;
     order.invoiceTax = st;
     if (order.invoiceTaxHeld) delete order.invoiceTaxHeld;
   } else if (settings && typeof settings === 'object' && settings.settingsLostAt) {
@@ -517,6 +519,17 @@ function issuedSettings(order, settings) {
   out.vat = st.vatNumber;
   out.tax = { name: st.name, mode: st.mode, registration: st.registration, rates: st.rates };
   return out;
+}
+
+/**
+ * VAT is off: the switch is off and the shop lists no rate. A rate of 0% is not "off", that sale is still taxed, at
+ * zero: lib/tax.js profileFromSettings leaves such a rate out, and Settings keeps it as the switch on with no rate
+ * listed (lib/settings-edit.js), so both are read here. A rate stored as text ("15") counts, as in lib/tax.js.
+ */
+function chargesNoTax(settings) {
+  const s = settings || {}, rates = s.tax && typeof s.tax === 'object' && Array.isArray(s.tax.rates) ? s.tax.rates : [];
+  const listed = (v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+  return !s.enableVat && !rates.some((r) => r && typeof r === 'object' && listed(r.percent));
 }
 
 /**

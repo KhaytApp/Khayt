@@ -1,0 +1,1 @@
+- An invoice issued with ZATCA on by a shop that charges no VAT is marked as untaxed when it gets its number. From the versions that read the mark, it is titled "Invoice" and carries no ZATCA QR code. Invoices already issued stay as they are.
