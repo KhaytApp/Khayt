@@ -1282,7 +1282,7 @@
   "calc.optional": "选填",
   "calc.h_job": "参考号、货币、定金、加急",
   "calc.h_resin": "层数 {n}，每层 {mm} mm",
-  "intake.step_slice": "Khayt 无法读取 STEP 文件的形状，因此没有估算。如果您的切片软件能打开 STEP，可以使用“切片以获得精确报价”。",
+  "intake.step_slice": "Khayt 无法读取 STEP 文件的形状，因此没有估算。如果你的切片软件能打开 STEP，可以使用“切片以获得精确报价”。",
   "calc.new_jobs_hint": "新订单使用这些费率。已保存的订单和产品不会改变。",
   "calc.new_jobs_option": "{name} · 用于新订单",
   "calc.new_jobs_delete": "新订单使用此预设的费率。删除后将恢复使用 Khayt 的默认费率。",
