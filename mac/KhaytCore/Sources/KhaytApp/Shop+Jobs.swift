@@ -2789,7 +2789,7 @@ extension Shop {
         // The book as found, for the undo: the actuals below are written onto
         // `orders` first, and an undo whose before-copy already carried them
         // would leave a job undone from done still holding what it "took".
-        var ordersAsFound = orders
+        let ordersAsFound = orders
         let inventory = rows(root, "inventory")
         let consumables = rows(root, "consumables")
         let machines = rows(root, "machines")
@@ -2921,32 +2921,8 @@ extension Shop {
                case .object(let s) = numbered.settings {
                 changedOrder = o
                 root["settings"] = .object(s)
-                // AND THE UNDO KEEPS IT. Electron numbers the job before its
-                // Undo snapshot, so undoing the approval puts the status back
-                // and leaves the number on the job — the counter has no gap,
-                // and approving again (`invoiceNumberOwed` is false now) takes
-                // no second number. Written into the before-copy here, so the
-                // field-by-field undo sees no change on these fields — the
-                // buyer and kind stamped with the number included, or an undo
-                // would drop them and nothing would stamp them again. The same
-                // for `invoiceTax`, the tax and seller the invoice was issued
-                // with (lib/invoice-document.js stampInvoiceTax, #3120): an undo
-                // that dropped it would leave a numbered job with no stamp, and
-                // what it owes would follow the live rate from then on.
-                // And `invoiceTaxHeld` (#3135 holds a stamp when the settings were lost; an undo must not drop the hold).
-                if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
-                   case .object(var before) = ordersAsFound[at] {
-                    // A key the first number DROPPED (an early stamp on the quote, lib/order-new.js
-                    // stampNewlyIssued, #3251 review) is dropped here too, or the undo would put it back.
-                    // And the marker and flag of a phone job numbered here (Fable, #3493): an undo that
-                    // put the marker back would leave a numbered job owed, and one that dropped
-                    // `numberedOnArrival` would print the phone's long id again.
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld", "invoiceQr",
-                                "numberOwed", "numberedOnArrival"] {
-                        before[key] = o[key]
-                    }
-                    ordersAsFound[at] = .object(before)
-                }
+                // AND THE UNDO KEEPS IT, with its date, computer and stamp: `FieldUndo.undoing`, for every
+                // action. Approving again takes no second number and the counter has no gap.
             }
         }
 
