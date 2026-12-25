@@ -231,6 +231,8 @@ struct CloudSignInSheet: View {
             }
             CompanionHaptics.success()
             dismiss()
+        } catch is CancellationError {
+            // Signed out meanwhile: nothing was kept, and nothing went wrong.
         } catch {
             // A wrong passphrase stretches to a wrong key, and the key-wrap
             // says so as `wrongKey`. Say it as the thing a person got wrong.

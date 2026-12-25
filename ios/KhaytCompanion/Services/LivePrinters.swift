@@ -118,8 +118,13 @@ final class LivePrinters: ObservableObject {
 
     /// One answer, now — for pull-to-refresh, and for tests.
     func refresh() async {
+        // An answer that comes after signing out is the old shop's printers:
+        // not drawn, and no Lock Screen card starts from it.
+        let shop = ShopGate.generation, cloud = ShopGate.cloudGeneration
         do {
-            take(try await fetch())
+            let snap = try await fetch()
+            guard ShopGate.isCurrent(shop), ShopGate.cloudIsCurrent(cloud) else { return }
+            take(snap)
         } catch {
             isLive = false
         }

@@ -1245,9 +1245,12 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func pullBook(into book: CompanionBook, holder: UUID? = nil, replacingLastShop: Bool = false,
                   store seen: (([String: JSONValue]) -> Void)? = nil) async throws -> Int {
+        // Another shop's book takes the last one's place: whatever is still
+        // out for the last shop writes nothing into it.
+        if replacingLastShop { ShopGate.forget {}; ShopGate.signedOutOfCloud() }
         // Tagged: a pull that comes back after Sign out writes nothing
         // (`ShopGate`, #3029 review).
-        try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+        return try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
             try await pullBookTagged(into: book, holder: holder, replacingLastShop: replacingLastShop, store: seen)
         }
     }
@@ -2677,6 +2680,14 @@ final class KhaytAPIClient: ObservableObject {
             #if DEBUG
             if let fake = cloudFetchForTesting { sync.fetch = fake; saves = cloudSavesForTesting }
             #endif
+            // Signed out while the round was out: no further request leaves. An
+            // answer already here is folded whole (`ShopGate.signedOutOfCloud`);
+            // `dataNotAllowed` says it never left, so its edits stay undoable.
+            let ask = sync.fetch
+            sync.fetch = { request in
+                guard ShopGate.isCurrent(started), ShopGate.cloudIsCurrent(cloudStarted) else { throw URLError(.dataNotAllowed) }
+                return try await ask(request)
+            }
             var next = session
             var pushed: CloudSync.Pushed?
             if session.canWrite {
@@ -2853,6 +2864,8 @@ final class KhaytAPIClient: ObservableObject {
     /// set, the round's session is NOT saved, so a test never writes over the
     /// simulator's own sign-in (Keychain and shared defaults).
     var cloudFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
+    /// Tests: the answer to signing in, instead of the network's.
+    var cloudSignInForTesting: (() async throws -> CloudSession)?
     /// The remote camera's cloud calls, faked (RemoteCameraTests).
     var remoteCameraFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
     /// Tests that check the session is NOT saved again (#3029 race) let the
@@ -2905,15 +2918,33 @@ final class KhaytAPIClient: ObservableObject {
     func signInToCloud(url: String, email: String, password: String, passphrase: String) async throws
         -> CloudSync.Refusal? {
         guard let reader else { throw KhaytAPIError.notConfigured }
+        // Signed out while the sign-in was out: its answer is dropped, or the
+        // shop just left came back whole with its first pull.
+        var shop = ShopGate.generation, cloudCount = ShopGate.cloudGeneration
+        func stillWanted() throws {
+            guard ShopGate.isCurrent(shop), ShopGate.cloudIsCurrent(cloudCount) else { throw CancellationError() }
+        }
         let engine = try await reader.sharedEngine()
-        let session = try await CloudSync.signIn(url: url, email: email, password: password,
+        let session: CloudSession
+        #if DEBUG
+        if let fake = cloudSignInForTesting { session = try await fake() } else {
+            session = try await CloudSync.signIn(url: url, email: email, password: password,
                                                  passphrase: passphrase, engine: engine)
+        }
+        #else
+        session = try await CloudSync.signIn(url: url, email: email, password: password,
+                                             passphrase: passphrase, engine: engine)
+        #endif
+        try stillWanted()
         // From the sample shop, a real sign-in leaves it first (#3029 review):
         // otherwise the real shop was adopted over the sample book while the
         // phone still called itself the sample, and signing out of the cloud
         // then kept the real shop, counting nothing unsent. Synchronous up to
         // `cloud = session` below, so the screen never passes through pairing.
-        if settings.isSampleShop { unpair() }
+        if settings.isSampleShop {
+            unpair()
+            (shop, cloudCount) = (ShopGate.generation, ShopGate.cloudGeneration)
+        }
         // A PIN typed on the pairing screen and abandoned for the cloud would
         // read as a paired Mac once this sign-in marks the phone paired.
         if !settings.isPaired, !settings.pin.isEmpty { settings.pin = "" }
@@ -2929,6 +2960,10 @@ final class KhaytAPIClient: ObservableObject {
                 await ShopBadge.shared.clear()
             }
         }
+        try stillWanted()
+        // A round of the last sign-in still out would save that one over this.
+        let old = cloudRound
+        if let old { old.task.cancel(); ShopGate.signedOutOfCloud() }
         // Signing in again to the shop this phone already follows: not a question.
         confirmedCloudShop = cloud.flatMap { $0.shopId == session.shopId && $0.seenRev != nil ? answer(for: session) : nil }
         session.save()
@@ -2947,6 +2982,12 @@ final class KhaytAPIClient: ObservableObject {
         if cloudShop != nil {
             await registerForPush()
             await liveActivityPush?.sendAll()
+        }
+        // Cancelled, so this waits on no network. Joined, it would be this
+        // sign-in's first pull, and bring nothing.
+        if let old {
+            _ = await old.join()
+            if cloudRound === old { cloudRound = nil; cloudRoundRunning = false }
         }
         if case .refused(let why)? = await syncThroughCloud() { return why }
         return nil
