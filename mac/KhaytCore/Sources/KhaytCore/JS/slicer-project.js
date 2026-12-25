@@ -362,6 +362,8 @@
     return foreignCode(code, model, named) ? 'foreign' : missing;
   }
 
+  const isStudio = (p) => /bambu[\s_-]*studio/i.test(String(p || '').replace(/\\/g, '/').split('/').pop());
+
   /**
    * Why Khayt must not have this sliced for a Bambu Lab printer: null, 'model' or 'project' (Dec 24 2026).
    *  - model: it has no settings of its own that count, so they would have to come from Khayt. Bambu
@@ -378,12 +380,34 @@
    */
   function bambuSliceStop(q) {
     const o = q && typeof q === 'object' ? q : {};
-    const file = String(o.slicerPath || '').replace(/\\/g, '/').split('/').pop();
-    const studio = /bambu[\s_-]*studio/i.test(file);
+    const studio = isStudio(o.slicerPath);
     if (o.needsSettings !== true) return studio && !/^BambuStudio-/.test(String(o.application || '').trim()) ? 'project' : null;
     if (/--load-settings(?![A-Za-z0-9_-])/.test(String(o.args || ''))) return null;
     const bambu = (Array.isArray(o.printers) ? o.printers : []).some((n) => /^\s*Bambu ?Lab\b/i.test(String(n || '')));
     return studio || bambu ? 'model' : null;
+  }
+
+  /** What Bambu Studio's command line reads once per filament without looking whether it is there. */
+  const STUDIO_LISTS = ['filament_prime_volume', 'filament_prime_volume_nc', 'filament_change_length', 'filament_change_length_nc', 'filament_adhesiveness_category'];
+
+  /**
+   * A project that declares several filaments and lacks one of STUDIO_LISTS, or has it for fewer of them. Bambu
+   * Studio's command line then builds the purge tower from whatever lies in memory: it hangs, refuses the plate,
+   * or gives a wrong tower, and with it a wrong weight, time and price (2.9.2.65, Dec 25 2026). With two nozzles
+   * or more it reads filament_printable the same way. Its window fills all of them and saves them, so opening and
+   * saving the project once cures it. Only for Bambu Studio, and by the project alone, whatever the shop's own
+   * arguments load. One value for all filaments is too short as well.
+   *
+   * @param {{slicerPath: string, projectConfig: object|null}} q
+   * Vectors: test/fixtures/studio-lists-vectors.json.
+   */
+  function studioListsShort(q) {
+    const o = q && typeof q === 'object' ? q : {}, c = o.projectConfig;
+    if (!isStudio(o.slicerPath) || !c || typeof c !== 'object' || Array.isArray(c)) return false;
+    const count = (k) => (Array.isArray(c[k]) ? c[k].length : 0);
+    const declared = Math.max(count('filament_colour'), count('filament_type'), count('filament_settings_id'));
+    const needed = count('nozzle_diameter') > 1 ? STUDIO_LISTS.concat('filament_printable') : STUDIO_LISTS;
+    return declared > 1 && needed.some((k) => count(k) < declared);
   }
 
   /**
@@ -607,7 +631,7 @@
     return { text: stripped.length ? out : raw, stripped };
   }
 
-  const api = { plan, bambuSliceStop, signedForBambu, startCodeProblem, fileStart, startCodeKept, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  const api = { plan, bambuSliceStop, isStudio, studioListsShort, signedForBambu, startCodeProblem, fileStart, startCodeKept, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

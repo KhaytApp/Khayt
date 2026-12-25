@@ -5328,6 +5328,7 @@
   "slicer.material_unsaid": "Khayt bunu dilimlemedi. “{printer}” hangi malzemenin takılı olduğunu bildirmiyor (kafa {heads}), işte de malzeme belirtilmemiş. İşin parçasında makarayı seçin, sonra yeniden dilimleyin.",
   "slicer.no_material_profile": "Khayt bunu dilimlemedi. Dilimleyicinizde “{printer}” için uygun bir {material} profili yok. Makaradaki veya işteki malzeme yanlışsa orada düzeltin ya da dosyayı dilimleyicinizde dilimleyin.",
   "slicer.bambu_project": "Bu projeyi başka bir program kaydettiği için Bambu Studio ayarlarını yok sayar. Bambu Studio’da açın, yazıcınızı seçin ve orada dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
+  "slicer.bambu_lists": "Bu projede Bambu Studio’nun burada ihtiyaç duyduğu filament ayarları eksik; bu yüzden ağırlığı ve süresi yanlış olabilir. Bir kez Bambu Studio’da açın, kaydedin ve yeniden dilimleyin.",
   "slicer.bambu_convert": "Bu projeyi başka bir program kaydettiği için Bambu Studio ayarlarını yok sayar. Önce yazıcınız için dönüştürmek ister misiniz?",
   "slicer.no_weight": "Dilimleyici ağırlık vermedi, bu yüzden Khayt burada hiçbir şeyi değiştirmedi. Dosyayı dilimleyicinizde dilimleyin, sonra ağırlığı ve süreyi yazın.",
   "slicer.no_settings": "{slicer} için burada yazıcınızın ayarları yok. Dosyayı {slicer} içinde dilimleyin ve hazır G-code'u gönderin. Ya da dışa aktardığınız ayarları Ayarlar → Dilimleyici'deki “Dilimleme komutu”na ekleyin: --load /path/to/profile.ini",

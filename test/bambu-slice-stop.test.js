@@ -130,6 +130,56 @@ test('a project whose settings Bambu Studio would drop is not sliced there; its 
   assert.equal(keys(await s.slice({ modelPath: s.put('q2.stl', STL), slicerPath: s.orca })), 'slicer.start_code_lost', 'for a quote too');
 });
 
+test('the shared cases of the lists Bambu Studio needs per filament', () => {
+  const { cases } = require('./fixtures/studio-lists-vectors.json');
+  assert.equal(cases.length, 31);
+  for (const c of cases) assert.equal(SlicerProject.studioListsShort(c), c.refused, c.why);
+});
+
+test('a project without those lists never reaches Bambu Studio, for a quote, a send or with the shop\'s own arguments', async (t) => {
+  const s = shop(t);
+  const full = Object.assign({}, OWN, require('./fixtures/studio-lists-vectors.json').cases[0].projectConfig), lacks = Object.assign({}, full);
+  delete lacks.filament_prime_volume;
+  const signed = 'BambuStudio-02.09.02.65', short = s.put('short.3mf', s.zip(signed, lacks)), whole = s.put('whole.3mf', s.zip(signed, full));
+  const own = '--load-settings "/x/machine.json;/x/process.json" --slice 0 --outputdir {outdir} {model}';
+  for (const o of [{}, { send: true, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' }, { args: own }]) {
+    const r = await s.slice(Object.assign({ modelPath: short, slicerPath: s.studio }, o));
+    assert.equal(keys(r), 'slicer.bambu_lists', JSON.stringify(o));
+    assert.match(r.error, /missing filament settings that Bambu Studio needs/);
+  }
+  assert.equal(s.plan({ modelPath: short, slicerPath: s.studio }), 'lists', 'said before anything is asked');
+  // Saved by another program: that is said first, since it has to be converted anyway. No start code: this one first.
+  assert.equal(keys(await s.slice({ modelPath: s.put('orca.3mf', s.zip('OrcaSlicer-2.3.0', lacks)), slicerPath: s.studio })), 'slicer.bambu_project');
+  assert.equal(keys(await s.slice({ modelPath: s.put('nostart.3mf', s.zip(signed, Object.assign({}, lacks, { machine_start_gcode: '' }))), slicerPath: s.studio })), 'slicer.bambu_lists');
+  assert.equal(s.ran.length, 0, 'the slicer never ran');
+  assert.equal(keys(await s.slice({ modelPath: whole, slicerPath: s.studio })), 'sliced');
+  assert.equal(keys(await s.slice({ modelPath: short, slicerPath: s.orca })), 'sliced');
+  assert.equal(s.ran.length, 2);
+});
+
+test('a project whose settings cannot be read never ends in a weight from Bambu Studio, whatever the arguments', async (t) => {
+  const s = shop(t);
+  const raw = (config) => writeZip([{ name: '3D/3dmodel.model', data: MODEL('BambuStudio-02.09.02.65') }, { name: 'Metadata/project_settings.config', data: config }]);
+  const whole = JSON.stringify(Object.assign({}, OWN, require('./fixtures/studio-lists-vectors.json').cases[0].projectConfig));
+  const own = '--load-settings "/x/machine.json;/x/process.json" --slice 0 --outputdir {outdir} {model}';
+  const { MAX_PROJECT_CONFIG } = require('../lib/main/orca-project.js');
+  assert.ok(MAX_PROJECT_CONFIG > 0);
+  const files = {
+    'cut off': s.put('cut.3mf', raw(whole.slice(0, -20))),
+    'not an object': s.put('list.3mf', raw('[1]')),
+    'larger than Khayt reads, fine for Bambu Studio': s.put('large.3mf', raw(whole + ' '.repeat(MAX_PROJECT_CONFIG))),
+    'no 3MF at all': s.put('none.3mf', 'not a 3MF'),
+  };
+  for (const [what, modelPath] of Object.entries(files)) for (const args of ['', own]) {
+    const r = await s.slice({ modelPath, slicerPath: s.studio, args });
+    assert.equal(keys(r), 'slicer.bambu_model', `${what}, ${args || 'no arguments'}`);
+    assert.equal(r.filamentGrams, undefined, what);
+  }
+  assert.equal(s.ran.length, 0, 'the slicer never ran');
+  // A model with no settings in it, and arguments that load the shop's own: as before.
+  assert.equal(keys(await s.slice({ modelPath: s.put('m.stl', STL), slicerPath: s.studio, args: own })), 'sliced');
+});
+
 test('a quote whose slice gives no weight changes nothing and never says it was applied', async () => {
   const src = read('renderer/wire-events.js');
   const from = src.indexOf("$('#btnSliceQuote')?.addEventListener('click', "), end = src.indexOf('\n  });\n', from);

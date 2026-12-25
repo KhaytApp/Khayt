@@ -5328,6 +5328,7 @@
   "slicer.material_unsaid": "Khayt 没有切片此文件。“{printer}”没有报告装的是什么材料（打印头 {heads}），订单也没有注明。请在订单的零件上选择线盘，然后重新切片。",
   "slicer.no_material_profile": "Khayt 没有切片此文件。你的切片软件中没有适合“{printer}”的 {material} 配置。如果线盘或订单上的材料有误，请在那里更正，或在切片软件中切片此文件。",
   "slicer.bambu_project": "此项目由其他软件保存，因此 Bambu Studio 会忽略其中的设置。请在 Bambu Studio 中打开，选择打印机，然后在那里切片。你可以从那里发送，或保存切片后的文件，再从 Khayt 发送。",
+  "slicer.bambu_lists": "此项目缺少 Bambu Studio 在这里需要的耗材设置，因此重量和时间可能不准确。请先在 Bambu Studio 中打开一次并保存，然后重新切片。",
   "slicer.bambu_convert": "此项目由其他软件保存，因此 Bambu Studio 会忽略其中的设置。要先为你的打印机转换吗？",
   "slicer.no_weight": "切片软件没有给出重量，因此 Khayt 没有更改任何内容。请在切片软件中切片此文件，然后输入重量和时间。",
   "slicer.no_settings": "{slicer} 在这里没有你打印机的设置。请在 {slicer} 中切片，然后发送生成的 G-code。或者在 设置 → 切片软件 的“切片命令”中加入你导出的设置：--load /path/to/profile.ini",

@@ -1963,28 +1963,40 @@ function prusaBareDefaults(p, slicerPath, args) {
   return !/\.3mf$/i.test(p) || !require('./lib/zip-read').listEntries(fs.readFileSync(p)).some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name));
 }
 
-/** Why this isn't sliced for a Bambu Lab printer (lib/slicer-project.js bambuSliceStop): null, 'model' or 'project'. */
+/** Why this isn't sliced for a Bambu Lab printer (lib/slicer-project.js): null, 'model', 'project' (bambuSliceStop) or 'lists' (studioListsShort). */
 function bambuStop(modelPath, slicerPath, args, bare, jobPrinter) {
   const SlicerProject = require('./lib/slicer-project.js');
   const m = (bare && bare.flat && bare.flat.machine) || {};
   // No printer named: the project's or the slicer's last one, also while there is still a question to ask about it.
   const asked = bare ? [].concat(bare.forPrinter || [], (bare.presetError && bare.presetError.forPrinter) || [], (bare.names && bare.names.machine) || []) : [];
   const q = { slicerPath, args, printers: [m.name, m.printer_model, jobPrinter && jobPrinter.name ? jobPrinter.name : jobPrinter, ...asked], needsSettings: true, application: '' };
-  if (!SlicerProject.bambuSliceStop(q)) return null;   // no Bambu, and not Bambu Studio
+  const short = (projectConfig) => SlicerProject.studioListsShort({ slicerPath, projectConfig });
+  if (!SlicerProject.bambuSliceStop(q)) {   // no Bambu, not Bambu Studio, or arguments that load the shop's own settings
+    if (!SlicerProject.isStudio(slicerPath)) return null;
+    // Settings Khayt can't read, Bambu Studio may (a very large file): nobody can say what its lists hold.
+    try {
+      const { config, listed } = projectConfigOf(modelPath);
+      if (!config && /\.3mf$/i.test(modelPath) && (!listed.length || listed.some((e) => /(^|\/)Metadata\/project_settings\.config$/i.test(e.name)))) return 'model';
+      return short(config) ? 'lists' : null;
+    } catch (_) { return 'model'; }
+  }
+  let lists = false;
   if (/\.3mf$/i.test(modelPath)) try {
     const ZipRead = require('./lib/zip-read');
     const buf = fs.readFileSync(modelPath);
     const listed = ZipRead.listEntries(buf);
     const config = require('./lib/main/orca-project.js').readProjectConfig(buf, listed);
     q.needsSettings = !config || slicerPresets.needsPresets(modelPath, listed.map((e) => e.name), config);
+    lists = short(config);
     const model = listed.find((e) => /^\/?3D\/3dmodel\.model$/i.test(e.name));
     if (!q.needsSettings && model) q.application = (/<metadata\s+name="Application"[^>]*>([^<]*)</.exec(ZipRead.readEntry(buf, model).subarray(0, 65536).toString('utf8')) || [])[1] || '';
   } catch (_) { q.needsSettings = true; }   // not read: nobody knows whose settings it has
-  return SlicerProject.bambuSliceStop(q);
+  return SlicerProject.bambuSliceStop(q) || (lists ? 'lists' : null);
 }
 
 /** bambuStop's answer as a refusal, with the file to convert when that helps. */
 function bambuRefusal(why, modelPath) {
+  if (why === 'lists') return { ok: false, error: 'This project is missing filament settings that Bambu Studio needs here, so its weight and time could be wrong. Open it once in Bambu Studio, save it and slice it again.', said: [{ key: 'slicer.bambu_lists' }] };
   return why === 'project'
     ? { ok: false, error: 'Bambu Studio would ignore this project\'s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there.', said: [{ key: 'slicer.bambu_project' }], convert: { path: modelPath, name: path.basename(modelPath) } }
     : { ok: false, error: 'Khayt can\'t slice this model with Bambu Studio or for a Bambu Lab printer. Slice it in Bambu Studio.', said: [{ key: 'slicer.bambu_model' }] };

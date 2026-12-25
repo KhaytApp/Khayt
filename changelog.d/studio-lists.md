@@ -1,0 +1,1 @@
+- **Khayt no longer has Bambu Studio slice a project with several filaments that lacks filament settings Studio needs.** The purge tower could come out wrong, and with it the weight, the time and the price. Khayt now says so: open the project once in Bambu Studio, save it and slice it again.
