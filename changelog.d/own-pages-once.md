@@ -12,3 +12,4 @@
 - Snapshot history is for the owner's sign-in only, and a refusal shows the cloud's own sentence.
 - After restoring an older book, Khayt says that customer pages are sent again with that book's shop details.
 - Country names in the tax list, the inventory's Sort menu, spool weights and "Data storage" now follow the app's language.
+- About 3,300 texts in eight languages were proofread: clearer sentences and one word per thing.
