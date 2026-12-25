@@ -110,4 +110,42 @@ struct LinkedFolderListVectorTests {
             #expect(got == Self.rows(c["out"]), "\(Self.str(c["name"]) ?? "")")
         }
     }
+
+    private static func records(_ v: JSONValue?) -> [(id: String, path: String, found: Bool)] {
+        rows(v).compactMap { r in
+            guard case .object(let o) = r, let id = str(o["id"]), let path = str(o["path"]) else { return nil }
+            return (id, path, bool(o["found"]) ?? false)
+        }
+    }
+
+    @Test("unlinked, hide, hiddenHere, showAgain, showAll: hidden on one computer only")
+    func hiddenHere() throws {
+        typealias L = LinkedFolderList
+        let v = try Self.vectors()
+        for c in Self.cases(v, "unlinked") {
+            guard case .object(let want)? = c["want"] else { Issue.record("no want"); continue }
+            let got = L.unlinked(Self.records(c["records"]), folder: Self.str(c["folder"]) ?? "", platform: Self.platform(c),
+                                 cloud: c["cloud"], hidden: Self.strings(c["hidden"]), still: Self.strings(c["still"]))
+            #expect(got.leave == Self.strings(want["leave"]), "\(Self.str(c["name"]) ?? "")")
+            #expect(got.hide == Self.strings(want["hide"]), "\(Self.str(c["name"]) ?? "")")
+        }
+        for key in ["hide", "hiddenHere", "showAgain", "showAll"] {
+            let cs = Self.cases(v, key)
+            #expect(cs.count >= 3, "\(key) lost cases")
+            for c in cs {
+                let list = Self.rows(c["list"]), me = Self.str(c["computer"]) ?? ""
+                let got: [JSONValue] = switch key {
+                case "hide": L.hide(list, Self.strings(c["more"]), computer: me)
+                case "hiddenHere": L.hiddenHere(list, computer: me).map(JSONValue.string)
+                case "showAgain": L.showAgain(list, records: Self.records(c["records"]).map { (id: $0.id, path: $0.path) },
+                                              folder: Self.str(c["folder"]) ?? "", platform: Self.platform(c), computer: me)
+                default: L.showAll(list, computer: me, some: c["some"].map { Self.strings($0) })
+                }
+                #expect(got == Self.rows(c["want"]), "\(key): \(Self.str(c["name"]) ?? "")")
+            }
+        }
+        // The Mac's own test version wrote plain ids: read once, as this computer's.
+        #expect(L.adoptingPlainIds([.string("B"), .string("A")], computer: "c1")
+                == [.object(["computer": .string("c1"), "ids": .array([.string("A"), .string("B")])])])
+    }
 }

@@ -117,7 +117,7 @@ extension Shop {
                 item, products: productRows, stock: Self.stockCounts(settingsDict), engine: engine),
                   let decision = order.decision, decision.auto else { continue }
 
-            switch await writeOnlineOrder(order, paid: decision.paid) {
+            switch await writeOnlineOrder(order) {
             case .failure(let problem):
                 // Once per session. A write that fails will fail the same way
                 // in two minutes, and the button is still there.
@@ -167,7 +167,7 @@ extension Shop {
                         if let problem = result.drainProblem { webStoreAutoProblem = problem }
                     }
                 } else {
-                    switch await writeOnlineOrder(order, paid: false) {
+                    switch await writeOnlineOrder(order) {
                     case .failure(let problem):
                         webStoreGaveUp.insert(item.id)
                         webStoreAutoProblem = problem.sentence

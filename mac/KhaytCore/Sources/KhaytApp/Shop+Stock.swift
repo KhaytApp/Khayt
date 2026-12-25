@@ -730,6 +730,7 @@ extension Shop {
                     StoreWriter.stamp(&record)
                     rows[at] = .object(record)
                 } else {
+                    guard opened == nil else { throw MoveRefused(sentence: self.words.callIt("mac.record_gone")) }
                     var record = edits
                     record["id"] = .string(Self.uid("sup"))
                     // The other app creates one with an empty log rather than
@@ -1486,7 +1487,7 @@ extension Shop {
                 if let id {
                     guard let at = shelf.firstIndex(where: { Self.recordId($0) == id }),
                           case .object(let was) = shelf[at] else {
-                        throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
+                        throw MoveRefused(sentence: self.words.callIt("mac.record_gone"))
                     }
                     let out = try await Self.editedSpool(shelf[at], input: input, opened: opened,
                                                          settings: Self.settings(root),
@@ -1600,7 +1601,7 @@ extension Shop {
                 if let id {
                     guard let at = shelf.firstIndex(where: { Self.recordId($0) == id }),
                           case .object(let was) = shelf[at] else {
-                        throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
+                        throw MoveRefused(sentence: self.words.callIt("mac.record_gone"))
                     }
                     let out = try await Self.editedConsumable(shelf[at], input: input,
                                                               opened: opened, engine: engine)

@@ -51,6 +51,9 @@ struct RuleSettingsGuardTests {
     ///   previewNewOrder      currency, exchangeRates, rushFeePct (lib/order-new.js
     ///                        previewTotal reads; it returns no settings)
     static let trimmed: Set<String> = [
+        // portalResponse: lib/portal-owner.js askedAbove reads the page's amount and currency
+        // (portal-refresh payloadFor: the tax keys and currency) and returns no settings.
+        "portalResponse",
         // refundDoor: the one crossing for recordRefundAfterVoid (lib recordRefund) and
         // answerAboveBill (#120 / item 105: keepRepeatedAsk, keepFromPlan, owedBackOf,
         // recordRefund) and settleAboveBill (the cloud pull's settle: keepAboveBill,
@@ -124,7 +127,7 @@ struct RuleSettingsGuardTests {
         "recurringOrders", "reminderEmail", "reminderPlan", "restoreDeposit", "shoppingList",
         "smsAccount", "spoolColours", "statusGate", "statusGates", "stockRunway",
         "storefrontCatalog", "storefrontCount", "storefrontHeroPaths", "storefrontReview",
-        "swapMinutes", "taxed", "topLists", "vatReturn", "webStoreLinePrices", "webStorePaidTotal",
+        "swapMinutes", "taxed", "topLists", "vatReturn", "webStoreLinePrices",
         "webhookDeliveries", "webhookRedelivery", "whatsAppCloudMessage", "whatsAppUpdate",
         "zatcaAmounts",
     ]

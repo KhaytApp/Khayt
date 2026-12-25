@@ -1,0 +1,1 @@
+- Mac: a large model converted for a smaller printer bed is put in the middle of the new bed too. Khayt now measures its parts itself instead of leaving the plate where it was.

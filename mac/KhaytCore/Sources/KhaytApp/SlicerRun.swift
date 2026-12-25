@@ -56,6 +56,8 @@ enum SlicerRun {
         case refusedSettings
         /// The slice prints its prime tower beside the bed (`StartCode.towerOffBed`).
         case towerOffBed
+        /// The finished slice has another start code than the project the slicer was given (`FileStart.kept`).
+        case startCodeLost
         /// The finished slice could not be read, so not checked.
         case unreadSlice
         /// Objects of the plate that are not in the slice, and their names (`PlateObjects`).
@@ -74,6 +76,7 @@ enum SlicerRun {
             case .startCode(let problem): "The project's start code is \(problem.rawValue)."
             case .refusedSettings: "The slicer refused the project's settings."
             case .towerOffBed: "The prime tower would print outside the bed."
+            case .startCodeLost: "The finished slice doesn't have the start code of the printer's profile."
             case .objectsLeftOut(let n, let names): "The slicer left out \(n) object(s): \(names.joined(separator: ", "))"
             case .unreadSlice: "The finished slice could not be read."
             case .noSettings(let name): "\(name) has no printer settings to slice with."
@@ -95,6 +98,7 @@ enum SlicerRun {
             case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
             case .refusedSettings: words.callIt("mac.sf_settings_refused")
             case .towerOffBed: words.callIt("slicer.tower_off_bed")
+            case .startCodeLost: words.callIt("slicer.start_code_lost")
             case .objectsLeftOut(let n, let names):
                 ([words.callIt("slicer.objects_left_out", ["n": .string(words.numeral(n))])] + Self.few(names)).joined(separator: " ")
             case .unreadSlice: words.callIt("mac.sf_unread_slice")
@@ -207,12 +211,14 @@ enum SlicerRun {
     /// Every decision is the shared rule's: which family, whether the default
     /// arguments run, whether the model needs presets, where the slicer keeps
     /// them, which to take, what the project holds. This sequences them and
-    /// does the file I/O. The model itself comes back when nothing is needed. When
-    /// settings are needed and none could be put in, it `stops`, with the reason.
+    /// does the file I/O. The model itself comes back when nothing is needed.
+    /// When settings are needed and none could be put in, it `stops`: the
+    /// slicer would use its bare defaults, for no printer the shop has (Dev
+    /// Hub, Dec 24: a Bambu's came out with no printer, no start code, 0 g).
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
                            outDir: URL, heads: SlicerProject.HeadTarget? = nil,
-                           jobPrinter: String? = nil, material: String? = nil,
+                           jobPrinter: String? = nil, nozzle: NozzleSize = .unknown, material: String? = nil,
                            home: String = FileManager.default.homeDirectoryForCurrentUser.path) async -> SlicerProject.Prepared {
         let asIs = SlicerProject.Prepared(model: model, problem: nil)
         let zipped = model.pathExtension.lowercased() == "3mf" ? (try? Zip.entries(of: model)) : nil
@@ -220,11 +226,12 @@ enum SlicerRun {
         // A project's own settings, to tell one this slicer will refuse
         // (`foreignProject`): a BambuStudio project for a U1 with an H2D process.
         let config = Self.projectConfig(model, entries: zipped)
-        // For a Bambu, only a project Bambu Studio saved itself (`BambuSliceStop`), whatever the shop's own
-        // arguments and whoever signed the file. Asked again once the printer is chosen. Settings nobody could
-        // read count as none.
+        // Not answered, or settings nobody could read, counts as yes: only a file known to carry
+        // its own settings goes as it is.
         let asked = try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)
         let needs = asked != false || config == nil
+        // For a Bambu, only a project Bambu Studio saved itself (`BambuSliceStop`), whatever the
+        // shop's own arguments and whoever signed the file. Asked again once the printer is chosen.
         let application = needs ? "" : zipped.map { Self.application(model, entries: $0) } ?? ""
         func bambu(_ printers: [String]) -> SlicerProject.Prepared? {
             BambuSliceStop.reason(slicer: slicer.path, args: template, needsSettings: needs,
@@ -232,12 +239,29 @@ enum SlicerRun {
                 .map { SlicerProject.Prepared(model: model, problem: nil, stops: true, key: $0.key) }
         }
         if let stop = bambu([]) { return stop }
-        guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
-              (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
-        else { return asIs }
-        // Settings are needed from here on: without them the slicer would use its own defaults, for no
-        // printer the shop has and on a cool plate. So nothing below slices the bare model (Dec 24).
-        guard asked != false else { return asIs }
+        let family = (try? await engine.slicerFamily(path: slicer.path)) ?? ""
+        let own = (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) != true
+        guard family == "orca", !own else {
+            // Any slicer: never on its built-in defaults (`SlicerOwnSettings`).
+            guard SlicerOwnSettings.missing(family: family, args: template, own: own, entries: entries, projectHasSettings: !needs)
+            else {
+                return SlicerProject.Prepared(model: model, problem: nil,
+                                              unseenSettings: SlicerOwnSettings.unseen(family: family, args: template, own: own))
+            }
+            let name = slicer.name.isEmpty ? URL(fileURLWithPath: slicer.path).deletingPathExtension().lastPathComponent : slicer.name
+            return SlicerProject.Prepared(model: model, problem: "\(name) has no settings for your printer here. Slice the file in \(name) and send the finished G-code.",
+                                          stops: true, key: "mac.sf_no_settings", params: ["slicer": .string(name)])
+        }
+        guard needs else { return asIs }
+        // The profile Khayt chooses must be for the nozzle that is in the printer.
+        func wrongNozzle(_ sizes: [Double]) -> SlicerProject.Prepared {
+            let a = JSSemantics.string(sizes.first ?? 0), b = JSSemantics.string(sizes.last ?? 0)
+            let printer = jobPrinter ?? ""
+            return SlicerProject.Prepared(model: model, problem: "Khayt has two nozzle sizes for “\(printer)”: \(a) mm and \(b) mm. Correct the wrong one, in “Edit Printer” or in the printer’s own settings, then slice again.",
+                                          stops: true, key: "slicer.nozzle_differs",
+                                          params: ["printer": .string(printer), "a": .string(a), "b": .string(b)])
+        }
+        if let sizes = nozzle.against(profile: nil) { return wrongNozzle(sizes) }
         let foreign = (try? await engine.foreignProject(config)) == true
         guard let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
         else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
@@ -334,6 +358,7 @@ enum SlicerRun {
         // slicer (Dev Hub, Nov 29).
         var from: [String: JSONValue] = [:]
         if let jobPrinter, !jobPrinter.isEmpty { from["jobPrinter"] = .string(jobPrinter) }
+        if case .known(let size) = nozzle { from["nozzle"] = .number(size) }
         if let config { from["projectConfig"] = config }
         guard let choice = try? await engine.choosePresets(conf: conf, user: roots.user,
                                                             system: roots.system, bundled: roots.bundled, want: want,
@@ -345,9 +370,11 @@ enum SlicerRun {
             return SlicerProject.Prepared(model: model, problem: choice.error, stops: true, key: said.key, params: said.params)
         }
         if case .object(let o) = machine,
-           let stop = bambu(["name", "printer_model"].compactMap({ if case .string(let name)? = o[$0] { name } else { nil } })) {
+           let stop = bambu(["name", "printer_model"].compactMap { if case .string(let name)? = o[$0] { name } else { nil } }) {
             return stop
         }
+        // Whatever chose it, by name or as the last one used.
+        if case .object(let o) = machine, let sizes = nozzle.against(profile: o["nozzle_diameter"]) { return wrongNozzle(sizes) }
         let presets: JSONValue = want != nil ? .array(choice.filaments ?? [filament]) : filament
         // The plate, named as the slicer's own window would; and no slice on a cold one (`PlateOnPrinter`).
         var plate = "", cold: String? = nil
@@ -430,16 +457,27 @@ enum SlicerRun {
 
     /// The slice of `model`, looked at before anything is sent. One that cannot be read is not
     /// sent: nobody looked at where it prints.
-    static func look(at gcode: URL, of model: URL) -> Look {
+    static func look(at gcode: URL, of model: URL, slicer: KhaytEngine.Slicer? = nil) -> Look {
         guard let made = try? Data(contentsOf: gcode, options: .mappedIfSafe) else { return Look(problem: .unreadSlice) }
         // No slicer's command line refuses a prime tower beside the bed.
         if StartCode.towerOffBed(made) { return Look(problem: .towerOffBed) }
         guard model.pathExtension.lowercased() == "3mf" else { return Look() }
+        if let slicer, !keptStartCode(made, of: model, slicer: slicer) { return Look(problem: .startCodeLost) }
         // Not readable: no reason to refuse, but it is said.
         guard let parts = try? plateParts(model) else { return Look(unsure: true) }
         let plate = gcode.lastPathComponent.firstMatch(of: /(?i)plate_([0-9]+)\.gcode$/).flatMap { Int($0.output.1) } ?? 1
         let found = PlateObjects.leftOut(gcode: made, settings: parts.settings, build: parts.build, plate: plate)
         return Look(problem: found.left > 0 ? .objectsLeftOut(found.left, found.names) : nil, unsure: found.unsure)
+    }
+
+    /// Whether the start code in the project the slicer was given is the one that came out. If not, the
+    /// slicer dropped the project's settings: the file is for no printer of the shop's, and its weight
+    /// and time are another profile's, so it is no quote either. A shop's own arguments that load
+    /// settings bring their own.
+    static func keptStartCode(_ gcode: Data, of model: URL, slicer: KhaytEngine.Slicer) -> Bool {
+        guard model.pathExtension.lowercased() == "3mf", StartCode.family(slicer: slicer.path) == .orca,
+              slicer.args.firstMatch(of: /--load-settings(?![A-Za-z0-9_-])/) == nil else { return true }
+        return FileStart.kept(projectConfig(model, entries: try? Zip.entries(of: model)), gcode: gcode)
     }
 
     /// A project's object list, and the `<build>` at the end of its model: the mesh before it may

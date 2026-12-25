@@ -144,6 +144,73 @@ struct JobFromModelTests {
         #expect(link == .string("PF-sample-dallah"))
     }
 
+    /// Preparation is charged once for the line, in the calculator and in the job made from it
+    /// (Dev Hub, Dec 25: the desktop's form charged it for every piece until the part was added).
+    @Test("the price is the same before and after the part is added: 1, 2 and 7 pieces", arguments: [1, 2, 7])
+    func samePriceBeforeAndAfter(qty: Int) async throws {
+        let shop = await Self.shop()
+        for (colours, pieces) in [(1, false), (2, false), (2, true)] {
+            let m = CalculatorModel(grams: "80", hours: "4.5")
+            m.lines[0].spoolId = shop.spools.first?.id
+            if colours == 2 { m.lines.append(.init(spoolId: shop.spools.last?.id, grams: "40")); m.purge = "10" }
+            if pieces { m.consumableLines = [.init(consumableId: shop.consumables.first?.id, qty: 4)] }
+            m.rates = ["prepTime": "0.5", "postTime": "0.1", "laborRate": "60", "failureRate": "0"]
+            m.margin = 0
+            m.qty = qty
+            await m.recompute(shop)
+            let shown = try #require(m.quoted?.total)
+            let unit = try #require(m.costed?.cost)
+            var seed = try #require(m.jobSeed(shop, asQuote: true))
+            let line = try #require(seed.parts.first)
+            #expect(line.qty == qty)
+            #expect(abs(line.cost - unit) < 0.0001)
+
+            // One preparation in the line, however many pieces.
+            m.rates["prepTime"] = "0"
+            await m.recompute(shop)
+            let without = try #require(m.costed?.cost)
+            #expect(abs((unit - without) * Double(qty) - 30) < 0.0001)
+
+            let alone = await shop.previewNewJob(Self.input(shop, seed))
+            let one = try #require(alone?.quote.total)
+            #expect(abs(one - shown) < 0.005, "sheet \(one), calculator \(shown)")
+
+            // Another part beside it adds its own price and changes nothing of the first.
+            let other = CalculatorModel(grams: "20", hours: "1")
+            other.lines[0].spoolId = shop.spools.first?.id
+            other.margin = 0
+            other.qty = 3
+            await other.recompute(shop)
+            let second = try #require(other.quoted?.total)
+            let added = try #require(other.jobDraft(shop))
+            seed.parts.append(added)
+            let both = await shop.previewNewJob(Self.input(shop, seed))
+            let two = try #require(both?.quote.total)
+            #expect(abs(two - shown - second) < 0.015, "both \(two), \(shown) + \(second)")
+        }
+    }
+
+    static func input(_ shop: Shop, _ seed: Shop.JobFromModel) -> [String: JSONValue] {
+        shop.newJobInput(parts: seed.parts, project: seed.project, clientId: nil, margin: seed.margin,
+                         discountPct: seed.discountPct, shippingCost: 0, deposit: 0, rush: seed.rush, asQuote: true)
+    }
+
+    @Test("a piece costed at another quantity makes no quote until it is costed again")
+    func staleCostingMakesNoQuote() async throws {
+        let shop = await Self.shop()
+        let m = CalculatorModel(grams: "80", hours: "4.5")
+        m.lines[0].spoolId = shop.spools.first?.id
+        m.rates = ["prepTime": "0.5", "laborRate": "60"]
+        await m.recompute(shop)
+        #expect(m.jobSeed(shop, asQuote: true) != nil)
+        m.qty = 7
+        #expect(m.jobSeed(shop, asQuote: true) == nil, "the cost at one piece is not the cost at seven")
+        await m.recompute(shop)
+        let seven = try #require(m.jobSeed(shop, asQuote: true)?.parts.first)
+        #expect(seven.qty == 7)
+        #expect(abs(seven.cost - (m.costed?.cost ?? 0)) < 0.0001)
+    }
+
     @Test("the library's Quote this model opens on the calculator's figure for the same model")
     func libraryMatchesCalculator() async throws {
         let shop = await Self.shop()

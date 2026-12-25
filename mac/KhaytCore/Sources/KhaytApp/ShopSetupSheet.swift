@@ -60,7 +60,7 @@ struct ShopSetupSheet: View {
         _electricity = State(initialValue: prefill?.electricity)
         _chargesVat = State(initialValue: prefill?.chargesVat ?? held.chargesVat)
         _vatRate = State(initialValue: prefill?.chargesVat == nil ? held.vatRate : (prefill?.vatRate ?? 15))
-        _vatRegistered = State(initialValue: prefill?.vatRegisteredSA ?? (shop.source.isReal && held.chargesVat))
+        _vatRegistered = State(initialValue: prefill?.vatRegisteredSA ?? (shop.source.isReal && held.chargesVat && held.currency == "SAR"))
         _vatRegisteredSaid = State(initialValue: prefill?.vatRegisteredSA != nil)
         _printer = State(initialValue: prefill?.printer ?? ShopSetup.Printer())
         _search = State(initialValue: prefill?.printer?.name ?? "")
@@ -85,14 +85,15 @@ struct ShopSetupSheet: View {
         return out
     }
 
-    private var held: (currency: String, chargesVat: Bool, vatRate: Double) {
+    private var held: (currency: String, chargesVat: Bool, vatRate: Double, vatDisagrees: Bool) {
         ShopSetup.settingsReading(shop.settingsDict)
     }
 
     private var writesAnything: Bool {
         setup.writesAnything(currentCurrency: held.currency, currentlyChargesVat: held.chargesVat,
                              currentVatRate: held.vatRate,
-                             currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict))
+                             currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict), vatDisagrees: held.vatDisagrees,
+                             saudiProfile: SaudiVat.isOwn(shop.settingsDict))
     }
 
     var body: some View {
@@ -437,7 +438,8 @@ struct ShopSetupSheet: View {
         var lines: [String] = []
         if let form = s.settingsForm(currentCurrency: held.currency, currentlyChargesVat: held.chargesVat,
                                      currentVatRate: held.vatRate,
-                                     currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict)) {
+                                     currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict), vatDisagrees: held.vatDisagrees,
+                             saudiProfile: SaudiVat.isOwn(shop.settingsDict)) {
             if case .string(let code)? = form["currency"] {
                 lines.append(words.callIt("mac.setup_sum_currency", ["code": .string(Self.isolated(code))]))
             }
@@ -445,7 +447,7 @@ struct ShopSetupSheet: View {
             if form["enableZatca"] == .bool(true) { lines.append(words.callIt("wiz.vat_registered")) }
             if case .bool(let on)? = form["enableVat"] {
                 lines.append(on
-                    ? words.callIt("mac.setup_sum_vat_on", ["rate": .string(Self.isolated(Words.plain(.number(s.vatRate))))])
+                    ? words.callIt("mac.setup_sum_vat_on", ["rate": .string(Self.isolated(Words.plain(form["vatRate"] ?? .number(s.vatRate))))])
                     : words.callIt("mac.setup_sum_vat_off"))
             }
         }

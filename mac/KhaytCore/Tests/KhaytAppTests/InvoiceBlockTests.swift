@@ -107,6 +107,6 @@ struct InvoiceBlockTests {
             #expect(shop.customerEmail(of: job) == nil)
         }
         let room = try #require(await shop.creditRoom(of: job.id))
-        #expect(room >= 0)
+        #expect(room.room >= 0)
     }
 }

@@ -36,6 +36,7 @@ extension Shop {
         do {
             state.catalogue = try await CloudPlans.catalogue(baseURL: connection.url, fetch: Self.plansFetch)
             state.mine = try await CloudPlans.mine(connection, token: token, fetch: Self.plansFetch)
+            noteCloudPlan(state.mine?.plan)
         } catch {
             state.problem = planProblem(error)
         }
@@ -50,6 +51,7 @@ extension Shop {
         guard let (connection, token) = await vaultSession() else { return state }
         do {
             state.mine = try await CloudPlans.choose(plan, connection, token: token, fetch: Self.plansFetch)
+            noteCloudPlan(state.mine?.plan, chosen: true)
             state.problem = nil
         } catch {
             state.problem = planProblem(error)

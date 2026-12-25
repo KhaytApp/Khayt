@@ -1,0 +1,2 @@
+- Mac: the board, the job list, the widget and the menu bar now put jobs in the same order. Late jobs come first, then jobs due today, then later ones, then jobs with no date. Inside each group: urgent, high, then normal. An urgent job with no date counts as due today, and its card says "Urgent".
+- Mac: a queued job now stands with the pending jobs on the board and counts in the widget's "Up next". The widget says "Urgent" only for urgent jobs, not for high ones.

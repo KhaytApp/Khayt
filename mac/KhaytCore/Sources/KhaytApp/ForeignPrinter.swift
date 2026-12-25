@@ -68,19 +68,29 @@ enum ForeignPrinter {
         guard let text = await SendChecks.gcodeText(url) else { return .init(name: name, read: false) }
         return await withCheckedContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async {
+                guard let head = head(of: url) else { done.resume(returning: .init(name: name, read: false)); return }
                 let model = PrinterIdentity.model(inGcode: text)
                 done.resume(returning: .init(name: name, read: true, printerNames: PrinterIdentity.names(inGcode: text),
-                                             carries: model.flatMap { StartCode.owner(of: text, model: $0) }))
+                                             carries: model.flatMap { StartCode.owner(of: text, model: $0) },
+                                             startCode: FileStart.of(head, rest: text)))
             }
         }
     }
 
+    /// The beginning of a plain file, for how it starts. Nil when it cannot be read.
+    nonisolated private static func head(of url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        do { return String(decoding: try handle.read(upToCount: FileStart.headBytes) ?? Data(), as: UTF8.self) } catch { return nil }
+    }
+
     /// Both ends of a G-code file inside an archive, as `SendChecks.read` takes them from a
-    /// plain one. Nil when it cannot be read.
-    nonisolated static func ends(of entry: Zip.Entry, in url: URL) -> String? {
-        var head = Data(), tail = Data()
+    /// plain one, and its `beginning`. Nil when it cannot be read.
+    nonisolated static func ends(of entry: Zip.Entry, in url: URL) -> (text: String, beginning: String)? {
+        var head = Data(), tail = Data(), beginning = Data()
         do {
             try Zip.stream(entry, in: url) { chunk in
+                beginning.append(contentsOf: chunk.prefix(max(0, FileStart.headBytes - beginning.count)))
                 let rest = max(0, SendChecks.headBytes - head.count)
                 head.append(contentsOf: chunk.prefix(rest))
                 tail.append(contentsOf: chunk.dropFirst(rest))
@@ -89,7 +99,8 @@ enum ForeignPrinter {
             }
         } catch { return nil }
         let cut = tail.count > SendChecks.tailBytes
-        return String(decoding: head, as: UTF8.self) + (cut ? "\n" : "") + String(decoding: tail.suffix(SendChecks.tailBytes), as: UTF8.self)
+        return (String(decoding: head, as: UTF8.self) + (cut ? "\n" : "") + String(decoding: tail.suffix(SendChecks.tailBytes), as: UTF8.self),
+                String(decoding: beginning, as: UTF8.self))
     }
 
     /// Bambu's slicer keeps the G-code it made as `Metadata/plate_1.gcode`, and which
@@ -109,16 +120,18 @@ enum ForeignPrinter {
         }
         // The G-code itself is asked too: a project converted after it was sliced says the
         // new printer and still holds the old one's finished plates.
-        var carries: String?
+        var carries: String?, startCode: FileStart?
         let project = names.first
         for plate in plates {
-            guard let text = ends(of: plate, in: url) else { return .init(name: name, read: false) }
+            guard let (text, beginning) = ends(of: plate, in: url) else { return .init(name: name, read: false) }
+            // Any plate without a start: all of them reach the printer.
+            startCode = startCode ?? FileStart.of(beginning, rest: text)
             for own in PrinterIdentity.names(inGcode: text) where !names.contains(own) { names.append(own) }
             if carries == nil, let model = project ?? PrinterIdentity.model(inGcode: text) {
                 carries = StartCode.owner(of: text, model: model)
             }
         }
-        return .init(name: name, read: true, printerNames: names, sliced: sliced, carries: carries)
+        return .init(name: name, read: true, printerNames: names, sliced: sliced, carries: carries, startCode: startCode)
     }
 
     @MainActor
@@ -277,7 +290,7 @@ extension Shop {
         guard let job, let target = printerProfiles.first(where: {
             ForeignPrinter.verdict([$0.name], for: machine, in: self) == .same
         }) else { return nil }
-        let models = job.parts.compactMap { $0.printFileId.flatMap { libraryFile(id: $0) } }
+        let models = job.parts.compactMap { $0.printFileId.flatMap { namedModel(id: $0) } }
         let roots = libraryRoots?.roots, trusted = linkedFolders
         let own = await PinWork.run { models.first { Shop.modelFile(for: $0, roots: roots, linked: trusted) == file } }
         return own.map { ($0, target.id) }

@@ -247,7 +247,7 @@ struct WebStoreFollowTests {
         #expect(shop.automaticGate(sending: .object(["items": .array([])]), sent: 0, published: live) == .held)
         // Priced again: nothing is held any more.
         #expect(shop.automaticGate(sending: catalog, sent: items.count, published: live) == .send)
-        #expect(shop.webStoreLeavingHeld.isEmpty)
+        #expect(shop.webStoreLeaving.isEmpty)
 
         // The shop's own choice is not held.
         var hidden = shop.productRows

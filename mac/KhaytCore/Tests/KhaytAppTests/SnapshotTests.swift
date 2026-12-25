@@ -1037,7 +1037,7 @@ import KhaytCore
                             "status": .string("error"), "icv": .number(43),
                             "at": .string(at),
                             "message": .string("Network unreachable")])]),
-            ])
+            ], sending: true)
         #expect(read.unreported == 3, "only the accepted one is settled")
 
         try render(

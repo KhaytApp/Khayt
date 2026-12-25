@@ -214,4 +214,69 @@ public enum LinkedFolderList {
         let fold = a.platform != .linux || b.platform != .linux
         return fold ? ra.lowercased() == rb.lowercased() : ra == rb
     }
+
+    // MARK: - Hidden on one computer
+
+    /// The book goes to other computers, also while signed out: what is written now is sent later.
+    public static func syncs(_ cloud: JSONValue?) -> Bool {
+        guard case .object(let c)? = cloud, case .string(let id)? = c["shopId"] else { return false }
+        return !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Linked models a computer no longer shows, in a shop that syncs; the book keeps them for the others.
+    /// `settings.printLibrary.forgottenHere` is [{computer, ids}], one row per computer, so a backup restored
+    /// on another computer hides nothing there. Other computers' rows stay as they are.
+    public static func hiddenHere(_ rows: [JSONValue], computer: String) -> [String] {
+        sorted(rows.compactMap(row).filter { $0.computer == computer }.flatMap(\.ids))
+    }
+
+    public static func hide(_ rows: [JSONValue], _ more: [String], computer: String) -> [JSONValue] {
+        rewritten(rows, computer, hiddenHere(rows, computer: computer) + more.filter { !$0.isEmpty })
+    }
+
+    /// The list after `folder` is linked here (again): the models in it show again.
+    public static func showAgain(_ rows: [JSONValue], records: [(id: String, path: String)], folder: String,
+                                 platform: Platform = .mac, computer: String) -> [JSONValue] {
+        let back = Set(records.filter { under($0.path, folder, platform: platform) }.map(\.id))
+        return rewritten(rows, computer, hiddenHere(rows, computer: computer).filter { !back.contains($0) })
+    }
+
+    /// Everything hidden on this computer shows again, or only `some`.
+    public static func showAll(_ rows: [JSONValue], computer: String, some: [String]? = nil) -> [JSONValue] {
+        rewritten(rows, computer, some.map { s in hiddenHere(rows, computer: computer).filter { !s.contains($0) } } ?? [])
+    }
+
+    /// What an unlink of `folder` does to its models. Where the shop doesn't sync, this computer's own `leave`
+    /// the book (`found`: another computer's, that a scan found in it). In a shop that syncs none leaves it,
+    /// for another computer may link the same path and share the record; they are hidden here, except those
+    /// that `still`, folders linked here, hold. `hidden`: those hidden already.
+    public static func unlinked(_ records: [(id: String, path: String, found: Bool)], folder: String,
+                                platform: Platform = .mac, cloud: JSONValue?, hidden: [String] = [],
+                                still: [String] = []) -> (leave: [String], hide: [String]) {
+        let inside = records.filter { under($0.path, folder, platform: platform) }
+        guard syncs(cloud) else { return (inside.filter { !$0.found }.map(\.id), []) }
+        let kept = Set(records.filter { r in still.contains { under(r.path, $0, platform: platform) } }.map(\.id))
+        let gone = Set(hidden)
+        return ([], sorted(inside.map(\.id).filter { !gone.contains($0) && !kept.contains($0) }))
+    }
+
+    /// A list of plain ids, as one test version of the Mac wrote it: read once, as this computer's row.
+    public static func adoptingPlainIds(_ rows: [JSONValue], computer: String) -> [JSONValue] {
+        let plain = rows.compactMap { v -> String? in if case .string(let s) = v, !s.isEmpty { s } else { nil } }
+        return plain.isEmpty ? rows : hide(rows, plain, computer: computer)
+    }
+
+    private static func row(_ v: JSONValue) -> (computer: String, ids: [String])? {
+        guard case .object(let o) = v, case .string(let c)? = o["computer"], !c.isEmpty else { return nil }
+        guard case .array(let ids)? = o["ids"] else { return (c, []) }
+        return (c, ids.compactMap { if case .string(let s) = $0, !s.isEmpty { s } else { nil } })
+    }
+    private static func rewritten(_ rows: [JSONValue], _ computer: String, _ next: [String]) -> [JSONValue] {
+        let others = rows.filter { r in row(r).map { $0.computer != computer } ?? false }
+        guard !computer.isEmpty, !next.isEmpty else { return others }
+        return others + [.object(["computer": .string(computer), "ids": .array(sorted(next).map(JSONValue.string))])]
+    }
+    private static func sorted(_ ids: [String]) -> [String] {
+        Set(ids).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
+    }
 }

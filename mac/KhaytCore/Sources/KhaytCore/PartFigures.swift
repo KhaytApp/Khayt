@@ -206,6 +206,20 @@ public enum PartFigures {
         let lines = list(o["storeLines"]).compactMap(object).filter { $0["unpriced"] == .bool(true) }
             .map { JSSemantics.truthy($0["name"]) ? DuplicateJob.trimJS(JSSemantics.text($0["name"])) : "" }
             .filter { !$0.isEmpty }
-        return lines.isEmpty ? uncosted(list(o["parts"])) : lines
+        let parts = lines.isEmpty ? uncosted(list(o["parts"])) : lines
+        return parts.isEmpty && workedOutElsewhere(o) ? nil : parts
+    }
+
+    /// A price an older version worked out from the job's parts, keeping the mark it doesn't know
+    /// (4.0.0-beta.49, desktop 4.17.1): its edit history has a price above 0 in one entry with the parts, or
+    /// with the markup (Recalculate). An added
+    /// charge or shipping leaves no such entry, and is still no price. The newest entry decides: worked
+    /// out and then back to 0, a charge added later is not a price.
+    private static func workedOutElsewhere(_ o: [String: JSONValue]) -> Bool {
+        guard above0(o["price"]), !list(o["parts"]).isEmpty else { return false }
+        let priced = list(o["editHistory"]).compactMap { object(object($0)?["fields"]) }
+            .filter { object($0["price"]) != nil }
+        func above(_ fields: [String: JSONValue]?) -> Bool { above0(object(fields?["price"])?["to"]) }
+        return above(priced.last) && above(priced.last { object($0["parts"]) != nil || object($0["marginPct"]) != nil })
     }
 }

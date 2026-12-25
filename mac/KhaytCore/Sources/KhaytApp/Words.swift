@@ -388,12 +388,8 @@ final class Words {
     ///
     /// It names the fields, because "not compliant" tells a shop nothing and
     /// "no VAT registration number" tells them what to go and type.
-    func zatcaRefusal(_ reason: StatusGate.Reason) -> String {
-        guard case .array(let missing)? = reason.params["missing"] else {
-            return callIt("inv.qr_failed")
-        }
-        return missing.compactMap { if case .string(let key) = $0 { return callIt(key) } else { return nil } }
-            .joined(separator: " · ")
+    func zatcaRefusal(_ missing: [String]) -> String {
+        missing.isEmpty ? callIt("inv.qr_failed") : missing.map { callIt($0) }.joined(separator: " · ")
     }
 
     /// Why this app will not make a move that has to reach somebody.
@@ -467,10 +463,16 @@ final class Words {
                  "ar": "تم الحفظ، لكن إعادة الطباعة لم تُنشأ بعد. يمكنك أيضًا إنشاؤها لاحقًا من هذا الطلب."],
         "mac.reprint_no_cost": ["en": "No cost is known for {parts}, so Khayt can’t work out a price. Type one.",
                  "ar": "لا توجد تكلفة معروفة لـ {parts}، فلا يستطيع خيط حساب السعر. اكتب سعرًا."],
+        "mac.reprint_no_rate": ["en": "This job has amounts in {currency}, and Khayt has no rate for it. Type the reprint’s price, or add a rate in Settings ▸ Currency.",
+                 "ar": "في هذا الطلب مبالغ بعملة {currency}، ولا يوجد لها سعر صرف في خيط. اكتب سعر إعادة الطباعة، أو أضف سعر الصرف في الإعدادات ← العملة."],
         "mac.reprint_shop_no_cost": ["en": "You’re paying for this reprint, but Khayt doesn’t know what {parts} cost, so the cost shown is too low.",
                  "ar": "هذه الإعادة على حسابك، لكن خيط لا يعرف تكلفة {parts}، لذلك التكلفة المعروضة أقل من الحقيقية."],
         "mac.reprint_was": ["en": "The original’s total: {price}",
                  "ar": "إجمالي الأصلي: {price}"],
+        "mac.job_no_rate": ["en": "Settings has no exchange rate for {currency}, so this job is in {shop}.",
+                 "ar": "لا يوجد سعر صرف لعملة {currency} في الإعدادات، لذلك هذا الطلب بعملة {shop}."],
+        "mac.job_other_currency": ["en": "This job is in {job}. The customer’s currency is {customer}.",
+                 "ar": "هذا الطلب بعملة {job}، وعملة العميل {customer}."],
         "mac.reprint_price": ["en": "Total for the whole job ({currency})",
                  "ar": "إجمالي الطلب كاملًا ({currency})"],
         "mac.reprint_hint": ["en": "A new job is made with the same parts and linked to this one. Its price can be changed afterwards.",
@@ -622,6 +624,7 @@ final class Words {
         "mac.dup_outside_yes": ["en": "Remove from Library", "ar": "إزالة من المكتبة"],
         "mac.dup_no_vault": ["en": "A copy in the Khayt Vault can’t be merged away. Take it out of the Vault first.", "ar": "لا يمكن دمج نسخة موجودة في خزنة خيط. أخرجها من الخزنة أولًا."],
         "mac.dup_no_online": ["en": "A copy that is only online can’t be merged away: Undo couldn’t bring it back. Bring it back to this Mac first.", "ar": "لا يمكن دمج نسخة موجودة على الإنترنت فقط: لن يستطيع التراجع إعادتها. أعدها إلى هذا الماك أولًا."],
+        "mac.dup_no_linked": ["en": "A copy in a linked folder can’t be merged away: other computers of this shop may use it. Keep that copy, and merge away the others.", "ar": "لا يمكن دمج نسخة موجودة في مجلد مرتبط: قد تستخدمها أجهزة أخرى في الورشة. أبقِ تلك النسخة وادمج النسخ الأخرى فيها."],
         "mac.dup_row_where": ["en": "Where", "ar": "المكان"],
         "mac.dup_row_size": ["en": "File size", "ar": "حجم الملف"],
         "mac.dup_row_added": ["en": "Added", "ar": "أُضيف"],
@@ -632,6 +635,7 @@ final class Words {
         "mac.dup_row_products": ["en": "Products", "ar": "المنتجات"],
         "mac.dup_row_tags": ["en": "Tags", "ar": "الوسوم"],
         "mac.lib_elsewhere_kept": ["en": "{n} of these are linked on another computer, so their files aren’t on this Mac. They were kept: remove them on the computer that linked them, or they’ll come back as new models and lose their jobs and products.", "ar": "{n} منها مرتبطة بجهاز آخر، فملفاتها ليست على هذا الماك. أُبقيت: احذفها من الجهاز الذي ربطها، وإلا ستعود نماذج جديدة وتفقد طلباتها ومنتجاتها."],
+        "mac.lib_forgotten_here": ["en": "No longer shown on this Mac: {n}. They stay in the shop’s library, because other computers may use them. To see them here again, unlink their folder and link it again.", "ar": "لن تظهر على هذا الماك بعد الآن: {n}. تبقى في مكتبة الورشة لأن أجهزة أخرى قد تستخدمها. لإظهارها هنا من جديد، ألغِ ربط مجلدها ثم اربطه مرة أخرى."],
         "mac.lh_remove": ["en": "Remove from Library", "ar": "أزلها من المكتبة"],
         "mac.lh_measure": ["en": "Measure", "ar": "قِسها"],
         "mac.lh_catalogue": ["en": "Open the Catalogue", "ar": "افتح الكتالوج"],
@@ -908,6 +912,8 @@ final class Words {
         "mac.portal_viewer": ["en": "Your role on Khayt Cloud is view-only, so this cannot be changed from here.",
                               "ar": "دورك في سحابة خيط للعرض فقط، فلا يمكن تغيير هذا من هنا."],
         "mac.portal_other_shop": ["en": "That link belongs to another shop.", "ar": "هذا الرابط يخص ورشة أخرى."],
+        "mac.attn_page_old": ["en": "{name}: the customer's page isn't up to date. Add your shop's name in Settings, or publish the page again.",
+                 "ar": "{name}: صفحة العميل ليست محدَّثة. أضف اسم ورشتك في الإعدادات، أو انشر الصفحة من جديد."],
         "mac.portal_rate": ["en": "Khayt Cloud is busy. Try again in a minute.", "ar": "سحابة خيط مشغولة. أعد المحاولة بعد دقيقة."],
         "mac.send_reminder": ["en": "Send reminder", "ar": "أرسل تذكيرًا"],
         "mac.reminder_sent": ["en": "Payment reminder sent for {id}.", "ar": "أُرسل تذكير بالدفع للطلب {id}."],
@@ -915,6 +921,10 @@ final class Words {
         "mac.undo_portal_deposit": ["en": "Undo portal deposit", "ar": "تراجع عن عربون البوابة"],
         "mac.portal_not_here": ["en": "This job's link is not on this Khayt Cloud server, or the server is older than this Khayt.",
                                 "ar": "رابط هذا الطلب غير موجود على خادم سحابة خيط هذا، أو أن الخادم أقدم من هذا الإصدار."],
+        "mac.quotes_moved_on": ["en": "These quotes have already moved on: {list}. They weren't changed.",
+                 "ar": "انتقلت عروض الأسعار هذه إلى مرحلة أخرى بالفعل: {list}. لم يتغيّر شيء فيها."],
+        "mac.quote_moved_on": ["en": "This quote has already moved on. Nothing was changed.",
+                 "ar": "انتقل عرض السعر هذا إلى مرحلة أخرى بالفعل. لم يتغيّر شيء."],
         "mac.move_gone":     ["en": "That job is no longer in the book.",
                               "ar": "لم يعد هذا الطلب في الدفتر."],
         "mac.qc_fail_not_in_qc": ["en": "This job is no longer waiting for inspection, so a failure can't be recorded on it. Nothing changed.",
@@ -940,6 +950,17 @@ final class Words {
         "mac.undo_gift_moved": ["en": "Not undone: a gift card on this has been used or given money back since. Undoing it now would count the card's money twice.",
                               "ar": "لم يُتراجع عنه: استُخدمت بطاقة هدية في هذا أو أُعيد إليها مال منذ ذلك الحين. التراجع الآن سيحسب مال البطاقة مرتين."],
         "mac.ids_skipped": ["en": "{n} records from another device were skipped: their ids can't be used safely.", "ar": "تُخُطّيت {n} من السجلات القادمة من جهاز آخر: لا يمكن استخدام معرّفاتها بأمان."],
+        "mac.list_changed": ["en": "Not saved: {what} was also changed on another device. Note down your changes, then close this and open it again.", "ar": "لم يُحفظ: جرى تغيير {what} على جهاز آخر أيضًا. دوّن تغييراتك، ثم أغلق هذه النافذة وافتحها من جديد."],
+        "mac.list_plan": ["en": "the payment plan", "ar": "خطة الدفع"],
+        "mac.list_parts": ["en": "the list of parts", "ar": "قائمة الأجزاء"],
+        "mac.list_tiers": ["en": "the list of pricing tiers", "ar": "قائمة مستويات التسعير"],
+        "mac.list_docs": ["en": "the list of documents", "ar": "قائمة المستندات"],
+        "mac.list_pictures": ["en": "the list of pictures", "ar": "قائمة الصور"],
+        "mac.list_prices": ["en": "the list of price agreements", "ar": "قائمة اتفاقيات الأسعار"],
+        "mac.list_addresses": ["en": "the address book", "ar": "دفتر العناوين"],
+        "mac.list_lines": ["en": "the list of extra charges", "ar": "قائمة الرسوم الإضافية"],
+        "mac.list_tags": ["en": "the list of tags", "ar": "قائمة الوسوم"],
+        "mac.list_colours": ["en": "the list of loaded colours", "ar": "قائمة الألوان المحمّلة"],
         "mac.record_gone":   ["en": "Not saved: this was deleted on another device while you were editing it.",
                               "ar": "لم يُحفظ: حُذف هذا من جهاز آخر أثناء تعديلك له."],
         "mac.move_sample":   ["en": "The sample shop cannot be changed.",
@@ -2190,6 +2211,12 @@ final class Words {
                                     "ar": "تعذّر مسح القائمة. تأكد من أن القرص غير ممتلئ ثم حاول مرة أخرى."],
         "mac.relay_stop_late": ["en": "The printer was NOT stopped. Your Stop arrived too late. If it still needs to stop, press Stop again.",
                                "ar": "لم تتوقف الطابعة. وصل أمر الإيقاف متأخرًا جدًا. إن كان يجب أن تتوقف فاضغط «إيقاف» مرة أخرى."],
+        "mac.relay_stop_waiting": ["en": "The print was just being sent, so it isn’t known yet whether it stopped. Khayt stops it as soon as the printer has it. Look at the printer.",
+                 "ar": "كانت الطباعة تُرسل للتو، فلا يُعرف بعد إن كانت قد توقفت. سيوقفها خيط فور وصولها إلى الطابعة. تحقق من الطابعة."],
+        "mac.relay_not_printing": ["en": "The printer isn’t printing now. If a print was just sent to it, look at the printer.",
+                 "ar": "الطابعة لا تطبع الآن. إن أُرسلت إليها طباعة للتو فتحقق من الطابعة."],
+        "mac.relay_resume_replaced": ["en": "Not resumed: a Stop or Pause came after this Resume, so nothing was sent to the printer.",
+                 "ar": "لم تُستأنف الطباعة: جاء أمر إيقاف أو إيقاف مؤقت بعد هذا الأمر، فلم يُرسل شيء إلى الطابعة."],
         "mac.relay_resume_late": ["en": "Not resumed: it came too late, or the printer has changed since. Check the printer, then try again.",
                                  "ar": "لم تُستأنف الطباعة: وصل الأمر متأخرًا، أو تغيّرت حالة الطابعة منذ ذلك الحين. تحقق من الطابعة ثم حاول مرة أخرى."],
         "mac.mcam_can": ["en": "Can watch cameras", "ar": "يمكنه مشاهدة الكاميرات"],
@@ -2550,6 +2577,7 @@ final class Words {
         "mac.delete_in_place_n1": ["en": "One is a file in your own folder: only its library entry is removed, never the file.", "ar": "واحد منها ملف في مجلدك أنت: يُزال قيده من المكتبة فقط، ولا يُمسّ الملف أبدًا."],
         "mac.delete_in_place_n2": ["en": "Two are files in your own folders: only their library entry is removed, never the file.", "ar": "اثنان منها ملفان في مجلداتك أنت: يُزال قيدهما من المكتبة فقط، ولا يُمسّ الملفان أبدًا."],
         "mac.delete_in_place_single": ["en": "This model is a file in your own folder: only its library entry is removed, never the file.", "ar": "هذا النموذج ملف في مجلدك أنت: يُزال قيده من المكتبة فقط، ولا يُمسّ الملف أبدًا."],
+        "mac.delete_in_place_stays": ["en": "From linked folders: {n}. They only stop showing on this Mac, and stay in the shop’s library for its other computers. Their files are not touched.", "ar": "من مجلدات مرتبطة: {n}. تختفي من هذا الماك فقط، وتبقى في مكتبة الورشة لأجهزتها الأخرى. لا تُمسّ ملفاتها."],
         "mac.delete_completely_says": ["en": "Delete Completely also deletes the online copies of {n} of them.", "ar": "«الحذف النهائي» يحذف أيضًا النسخ الموجودة على الإنترنت لـ{n} منها."],
         "mac.delete_completely_says_n1": ["en": "Delete Completely also deletes the online copy of one of them.", "ar": "«الحذف النهائي» يحذف أيضًا النسخة الموجودة على الإنترنت لواحد منها."],
         "mac.delete_completely_says_n2": ["en": "Delete Completely also deletes the online copies of two of them.", "ar": "«الحذف النهائي» يحذف أيضًا النسخ الموجودة على الإنترنت لاثنين منها."],
@@ -2745,7 +2773,7 @@ final class Words {
                 + "to make a quote, or delete it.",
             "ar": "الطلبات التي أرسلها متجرك إلى خيط. يُقارن كل طلب بالرف "
                 + "أولًا — فما هو مطبوع مسبقًا بيعٌ لا عملٌ جديد. طلبات المتجر "
-                + "المدفوعة تصبح أعمالًا تلقائيًا، وما بقي هنا ينتظرك. وتصل هنا "
+                + "المدفوعة تصبح طلبات تلقائيًا، وما بقي هنا ينتظرك. وتصل هنا "
                 + "أيضًا طلبات التسعير من نموذج موقعك: استوردها لتصبح عروض أسعار، "
                 + "أو احذفها.",
         ],
@@ -2773,10 +2801,6 @@ final class Words {
         "mac.webstore_became_jobs": ["en": "Became jobs", "ar": "أصبحت طلبات"],
         "mac.webstore_new": ["en": "New", "ar": "جديد"],
         "mac.webstore_paid": ["en": "Paid", "ar": "مدفوع"],
-        "mac.webstore_wait_unpaid": [
-            "en": "Waiting for you: the store says this order has not been paid.",
-            "ar": "بانتظارك: يقول المتجر إن هذا الطلب لم يُدفع.",
-        ],
         "mac.webstore_wait_payment_unknown": [
             "en": "Waiting for you: the store did not say whether this order was paid.",
             "ar": "بانتظارك: لم يذكر المتجر هل دُفع هذا الطلب.",
@@ -3848,7 +3872,6 @@ final class Words {
         "mac.due_this_week": ["en": "Due this week", "ar": "مستحقة هذا الأسبوع"],
         "mac.due_none": ["en": "Nothing due in the next seven days.", "ar": "لا شيء مستحق خلال الأيام السبعة القادمة."],
         "mac.today_chip": ["en": "Today", "ar": "اليوم"],
-        "mac.waiting_customers": ["en": "Waiting on customers", "ar": "بانتظار العملاء"],
         "mac.today_needs_two": ["en": "{n} things need you.", "ar": "أمران يحتاجانك."],
         "mac.today_needs_few": ["en": "{n} things need you.", "ar": "{n} أمور تحتاجك."],
         "mac.no_figures":    ["en": "No figures yet",  "ar": "لا أرقام بعد"],
@@ -5318,6 +5341,47 @@ final class Words {
         "mac.restore_title": ["en": "Restore this backup?", "ar": "استعادة هذه النسخة؟"],
         "mac.restore_what": ["en": "Everything in the book is replaced by what this backup held.",
                              "ar": "سيُستبدل كل ما في الدفتر بما تحتويه هذه النسخة."],
+        "mac.restore_what_synced": ["en": "This puts back jobs, customers and other records that were deleted or changed since {date}, on all your devices. Records added since then stay. Settings and product shelf counts go back to this backup on this Mac only.",
+            "ar": "يعيد هذا الطلبات والعملاء والسجلات الأخرى التي حُذفت أو تغيّرت منذ {date} على جميع أجهزتك. وتبقى السجلات التي أُضيفت بعد ذلك. أما الإعدادات وأعداد المنتجات على الرف فتعود إلى ما في هذه النسخة على هذا الماك فقط."],
+        "mac.restore_no_cloud": ["en": "Khayt Cloud couldn’t be reached. If you go on, changes from other devices may win over this backup later.",
+            "ar": "تعذّر الوصول إلى سحابة خيط. إذا تابعت، فقد تحلّ تغييرات الأجهزة الأخرى محلّ هذه النسخة لاحقًا."],
+        "mac.restore_what_here": ["en": "This puts back jobs, customers and other records that were deleted or changed since {date}, on this Mac only. Records added since then stay. Settings and product shelf counts go back to this backup.",
+            "ar": "يعيد هذا الطلبات والعملاء والسجلات الأخرى التي حُذفت أو تغيّرت منذ {date} على هذا الماك فقط. وتبقى السجلات التي أُضيفت بعد ذلك. أما الإعدادات وأعداد المنتجات على الرف فتعود إلى ما في هذه النسخة."],
+        "mac.restore_spools": ["en": "Check your spools’ weights afterwards.",
+            "ar": "تحقّق من أوزان البكرات بعد ذلك."],
+        "mac.restore_people_levels": ["en": "Levels and the recovery code come from the backup.",
+            "ar": "مستويات الوصول ورمز الاسترداد تأتي من النسخة الاحتياطية."],
+        "mac.restore_people_pins": ["en": "PINs, levels and the recovery code come from the backup.",
+            "ar": "رموز PIN ومستويات الوصول ورمز الاسترداد تأتي من النسخة الاحتياطية."],
+        "mac.restore_viewer": ["en": "This Mac’s Khayt Cloud account is view-only, so this backup can’t be sent to your other devices. If you go on, changes from those devices may win over it later.",
+            "ar": "حساب سحابة خيط على هذا الماك للعرض فقط، لذلك لا يمكن إرسال هذه النسخة إلى أجهزتك الأخرى. إذا تابعت، فقد تحلّ تغييرات تلك الأجهزة محلّها لاحقًا."],
+        "mac.restore_shop_deleting": ["en": "This shop is waiting to be deleted, so nothing is sent to Khayt Cloud. If you go on, this backup stays on this Mac, and changes from other devices may win over it later.",
+            "ar": "هذه الورشة بانتظار الحذف، لذلك لا يُرسَل شيء إلى سحابة خيط. إذا تابعت، فستبقى هذه النسخة على هذا الماك، وقد تحلّ تغييرات الأجهزة الأخرى محلّها لاحقًا."],
+        "mac.restore_deleted_customers": ["en": "{n} customers deleted since this backup come back: {names}. If any of them asked to be erased, erase them again afterwards.",
+            "ar": "سيعود {n} عميلًا حُذفوا بعد هذه النسخة: {names}. إذا طلب أحدهم محو بياناته، فامحُها مجددًا بعد الاستعادة."],
+        "mac.restore_deleted_customers_one": ["en": "One customer deleted since this backup comes back: {names}. If they asked to be erased, erase them again afterwards.",
+            "ar": "سيعود عميل واحد حُذف بعد هذه النسخة: {names}. إذا كان قد طلب محو بياناته، فامحُها مجددًا بعد الاستعادة."],
+        "mac.restore_deleted_customers_two": ["en": "{n} customers deleted since this backup come back: {names}. If any of them asked to be erased, erase them again afterwards.",
+            "ar": "سيعود عميلان حُذفا بعد هذه النسخة: {names}. إذا طلب أحدهما محو بياناته، فامحُها مجددًا بعد الاستعادة."],
+        "mac.restore_deleted_customers_few": ["en": "{n} customers deleted since this backup come back: {names}. If any of them asked to be erased, erase them again afterwards.",
+            "ar": "سيعود {n} عملاء حُذفوا بعد هذه النسخة: {names}. إذا طلب أحدهم محو بياناته، فامحُها مجددًا بعد الاستعادة."],
+        "mac.restore_maybe_twice": ["en": "{n} deleted jobs in this backup may already be back in the book. Both copies are kept; check them after the restore and delete the extra one.",
+            "ar": "قد يكون {n} طلبًا محذوفًا في هذه النسخة قد عاد إلى الدفتر من قبل. ستبقى النسختان؛ راجعهما بعد الاستعادة واحذف الزائدة."],
+        "mac.restore_maybe_twice_one": ["en": "One deleted job in this backup may already be back in the book. Both copies are kept; check them after the restore and delete the extra one.",
+            "ar": "قد يكون طلب محذوف في هذه النسخة قد عاد إلى الدفتر من قبل. ستبقى النسختان؛ راجعهما بعد الاستعادة واحذف الزائدة."],
+        "mac.restore_maybe_twice_two": ["en": "{n} deleted jobs in this backup may already be back in the book. Both copies are kept; check them after the restore and delete the extra one.",
+            "ar": "قد يكون طلبان محذوفان في هذه النسخة قد عادا إلى الدفتر من قبل. ستبقى نسختا كل طلب؛ راجعها بعد الاستعادة واحذف الزائد."],
+        "mac.restore_maybe_twice_few": ["en": "{n} deleted jobs in this backup may already be back in the book. Both copies are kept; check them after the restore and delete the extra one.",
+            "ar": "قد تكون {n} طلبات محذوفة في هذه النسخة قد عادت إلى الدفتر من قبل. ستبقى نسختا كل طلب؛ راجعها بعد الاستعادة واحذف الزائد."],
+        // The desktop's own sentences (sec.restore_people, sec.restore_skip, set.restore_people_kept).
+        "mac.restore_people": ["en": "This copy changes your operators, their PINs, access levels, the operator lock or the recovery code. To take them from the copy, enter an owner’s current PIN.",
+            "ar": "تغيّر هذه النسخة المشغلين أو رموز PIN الخاصة بهم أو مستويات الوصول أو قفل المشغلين أو رمز الاسترداد. لأخذها من النسخة، أدخل رمز PIN الحالي لأحد المالكين."],
+        "mac.restore_people_skip": ["en": "Restore, keep operators as they are",
+            "ar": "استعادة مع إبقاء المشغلين كما هم"],
+        "mac.restore_people_kept": ["en": "Restored, except the operators, their PINs, access levels, the operator lock and the recovery code: they stay as they were, because no owner’s PIN was entered.",
+            "ar": "تمت الاستعادة ما عدا المشغلين ورموز PIN الخاصة بهم ومستويات الوصول وقفل المشغلين ورمز الاسترداد: بقيت كما كانت لأنه لم يُدخَل رمز PIN لأحد المالكين."],
+        "mac.restore_anyway": ["en": "Restore Anyway",
+            "ar": "الاستعادة على أي حال"],
         "mac.restore_safety": ["en": "A copy of the book as it is now is taken first.",
                                "ar": "تُؤخذ نسخة من الدفتر كما هو الآن أولًا."],
         "mac.restore_insurance": ["en": "taken before an update", "ar": "أُخذت قبل تحديث"],
@@ -5555,24 +5619,6 @@ final class Words {
                                       "ar": "استبدلت المزامنة سجلّين عُدّلا على هذا الماك"],
         "mac.losses_replaced_n_few": ["en": "replaced {n} records changed on this Mac",
                                       "ar": "استبدلت المزامنة {n} سجلات عُدّلت على هذا الماك"],
-        "slicer.bambu_model": ["en": "Khayt can’t slice this model with Bambu Studio or for a Bambu Lab printer. Slice it in Bambu Studio. You can send it from there, or save the sliced file and send that from Khayt.",
-            "ar": "لا يستطيع خيط تقطيع هذا النموذج باستخدام Bambu Studio أو لطابعة Bambu Lab. قطّعه في Bambu Studio، ثم أرسله من هناك، أو احفظ الملف المقطّع وأرسله من خيط."],
-        "slicer.bambu_project": ["en": "Bambu Studio would ignore this project’s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there. You can send it from there, or save the sliced file and send that from Khayt.",
-            "ar": "سيتجاهل Bambu Studio إعدادات هذا المشروع لأن برنامجًا آخر حفظه. افتحه في Bambu Studio واختر طابعتك وقطّعه هناك، ثم أرسله من هناك، أو احفظ الملف المقطّع وأرسله من خيط."],
-        "slicer.bed_cold": ["en": "Khayt didn’t slice this. With the plate “{plate}”, the settings for {filament} leave the bed cold, and this material needs a warm bed. Slice the file in your slicer and choose your plate there.",
-            "ar": "لم يقطّع خيط هذا الملف. مع اللوح «{plate}» تترك إعدادات {filament} السرير باردًا، وهذه المادة تحتاج إلى سرير ساخن. قطّع الملف في برنامج التقطيع واختر لوحك هناك."],
-        "slicer.no_printer_profile": ["en": "Your slicer has no profile for “{printer}”. In “Edit Printer”, pick the printer’s model from the list, or slice this file in your slicer.",
-            "ar": "لا يوجد في برنامج التقطيع ملف إعدادات للطابعة «{printer}». في «تعديل الطابعة» اختر طراز الطابعة من القائمة، أو قطّع هذا الملف في برنامج التقطيع."],
-        "slicer.no_process_profile": ["en": "No print profile in your slicer fits “{printer}”. Slice this file in your slicer.",
-            "ar": "لا يوجد في برنامج التقطيع ملف إعدادات طباعة يناسب «{printer}». قطّع هذا الملف في برنامج التقطيع."],
-        "slicer.no_filament_profile": ["en": "No filament profile in your slicer fits “{printer}”. Slice this file in your slicer.",
-            "ar": "لا يوجد في برنامج التقطيع ملف إعدادات خيط طباعة يناسب «{printer}». قطّع هذا الملف في برنامج التقطيع."],
-        "slicer.no_printer_chosen": ["en": "Your slicer has no printer chosen yet. Open it once and pick your printer.",
-            "ar": "لم تُختر طابعة في برنامج التقطيع بعد. افتحه مرة واحدة واختر طابعتك."],
-        "slicer.no_profiles": ["en": "Khayt can’t find your slicer’s settings. Open the slicer once and pick your printer.",
-            "ar": "لا يجد خيط إعدادات برنامج التقطيع. افتح برنامج التقطيع مرة واحدة واختر طابعتك."],
-        "slicer.no_material_profile": ["en": "Khayt didn’t slice this. Your slicer has no profile for {material} that fits “{printer}”. If the material is wrong on the spool or the job, correct it there, or slice the file in your slicer.",
-            "ar": "لم يقطّع خيط هذا الملف. لا يوجد في برنامج التقطيع ملف إعدادات لمادة {material} يناسب «{printer}». إن كانت المادة خاطئة في البكرة أو الطلب فصحّحها هناك، أو قطّع الملف في برنامج التقطيع."],
         "mac.losses_removed_n": ["en": "removed {n} records", "ar": "حذفت المزامنة {n} سجلًا"],
         "mac.losses_removed_n_one": ["en": "removed {n} record", "ar": "حذفت المزامنة سجلًا واحدًا"],
         "mac.losses_removed_n_two": ["en": "removed 2 records", "ar": "حذفت المزامنة سجلّين"],
@@ -6153,6 +6199,16 @@ final class Words {
         "mac.cloud_err_no_base": ["en": "Khayt Cloud sent changes but no book to apply them to, so nothing was applied.",
             "ar": "أرسلت سحابة خيط تغييرات بلا سجل تُطبَّق عليه، فلم يُطبَّق شيء."],
         "mac.sync_sign_in": ["en": "Sign in again", "ar": "سجّل الدخول من جديد"],
+        "mac.sync_too_large": ["en": "Not synced: book too large",
+            "ar": "لا مزامنة: الدفتر كبير"],
+        "mac.cloud_too_large_plan": ["en": "Your shop's book is {size}, more than your plan can keep in Khayt Cloud. A larger plan can help. Your changes are safe on this Mac, and Khayt tries again after your next change. Your other devices don't see these changes yet.",
+            "ar": "حجم دفتر ورشتك {size}، وهو أكبر مما تحفظه خطتك في سحابة خيط. وقد تفيدك خطة أكبر. تغييراتك محفوظة على هذا الماك، ويعيد خيط المحاولة بعد تغييرك التالي. لا ترى أجهزتك الأخرى هذه التغييرات بعد."],
+        "mac.cloud_too_large": ["en": "Your shop's book is {size}, more than Khayt Cloud accepts for this shop. A larger plan may help. Your changes are safe on this Mac, and Khayt tries again after your next change. Your other devices don't see these changes yet.",
+            "ar": "حجم دفتر ورشتك {size}، وهو أكبر مما تقبله سحابة خيط لهذه الورشة. وربما تفيدك خطة أكبر. تغييراتك محفوظة على هذا الماك، ويعيد خيط المحاولة بعد تغييرك التالي. لا ترى أجهزتك الأخرى هذه التغييرات بعد."],
+        "mac.cloud_too_large_body": ["en": "Your shop's book is {size}, more than Khayt Cloud can take in one go. A larger plan doesn't change that. Your changes are safe on this Mac, and Khayt tries again after your next change. Your other devices don't see these changes yet.",
+            "ar": "حجم دفتر ورشتك {size}، وهو أكبر مما تستقبله سحابة خيط دفعة واحدة، ولا تغيّر ذلك خطة أكبر. تغييراتك محفوظة على هذا الماك، ويعيد خيط المحاولة بعد تغييرك التالي. لا ترى أجهزتك الأخرى هذه التغييرات بعد."],
+        "mac.cloud_too_large_server": ["en": "Your shop's book is {size}, more than this cloud server accepts. Whoever runs the server can raise its limit. Your changes are safe on this Mac, and Khayt tries again after your next change. Your other devices don't see these changes yet.",
+            "ar": "حجم دفتر ورشتك {size}، وهو أكبر مما يقبله هذا الخادم السحابي. ويمكن لمن يدير الخادم رفع الحد. تغييراتك محفوظة على هذا الماك، ويعيد خيط المحاولة بعد تغييرك التالي. لا ترى أجهزتك الأخرى هذه التغييرات بعد."],
         "mac.sync_retrying": ["en": "Not sent — trying again",
                               "ar": "لم تُرسل — تُعاد المحاولة"],
         // Why the key does not outlive the app, said where somebody hovering
@@ -6943,6 +6999,12 @@ final class Words {
         "mac.delete_jobs_title_one": ["en": "Delete {n} job?", "ar": "حذف طلب واحد؟"],
         "mac.delete_jobs_title_two": ["en": "Delete {n} jobs?", "ar": "حذف عملين؟"],
         "mac.delete_jobs_title_few": ["en": "Delete {n} jobs?", "ar": "حذف {n} أعمال؟"],
+        "mac.delete_jobs_everywhere": ["en": "They go from all your devices. Khayt writes a backup first.",
+                                       "ar": "ستُحذف من جميع أجهزتك. ينشئ خيط نسخة احتياطية أولًا."],
+        "mac.delete_no_backup": ["en": "Nothing was deleted, because no backup could be written first: {why}",
+                                 "ar": "لم يُحذف شيء، لأنه تعذّر إنشاء نسخة احتياطية أولًا: {why}"],
+        "mac.delete_jobs_gone": ["en": "Nothing was deleted, because some of the jobs you chose were just deleted on another device. Check the list and choose again.",
+                                 "ar": "لم يُحذف شيء، لأن بعض الطلبات التي اخترتها حُذفت للتو على جهاز آخر. راجع القائمة ثم اختر من جديد."],
         "mac.delete_jobs_goes": ["en": "Nothing goes but the job itself, with its print runs and photos.",
                                  "ar": "لا يُحذف إلا الطلب نفسه، مع سجلات طباعته وصوره."],
         "mac.delete_jobs_unlinked": ["en": "Its expenses, filament use, waste and time entries stay in the books, unlinked ({n}).",
@@ -6972,6 +7034,12 @@ final class Words {
             "ar": "يُفوتَر هذا العميل بعملة أخرى. يحتفظ الطلب بسعره وعملته."],
         "mac.delete_portal_kept": ["en": "The customer link could not be taken down; remove it from Khayt Cloud.",
                                    "ar": "تعذّر إيقاف رابط العميل؛ احذفه من سحابة خيط."],
+        "mac.pages_list_damaged": ["en": "Khayt couldn't read its list of customer pages still to take down. It kept the file as {file}. Pages of deleted jobs may still be online.",
+                                   "ar": "تعذّر على خيط قراءة قائمة صفحات العملاء التي لم تُوقَف بعد. احتفظ بالملف باسم {file}. قد تكون صفحات طلبات محذوفة ما زالت منشورة."],
+        "mac.delete_page_later": ["en": "The customer's page is still up. Khayt takes it down when Khayt Cloud can be reached.",
+                                   "ar": "ما زالت صفحة العميل منشورة. سيوقفها خيط عند الاتصال بسحابة خيط."],
+        "mac.page_payment_not_added": ["en": "A payment on the customer's page of job {job} couldn't be added to the job. Check it with your payment provider.",
+                                   "ar": "تعذّرت إضافة دفعة من صفحة العميل إلى الطلب {job}. راجعها لدى مزوّد الدفع."],
         "mac.customer_has_jobs": ["en": "Has {n} jobs", "ar": "له {n} عملًا"],
         "mac.customer_has_jobs_one": ["en": "Has {n} job", "ar": "له طلب واحد"],
         "mac.customer_has_jobs_two": ["en": "Has {n} jobs", "ar": "له طلبان"],
@@ -7031,6 +7099,7 @@ final class Words {
                                    + "pictures. The files in the folder are not touched.",
                                    "ar": "تخرج نماذجه من المكتبة مع وسومها وملاحظاتها وصورها. "
                                    + "لا تُمسّ الملفات الموجودة في المجلد."],
+        "mac.unlink_folder_note_kept": ["en": "This computer forgets the folder and no longer shows its models. They stay in the shop’s library, because your other computers may use them. The files stay where they are. Link the folder again to see them here.", "ar": "ينسى هذا الكمبيوتر المجلد ولا يعرض نماذجه بعد الآن. تبقى في مكتبة الورشة، فقد تستخدمها أجهزة الكمبيوتر الأخرى لديك. وتبقى الملفات في مكانها. اربط المجلد مرة أخرى لتراها هنا."],
         "mac.remove_logo_q":  ["en": "Remove the shop's logo?",
                                "ar": "إزالة شعار الورشة؟"],
         "mac.remove_logo_note": ["en": "Invoices and quotes print without it.",
@@ -7256,6 +7325,8 @@ final class Words {
                  "ar": "لكي لا يتكرر السؤال، حدّد الطراز الدقيق للطابعة {name} في إعداداتها في خيط."],
         "mac.sf_no_settings": ["en": "{slicer} has no settings for your printer here. Slice the file in {slicer} and send the finished G-code.",
                  "ar": "لا توجد هنا إعدادات لطابعتك في {slicer}. قطّع الملف في {slicer} ثم أرسل ملف G-code الناتج."],
+        "mac.sf_unseen_settings": ["en": "Khayt can't see which settings this slicer used. Look at the preview.",
+                 "ar": "لا يستطيع خيط معرفة الإعدادات التي استخدمها برنامج التقطيع هذا. انظر إلى المعاينة."],
         "mac.sf_sure": ["en": "I've checked: this file is for {name}",
                  "ar": "تحققت: هذا الملف لـ{name}"],
         "mac.sf_convert": ["en": "Convert It…",
@@ -7717,6 +7788,32 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // An owner's PIN before a restore changes the people (Dec 25), in the desktop's words.
+        "sec.use_pin", "sec.use_recovery", "sec.pin_ph", "sec.recovery_ph",
+        // A Salla or Zid order that may be billed with the tax twice (Dec 25), in the desktop's words.
+        "store.over_line", "store.over_check", "store.over_invoiced", "dash.attn_store_over", "dash.attn_store_over_inv",
+        "secret.area.salla", "secret.area.zid", "bnpl.checked",
+        // The payment only the store knows, settled by the owner (Dec 25), in the desktop's words.
+        "store.check_record", "store.check_kept", "store.check_first", "store.not_paid_owner", "store.not_paid_again",
+        "store.not_paid_partly_paid", "store.not_paid_partly_refunded", "store.not_paid_refunded",
+        "store.not_paid_cancelled", "store.not_paid_unknown",
+        "pay.store_state_partly_paid", "pay.store_state_partly_refunded", "pay.store_state_refunded",
+        "pay.store_state_cancelled", "pay.store_state_unknown",
+        // Why nothing was sliced (Dec 25), in the desktop's words.
+        "slicer.bambu_model", "slicer.bambu_project", "slicer.bed_cold", "slicer.no_printer_profile",
+        "slicer.no_process_profile", "slicer.no_filament_profile", "slicer.no_printer_chosen", "slicer.no_profiles", "slicer.no_material_profile",
+        // What the store says of an order's payment (Dec 25), in the desktop's words.
+        "store.partly_paid", "store.refunded", "store.cancelled", "store.unpaid", "store.unknown",
+        // A credit note taken back stays listed (Dec 25), in the desktop's word.
+        "jp.cn_cancelled",
+        // What the customer had done on a deleted job's page (Dec 25), in the desktop's words.
+        "oe.deleted_was_paid", "oe.deleted_was_approved",
+        // Why this Mac can't send a customer's page (Dec 25), in the desktop's words.
+        "jp.portal_other_computer", "jp.portal_no_name",
+        // What the bills charge when the VAT switch says otherwise (Dec 25), in the desktop's words.
+        "set.vat_bills_carry", "set.vat_bills_none",
+        // Linked models hidden on one computer (Dec 25), in the desktop's words.
+        "plib.hidden_here", "plib.hidden_show", "plib.linked_unlinked_stay",
         // A connector's maker's own privacy policy and terms (v1.1, Figma
         // 283:221 A/D): the desktop shows the same lines.
         "plg.policy_lead", "plg.policy_privacy", "plg.policy_terms", "plg.policy_none",
@@ -7960,6 +8057,9 @@ final class Words {
         // the order editor, void and credit note, RMA and reprint, the
         // timeline and edit history, and the job intake waiting list.
         "oe.title", "oe.notes", "oe.internal_notes", "oe.internal_notes_ph", "oe.invoice_notes",
+        // Before a published job is deleted (`Shop+DeleteLook.swift`).
+        "oe.just_approved", "oe.just_paid", "oe.kept_answered", "oe.kept_answered_one", "oe.not_checked",
+        "oe.kept_unchecked", "cloud.portal_checking",
         "oe.invoice_notes_hint", "oe.discount_pct", "oe.shipping", "oe.delivery_address",
         "oe.select_address", "oe.courier", "oe.tracking_number", "op.assigned", "op.unassigned",
         "tag.label", "tag.ph", "tag.hint", "calc.extra_lines", "calc.add_extra_line", "calc.extra_label_ph",
@@ -7980,7 +8080,7 @@ final class Words {
         // The store review's words for a price of 0 nobody typed, and labour alone.
         "store.zero_out", "store.issue_zero_unconfirmed", "store.issue_labour_only",
         // A part with nothing to price it from: Recalculate, a copy, the product sheet.
-        "js.reprice_nothing", "js.reprice_uncosted", "calc.no_part_cost", "oe.dup_nothing",
+        "js.reprice_nothing", "js.reprice_no_rate", "calc.copy_no_rate", "js.reprice_uncosted", "calc.no_part_cost", "oe.dup_nothing",
         "js.reprice_rates", "js.reprice_kept", "js.reprice_lines", "calc.spool_no_price", "js.no_spool_price", "cat.no_material_price",
         "calc.price_product_ended", "job.price_tbd", "jp.blocked.price_to_set", "oe.price_negative",
         "pe.no_figures", "pe.one_figure",

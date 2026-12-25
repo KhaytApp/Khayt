@@ -114,8 +114,17 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         let provider: String
         let id: String
         let amount: Double
-        var service: String { provider == "tamara" ? "Tamara" : "Tabby" }
+        /// What `amount` is in: the provider's, which need not be the job's. "" is not said.
+        var currency = ""
+        /// Why it was held, when not for a job already paid: `amount`, `currency`, `no_rate`.
+        var heldFor: String? = nil
+        var service: String { Order.payLaterService(provider) }
     }
+    static func payLaterService(_ provider: String) -> String { provider == "tamara" ? "Tamara" : "Tabby" }
+    /// The job's Tabby/Tamara links as stored, and the rate it was saved at: read together by
+    /// `BnplReview` (empty, and nil, on a job with no such link).
+    var payLater: [[String: JSONValue]] = []
+    var payLaterRate: Double? = nil
     var carryProblem: String? = nil
     let paidAmount: Double
     let costBasis: Double
@@ -286,9 +295,9 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
         case nonBusiness
-        case priceToSet, priceSource
+        case priceToSet, priceSource, editHistory
         case voidedAt, creditedAt, paidAfterVoid
-        case overpaid, portalPayments, bnplLinks
+        case overpaid, portalPayments, bnplLinks, fxRate
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum, issueDate
         case materialDrawn
@@ -444,10 +453,14 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         // Mismatched-currency portal payments still waiting: the native rule
         // over just the fields it reads.
         if let links = try? c.decodeIfPresent(JSONValue.self, forKey: .bnplLinks) {
+            if case .array(let list) = links {
+                payLater = list.compactMap { if case .object(let l) = $0 { return l }; return nil }
+            }
+            if !payLater.isEmpty { payLaterRate = (try? c.decodeIfPresent(Double.self, forKey: .fxRate)) ?? nil }
             heldBnpl = BnplHeld.links(.object(["bnplLinks": links])).map { l in
-                var amount = 0.0
-                if case .number(let n)? = l["amount"] { amount = n }
-                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: amount)
+                let got = BnplHeld.paidIn(l)
+                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: got.amount,
+                                currency: got.currency, heldFor: Shop.plainString(l["heldFor"]).flatMap { $0.isEmpty ? nil : $0 })
             }
         }
         if let seen = try? c.decodeIfPresent(JSONValue.self, forKey: .portalPayments) {
@@ -457,8 +470,16 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             mismatches = PortalMismatches.unresolved(.object(o))
         }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
-        let typed = ((try? c.decodeIfPresent(String.self, forKey: .priceSource)) ?? nil) == "override" && price > 0
-        needsPrice = ((try? c.decodeIfPresent(Bool.self, forKey: .priceToSet)) ?? nil) == true && !typed
+        // The shared rule (`PartFigures.priceNeeded`) over just the fields it reads, for the few jobs marked.
+        if ((try? c.decodeIfPresent(Bool.self, forKey: .priceToSet)) ?? nil) == true {
+            var marked: [String: JSONValue] = ["priceToSet": .bool(true), "price": .number(price)]
+            for key in [CodingKeys.priceSource, .storeLines, .parts, .editHistory] {
+                marked[key.rawValue] = (try? c.decodeIfPresent(JSONValue.self, forKey: key)) ?? nil
+            }
+            needsPrice = PartFigures.priceNeeded(.object(marked)) != nil
+        } else {
+            needsPrice = false
+        }
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0
         costBasis = try c.decodeIfPresent(Double.self, forKey: .costBasis) ?? 0
         // Lenient and finite: a stray value must not take the job list down,
@@ -974,6 +995,15 @@ enum Stage: String, CaseIterable, Identifiable, Sendable {
 }
 
 extension Order {
+    /// Urgent, high or normal, by the shared rule.
+    var level: JobOrder.Level { JobOrder.Level(word: priorityLevel, flag: priority) }
+
+    /// What the shared job order reads of a job.
+    var forOrder: JobOrder.Job {
+        JobOrder.Job(id: id, status: status.isEmpty ? nil : status, level: level, due: dueDate,
+                     made: date, machineId: machineId, machineName: nil, voided: voided)
+    }
+
     /// The job's place in the pipeline (`Stage.rank`); a status this app does
     /// not know sorts after every one it does.
     var stageRank: Int { Stage.of(self)?.rank ?? Stage.allCases.count }

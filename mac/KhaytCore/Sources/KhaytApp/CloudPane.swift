@@ -39,7 +39,7 @@ struct CloudPane: View {
                         Text(verbatim: account("url")).textSelection(.enabled)
                     }
                     Label(shop.syncLine.text, systemImage: shop.syncLine.symbol)
-                        .foregroundStyle(shop.cloudNeedsSignIn ? Khayt.attention : .primary)
+                        .foregroundStyle(shop.cloudNeedsSignIn || shop.cloudTooLarge != nil ? Khayt.attention : .primary)
                     // Figma 360:235 E/F: the shop seems deleted (hedged: a dead token looks the
                     // same, so Sign in stays first), or it waits to be deleted and is read-only.
                     if shop.cloudShopSeemsDeleted {
@@ -53,6 +53,10 @@ struct CloudPane: View {
                     } else if shop.cloudShopReadOnly {
                         Text(words.callIt("mac.cdel_read_only"))
                             .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if let large = shop.cloudTooLargeText {
+                        Text(large)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     HStack(spacing: 8) {

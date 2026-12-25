@@ -215,7 +215,7 @@ struct WidgetFeedTests {
         #expect(snap.queuedCount == waiting.count)
         #expect(snap.upNext?.map(\.id) == Array(waiting.prefix(ShopWidgetSnapshot.listLimit).map(\.id)))
         for (row, job) in zip(snap.upNext ?? [], waiting) {
-            #expect(row.urgent == job.priority)
+            #expect(row.urgent == (job.level == .urgent))
             #expect(row.late == job.isOverdue(now: now))
             #expect(row.due == Order.day(job.dueDate))
         }

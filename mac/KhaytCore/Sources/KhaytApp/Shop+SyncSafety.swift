@@ -25,17 +25,20 @@ extension Shop {
     /// any other sync loss, and a marker older than `RestoreGuard.lifetime` is
     /// dropped with a notice instead of overriding other devices for ever.
     @discardableResult
-    func holdRestore(build: StoreReader.Build, cloud: [String: JSONValue]) async throws -> Bool {
+    func holdRestore(build: StoreReader.Build, cloud: [String: JSONValue], engine: KhaytEngine) async throws -> Bool {
         guard let marker = liveRestoreMarker(build) else { return false }
         let keepAt = SyncLosses.fileURL(for: build.storeURL)
         // lock: system — cloud sync's safety net, keeping what a merge would have dropped.
-        // On the write chain: this runs inside an automatic sync.
-        let (losses, pending) = try await StoreWriter.updateOffMain(build, recordingDeletes: false) { root in
+        // On the write chain: this runs inside an automatic sync. Its closure may run twice, so it starts from `marker`.
+        var losses: [SyncLoss] = [], pending = marker
+        try await StoreWriter.updateAsync(build, recordingDeletes: false) { root in
             var held = marker
+            try await RestoreErased.heard(from: cloud, into: &root, engine: engine)
             let out = RestoreGuard.hold(root, over: cloud, pending: &held)
             try SyncLosses.keep(out.overridden, at: keepAt)
             root = out.book
-            return (out.overridden, held)
+            losses = out.overridden
+            pending = held
         }
         try? RestoreGuard.save(pending, for: build.storeURL)
         announceSyncLosses(losses, file: keepAt)

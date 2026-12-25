@@ -717,7 +717,7 @@ struct QuoteFormImportTests {
         input["asQuote"] = .bool(true)
         var put: Shop.PutOnline?
         try await StoreWriter.update(storeURL: scratch.store, owns: { true }, whoHasIt: { nil }) { root in
-            put = try await Shop.putOnlineOrder(order, input: input, paid: true, into: &root,
+            put = try await Shop.putOnlineOrder(order, input: input, into: &root,
                                                 engine: engine, now: Date())
         }
         #expect(put?.webhooks.isEmpty == true, "no payment webhook for a visitor's request")
@@ -821,7 +821,7 @@ struct QuoteFormImportTests {
         defer { try? FileManager.default.removeItem(at: scratch.dir) }
         let order = try await Shop.onlineOrder(plain, products: [], stock: .object([:]), engine: engine)
         try await StoreWriter.update(storeURL: scratch.store, owns: { true }, whoHasIt: { nil }) { root in
-            let put = try await Shop.putOnlineOrder(order, input: Self.input, paid: false, into: &root,
+            let put = try await Shop.putOnlineOrder(order, input: Self.input, into: &root,
                                                     engine: engine, now: Date())
             #expect(put.fileFiled == false)
         }

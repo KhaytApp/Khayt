@@ -364,6 +364,33 @@ enum Converter {
         return try read.get()
     }
 
+    /// The converter left a plate where it was because it couldn't see how big its parts are.
+    nonisolated static func layoutUnread(_ report: JSONValue?) -> Bool {
+        guard case .object(let report)? = report, case .array(let notices)? = report["notices"] else { return false }
+        return notices.contains {
+            guard case .object(let notice) = $0, case .string("layout_unread")? = notice["code"] else { return false }
+            return true
+        }
+    }
+
+    /// `Mesh.buildLayout`, on `readQueue`. Nil when it can't be read: the notice stays, as before.
+    static func layoutOffMain(_ source: URL) async -> Mesh.BuildLayout? {
+        await withCheckedContinuation { done in
+            readQueue.async { done.resume(returning: (try? Mesh.buildLayout(source)) ?? nil) }
+        }
+    }
+
+    /// The members with the root model's measured boxes beside its build.
+    nonisolated static func placing(_ layout: Mesh.BuildLayout, in described: [JSONValue]) -> [JSONValue] {
+        described.map { member in
+            guard case .object(var part) = member, case .string(let name)? = part["name"], isRootModel(name)
+            else { return member }
+            part["boxes"] = .array(layout.boxes.map { box in box.map { .array($0.map { .number($0) }) } ?? .null })
+            if let unit = layout.unit { part["unit"] = .string(unit) }
+            return .object(part)
+        }
+    }
+
     /// Where a 3MF is read for the sheet and the conversion: serial and off the cooperative pool,
     /// so a slow read blocks neither the window nor Swift's own threads.
     nonisolated static let readQueue = DispatchQueue(label: "khayt.convert.read", qos: .userInitiated)
@@ -380,7 +407,17 @@ enum Converter {
         // Read off the main thread: with a colour plan every mesh comes out whole.
         let (entries, described, meshes) = try await describeOffMain(source, bindMeshes: paintPlan)
 
-        let planned = try await engine.convertMembers(described, options: options, meshes: meshes)
+        func plan(_ members: [JSONValue]) async throws -> KhaytEngine.Conversion {
+            try await engine.convertMembers(members, options: options, meshes: meshes)
+        }
+        var planned = try await plan(described)
+        // The rule can't centre what it hasn't seen, and a big mesh never crosses. It says so only
+        // when the size matters (a smaller bed), so only then is it measured here, and asked again.
+        if planned.ok, layoutUnread(planned.report), let layout = await layoutOffMain(source) {
+            // The first plan is whole: if the second fails, the file is converted as before, with its notice.
+            let centred = try? await plan(placing(layout, in: described))
+            if let centred, centred.ok, centred.members != nil { planned = centred }
+        }
         guard planned.ok, let members = planned.members else {
             throw Failure(code: planned.code, error: planned.error, vars: planned.vars)
         }

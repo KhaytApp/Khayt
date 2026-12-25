@@ -301,6 +301,7 @@ extension Shop {
         // be the opposite of what the menu item says.
         forgetCloud()
         cancelPendingSync()
+        cloudTooLarge = nil
         syncStatus = Self.cloudConnected(settingsDict) ? .locked : .off
     }
 
@@ -731,6 +732,8 @@ extension Shop {
         // A new token: a refused sign-in is over, and sync starts again.
         let wasRefused = cloudNeedsSignIn
         cloudNeedsSignIn = false
+        // Another shop's book, or another plan: asked afresh.
+        cloudTooLarge = nil
         // Kept on this Mac, so the next launch does not ask again.
         await keepCloudKey(dek, keyset: keyset, shopId: session.shopId)
         if case .locked = syncStatus { syncStatus = .idle }
@@ -951,6 +954,8 @@ extension Shop {
         guard !restoreInProgress else { cloudProblem = words.callIt("mac.restore_wait_sync"); return }
         cloudBusy = true
         defer { cloudBusy = false }
+        // What is in the book now is in the cloud once this goes through (`numbersSynced`).
+        let startedAt = Date()
         // Sync's own engine (`engineForSync`): its whole-book merges must not
         // hold the engine the window draws with.
         guard let build = source.build, let dek = cloudDek, let engine = await engineForSync() else {
@@ -967,6 +972,8 @@ extension Shop {
         if !byPerson, await lastSyncedWithAnotherShop(build) {
             cloudProblem = words.callIt("mac.sync_other_shop"); return
         }
+        // What this round tried to send, for a refusal to remember.
+        var sending: KhaytEngine.Outbox?, sendingOn: Int?
         do {
             let connection = try CloudReader.connection(settingsDict)
             let token = try await Secrets.open(connection.storedToken, for: build)
@@ -991,9 +998,12 @@ extension Shop {
                 try await fetch(request)
             }
             // A restore wins before anything is measured. See `RestoreGuard`.
-            let restorePending = try await holdRestore(build: build, cloud: folded.store)
-            if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev {
+            let restorePending = try await holdRestore(build: build, cloud: folded.store, engine: engine)
+            if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev,
+               cloudTooLarge?.mayTryAgain(rev: reply.rev) != true {
                 noteCloudReadAccepted()
+                cloudTakenInAt = Date()
+                await numbersSynced(startedAt: startedAt, cloud: last.store)
                 return
             }
             // THE CLOUD COMES IN FIRST (Shop+CloudTakeIn.swift). What is sent below is every record newer
@@ -1019,6 +1029,7 @@ extension Shop {
             let collections = (try? await engine.storeCollections()) ?? []
             guard !outbox.isEmpty else {
                 noteCloudReadAccepted()
+                noteBookFits()
                 let cloudBook = await LedgerDoor.quarantined(folded.store).book
                 // The merge above noted what both hold; a restore the cloud already carries is done.
                 await cloudAgrees(build: build, shopId: connection.shopId, engine: engine,
@@ -1028,9 +1039,18 @@ extension Shop {
                 cloudCheck = CloudCompare.compare(here: mine, there: cloudBook,
                                                   collections: collections, cloudRev: reply.rev,
                                                   chain: folded.chain, applied: folded.applied)
+                await numbersSynced(startedAt: startedAt, cloud: cloudBook)
                 return
             }
 
+            // REFUSED FOR ITS SIZE: what the others sent is in the book by now, and nothing goes up until
+            // the wait is over and something here is different.
+            if !byPerson, let held = cloudTooLarge {
+                if held.wait() > .zero { return }
+                if !held.mayTryAgain(rev: reply.rev), await Self.tooLargeMark(outbox) == held.refused { return }
+            }
+            sending = outbox
+            sendingOn = reply.rev
             await noteSending(outbox, build: build, shopId: connection.shopId)
             do {
             do {
@@ -1090,7 +1110,7 @@ extension Shop {
             // Say what is true NOW, not what was true before the send: fold the
             // payload onto the store that was just pulled, which is exactly
             // what every other device will do when it next pulls the chain.
-            let after = try await engine.foldDeltas(base: folded.store, deltas: [outbox.wire])
+            let after = try await engine.foldDeltas(base: folded.store, deltas: [outbox.wire], asSent: true)
             // And that IS what the cloud holds now, at the revision it just
             // gave back — so the next pull can ask for nothing but what
             // arrives after it. A whole-book push is not worth reasoning
@@ -1111,12 +1131,13 @@ extension Shop {
             // Carried up: the restored book is the cloud's now, and from here
             // the ordinary rule applies to it again.
             if restorePending, cloudSent != nil { RestoreGuard.clear(for: build.storeURL) }
-            if cloudSent != nil { noteCloudAccepted() }
+            if cloudSent != nil { noteCloudAccepted(); noteBookFits() }
             cloudCheck = CloudCompare.compare(here: mine, there: afterBook,
                                               collections: collections,
                                               cloudRev: cloudSent?.rev ?? reply.rev,
                                               chain: folded.chain + 1,
                                               applied: folded.applied + after.applied)
+            if cloudSent != nil { await numbersSynced(startedAt: startedAt, cloud: afterBook) }
             return
             }
         } catch let failure as CloudWriter.Failure {
@@ -1126,6 +1147,11 @@ extension Shop {
                 // Sign in again, unless the shop's remembered deletion date has passed and the
                 // deletion check is refused too (CloudShopDeletionRule).
                 await noteCloudRefused()
+            } else if case .tooLarge(let size) = failure {
+                cloudTooLarge = AutoSync.TooLargeHold(size: size, at: .now, refused: await Self.tooLargeMark(sending),
+                                                      cloudRev: sendingOn, plan: cloudTooLarge?.plan)
+                cloudProblem = cloudTooLargeText
+                if !syncInFlight { syncStatus = .tooLarge }
             } else {
                 cloudProblem = failure.description
             }
@@ -1224,6 +1250,7 @@ extension Shop {
             let giftSweep = !giftSweepDone(settingsDict)
             let shopToday = Self.localDay()
             var giftSaid: [GiftCardHostRestore.Said] = []
+            var pagesGone: [[String: JSONValue]] = []
             var giftBook: [String: JSONValue] = [:]
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -1236,6 +1263,7 @@ extension Shop {
                 // never reached sync-conflicts/.
                 var overridden: [SyncLoss] = []
                 if var held = marker {
+                    try await RestoreErased.heard(from: folded.store, into: &root, engine: engine)
                     let out = RestoreGuard.hold(root, over: folded.store, pending: &held)
                     root = out.book
                     overridden = out.overridden
@@ -1246,6 +1274,7 @@ extension Shop {
                                                         today: shopToday, keepAt: keepAt)
                 losses = out.losses
                 giftSaid = out.giftSaid
+                pagesGone = out.pagesGone
                 giftBook = root
                 report = out.merged
             }
@@ -1261,12 +1290,15 @@ extension Shop {
             await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
                                     book: giftBook, cloud: pulledDoor.book)
             cloudMerged = CloudMerged(shopId: connection.shopId, rev: reply.rev, store: folded.store)
+            cloudTakenInAt = Date()
             noteCloudReadAccepted()
             announceSyncLosses(losses, file: keepAt)
             noteLedgerSkipped(pulledDoor.refused, idRefused: report?.idRefused, shop: connection.shopId)
+            keepPagesGone(pagesGone)
             await load(source)
             sayGiftHostRestores(giftSaid, book: giftBook)
             announceVoidedNumbers(report?.settledNumberIds ?? [])
+            sendOwedPagesAfterMerge()
 
             // Say what is true now rather than what was true before: compare
             // the book as it stands against the store that was just folded in.
@@ -1330,6 +1362,7 @@ extension Shop {
         let giftSweep = !giftSweepDone(settingsDict)
         let shopToday = Self.localDay()
         var giftSaid: [GiftCardHostRestore.Said] = []
+        var pagesGone: [[String: JSONValue]] = []
         // lock: system — cloud sync, after a merge the person (or auto-sync) started; the push sends what is already in the book.
         try await StoreWriter.update(
             storeURL: build.storeURL,
@@ -1341,6 +1374,7 @@ extension Shop {
                                                     giftSweep: giftSweep, today: shopToday, keepAt: keepAt)
             losses = out.losses
             giftSaid = out.giftSaid
+            pagesGone = out.pagesGone
             merged = out.merged
             book = root
         }
@@ -1351,6 +1385,7 @@ extension Shop {
         cloudPulled = report
         announceSyncLosses(losses, file: keepAt)
         noteLedgerSkipped(door.refused, idRefused: report.idRefused, shop: connection.shopId)
+        keepPagesGone(pagesGone)
         await load(source)
         sayGiftHostRestores(giftSaid, book: book)
         announceVoidedNumbers(report.settledNumberIds)
@@ -1360,7 +1395,7 @@ extension Shop {
         // reads the book from disk and holds the real ones, so it has to take
         // them out itself or the shop's API key, sync token and S3 secret go up
         // with everything else.
-        let forCloud = try await engine.storeForCloud(book)
+        let forCloud = PagePublisher.asServerHas(try await engine.storeForCloud(book), server: server)
         let sent = try await CloudWriter.sendWholeStore(
             connection, token: token, store: forCloud, dek: dek, baseRev: baseRev,
             mergedFrom: report, memory: cloudRevisions) { request in
@@ -1431,6 +1466,8 @@ extension Shop {
         // Refused sign-in: an edit does not knock on the door again. It is
         // kept in the book and goes up after the shop signs in.
         if cloudNeedsSignIn { syncStatus = .needsSignIn; return }
+        // Too large: this edit is a reason to try again, and the wait still holds.
+        if let held = cloudTooLarge { scheduleSync(after: held.delay()); return }
         // A fresh edit supersedes a pending backoff and resets it — the same
         // rule `scheduleSync` applies, and for the same reason: the shop has
         // just told us the situation changed.
@@ -1448,7 +1485,8 @@ extension Shop {
     private func scheduleSync(after delay: Duration) {
         syncTask?.cancel()
         syncIdleTask?.cancel()
-        syncStatus = .waiting
+        // A book that is too large is said until it goes up, not hidden behind a wait.
+        syncStatus = cloudTooLarge == nil ? .waiting : .tooLarge
         syncTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
@@ -1509,6 +1547,9 @@ extension Shop {
             return
         }
 
+        // Refused for its size a moment ago: a try waits its turn. A look still goes, for the others' changes.
+        if !look, let held = cloudTooLarge, held.wait() > .zero { scheduleSync(after: held.delay()); return }
+
         // The expensive path has a floor. Checked BEFORE the pull, so a gated
         // shop inside its floor costs nothing at all rather than a request.
         if chainIsClosed, !AutoSync.mayPushWholeBook(lastAt: lastWholeBookPush) {
@@ -1559,6 +1600,18 @@ extension Shop {
             scheduleSync(after: .seconds(Int(min(resume, CloudShopDeletionRule.recheck).rounded(.up)) + 1))
             return
         }
+        // TOO LARGE (a 413 on the whole book): said, and no backoff. An edit made meanwhile gets its try
+        // when the wait is over; without one, only the looks go on.
+        if let held = cloudTooLarge, cloudProblem == nil || cloudProblem == cloudTooLargeText {
+            syncStatus = .tooLarge
+            noteSync("stopped: the book is too large for the cloud")
+            syncFailures = 0
+            if syncAgainAfter {
+                syncAgainAfter = false
+                scheduleSync(after: held.delay())
+            } else { lookAgainLater() }
+            return
+        }
         if let problem = cloudProblem {
             syncStatus = .failing(problem)
             noteSync("failed — \(problem)")
@@ -1599,6 +1652,7 @@ extension Shop {
         guard !syncInFlight else { return }
         guard Self.cloudConnected(settingsDict) else { syncStatus = .off; return }
         if cloudDek == nil { syncStatus = .locked; return }
+        if cloudTooLarge != nil, !cloudNeedsSignIn { syncStatus = .tooLarge; return }
         if case .synced = syncStatus { return }
         if case .failing = syncStatus { return }
         if cloudNeedsSignIn { syncStatus = .needsSignIn; return }
@@ -1642,26 +1696,111 @@ extension Shop {
     /// store, refuses a damaged one, copies the book before replacing it, and
     /// carries forward the credentials and the completion history a backup
     /// cannot contain. What is left here is saying which of those happened.
-    func restore(_ candidate: Restore.Candidate) async {
-        guard permitted("destructive", "create") else { return }
+    ///
+    /// Returns what the shop has to know before it goes on, and then nothing was restored: it is asked again
+    /// with `goOn`. Empty: it is done, or refused (`spendProblem`).
+    @discardableResult
+    func restore(_ candidate: Restore.Candidate, goOn: Bool = false, owner: OwnerProof? = nil) async -> RestoreQuestion {
+        guard permitted("destructive", "create") else { return .none }
         spendProblem = nil
         spendNote = nil
         guard let build = source.build else {
-            spendProblem = words.callIt("mac.move_sample"); return
+            spendProblem = words.callIt("mac.move_sample"); return .none
+        }
+        if !goOn {
+            let file = Restore.backupURL(named: candidate.filename, in: Backups.directory(for: build))
+            let ask = await beforeRestore(await Shop.readBookOffMain(file), build: build)
+            if !ask.isEmpty { return ask }
         }
         guard await pauseSyncForRestore() else {
-            spendProblem = words.callIt("mac.restore_wait_sync"); return
+            spendProblem = words.callIt("mac.restore_wait_sync"); return .none
         }
         defer { resumeSyncAfterRestore() }
         do {
-            try await Restore.restore(candidate.filename, for: build, engine: engine)
+            var kept = false
+            let wasLocked = lockSwitchedOn
+            try await Restore.restore(candidate.filename, for: build, engine: engine, owner: owner) { kept = $0 }
             importPruneDue = true   // a restore may have lost a phone's taken changes
             lastBackup = Backups.lastBackupDay(in: Backups.directory(for: build))
             spendNote = words.callIt("mac.restored") + " " + candidate.filename
+                + (kept ? "\n" + words.callIt("mac.restore_people_kept") : "")
             await load(source)
+            lockAfterRestore(wasLocked: wasLocked)
         } catch {
             spendProblem = words.callIt("mac.restore_failed") + " " + self.said(error)
         }
+        return .none
+    }
+
+    /// The backup brought the lock on: it starts at the PIN screen, whoever had signed in here before it went off.
+    func lockAfterRestore(wasLocked: Bool) {
+        if !wasLocked, lockSwitchedOn { lockNow() }
+    }
+
+    /// A RESTORE WINS ONLY OVER WHAT THIS MAC HAS HEARD OF (Dec 25 2026). A delete made on another computer and
+    /// not here yet found nothing to put back, and took the jobs away at the next sync. So a linked shop syncs
+    /// first: what is new there comes here, and what is new here goes there and comes back after the restore.
+    ///
+    /// Says what the shop has to decide on: the cloud could not be asked, or takes nothing from here, or customers
+    /// deleted since come back and nothing in the book says whether they had asked to be erased (they are named).
+    /// `owner`: the backup would change the people, and that takes an owner's PIN (`PeopleOwner`).
+    func beforeRestore(_ backup: [String: JSONValue], build: StoreReader.Build) async -> RestoreQuestion {
+        var ask: [String] = []
+        if Self.cloudConnected(settingsDict), let why = await cloudBeforeRestore().word { ask.append(words.callIt(why)) }
+        let book = await Shop.readBookOffMain(build.storeURL)
+        if let engine, let found = try? await RestoreErased.look(backup: backup, book: book, engine: engine),
+           !found.unmarked.isEmpty {
+            ask.append(words.counting(found.unmarked.count, "mac.restore_deleted_customers")
+                .replacingOccurrences(of: "{names}", with: RestoreErased.names(found.unmarked, in: backup, words: words)))
+        }
+        let twice = RestoreGuard.maybeTwice(backup: backup, book: book)
+        if twice > 0 { ask.append(words.counting(twice, "mac.restore_maybe_twice")) }
+        return RestoreQuestion(lines: ask, owner: PeopleOwner.restore(backup, over: book, proven: false).asks)
+    }
+
+    /// How it stands with the cloud before a restore.
+    enum CloudBeforeRestore {
+        /// One whole sync, both ways, that really went through.
+        case synced
+        /// Read, but nothing goes up from here: a view-only account, or a shop waiting to be deleted.
+        case viewer, deleting
+        /// Not reached, locked, or refused.
+        case away
+
+        var word: String? {
+            switch self {
+            case .synced: nil
+            case .viewer: "mac.restore_viewer"
+            case .deleting: "mac.restore_shop_deleting"
+            case .away: "mac.restore_no_cloud"
+            }
+        }
+    }
+
+    private func cloudBeforeRestore() async -> CloudBeforeRestore {
+        guard cloudUnlocked else { return .away }
+        for _ in 0..<600 where syncInFlight || cloudBusy { try? await Task.sleep(for: .milliseconds(100)) }
+        guard !syncInFlight, !cloudBusy else { return .away }
+        let from = Date()
+        func went() -> Bool { cloudProblem == nil && (cloudTakenInAt.map { $0 >= from } ?? false) }
+        let viewer = !cloudRoleCanWrite
+        if !viewer {
+            await sendToCloud(byPerson: false)
+            if went(), cloudTooLarge == nil { return .synced }
+            guard cloudShopReadOnly else { return .away }
+        }
+        // Reading still works for both, so the restore has heard of what the others did.
+        await pullFromCloud()
+        guard went() else { return .away }
+        return viewer ? .viewer : .deleting
+    }
+
+    /// The restore sheets' first sentence: in a linked shop it reaches every device, unless nothing goes up
+    /// from here (a view-only account, a shop waiting to be deleted).
+    func restoreWhat(_ day: String) -> String {
+        guard Self.cloudConnected(settingsDict) else { return words.callIt("mac.restore_what") }
+        let sends = cloudRoleCanWrite && !CloudShopDeletionRule.pushesPaused(cloudDeletionMemo, now: Date())
+        return words.callIt(sends ? "mac.restore_what_synced" : "mac.restore_what_here", ["date": .string(day)])
     }
 }
 

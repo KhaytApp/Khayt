@@ -179,7 +179,8 @@ struct LibraryList: View {
             .width(30)
             TableColumn(shop.words.callIt("mac.name"), value: \LibraryRow.name) { row in
                 HStack(spacing: 4) {
-                    if row.isFolder { Image(systemName: "folder.fill").foregroundStyle(Khayt.brand) }
+                    // Plain colours for these two marks: the brand blue disappears on a chosen row, which is filled blue.
+                    if row.isFolder { Image(systemName: "folder.fill").foregroundStyle(.secondary) }
                     if row.file?.isFavourite == true {
                         Image(systemName: "star.fill").font(TypeScale.caption()).foregroundStyle(Khayt.marked)
                     }
@@ -198,7 +199,7 @@ struct LibraryList: View {
                         .accessibilityLabel(said)
                     }
                     if let file = row.file, file.isPrintNext {
-                        Image(systemName: "bookmark.fill").font(TypeScale.caption()).foregroundStyle(Khayt.brand)
+                        Image(systemName: "bookmark.fill").font(TypeScale.caption()).foregroundStyle(.primary)
                             .help(Cell.printNextSaid(file, words: shop.words))
                     }
                     Text(row.name).lineLimit(1).truncationMode(.middle)

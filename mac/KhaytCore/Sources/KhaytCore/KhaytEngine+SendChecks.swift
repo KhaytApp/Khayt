@@ -31,6 +31,8 @@ extension KhaytEngine {
         public let model: String?
         public let bed: Size?
         public let over: Size?
+        /// `no-start-code`: what is wrong with how the file starts (`FileStart`).
+        public var start: String?
         public var id: String { code + ":" + String(slot ?? 0) }
         public var blocks: Bool { severity == "block" }
     }

@@ -937,6 +937,16 @@ final class PrinterWatch {
         }
     }
 
+    /// What a printer says now, written down nowhere; nil when it does not answer within
+    /// `limit`. Asked also while this Mac uploads to it, when the poll steps aside.
+    func saysNow(_ machine: Machine, shop: Shop, limit: Duration = .seconds(5)) async -> KhaytEngine.PrinterStatus? {
+        guard let engine = shop.engine else { return nil }
+        let heard = PhoneLatch<Heard>()
+        Task { @MainActor in heard.open(await self.hear(machine, engine: engine, shop: shop)) }
+        guard case .status(let says)? = await heard.wait(atMost: limit) else { return nil }
+        return says
+    }
+
     /// Write down what one machine said, and act on it.
     /// `now` is the tests' to say.
     func record(_ machine: Machine, _ answer: Heard, shop: Shop, now: Date = Date()) async {
@@ -1392,7 +1402,13 @@ final class PrinterWatch {
         }
         do {
             let list = try await get("/printer/objects/list")
-            let watch = try await engine.moonrakerDiscover(list)
+            var watch = try await engine.moonrakerDiscover(list)
+            // Which head each sensor watches, once with the list. A printer
+            // that does not say leaves it to the sensors' names.
+            if SensorHeads.worthAsking(sensors: watch.sensors.count, heads: watch.heads),
+               let config = try? await get(SensorHeads.path) {
+                watch.sensorHeads = SensorHeads.read(config, sensors: watch.sensors)
+            }
             discovered[key] = Discovery(watch: watch, ok: true, at: now,
                                         problemObjects: KhaytEngine.moonrakerProblemObjects(in: list))
             return watch
