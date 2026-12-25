@@ -118,6 +118,18 @@
     };
   }
 
+  /**
+   * The nozzle size in Klipper's own settings (`configfile=settings`), or null: not there, or heads that
+   * differ. Somebody typed it once and nobody changes it with the nozzle, so it is a hint, never an answer.
+   */
+  const CONFIG_NOZZLE = '/printer/objects/query?configfile=settings';
+  function configNozzle(reply) {
+    const s = reply && reply.result && reply.result.status && reply.result.status.configfile && reply.result.status.configfile.settings;
+    if (!s || typeof s !== 'object') return null;
+    const sizes = new Set(Object.keys(s).filter((k) => HEAD.test(k)).map((k) => Number(s[k] && s[k].nozzle_diameter)).filter((n) => n > 0 && n <= 5));
+    return sizes.size === 1 ? [...sizes][0] : null;
+  }
+
   /** The object names a `discover` answer (or a bare sensor list) adds. */
   function extraNames(watched) {
     if (Array.isArray(watched)) return watched;
@@ -269,8 +281,9 @@
    * @param {string} [hotName] the name that second query asked for.
    * @param {string[]|object} [sensorNames] the filament sensors to judge a
    *                       runout by — the bare list, or a whole `discover`
-   *                       answer (only its `sensors` are read here; the chamber
-   *                       and head fans are found in the reply by name).
+   *                       answer (its `sensors`, `sensorHeads` and `heads` are
+   *                       read here; the chamber and head fans are found in the
+   *                       reply by name).
    */
   function readStatus(data, hot, hotName, sensorNames, meta) {
     const S = status();
@@ -313,7 +326,7 @@
                  : ((o.heater_bed && o.heater_bed.temperature) ?? null),
       // true / false / null, and the null carries weight: a machine with no
       // sensor is not a machine with filament, it is one that cannot say.
-      filamentOut: F ? F.runout(o, sensorList(sensorNames), liveHead).out : null,
+      filamentOut: F ? F.runout(o, sensorList(sensorNames), liveHead, Array.isArray(sensorNames) ? null : sensorNames).out : null,
       // ── THE RICHER CARD ────────────────────────────────────────────────
       // Every one null when the machine did not say, never 0 — see
       // `reading` and `percentOfOne` in printer-status.js.
@@ -356,7 +369,7 @@
     };
   }
 
-  const api = { QUERY, CHAMBER, HEAD_FAN, HEAD, discover, queryWith, activeExtruder, readStatus, metadataPath,
+  const api = { QUERY, CHAMBER, HEAD_FAN, HEAD, CONFIG_NOZZLE, configNozzle, discover, queryWith, activeExtruder, readStatus, metadataPath,
                 slicerTotalSeconds };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytMoonraker = api;

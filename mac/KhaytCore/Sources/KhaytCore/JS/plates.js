@@ -568,6 +568,23 @@
     return left ? lines.join(text.includes('\r\n') ? '\r\n' : '\n') : null;
   }
 
+  /**
+   * The boxes a host measured (mf-convert centrePlates: `root.boxes`, one [x0, y0, x1, y1] in mm per
+   * <item>, null for one it couldn't measure), for the items this plate keeps, moved with them. Null
+   * when the host gave none, or not one for each item: then nobody can say whose they are.
+   */
+  function keptBoxes(a, keepRoots, shift) {
+    const boxes = a.ix.get(a.root).boxes;
+    if (!Array.isArray(boxes) || boxes.length !== a.model.items.length) return null;
+    const mf = req ? req('./mf-convert') : global.KhaytMfConvert;
+    const word = (/<model\b[^>]*\bunit="([^"]+)"/i.exec(a.rootText) || [])[1];
+    const mm = mf.UNIT_MM[(word || 'millimeter').toLowerCase()];
+    if (!mm) return null;
+    const dx = shift.dx * mm, dy = shift.dy * mm;
+    return boxes.filter((_, i) => keepRoots.has(String(a.model.items[i].objectid)))
+      .map((b) => (Array.isArray(b) ? [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy] : null));
+  }
+
   function extractCore(members, plateIndex) {
     const a = analyse(members);
     const { ix, root, settings } = a;
@@ -596,9 +613,10 @@
     const perPlateName = (n) => PER_PLATE.test(norm(n));
 
     // ── root model: drop other plates' objects and items, move this plate's items
-    let rootText = a.rootText;
+    let rootText = a.rootText, rootBoxes = null;
     {
       const edits = [];
+      rootBoxes = keptBoxes(a, keepRoots, shift);
       for (const [id, o] of a.model.objects) if (!plate.keepObjects.has(id)) edits.push({ start: o.start, end: o.end, text: null });
       for (const it of a.model.items) {
         if (!keepRoots.has(String(it.objectid))) { edits.push({ start: it.start, end: it.end, text: null }); continue; }
@@ -748,6 +766,7 @@
     }
 
     const list = [...out.values()].map((e) => (e.data != null ? { name: e.name, data: e.data } : passthrough(e)));
+    if (rootBoxes) list.find((m) => norm(m.name) === norm(a.ix.get(root).name)).boxes = rootBoxes;
     const bad = checkPackage(list);
     if (bad.length) refuse('dangling-reference', `The split plate would reference parts it does not contain (${bad.slice(0, 3).join('; ')}).`);
     return {

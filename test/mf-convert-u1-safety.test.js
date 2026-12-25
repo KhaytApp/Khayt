@@ -42,9 +42,12 @@ test('a trusted producer, or none at all, leaves the mesh byte-identical', () =>
   }
 });
 
-test('a Bambu target is not given an Orca producer', () => {
+test('a Bambu target is given Bambu Studio\'s producer, never Orca\'s: it reads the settings of its own files only', () => {
   const r = convert(file('Creality_Print V6.1.0'), { targetId: 'bambu-x1c' });
-  assert.equal(modelOf(r), modelBy('Creality_Print V6.1.0'));
+  assert.equal(modelOf(r), modelBy('BambuStudio-02.01.01.52'));
+  for (const app of ['SnapmakerOrca-2.4.1', 'Snapmaker_Orca-2.4.0', 'OrcaSlicer-2.3.0']) assert.equal(modelOf(convert(file(app), { targetId: 'bambu-x1c' })), modelBy('BambuStudio-02.01.01.52'), app);
+  assert.match(modelOf(convert(file(null), { targetId: 'bambu-x1c' })), /<model\b[^>]*><metadata name="Application">BambuStudio-02\.01\.01\.52</);
+  assert.equal(modelOf(convert(file('BambuStudio-02.09.02.65'), { targetId: 'bambu-x1c' })), modelBy('BambuStudio-02.09.02.65'), 'its own signature stays');
 });
 
 test('a mesh passed by name is left alone, without a crash', () => {

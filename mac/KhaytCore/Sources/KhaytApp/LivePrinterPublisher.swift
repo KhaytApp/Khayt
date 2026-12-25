@@ -35,7 +35,8 @@ final class LivePrinterPublisher {
     /// otherwise: not even a heartbeat. The rule, and what counts as a change
     /// and when one is due, are `lib/live-snapshot.js`, the desktop's own.
     func publishIfDue(rows: [JSONValue], engine: KhaytEngine?, connection: CloudReader.Connection?, dek: Data?,
-                      canWrite: Bool, now: Date = Date(), token: () async -> String?) async {
+                      canWrite: Bool, now: Date = Date(), still: () -> Bool = { true },
+                      token: () async -> String?) async {
         guard !refused, !inFlight, canWrite, let engine, let connection, let dek, !rows.isEmpty else { return }
         // A rule that cannot be asked publishes nothing: closed.
         guard (try? await engine.liveHasFreshPoll(rows: rows, now: now)) == true,
@@ -54,6 +55,8 @@ final class LivePrinterPublisher {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
         request.timeoutInterval = 15
+        // Locked while this was put together: nothing goes.
+        guard still() else { return }
         guard let (data, response) = try? await fetch(request),
               let http = response as? HTTPURLResponse else { return }
         switch http.statusCode {

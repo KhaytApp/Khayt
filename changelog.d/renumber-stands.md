@@ -1,0 +1,2 @@
+- **An invoice number you changed is no longer changed back by an edit made on another device.** If a job was edited elsewhere before the new number had synced, the old number came back. The new number now stays, with the other device's edit. If you undo a new number within the time Undo is shown, the old one stays.
+- **When a number is voided because two computers numbered the same job, Khayt also reminds you that it may already be on the customer's paper.**

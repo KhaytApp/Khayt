@@ -9,7 +9,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+require('../lib/tax.js');
+require('../lib/content-languages.js');
 const R = require('../lib/portal-refresh.js');
+globalThis.shopField = (f) => (f === 'biz' ? 'Najd Prints' : '');   // a computer without a shop name sends no page nobody is known for
 const V = require('./fixtures/portal-republish-vectors.json');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -29,6 +32,15 @@ test('every sequence replays step by step, and every due answer', () => {
       assert.deepEqual(got, s.after[i], `${s.name}, step ${i + 1}`);
     });
   }
+  for (const c of V.turns) assert.equal(R.republishTurn(c), c.expect, c.name);
+  for (const c of V.left) assert.equal(R.republishLeft(c), c.expect, c.name);
+  for (const c of V.prints) assert.deepEqual(R.shopPrint(c.settings), c.expect, c.name);
+  for (const c of V.samePrints) assert.equal(R.samePrint(c.order, c.print), c.expect, c.name);
+  for (const c of V.renews) assert.deepEqual(R.pagesToRenew(c.orders, c.self, c.settings, c.named).map((o) => o.id), c.expect, c.name);
+  assert.equal(V.renews.length, 12);
+  for (const c of V.renewTurns) assert.deepEqual([R.renewTurn(c.last, c.settings, c.due), R.renewPrint(c.settings)], [c.expect, c.now], c.name);
+  assert.equal(V.renewTurns.length, 8);
+  assert.deepEqual([V.turns.length, V.left.length, V.publishes.length, V.merges.length, V.phones.length, V.prints.length, V.samePrints.length], [14, 12, 7, 7, 4, 19, 8]);
   for (const d of V.due) assert.equal(R.republishDue(d.order, d.now), d.expect, d.name);
 });
 

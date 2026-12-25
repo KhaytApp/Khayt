@@ -99,7 +99,8 @@
     const host = typeof document !== 'undefined' ? document.getElementById('plibPlaces') : null;
     if (!host || typeof settings === 'undefined') return;
     const st = libraryPlace(settings.printLibrary);
-    const count = (typeof printFiles !== 'undefined' && Array.isArray(printFiles)) ? printFiles.filter(Boolean).length : 0;
+    const count = (typeof printFiles !== 'undefined' && Array.isArray(printFiles))
+      ? (window.KhaytLinkedUI ? window.KhaytLinkedUI.shown(printFiles) : printFiles).filter(Boolean).length : 0;
     const locked = st.vault || st.place === 'drive';
     const btn = (act, key) => `<button type="button" class="btn small" data-act="${act}">${esc(tr(key))}</button>`;
     const rows = [

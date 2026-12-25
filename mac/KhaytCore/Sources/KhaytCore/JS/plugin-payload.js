@@ -33,6 +33,8 @@
   // change where the URL points.
   const SECRET_IN_URL_RE = /^[A-Za-z0-9._~-]+(\/[A-Za-z0-9._~-]+)*$/;
 
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = globalThis.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 
   // ISO 4217 minor-unit exponents that are not 2. Every other code has 2.
@@ -134,6 +136,7 @@
     if (!s) return null;
     const rec = c[s.from];
     let v = isObj(rec) ? rec[s.path] : undefined;
+    if (ref === 'order.material') v = shownMaterial(v);
     const blank = (x) => x === undefined || x === null || String(x).trim() === '';
     // WHERE THE BOOK REALLY KEEPS THEM. The customer editors in all three
     // apps save `nameEn`/`nameAr` and an address book `addresses[]` of

@@ -64,10 +64,21 @@ function buildReplyRequest(opts = {}) {
   if (order.project) facts.push(`Project: ${order.project}`);
   if (order.status) facts.push(`Current status: ${order.status}`);
   if (order.dueDate) facts.push(`Due / ready date: ${order.dueDate}`);
-  if (order.price != null && order.price !== '') {
+  // A price nobody has set (lib/part-from-print-file.js priceNeeded) is 0 on the job: a draft given it
+  // tells the customer the job is free.
+  const Parts = (typeof globalThis !== 'undefined' && globalThis.KhaytPartFromPrintFile) || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
+  const unpriced = !!(Parts && Parts.priceNeeded(order));
+  if (unpriced) facts.push('Price: not set yet. Do not state an amount, a balance or that anything is free.');
+  if (!unpriced && order.price != null && order.price !== '') {
     facts.push(`Amount: ${order.price}${opts.currency ? ' ' + opts.currency : ''}`);
   }
-  if (order.paidAmount != null && order.price != null) {
+  // Paid at the store, amount unknown: the draft must not ask for it.
+  const Pay = (typeof globalThis !== 'undefined' && globalThis.KhaytOrderPayment) || (typeof require === 'function' ? require('./order-payment.js') : null);
+  const storePaid = !!(Pay && Pay.storePaidWaits(order));
+  if (storePaid) facts.push('Payment: the online store says this order was paid. Do not ask for payment or state a balance.');
+  const storeState = Pay ? Pay.storeAsksFirst(order) : '';
+  if (storeState) facts.push(`Payment: at the online store this order was ${{ partly_paid: 'partly paid', partly_refunded: 'partly refunded', refunded: 'refunded', cancelled: 'cancelled', unknown: 'in a payment state nobody has checked yet' }[storeState]}. Do not ask for payment or state a balance.`);
+  if (!unpriced && !storePaid && !storeState && order.paidAmount != null && order.price != null) {
     const outstanding = (+order.price || 0) - (+order.paidAmount || 0);
     if (outstanding > 0) facts.push(`Outstanding balance: ${outstanding}${opts.currency ? ' ' + opts.currency : ''}`);
   }

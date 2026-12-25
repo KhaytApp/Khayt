@@ -47,10 +47,14 @@ test('slots swapped: the values move with their filament, and the numbering star
   }
 });
 
-test('another Bambu printer, nothing moved: its slicer reads the long lists itself, so they stay whole', () => {
-  const { cfg } = to(FOUR, { targetId: 'bambu-p1s', slotMap: [0, 1, 2, 3], mergeToSlots: true });
-  assert.deepEqual(cfg.nozzle_temperature, FOUR.nozzle_temperature);
-  assert.deepEqual(cfg.filament_self_index, FOUR.filament_self_index);
+// Only a project that names extruder_variant_list has its long lists read by filament (Bambu Studio's window, 2.9.2, looked
+// at on Dec 24 2026). Without it, entry N is filament N's: so one entry each.
+const NAMED = (o) => ({ ...o, extruder_variant_list: ['Direct Drive Standard,Direct Drive High Flow'] });
+test('another Bambu printer, nothing moved: with the list of variants the long lists stay whole, without it one entry each', () => {
+  const opts = { targetId: 'bambu-p1s', slotMap: [0, 1, 2, 3], mergeToSlots: true }, kept = to(NAMED(FOUR), opts).cfg, one = to(FOUR, opts).cfg;
+  assert.deepEqual([kept.nozzle_temperature, kept.filament_self_index], [FOUR.nozzle_temperature, FOUR.filament_self_index]);
+  assert.deepEqual([one.nozzle_temperature.length, one.filament_self_index], [4, ['1', '2', '3', '4']]);
+  assert.deepEqual(one.nozzle_temperature, to(FOUR, { targetId: 'snapmaker-u1' }).cfg.nozzle_temperature, 'its own, as for any other slicer');
 });
 
 /** Six filaments at 201..206 (High Flow 251..256). */
@@ -76,10 +80,25 @@ test('a file that does not say whose the values are: nothing is converted, whate
     const r = to(six, { targetId: 'snapmaker-u1', ...opts });
     assert.deepEqual([r.ok, r.code, r.members], [false, 'unclear_filaments', undefined], JSON.stringify(opts));
   }
-  // A Bambu printer reads the file itself; its colours are left where they were, and the maker is told.
-  const kept = to(six, { targetId: 'bambu-p1s', slotMap: [1, 0, 2, 3, 4, 5] });
+  // For a Bambu printer too: its window wouldn't take these lists, and new ones would be a guess.
+  assert.equal(to(six, { targetId: 'bambu-p1s' }).code, 'unclear_filaments');
+  // Lists it does take, whose variants have no names to choose by: left where they were, and the maker is told.
+  const same = { ...SIX, filament_extruder_variant: Array(12).fill('Direct Drive Standard') }, moved = { targetId: 'bambu-p1s', slotMap: [1, 0, 2, 3, 4, 5] };
+  assert.equal(to(same, moved).code, 'unclear_filaments', 'without the list of variants its window reads them by position');
+  const kept = to(NAMED(same), moved);
   assert.deepEqual(kept.cfg.filament_colour, SIX.filament_colour);
   assert.ok(kept.report.warnings.some((w) => /several values per filament/.test(w)));
+});
+
+test('a row that is there twice counts once; an empty list of variants is none', () => {
+  const twice = { ...SIX, filament_extruder_variant: Array(12).fill('Direct Drive High Flow'), nozzle_temperature: SIX.filament_self_index.map((f) => String(200 + +f)) };
+  const { cfg } = to(twice, { targetId: 'bambu-p1s' });
+  assert.deepEqual(cfg.nozzle_temperature, ['201', '202', '203', '204', '205', '206']);
+  assert.deepEqual(cfg.filament_self_index, ['1', '2', '3', '4', '5', '6']);
+  // One value differs: which one is meant can't be told.
+  assert.equal(to({ ...twice, nozzle_temperature: twice.nozzle_temperature.map((t, i) => (i === 1 ? '260' : t)) }, { targetId: 'bambu-p1s' }).code, 'unclear_filaments');
+  assert.equal(to({ ...SIX, extruder_variant_list: [] }, { targetId: 'bambu-p1s' }).cfg.nozzle_temperature.length, 6);
+  assert.equal(to({ ...SIX, extruder_variant_list: ['Direct Drive Standard'] }, { targetId: 'bambu-p1s' }).cfg.nozzle_temperature.length, 12);
 });
 
 test('Snapmaker Orca\'s own layout is reduced for a Bambu printer too, with nothing moved', () => {
@@ -103,9 +122,11 @@ test('split into plates for a Bambu printer: each slot keeps the temperature of 
 });
 
 test('eleven values that do not say whose they are: a Bambu printer\'s colours are not moved, split or merged', () => {
-  const unclear = { ...ELEVEN, filament_self_index: undefined };
+  // Lists Bambu Studio's window takes (long enough, equally long), but every entry has the same name.
+  const unclear = { ...ELEVEN, filament_extruder_variant: Array(11).fill('Direct Drive Standard') };
   for (const opts of [{ slotMap: [1, 0, 2, 3, 4, 5] }, { plateColours: [0, 1, 2, 3, 4, 5] }, { mergeToSlots: true }]) {
-    const { cfg, report } = to(unclear, { targetId: 'bambu-p1s', ...opts });
+    assert.equal(to(unclear, { targetId: 'bambu-p1s', ...opts }).code, 'unclear_filaments', 'without the list of variants');
+    const { cfg, report } = to(NAMED(unclear), { targetId: 'bambu-p1s', ...opts });
     assert.deepEqual(cfg.filament_colour, SIX.filament_colour, JSON.stringify(opts));
     assert.deepEqual(cfg.nozzle_temperature, ELEVEN.nozzle_temperature);
     assert.ok(report.warnings.some((w) => /several values per filament/.test(w)), JSON.stringify(report.warnings));
@@ -113,8 +134,9 @@ test('eleven values that do not say whose they are: a Bambu printer\'s colours a
 });
 
 test('split into plates with room for every filament: nothing moves, so a Bambu printer keeps its long lists', () => {
-  const { cfg } = to(FOUR, { targetId: 'bambu-p1s', plateColours: [0, 2] });
+  const { cfg } = to(NAMED(FOUR), { targetId: 'bambu-p1s', plateColours: [0, 2] });
   assert.deepEqual(cfg.nozzle_temperature, FOUR.nozzle_temperature);
+  assert.equal(to(FOUR, { targetId: 'bambu-p1s', plateColours: [0, 2] }).cfg.nozzle_temperature.length, 4, 'one each without the list of variants');
 });
 
 test('longer lists that hold one value throughout do not stop a colour from moving', () => {

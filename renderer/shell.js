@@ -26,6 +26,26 @@ if (typeof document !== 'undefined') {
     const menu = hit.closest('details.ovf');
     if (menu) menu.removeAttribute('open');
   }, true);
+  // One open menu at a time: a press elsewhere, or Escape, closes the others. (<details> does neither by itself.)
+  const shut = (but) => document.querySelectorAll('details.ovf[open]').forEach((d) => { if (d !== but) d.removeAttribute('open'); });
+  document.addEventListener('click', (e) => shut(e.target && e.target.closest ? e.target.closest('details.ovf') : null), true);
+  // Upwards when it would end below the window and there is more room above. (`toggle` doesn't bubble: capture.)
+  document.addEventListener('toggle', (e) => {
+    const box = e.target;
+    if (!box || !box.matches || !box.matches('details.ovf')) return;
+    box.classList.remove('up');
+    const menu = box.open && box.querySelector('.ovf-menu');
+    if (!menu) return;
+    const at = box.getBoundingClientRect(), end = menu.getBoundingClientRect().bottom, floor = global.innerHeight - 32;
+    if (end > floor && at.top > floor - at.bottom) box.classList.add('up');
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    const open = e.key === 'Escape' && document.querySelector('details.ovf[open]');
+    if (!open) return;
+    e.stopPropagation();
+    shut(null);
+    open.querySelector('summary').focus();
+  }, true);
 }
 
 const FOCUSABLE_SEL = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -102,6 +122,7 @@ function toast(msg, kind = 'info', ms = 2800, opts = {}) {
     for (const old of c.querySelectorAll('.toast.sticky')) if (old.dataset.msg === msg) old.remove();
     el.classList.add('sticky');
     el.dataset.msg = msg;
+    if (opts.id) el.dataset.id = opts.id;   // so that what put it up can take it down
     Object.assign(el.style, { whiteSpace: 'pre-line', maxWidth: 'min(460px, 90vw)' });
     const btn = document.createElement('button');
     btn.className = 'undo-btn';
@@ -141,7 +162,8 @@ function appendStackedModal(innerHtml, { zIndex = 10050 } = {}) {
   return overlay;
 }
 
-function confirmModal(message, { okText, cancelText, danger = false, title, focusCancel = false } = {}) {
+// `dismissValue`: what closing it (Escape, a click beside it) answers, where Cancel is an answer of its own.
+function confirmModal(message, { okText, cancelText, danger = false, title, focusCancel = false, dismissValue = false } = {}) {
   return new Promise(resolve => {
     const mount = $('#modalMount');
     const overlay = document.createElement('div');
@@ -183,14 +205,14 @@ function confirmModal(message, { okText, cancelText, danger = false, title, focu
     const escHandler = (e) => {
       if (e.key !== 'Escape') return;
       if (_escHandlerStack[_escHandlerStack.length - 1] !== escHandler) return;
-      cleanup(false);
+      cleanup(dismissValue);
     };
     _escHandlerStack.push(escHandler);
     document.addEventListener('keydown', escHandler);
     overlay.querySelector('[data-act="ok"]').addEventListener('click', () => cleanup(true));
     overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => cleanup(false));
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) cleanup(false);
+      if (e.target === overlay) cleanup(dismissValue);
     });
   });
 }
@@ -559,6 +581,8 @@ function syncTopbarTitle(tabId) {
   const titleKey = activeBtn?.querySelector('[data-i18n]')?.getAttribute('data-i18n');
   const topTitle = $('#topbarPageTitle');
   if (topTitle && titleKey) topTitle.textContent = t(titleKey);
+  // "New job" is the one thing to do on Today; on the other screens it stands back behind their own buttons.
+  if (!isBedReadyFlavor()) $('#btnTopNewJob')?.classList.toggle('primary', tabId === 'dashboard-tab');
   const sub = $('#topbarPageSubtitle');
   if (!sub) return;
   if (tabId === 'dashboard-tab') {
@@ -787,6 +811,29 @@ function switchTab(tabId) {
 let globalSearchOpen = false;
 let gsFocusedIndex = -1;
 
+/** The app in another language, wherever it was picked. The Settings list follows, or its Save would put the old one back. */
+function chooseLanguage(lang) {
+  i18n.set(lang);
+  settings.lang = lang;
+  for (const id of ['#set_lang', '#langSelect']) { const el = $(id); if (el) el.value = lang; }
+  saveAll();
+  initialRender();
+}
+
+/** Light, dark or as the computer, wherever it was picked. */
+function chooseAppearance(theme) {
+  applyTheme(theme);
+  settings.theme = theme;
+  const el = $('#set_theme');
+  if (el) el.value = theme;
+  saveAll();
+  window.KhaytIcon?.hydrateTopbar?.();
+}
+
+/** Every language by its own name, for somebody who can't read the one on screen. */
+const LANGUAGES = [['en', 'English'], ['ar', 'العربية'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'],
+  ['pt-BR', 'Português (Brasil)'], ['tr', 'Türkçe'], ['ja', '日本語'], ['zh', '中文']];
+
 function openGlobalSearch() {
   const overlay = $('#globalSearchOverlay');
   const input   = $('#globalSearchInput');
@@ -958,6 +1005,16 @@ function renderGlobalResults(term) {
         <span class="gs-meta">${escapeHtml(e.date || '')} · ${fmtPrice(e.amount)}</span>
       </div>`).join(''));
   }
+  // Light and dark left the bar: Settings › Appearance has them, and so does this search, in either language.
+  const looks = isBedReadyFlavor() ? [] : rankSearch(['dark', 'light', 'system'], term, (k) => `${t('set.theme.' + k)} ${k} ${t('set.theme')}`, 3);
+  if (looks.length) {
+    sections.push(`<div class="gs-group-label">${escapeHtml(t('set.theme'))}</div>`);
+    sections.push(looks.map((k) => `
+      <div class="gs-result" data-gs-action="look" data-gs-id="${k}">
+        <span class="gs-icon">◐</span>
+        <span class="gs-title">${escapeHtml(t('set.theme.' + k))}</span>
+      </div>`).join(''));
+  }
   if (matchInv.length) {
     sections.push(`<div class="gs-group-label">${escapeHtml(t('search.inventory'))}</div>`);
     sections.push(matchInv.map(i => `
@@ -975,6 +1032,7 @@ function renderGlobalResults(term) {
       const action = row.dataset.gsAction;
       const id     = row.dataset.gsId;
       closeGlobalSearch();
+      if (action === 'look')      chooseAppearance(id);
       if (action === 'order')     { switchTab('logs-tab');       setTimeout(() => { logSearchTerm = id; renderLogs(); }, 50); }
       if (action === 'client')    { switchTab('clients-tab');    setTimeout(() => { clientSearchTerm = id; renderClients(); }, 50); }
       if (action === 'product') {
@@ -1017,6 +1075,7 @@ function renderGlobalResults(term) {
           renderSuppliers();
           const row = document.querySelector(`[data-supplier-id="${CSS.escape(id)}"]`);
           if (row) {
+            row.closest('details')?.setAttribute('open', '');   // the list is folded on Inventory
             row.scrollIntoView({ behavior: 'smooth', block: 'center' });
             row.classList.add('highlight-flash');
             setTimeout(() => row.classList.remove('highlight-flash'), 1500);
@@ -1166,8 +1225,21 @@ function openHelpModal() {
     sizeLg: true,
     bodyHtml: `
       <div class="help-tab-nav">${tabNavHtml}</div>
-      <div id="helpTabContents">${tabContentHtml}</div>`,
+      <div id="helpTabContents">${tabContentHtml}</div>
+      <div class="help-foot">
+        <button type="button" class="btn sm" id="btnHelpFeedback">${escapeHtml(t('feedback.title'))}</button>
+        <div class="help-langs" role="group" aria-label="${escapeHtml(t('a11y.language'))}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/></svg>
+          ${LANGUAGES.map(([id, name]) => `<button type="button" class="help-lang" data-lang="${id}" lang="${id}"${id === i18n.current ? ' aria-pressed="true"' : ''}>${name}</button>`).join('')}
+        </div>
+      </div>`,
     onMount(modal) {
+      const close = () => modal.querySelector('[data-act="cancel"]').click();
+      modal.querySelector('#btnHelpFeedback').addEventListener('click', () => { close(); openFeedbackModal(); });
+      modal.querySelector('.help-langs').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-lang]');
+        if (b) { close(); chooseLanguage(b.dataset.lang); }
+      });
       modal.querySelector('.help-tab-nav').addEventListener('click', (e) => {
         const btn = e.target.closest('.help-tab-btn');
         if (!btn) return;
@@ -1274,6 +1346,8 @@ function openFeedbackModal() {
     resolveSettingsSection,
     SETTINGS_SECTION_ALIASES,
     openGlobalSearch,
+    chooseLanguage,
+    chooseAppearance,
     // Read accessor. `globalSearchOpen` is a `let` INSIDE this file's IIFE, so it is not a
     // global — app-boot.js's keydown handler referenced it directly and threw a
     // ReferenceError on every keystroke, which also meant Cmd/Ctrl+K never opened search.

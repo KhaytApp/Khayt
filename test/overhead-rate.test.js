@@ -295,7 +295,7 @@ function calculatorContext(settings, form, extra = {}) {
     settings, machines: [], printLog: [], currentBuild: [], currentPriceTiers: [], currentExtraLines: [],
     currentExtraMaterials: [], currentComponents: [], currentAssemblyQty: 1, consumables: [], lastQuote: null, overheadCache: null,
     $: (sel) => el(sel.replace(/^#/, '')),
-    document: { querySelector: () => null, querySelectorAll: () => [] },
+    document: { getElementById: (id) => el(id), querySelector: () => null, querySelectorAll: () => [] },
     window: {},
     populateCalcCurrency() {}, applyPartExtras: (p) => p, formHasPendingPart: () => false,
     computePartBreakdown: CC.computePartBreakdown,
@@ -309,7 +309,7 @@ function calculatorContext(settings, form, extra = {}) {
   vm.createContext(ctx);
   vm.runInContext(fnSource('renderer/build.js', 'clearOverheadCache'), ctx);
   vm.runInContext(fnSource('renderer/build.js', 'shopOverheadPerHour'), ctx);
-  for (const f of ['uncostedInForm', 'filamentPriceBlank', 'unknownFilamentInForm', 'noCostText', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
+  for (const f of ['editingOnce', 'formPartMarked', 'formPerLine', 'formPart', 'uncostedInForm', 'filamentPriceBlank', 'unknownFilamentInForm', 'noCostText', 'uncostedInCart', 'updateGrandTotal']) vm.runInContext(fnSource('renderer/build.js', f), ctx);
   vm.runInContext(fnSource('renderer/app-helpers.js', 'marginToneOf'), ctx);
   return { ctx, els };
 }

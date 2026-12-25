@@ -100,6 +100,22 @@
     return !code || code === base ? fmtPrice(n) : fmtMoneyIn(n, code);
   }
 
+  /** Is this job's price still to be set (lib/part-from-print-file.js priceNeeded)? */
+  function priceIsTbd(o) {
+    const F = global.KhaytPartFromPrintFile;
+    return !!(o && o.priceToSet === true && F && F.priceNeeded(o));
+  }
+
+  /** "Price to be set", as a label of its own (the words are also used inside a sentence). */
+  function priceTbdText() {
+    const s = String(global.t('job.price_tbd'));
+    const lang = (typeof global.localeTag === 'function' && global.localeTag()) || 'en';
+    return s.charAt(0).toLocaleUpperCase(lang) + s.slice(1);
+  }
+
+  /** What a list or a card writes for a job's price: the amount, or that nobody has set it. As text. */
+  const fmtJobPrice = (o) => (priceIsTbd(o) ? priceTbdText() : fmtOrderPrice(o.price, o));
+
   /** The mark a job's own figures are written in — for a label beside a
    *  field that takes an amount in the job's currency (a credit note). */
   function orderCurrencySymbol(o) {
@@ -229,6 +245,9 @@
     fmtMoneyIn,
     fmtMoneyMinor,
     fmtOrderPrice,
+    fmtJobPrice,
+    priceIsTbd,
+    priceTbdText,
     orderCurrencySymbol,
     fmtJobsTotal,
     clientCurrency,

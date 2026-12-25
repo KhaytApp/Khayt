@@ -30,6 +30,19 @@
   const ShelfSale = global.KhaytShelfSale
     || (typeof require === 'function' ? require('./shelf-sale.js') : null);
 
+  /**
+   * The platform's total as the job's price. Both platforms' totals have the tax in them: Salla's
+   * `amounts.total` is its sub_total, shipping and `tax.amount` added up, Zid's `order_total` is its
+   * invoice's "Total Inc. VAT" (their docs' own examples, read Dec 24). A shop that adds tax on top keeps
+   * its price without it (priceOfPaid), or 115 paid was billed at 132.25. Every other shop: as sent.
+   */
+  function priceFrom(total, settings, code) {
+    const Job = global.KhaytStoreOrderJob
+      || (typeof require === 'function' ? require('./store-order-job.js') : null);
+    const price = Job ? Job.priceOfPaid(total, settings, false, code) : total;
+    return price === +(+total).toFixed(2) || price === +(+total).toFixed(3) ? total : price;
+  }
+
   /** The platforms this answers for, and the label an order's title carries. */
   const PLATFORMS = { salla: 'Salla', zid: 'Zid' };
 
@@ -97,7 +110,7 @@
    * is a number everywhere downstream; it is reached only when the platform
    * genuinely sent nothing.
    */
-  function newOrder(source, parsed, ctx) {
+  function newOrder(source, parsed, ctx, settings) {
     const ref = StorefrontOrders.sourceOrderIdFrom(source, parsed);
     const price = StorefrontOrders.orderPriceFrom(source, parsed);
     const order = {
@@ -106,7 +119,7 @@
       client: StorefrontOrders.customerNameFrom(source, parsed),
       status: 'pending',
       date: ctx.day,
-      price: price === null ? 0 : price,
+      price: price === null ? 0 : priceFrom(price, settings, StorefrontOrders.orderCurrencyFrom(source, parsed)),
       notes: StorefrontOrders.noteFor(source, ref),
       source,
     };
@@ -114,6 +127,20 @@
     // be recognised without parsing prose. Absent, not empty, when the
     // platform sent no id — as the Node server has always written it.
     if (ref) order.sourceOrderId = ref;
+    // Born with the code of its customer link; the host gives it, as it gives the id.
+    if (typeof ctx.trackingToken === 'string' && ctx.trackingToken) order.trackingToken = ctx.trackingToken;
+    // What the platform reported, tax in it. Also what tells this job from one priced at that total
+    // before Dec 2026 (lib/store-order-job.js billedOver).
+    if (price !== null) order.platformTotal = price;
+    // The buyer paid in another currency than the shop's: the job says so, with today's rate when the shop
+    // has one. Without it 100 USD entered the book as 100 SAR. In the shop's own, nothing is written, as ever.
+    const code = StorefrontOrders.orderCurrencyFrom(source, parsed);
+    const s = settings || {};
+    if (code && code !== (s.currency || 'SAR')) {
+      order.currency = code;
+      const rate = Number((s.exchangeRates || {})[code]);
+      if (Number.isFinite(rate) && rate > 0) order.fxRate = rate;
+    }
     // The platform named no price: not an order for 0 (lib/part-from-print-file.js priceNeeded).
     if (price === null) order.priceToSet = true;
     return order;
@@ -135,7 +162,7 @@
   /**
    * The book with this delivery in it.
    *
-   * `ctx` is `{ id, day, at }`: the new row's id, the shop's calendar day
+   * `ctx` is `{ id, day, at, trackingToken? }`: the new row's id, the shop's calendar day
    * (`YYYY-MM-DD`, local — not UTC, which names the wrong day for three hours
    * of every Riyadh night) and the moment as ISO-8601.
    *
@@ -146,7 +173,7 @@
     if (!PLATFORMS[source]) throw new Error(`not a storefront this answers for: ${source}`);
     const log = [...((cur && cur.printLog) || [])];
     if (alreadyRecorded(source, parsed, log)) return { store: cur, order: null, duplicate: true };
-    const taken = takeOffTheShelf(source, parsed, cur, newOrder(source, parsed, ctx), ctx.at);
+    const taken = takeOffTheShelf(source, parsed, cur, newOrder(source, parsed, ctx, cur && cur.settings), ctx.at);
     const order = asJob(source, parsed, cur, taken.order, ctx);
     log.unshift(order);
     return { store: { ...taken.store, printLog: log }, order, duplicate: false };

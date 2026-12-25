@@ -132,7 +132,8 @@ struct PaymentPlanSheet: View {
         .shopSheet(item: $recording) { r in
             PlanRecordSheet(shop: shop, amount: r.pay, currency: currency) { method, day in
                 recording = nil
-                act { await shop.recordPlanRow(job.id, rows: rows, rowId: r.row.ruleId, method: method, paidAt: day) }
+                act { await shop.recordPlanRow(job.id, rows: rows, rowId: r.row.ruleId, method: method, paidAt: day,
+                                               opened: openedRows) }
             } cancel: { recording = nil }
         }
         .task { if !preset { await reload() } }
@@ -174,7 +175,7 @@ struct PaymentPlanSheet: View {
             // The long "Covered by…" action has a line of its own, so it is never cut.
             if covered && !locked {
                 Button(shop.words.callIt("ppd.cover")) {
-                    whenBased { act { await shop.coverPlanRow(job.id, rows: rows, rowId: row.ruleId) } }
+                    whenBased { act { await shop.coverPlanRow(job.id, rows: rows, rowId: row.ruleId, opened: openedRows) } }
                 }
                 .buttonStyle(.link)
             }
@@ -352,8 +353,11 @@ struct PaymentPlanSheet: View {
         return shop.words.callIt("ppd.no_base_q", ["amount": .string(money(PaymentPlanRules.roundAt(max(0, paid - paidRows), places)))])
     }
 
+    /// The plan as the book held it when these rows were read (`ListClash`).
+    private var openedRows: [JSONValue]? { context.map { PaymentPlanRules.rows($0.before) } }
+
     private func save() {
-        act(closeOnSuccess: true) { await shop.savePlan(job.id, rows: rows) }
+        act(closeOnSuccess: true) { await shop.savePlan(job.id, rows: rows, opened: openedRows) }
     }
 
     private func act(closeOnSuccess: Bool = false, _ write: @escaping () async -> Bool) {

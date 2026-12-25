@@ -1,0 +1,563 @@
+{
+ "about": "Written by scripts/write-printer-beds.js from the makers' own presets. No bed of ours may be larger.",
+ "beds": {
+  "profile snapmaker-u1": {
+   "x": 270,
+   "y": 270,
+   "z": 270.05,
+   "blocked": [],
+   "preset": "Snapmaker U1 (0.4 nozzle)",
+   "from": "Snapmaker Orca, Snapmaker"
+  },
+  "profile bambu-x1c": {
+   "x": 256,
+   "y": 256,
+   "z": 250,
+   "blocked": [
+    "0x0",
+    "18x0",
+    "18x28",
+    "0x28"
+   ],
+   "preset": "Bambu Lab X1 Carbon 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "profile bambu-p1s": {
+   "x": 256,
+   "y": 256,
+   "z": 250,
+   "blocked": [
+    "0x0",
+    "18x0",
+    "18x28",
+    "0x28"
+   ],
+   "preset": "Bambu Lab P1S 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "profile bambu-p2s": {
+   "x": 256,
+   "y": 256,
+   "z": 256,
+   "blocked": [],
+   "preset": "Bambu Lab P2S 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "profile bambu-a1": {
+   "x": 256,
+   "y": 256,
+   "z": 256,
+   "blocked": [],
+   "preset": "Bambu Lab A1 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "profile bambu-a1-no-ams": {
+   "x": 256,
+   "y": 256,
+   "z": 256,
+   "blocked": [],
+   "preset": "Bambu Lab A1 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "profile creality-ender-3-v3": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Creality Ender-3 V3 0.4 nozzle",
+   "from": "BambuStudio, Creality"
+  },
+  "profile creality-k2": {
+   "x": 350,
+   "y": 350,
+   "z": 350,
+   "blocked": [],
+   "preset": "Creality K2 Plus 0.4 nozzle",
+   "from": "Snapmaker Orca, Creality"
+  },
+  "profile creality-hi": {
+   "x": 260,
+   "y": 260,
+   "z": 300,
+   "blocked": [],
+   "preset": "Creality Hi 0.4 nozzle",
+   "from": "Snapmaker Orca, Creality"
+  },
+  "profile anycubic-kobra-s1": {
+   "x": 250,
+   "y": 250,
+   "z": 250,
+   "blocked": [],
+   "preset": "Anycubic Kobra S1 0.4 nozzle",
+   "from": "Snapmaker Orca, Anycubic"
+  },
+  "profile anycubic-kobra-3": {
+   "x": 255,
+   "y": 255,
+   "z": 260,
+   "blocked": [
+    "0x0",
+    "255x0",
+    "255x255",
+    "0x255",
+    "0x0",
+    "2x2",
+    "2x253",
+    "253x253",
+    "253x2",
+    "2x2"
+   ],
+   "preset": "Anycubic Kobra 3 0.4 nozzle",
+   "from": "Snapmaker Orca, Anycubic"
+  },
+  "profile bambu-h2d": {
+   "x": 350,
+   "y": 320,
+   "z": 325,
+   "blocked": [],
+   "preset": "Bambu Lab H2D 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "profile bambu-x1e": {
+   "x": 256,
+   "y": 256,
+   "z": 250,
+   "blocked": [
+    "0x0",
+    "18x0",
+    "18x28",
+    "0x28"
+   ],
+   "preset": "Bambu Lab X1E 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "profile bambu-a1-mini": {
+   "x": 180,
+   "y": 180,
+   "z": 180,
+   "blocked": [],
+   "preset": "Bambu Lab A1 mini 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "profile creality-k1c": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Creality K1C 0.4 nozzle",
+   "from": "BambuStudio, Creality"
+  },
+  "profile creality-k1-max": {
+   "x": 300,
+   "y": 300,
+   "z": 300,
+   "blocked": [],
+   "preset": "Creality K1 Max 0.4 nozzle",
+   "from": "BambuStudio, Creality"
+  },
+  "profile qidi-xmax3": {
+   "x": 325,
+   "y": 325,
+   "z": 315,
+   "blocked": [],
+   "preset": "Qidi X-Max 3 0.4 nozzle",
+   "from": "BambuStudio, Qidi"
+  },
+  "profile sovol-sv08": {
+   "x": 350,
+   "y": 350,
+   "z": 345,
+   "blocked": [],
+   "preset": "Sovol SV08 0.4 nozzle",
+   "from": "Snapmaker Orca, Sovol"
+  },
+  "profile flashforge-ad5m-pro": {
+   "x": 220,
+   "y": 220,
+   "z": 220,
+   "blocked": [],
+   "preset": "Flashforge Adventurer 5M Pro 0.4 Nozzle",
+   "from": "Snapmaker Orca, Flashforge"
+  },
+  "profile elegoo-centauri-carbon": {
+   "x": 257,
+   "y": 257,
+   "z": 257,
+   "blocked": [
+    "246x0",
+    "256x0",
+    "256x20",
+    "246x20"
+   ],
+   "preset": "Elegoo Centauri Carbon 0.4 nozzle",
+   "from": "Snapmaker Orca, Elegoo"
+  },
+  "profile elegoo-centauri-carbon-canvas": {
+   "x": 257,
+   "y": 257,
+   "z": 257,
+   "blocked": [
+    "246x0",
+    "256x0",
+    "256x20",
+    "246x20"
+   ],
+   "preset": "Elegoo Centauri Carbon 0.4 nozzle",
+   "from": "Snapmaker Orca, Elegoo"
+  },
+  "catalogue bambu-x1c": {
+   "x": 256,
+   "y": 256,
+   "z": 250,
+   "blocked": [
+    "0x0",
+    "18x0",
+    "18x28",
+    "0x28"
+   ],
+   "preset": "Bambu Lab X1 Carbon 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "catalogue bambu-x1e": {
+   "x": 256,
+   "y": 256,
+   "z": 250,
+   "blocked": [
+    "0x0",
+    "18x0",
+    "18x28",
+    "0x28"
+   ],
+   "preset": "Bambu Lab X1E 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "catalogue bambu-p1s": {
+   "x": 256,
+   "y": 256,
+   "z": 250,
+   "blocked": [
+    "0x0",
+    "18x0",
+    "18x28",
+    "0x28"
+   ],
+   "preset": "Bambu Lab P1S 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "catalogue bambu-p1p": {
+   "x": 256,
+   "y": 256,
+   "z": 250,
+   "blocked": [
+    "0x0",
+    "18x0",
+    "18x28",
+    "0x28"
+   ],
+   "preset": "Bambu Lab P1P 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "catalogue bambu-a1": {
+   "x": 256,
+   "y": 256,
+   "z": 256,
+   "blocked": [],
+   "preset": "Bambu Lab A1 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "catalogue bambu-a1-mini": {
+   "x": 180,
+   "y": 180,
+   "z": 180,
+   "blocked": [],
+   "preset": "Bambu Lab A1 mini 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "catalogue bambu-h2d": {
+   "x": 350,
+   "y": 320,
+   "z": 325,
+   "blocked": [],
+   "preset": "Bambu Lab H2D 0.4 nozzle",
+   "from": "BambuStudio, BBL"
+  },
+  "catalogue prusa-mk4s": {
+   "x": 250,
+   "y": 210,
+   "z": 220,
+   "blocked": [],
+   "preset": "Prusa MK4S 0.4 nozzle",
+   "from": "Snapmaker Orca, Prusa"
+  },
+  "catalogue prusa-mk4": {
+   "x": 250,
+   "y": 210,
+   "z": 220,
+   "blocked": [],
+   "preset": "Prusa MK4 0.4 nozzle",
+   "from": "Snapmaker Orca, Prusa"
+  },
+  "catalogue prusa-mk3s": {
+   "x": 250,
+   "y": 210,
+   "z": 210,
+   "blocked": [],
+   "preset": "Prusa MK3S 0.4 nozzle",
+   "from": "BambuStudio, Prusa"
+  },
+  "catalogue prusa-mini": {
+   "x": 180,
+   "y": 180,
+   "z": 180,
+   "blocked": [],
+   "preset": "Prusa MINI 0.4 nozzle",
+   "from": "BambuStudio, Prusa"
+  },
+  "catalogue prusa-xl": {
+   "x": 360,
+   "y": 360,
+   "z": 360,
+   "blocked": [],
+   "preset": "Prusa XL 0.4 nozzle",
+   "from": "Snapmaker Orca, Prusa"
+  },
+  "catalogue prusa-core-one": {
+   "x": 250,
+   "y": 220,
+   "z": 270,
+   "blocked": [],
+   "preset": "Prusa CORE One 0.4 nozzle",
+   "from": "Snapmaker Orca, Prusa"
+  },
+  "catalogue creality-k1": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Creality K1 0.4 nozzle",
+   "from": "BambuStudio, Creality"
+  },
+  "catalogue creality-k1-max": {
+   "x": 300,
+   "y": 300,
+   "z": 300,
+   "blocked": [],
+   "preset": "Creality K1 Max 0.4 nozzle",
+   "from": "BambuStudio, Creality"
+  },
+  "catalogue creality-k2-plus": {
+   "x": 350,
+   "y": 350,
+   "z": 350,
+   "blocked": [],
+   "preset": "Creality K2 Plus 0.4 nozzle",
+   "from": "Snapmaker Orca, Creality"
+  },
+  "catalogue creality-ender3v3": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Creality Ender-3 V3 0.4 nozzle",
+   "from": "BambuStudio, Creality"
+  },
+  "catalogue creality-ender3v3se": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Creality Ender-3 V3 SE 0.4 nozzle",
+   "from": "Snapmaker Orca, Creality"
+  },
+  "catalogue creality-ender3s1": {
+   "x": 220,
+   "y": 220,
+   "z": 270,
+   "blocked": [],
+   "preset": "Creality Ender-3 S1 0.4 nozzle",
+   "from": "BambuStudio, Creality"
+  },
+  "catalogue creality-ender3": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Creality Ender-3 0.4 nozzle",
+   "from": "Snapmaker Orca, Creality"
+  },
+  "catalogue anycubic-kobra3": {
+   "x": 255,
+   "y": 255,
+   "z": 260,
+   "blocked": [
+    "0x0",
+    "255x0",
+    "255x255",
+    "0x255",
+    "0x0",
+    "2x2",
+    "2x253",
+    "253x253",
+    "253x2",
+    "2x2"
+   ],
+   "preset": "Anycubic Kobra 3 0.4 nozzle",
+   "from": "Snapmaker Orca, Anycubic"
+  },
+  "catalogue anycubic-kobra2": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Anycubic Kobra 2 0.4 nozzle",
+   "from": "BambuStudio, Anycubic"
+  },
+  "catalogue elegoo-neptune4": {
+   "x": 225,
+   "y": 225,
+   "z": 265,
+   "blocked": [],
+   "preset": "Elegoo Neptune 4 0.4 nozzle",
+   "from": "BambuStudio, Elegoo"
+  },
+  "catalogue elegoo-neptune4pro": {
+   "x": 235,
+   "y": 230,
+   "z": 265,
+   "blocked": [],
+   "preset": "Elegoo Neptune 4 Pro 0.4 nozzle",
+   "from": "BambuStudio, Elegoo"
+  },
+  "catalogue elegoo-centauri-carbon": {
+   "x": 257,
+   "y": 257,
+   "z": 257,
+   "blocked": [
+    "246x0",
+    "256x0",
+    "256x20",
+    "246x20"
+   ],
+   "preset": "Elegoo Centauri Carbon 0.4 nozzle",
+   "from": "Snapmaker Orca, Elegoo"
+  },
+  "catalogue sovol-sv08": {
+   "x": 350,
+   "y": 350,
+   "z": 345,
+   "blocked": [],
+   "preset": "Sovol SV08 0.4 nozzle",
+   "from": "Snapmaker Orca, Sovol"
+  },
+  "catalogue sovol-sv06": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Sovol SV06 0.4 High-Speed nozzle",
+   "from": "Snapmaker Orca, Sovol"
+  },
+  "catalogue sovol-sv07": {
+   "x": 220,
+   "y": 220,
+   "z": 250,
+   "blocked": [],
+   "preset": "Sovol SV07 0.4 nozzle",
+   "from": "Snapmaker Orca, Sovol"
+  },
+  "catalogue snapmaker-u1": {
+   "x": 270,
+   "y": 270,
+   "z": 270.05,
+   "blocked": [],
+   "preset": "Snapmaker U1 (0.4 nozzle)",
+   "from": "Snapmaker Orca, Snapmaker"
+  },
+  "catalogue snapmaker-artisan": {
+   "x": 400,
+   "y": 400,
+   "z": 400,
+   "blocked": [],
+   "preset": "Snapmaker Artisan (0.4 nozzle)",
+   "from": "Snapmaker Orca, Snapmaker"
+  },
+  "catalogue snapmaker-j1": {
+   "x": 324,
+   "y": 200,
+   "z": 200,
+   "blocked": [
+    "312x0",
+    "324x0",
+    "324x200",
+    "312x200"
+   ],
+   "preset": "Snapmaker J1 (0.4 nozzle)",
+   "from": "Snapmaker Orca, Snapmaker"
+  },
+  "catalogue qidi-x-max3": {
+   "x": 325,
+   "y": 325,
+   "z": 315,
+   "blocked": [],
+   "preset": "Qidi X-Max 3 0.4 nozzle",
+   "from": "BambuStudio, Qidi"
+  },
+  "catalogue qidi-x-plus3": {
+   "x": 280,
+   "y": 280,
+   "z": 270,
+   "blocked": [],
+   "preset": "Qidi X-Plus 3 0.4 nozzle",
+   "from": "BambuStudio, Qidi"
+  },
+  "catalogue flsun-v400": {
+   "x": 300,
+   "y": 300,
+   "z": 410,
+   "blocked": [],
+   "preset": "FLSun V400 0.4 nozzle",
+   "from": "Snapmaker Orca, FLSun"
+  },
+  "catalogue flsun-s1": {
+   "x": 320,
+   "y": 320,
+   "z": 430,
+   "blocked": [],
+   "preset": "FLSun S1 0.4 nozzle",
+   "from": "Snapmaker Orca, FLSun"
+  },
+  "catalogue raise3d-pro3": {
+   "x": 340,
+   "y": 300,
+   "z": 300,
+   "blocked": [],
+   "preset": "Raise3D Pro3 0.4 nozzle (Dual)",
+   "from": "Snapmaker Orca, Raise3D"
+  }
+ },
+ "notCompared": [
+  "profile prusa-mk4-mmu3",
+  "profile prusa-mk4s-mmu3",
+  "profile prusa-core-one-indx-8t",
+  "profile prusa-core-one-indx-4t",
+  "profile prusa-xl-5t",
+  "profile prusa-xl-2t",
+  "profile prusa-mk4s",
+  "profile prusa-core-one",
+  "profile prusa-mk3s-mmu2s",
+  "profile qidi-plus4",
+  "catalogue creality-cr10",
+  "catalogue anycubic-photon-m5s",
+  "catalogue anycubic-photon-m3",
+  "catalogue elegoo-saturn4-ultra",
+  "catalogue elegoo-mars5-ultra",
+  "catalogue qidi-plus4",
+  "catalogue voron-24-350",
+  "catalogue voron-trident-300",
+  "catalogue voron-01",
+  "catalogue ultimaker-s5",
+  "catalogue ultimaker-s3",
+  "catalogue generic-fdm",
+  "catalogue generic-resin"
+ ]
+}

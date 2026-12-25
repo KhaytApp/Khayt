@@ -102,3 +102,27 @@ test('the desktop refuses and says why, before it writes or sends anything', () 
   before(read('app-exports.js'), 'exportQuoteApprovalPage');
   assert.match(read('operations-extras.js'), /selectQuotesDueForFollowUp\([^\n]*\n\s*\.filter\([^\n]*refuseWithoutPrice/, 'nor counted as followed up');
 });
+
+test('priceNeeded: the shared cases, among them a price 4.0.0-beta.49 worked out from the parts', () => {
+  const cases = require('./fixtures/price-needed-vectors.json').needed;
+  assert.equal(cases.length, 24);
+  for (const c of cases) assert.deepEqual(F.priceNeeded(c.job), c.needed, c.why);
+});
+
+test('once such a price counts, a part added moves it again; a price still to be set stays where it is', () => {
+  const E = globalThis.KhaytOrderEdit || require('../lib/order-edit.js');
+  const part = { id: 'p1', name: 'Shade', qty: 1, printTime: 2, printWeight: 50, baseCost: 40 };
+  const lamp = { name: 'Base', qty: 1, printTime: 1, printWeight: 20, baseCost: 15 };
+  const job = (x) => ({ id: 'J1', status: 'pending', project: 'Lamp', price: 40, priceToSet: true, paidAmount: 0, parts: [part], ...x });
+  const ctx = { settings: { currency: 'SAR', defaultMargin: 0 }, clients: [], id: 'e2', priceId: 'e3', ids: [] };
+  const old = job({ editHistory: [{ id: 'e1', fields: { parts: { from: 'a', to: 'b' }, price: { from: 0, to: 40 } } }] });
+  E.applyParts(old, [part, lamp], ctx);
+  const plain = job({ priceToSet: undefined });
+  E.applyParts(plain, [part, lamp], ctx);
+  assert.notEqual(plain.price, 40);
+  assert.equal(old.price, plain.price);
+  const open = job({ price: 0 });
+  E.applyParts(open, [part, lamp], ctx);
+  assert.equal(open.price, 0);
+  assert.deepEqual(F.priceNeeded(open), { parts: [] });
+});

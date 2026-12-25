@@ -39,7 +39,8 @@ public enum ImportOnce {
     /// What a NEW record carries, per collection (wider than an edit's); the rest is named in a loss.
     public static let create: [String: [String]] = [
         "printLog": ["project", "clientId", "machineId", "notes", "price", "discountPct", "shippingCost", "parts",
-                     "internalNotes", "invoiceNotes", "deliveryAddress", "material", "tags", "customData", "priorityLevel", "dueDate"],
+                     "internalNotes", "invoiceNotes", "deliveryAddress", "material", "tags", "customData", "priorityLevel", "dueDate",
+                     "currency", "fxRate"],
         "clients": ["name", "nameEn", "nameAr", "phone", "email", "whatsapp", "address", "city", "country",
                     "company", "vatNumber", "crNumber", "currency", "notes", "tags", "source"],
         "inventory": ["material", "brand", "color", "colour", "cost", "vendor", "notes", "materialType", "lot",

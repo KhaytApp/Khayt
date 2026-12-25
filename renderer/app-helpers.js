@@ -39,6 +39,25 @@ function shopField(base, lang) {
 }
 
 /** The shop's name in the current language, or the best one it has. */
+/**
+ * "{n} jobs": a count in the language's own plural (`key_one`, `key_few`, … else `key`). Plain
+ * text; `shown` is put in the number's place when it isn't the bare number.
+ */
+function countPhrase(key, n, shown) {
+  let form = 'other';
+  try { form = new Intl.PluralRules(localeTag()).select(n); } catch (_) { form = n === 1 ? 'one' : 'other'; }
+  const at = shown == null ? String(n) : shown;
+  const own = t(`${key}_${form}`, { n: at });
+  return own && own !== `${key}_${form}` ? own : t(key, { n: at });
+}
+
+/** The same for a status bar: escaped HTML with the number in bold. `numStyle` is ours, never a book's. */
+function countPhraseHtml(key, n, numStyle) {
+  const at = '\u0001'; // stands in for the number until the words are escaped
+  const number = `<b${numStyle ? ` style="${numStyle}"` : ''}>${escapeHtml(String(n))}</b>`;
+  return escapeHtml(countPhrase(key, n, at)).split(at).join(number);
+}
+
 function shopName(lang) { return shopField('biz', lang); }
 
 function localName(obj) {
@@ -750,6 +769,8 @@ function sliceFailureText(said, fallback) {
     // in test/render-paths.test.js and not in the app.
     shopField,
     shopName,
+    countPhrase,
+    countPhraseHtml,
     payStatus,
     csvEsc,
     downloadBlob,

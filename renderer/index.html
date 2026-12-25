@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/beta-thanks.css" />
   <link rel="stylesheet" href="css/board-cards.css" />
   <link rel="stylesheet" href="css/calc-no-cost.css" />
+  <link rel="stylesheet" href="css/calculator.css" />
   <link rel="stylesheet" href="css/camera-live.css" />
   <link rel="stylesheet" href="css/cloud-cameras.css" />
   <link rel="stylesheet" href="css/connect-help.css" />
@@ -18,18 +19,22 @@
   <link rel="stylesheet" href="css/design-scale.css" />
   <link rel="stylesheet" href="css/ends-at.css" />
   <link rel="stylesheet" href="css/group-pictures.css" />
-  <link rel="stylesheet" href="css/inventory-list.css" />
+  <link rel="stylesheet" href="css/inventory.css" />
   <link rel="stylesheet" href="css/invoice-adopt.css" />
   <link rel="stylesheet" href="css/job-money.css" />
   <link rel="stylesheet" href="css/jobs-views.css" />
   <link rel="stylesheet" href="css/library-duplicates.css" />
   <link rel="stylesheet" href="css/linked-folders.css" />
   <link rel="stylesheet" href="css/member-cameras.css" />
+  <link rel="stylesheet" href="css/new-jobs-preset.css" />
   <link rel="stylesheet" href="css/overpaid.css" />
   <link rel="stylesheet" href="css/phone-grant.css" />
   <link rel="stylesheet" href="css/quote-form-materials.css" />
+  <link rel="stylesheet" href="css/slice-questions.css" />
   <link rel="stylesheet" href="css/today.css" />
+  <link rel="stylesheet" href="css/top-bar.css" />
   <link rel="stylesheet" href="css/usb-printers.css" />
+  <link rel="stylesheet" href="css/vat-line.css" />
   <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
 <link rel="stylesheet" href="invoice.css">
@@ -207,31 +212,18 @@
         </div>
         <span class="grow topbar-spacer"></span>
         <div class="row gap8 topbar-actions wrap">
-          <button type="button" class="btn primary sm" id="btnTopNewJob" data-i18n="js.new_job">New job</button>
-          <button type="button" class="btn ghost icon sm" id="themeToggle" title="Toggle theme" aria-label="Toggle theme" data-i18n-title="ui.toggle_theme" data-i18n-aria="ui.toggle_theme">◐</button>
-          <button type="button" class="btn ghost sm" id="btnHelp" data-i18n="help.btn" data-i18n-title="help.btn_label" data-i18n-aria="help.btn_label" title="Help" aria-label="Help">?</button>
           <button type="button" class="btn ghost sm" id="btnGlobalSearch" aria-label="Global search" data-i18n-aria="ui.global_search" title="Global search"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="18"></span> <span class="muted kh-shortcut" data-mac="⌘K" dir="ltr" style="font-size:10px">Ctrl K</span></button>
           <div class="khayt-bell tb-notif-wrap" style="position:relative">
-            <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notifPanel"><span aria-hidden="true" data-khayt-icon="bell" data-icon-size="18"></span></button>
+            <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" aria-expanded="false" aria-controls="notifPanel"><span aria-hidden="true" data-khayt-icon="bell" data-icon-size="18"></span></button>
             <span class="khayt-bdot" id="notifBadge" style="display:none"></span>
             <div id="notifPanel" style="display:none;position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:340px;max-height:480px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-pop);z-index:8000"></div>
           </div>
-          <button type="button" class="btn ghost sm" id="btnFeedback" data-i18n="feedback.title" data-i18n-aria="feedback.title" aria-label="Feedback &amp; bug reports" title="Feedback &amp; bug reports">💬</button>
+          <button type="button" class="btn ghost sm" id="btnHelp" data-i18n="help.btn" data-i18n-title="help.btn_label" data-i18n-aria="help.btn_label" title="Help" aria-label="Help">?</button>
           <select class="input" id="locationFilter" hidden aria-label="Location filter" data-i18n-aria="ui.filter_location" data-i18n-title="ui.filter_location" style="width:auto;height:34px;min-width:100px" title="Filter by location">
             <option value="">All locations</option>
           </select>
           <button type="button" class="btn ghost sm" id="btnNavSwitchOp" title="Switch operator" style="display:none"><span aria-hidden="true" data-khayt-icon="user" data-icon-size="18"></span> <span id="operatorNavBadge"></span></button>
-          <select class="input" id="langSelect" aria-label="Language" data-i18n-aria="a11y.language" style="width:auto;height:34px;min-width:72px">
-            <option value="en">EN</option>
-            <option value="ar">ع</option>
-            <option value="de">DE</option>
-            <option value="es">ES</option>
-            <option value="fr">FR</option>
-            <option value="zh">中文</option>
-            <option value="ja">日本語</option>
-            <option value="tr">TR</option>
-            <option value="pt-BR">PT</option>
-          </select>
+          <button type="button" class="btn primary sm" id="btnTopNewJob" data-i18n="js.new_job">New job</button>
         </div>
       </header>
 
@@ -265,403 +257,275 @@
     </section>
 
     <!-- ===================== CALCULATOR ===================== -->
-    <section id="calculator-tab" class="tab-content khayt-calc" role="tabpanel" aria-labelledby="tabbtn-calculator-tab" aria-hidden="true" tabindex="-1">
+    <!-- Khayt's own Calculator (refined look, Figma 442:151, approved Dec 25). The fields keep their ids:
+         the scripts work by them. The figures, the parts and the "⋯" menu
+         are drawn by renderer/calculator-view.js. Bed Ready has its own markup in bedready.html. -->
+    <section id="calculator-tab" class="tab-content khayt-calculator" role="tabpanel" aria-labelledby="tabbtn-calculator-tab" aria-hidden="true" tabindex="-1">
+      <div class="cv-grid">
+        <div class="cv-main">
 
-      <div class="grid">
+          <div class="card cv-part">
+            <div class="cv-head">
+              <h3 class="cv-title" data-i18n="calc.part_title">Part</h3>
+              <div class="seg" id="calcTechSeg" role="group" data-i18n-aria="calc.tech_aria" aria-label="Print technology">
+                <button type="button" aria-pressed="true" data-calc-tech="fdm" data-i18n="queue.filter_fdm">FDM</button>
+                <button type="button" aria-pressed="false" data-calc-tech="resin" data-i18n="queue.filter_resin">Resin</button>
+              </div>
+              <details class="ovf act-end" id="calcMore">
+                <summary class="iv-more" role="button" data-i18n-aria="common.more" aria-label="More actions" data-i18n-title="common.more" title="More actions"><span data-khayt-icon="more" data-icon-size="16" aria-hidden="true"></span></summary>
+                <div class="ovf-menu">
+                  <details class="cv-sub"><summary data-i18n="calc.m_preset">Use a printer preset</summary><div id="calcPresetList"></div></details>
+                  <button type="button" id="btnSavePreset" data-i18n="calc.m_preset_save">Save as printer preset…</button>
+                  <div class="ovf-sep"></div>
+                  <details class="cv-sub"><summary data-i18n="calc.m_job">Use a job template</summary><div id="calcJobTplList"></div></details>
+                  <button type="button" id="btnSaveJobTemplate" data-i18n="calc.m_job_save">Save as job template…</button>
+                  <div class="ovf-sep"></div>
+                  <details class="cv-sub"><summary data-i18n="calc.m_quote">Use a quote template</summary><div id="calcQuoteTplList"></div></details>
+                  <button type="button" id="btnSaveTpl" data-i18n="calc.m_quote_save">Save as quote template…</button>
+                  <div class="ovf-sep"></div>
+                  <label class="cv-tick" id="newJobsRow" hidden>
+                    <span><span data-i18n="calc.m_new_jobs">Use these rates for new jobs</span>
+                      <small id="newJobsHint" data-i18n="calc.new_jobs_hint">New jobs start with these rates. Saved jobs and products don’t change.</small></span>
+                    <input type="checkbox" role="switch" id="newJobsSwitch" aria-describedby="newJobsHint">
+                  </label>
+                  <button type="button" id="btnAiQuote" data-i18n="calc.m_ai">Fill in from a description (AI)…</button>
+                </div>
+              </details>
+            </div>
+            <!-- What the "⋯" lists act on: the code reads the chosen one here. -->
+            <div hidden>
+              <select id="printerPreset" tabindex="-1"></select>
+              <select id="jobTemplateSelect" tabindex="-1"></select>
+              <select id="quoteTplSelect" tabindex="-1"></select>
+            </div>
+            <p class="new-jobs-stale" id="newJobsStale" role="status" hidden data-i18n="calc.new_jobs_stale">The rates for new jobs have changed since you started. Choose the preset again to use them.</p>
 
-        <div class="card material">
-          <div class="row between wrap gap12" style="margin-bottom:14px;align-items:center">
-          <h3 class="card-head" style="margin:0"><span class="swatch"></span><span data-i18n="calc.part.title">1. Part & material</span></h3>
-          <div class="seg" id="calcTechSeg" role="group" aria-label="Print technology">
-            <button type="button" class="on" data-calc-tech="fdm" data-i18n="queue.filter_fdm">FDM</button>
-            <button type="button" data-calc-tech="resin" data-i18n="queue.filter_resin">Resin</button>
+            <div class="cv-file" id="calcDropRow">
+              <div id="modelDrop" role="button" tabindex="0" data-i18n-aria="intake.drop_aria" aria-label="Drop a model file, or click to choose one"><span data-i18n="intake.drop_hint">Drop an STL, OBJ, 3MF or G-code here, or click to choose</span></div>
+              <button type="button" class="iv-link" id="btnCalcLibrary" aria-expanded="false" aria-controls="calcLibraryRow" data-i18n="link.from_library">From your print library</button>
+            </div>
+            <div class="cv-file is-chosen" id="calcFileRow" hidden>
+              <span data-khayt-icon="doc" data-icon-size="16" aria-hidden="true"></span>
+              <bdi class="cv-file-name" id="calcFileName"></bdi><small id="calcFileSize" dir="ltr"></small>
+              <button type="button" class="iv-more" id="btnCalcFileClear" data-i18n-aria="calc.file_remove" aria-label="Remove the file" data-i18n-title="calc.file_remove" title="Remove the file"><span data-khayt-icon="cross" data-icon-size="14" aria-hidden="true"></span></button>
+              <span class="cv-gap"></span>
+              <button type="button" class="iv-link" id="btnEstimateStl" data-i18n="stl.estimate_btn">Estimate from 3D model</button>
+              <button type="button" class="iv-link" id="btnSliceQuote" data-i18n="slicer.slice_btn">Slice for exact quote</button>
+            </div>
+            <input type="file" id="stlFileInput" accept=".stl,.obj,.3mf,.gcode,.gco,.step,.stp,model/stl,application/sla" hidden>
+            <div id="stlEstimateNote" class="cv-note" style="display:none;"></div>
+
+            <div class="cv-row" id="calcLibraryRow" hidden>
+              <div class="cv-field">
+                <label for="partPrintFile" data-i18n="link.from_library">From your print library</label>
+                <select id="partPrintFile"><option value="" data-i18n="link.none">— Not from the library —</option></select>
+              </div>
+              <div class="cv-field" id="calcSetupField" hidden>
+                <label for="partSetup" data-i18n="calc.library_settings">Settings from the library</label>
+                <select id="partSetup" disabled><option value="" data-i18n="link.no_setup">— Which settings? —</option></select>
+              </div>
+            </div>
+            <div id="partLinkHint" class="cv-hint" style="display:none;"></div>
+            <div id="calcPlatePick" class="cv-field" style="display:none;">
+              <label for="calcPlateSelect" data-i18n="calc.plate_pick">Plates</label>
+              <select id="calcPlateSelect"></select>
+            </div>
+
+            <div class="cv-row cv-name">
+              <div class="cv-field"><label for="partName" data-i18n="calc.part.name">Part name</label>
+                <input type="text" id="partName" data-i18n-placeholder="calc.part.name_ph"></div>
+              <div class="cv-field"><label for="partQty" data-i18n="calc.part.qty">Qty</label>
+                <input type="number" id="partQty" value="1" min="1" step="1"></div>
+            </div>
+            <div class="cv-row">
+              <div class="cv-field"><label for="filamentSelect" id="calcFilamentLabel">Filament</label>
+                <span class="cv-in has-dot"><span id="filColorDot" aria-hidden="true"></span><select id="filamentSelect"></select></span></div>
+              <div class="cv-field"><label for="partMachineId" data-i18n="setup.machine">Printer</label>
+                <select id="partMachineId"></select></div>
+            </div>
+            <div class="cv-field" id="calcOtherPrinter" hidden><label for="printerModel" data-i18n="calc.machine.printer">Printer name</label>
+              <input type="text" id="printerModel" value="Prusa CORE One+"></div>
+            <div class="cv-row">
+              <div class="cv-field"><label for="printWeight" id="calcWeightLabel">Print weight</label>
+                <span class="cv-in"><input type="number" id="printWeight" value="150" min="0"><small id="printWeightUnit" class="cv-material-unit">g</small></span></div>
+              <div class="cv-field"><label for="supportWeight" id="calcSupportLabel">Support weight</label>
+                <span class="cv-in"><input type="number" id="supportWeight" value="0" min="0" placeholder="0"><small class="cv-material-unit">g</small></span></div>
+              <div class="cv-field"><label for="printTime" data-i18n="calc.machine.time">Print time</label>
+                <span class="cv-in"><input type="number" id="printTime" value="5.5" step="0.1" min="0"><small data-i18n="common.hours">hrs</small></span></div>
+            </div>
+          </div>
+
+          <div class="card cv-groups">
+            <details class="iv-fold cv-group" id="resinFieldsRow" style="display:none;" open>
+              <summary><span class="iv-fold-title" data-i18n="calc.g_resin">Resin exposure</span><span class="iv-state" data-cv-hint></span></summary>
+              <div class="cv-row">
+                <div class="cv-field"><label for="resinProfileSelect" data-i18n="resin.profile_label">Resin profile</label><select id="resinProfileSelect"></select></div>
+                <div class="cv-field"><label for="resinLayers" data-cv-label="calc.resin.layers">Layer count</label><input type="number" id="resinLayers" min="1" step="1" placeholder="200"></div>
+                <div class="cv-field"><label for="resinLayerHeight" data-cv-label="calc.resin.layer_height">Layer height</label><span class="cv-in"><input type="number" id="resinLayerHeight" min="0.01" max="0.3" step="0.01" value="0.05"><small>mm</small></span></div>
+              </div>
+              <div class="cv-row">
+                <div class="cv-field"><label for="resinExposure" data-cv-label="calc.resin.exposure">Exposure</label><span class="cv-in"><input type="number" id="resinExposure" min="0.1" step="0.1" placeholder="2.0"><small></small></span></div>
+                <div class="cv-field"><label for="resinBaseLayers" data-cv-label="calc.resin.base_layers">Base layers</label><input type="number" id="resinBaseLayers" min="0" step="1" placeholder="6"></div>
+                <div class="cv-field"><label for="resinBaseExposure" data-cv-label="calc.resin.base_exposure">Base exposure</label><span class="cv-in"><input type="number" id="resinBaseExposure" min="0.1" step="0.1" placeholder="40"><small></small></span></div>
+              </div>
+              <div class="cv-links">
+                <button type="button" class="iv-link" id="btnComputeResinTime" data-i18n="calc.resin.compute">Compute time &amp; volume</button>
+                <button type="button" class="iv-link" id="btnSaveResinProfile" data-i18n="resin.save_profile">Save profile</button>
+                <button type="button" class="iv-link" id="btnDeleteResinProfile" style="display:none;" data-i18n="calc.resin_delete">Delete profile</button>
+              </div>
+            </details>
+
+            <details class="iv-fold cv-group" id="calcGMaterial">
+              <summary><span class="iv-fold-title" data-i18n="calc.bd.material">Material</span><span class="iv-state" data-cv-hint></span><span class="cv-amount" data-cv-amount></span></summary>
+              <div class="cv-row">
+                <div class="cv-field" id="calcSpoolField" hidden><label for="spoolIdPicker" data-i18n="calc.which_spool">Which spool</label><select id="spoolIdPicker"></select></div>
+                <div class="cv-field"><label for="spoolCost" data-i18n="calc.part.spool_cost">Spool cost</label><span class="cv-in"><input type="number" id="spoolCost" value="75" step="1" min="0"><small data-i18n="common.currency">SAR</small></span></div>
+                <div class="cv-field"><label for="spoolWeight" id="calcSpoolLabel">Spool weight</label><span class="cv-in"><input type="number" id="spoolWeight" value="1000" min="1"><small class="cv-material-unit">g</small></span></div>
+              </div>
+            </details>
+
+            <details class="iv-fold cv-group" id="calcGLabour">
+              <summary><span class="iv-fold-title" data-i18n="calc.bd.labor">Labour</span><span class="iv-state" data-cv-hint></span><span class="cv-amount" data-cv-amount></span></summary>
+              <div class="cv-row">
+                <div class="cv-field"><label for="prepTime" data-i18n="calc.labor.prep">Slicer / prep time</label><span class="cv-in"><input type="number" id="prepTime" value="0.25" step="0.1" min="0"><small data-i18n="common.hours">hrs</small></span></div>
+                <div class="cv-field"><label for="postTime" data-i18n="calc.labor.post">Post-processing / assembly</label><span class="cv-in"><input type="number" id="postTime" value="0.5" step="0.1" min="0"><small data-i18n="common.hours">hrs</small></span></div>
+                <div class="cv-field"><label for="laborRate" data-i18n="calc.labor.rate">Labour rate</label><span class="cv-in"><input type="number" id="laborRate" value="90" min="0"><small><span data-i18n="common.currency">SAR</span> <span data-i18n="calc.labor.per_hour">/ hour</span></small></span></div>
+              </div>
+            </details>
+
+            <details class="iv-fold cv-group" id="calcGPower">
+              <summary><span class="iv-fold-title" data-i18n="calc.g_power">Printer and power</span><span class="iv-state" data-cv-hint></span><span class="cv-amount" data-cv-amount></span></summary>
+              <div class="cv-row">
+                <div class="cv-field"><div class="cv-label cv-tip"><label for="wearRate" data-i18n="calc.machine.wear" data-tip="tip.wear_rate">Wear &amp; tear</label></div><span class="cv-in"><input type="number" id="wearRate" value="0.75" step="0.05" min="0"><small><span data-i18n="common.currency">SAR</span> <span data-i18n="calc.machine.per_hr">/ hr</span></small></span></div>
+                <div class="cv-field"><label for="powerDraw" data-i18n="calc.machine.power">Power draw</label><span class="cv-in"><input type="number" id="powerDraw" value="150" step="10" min="0"><small data-i18n="calc.machine.watts">Watts</small></span></div>
+                <div class="cv-field"><div class="cv-label"><label for="elecRate" data-i18n="calc.machine.elec">Electricity</label><button type="button" class="iv-link" id="btnElecAuto" data-i18n="calc.elec_auto" data-i18n-title="calc.elec_auto_hint" title="Fill from your location's typical electricity rate">Auto</button></div>
+                  <span class="cv-in"><input type="number" id="elecRate" value="0.18" step="0.01" min="0"><small><span data-i18n="common.currency">SAR</span> <span data-i18n="calc.machine.per_kwh">/ kWh</span></small></span></div>
+              </div>
+            </details>
+
+            <details class="iv-fold cv-group" id="calcGFailure">
+              <summary><span class="iv-fold-title" data-i18n="calc.labor.failure">Failure buffer</span><span class="iv-state" data-cv-hint></span><span class="cv-amount" data-cv-amount></span></summary>
+              <div class="cv-field"><div class="cv-label cv-tip"><label for="failureRate" data-i18n="calc.labor.failure" data-tip="tip.failure_rate">Failure buffer</label></div>
+                <span class="cv-in"><input type="number" id="failureRate" value="10" min="0" max="100"><small data-i18n="common.percent">%</small></span></div>
+              <div id="failureRateHint" class="cv-hint" aria-live="polite"></div>
+            </details>
+
+            <details class="iv-fold cv-group" id="calcGColours">
+              <summary><span class="iv-fold-title" data-i18n="calc.g_colours">More colours and purge</span><span class="iv-state" data-cv-hint></span><span class="cv-amount" data-cv-amount></span></summary>
+              <div class="cv-row">
+                <div class="cv-field"><label for="partColour" data-i18n="calc.part_colour">Colour / variant</label><input type="text" id="partColour" list="partColourList" data-i18n-placeholder="calc.optional" placeholder="Optional"><datalist id="partColourList"></datalist></div>
+                <div class="cv-field"><label for="purgeGrams" data-cv-label="calc.purge">Purge / waste</label><span class="cv-in"><input type="number" id="purgeGrams" min="0" step="0.1" placeholder="0"><small></small></span></div>
+              </div>
+              <div id="colourLinesList"></div>
+              <div id="extraMaterialsList"></div>
+              <div id="consumableLinesList"></div>
+              <div class="cv-links">
+                <button type="button" class="iv-link" id="btnAddColourLine" data-cv-label="calc.add_colour">Add filament / colour</button>
+                <button type="button" class="iv-link" id="btnAddExtraMaterial" data-cv-label="calc.extra_material">Add material</button>
+                <button type="button" class="iv-link" id="btnAddConsumableLine" data-cv-label="calc.add_consumable">Add consumable</button>
+              </div>
+            </details>
+
+            <details class="iv-fold cv-group" id="calcGExtras">
+              <summary><span class="iv-fold-title" data-i18n="calc.g_extras">Extra charges and discount</span><span class="iv-state" data-cv-hint></span><span class="cv-amount" data-cv-amount></span></summary>
+              <div class="cv-row">
+                <div class="cv-field"><label for="discountPct" data-i18n="calc.quote.discount">Discount</label><span class="cv-in"><input type="number" id="discountPct" value="0" min="0" max="100" step="1"><small data-i18n="common.percent">%</small></span></div>
+                <div class="cv-field"><label for="shippingCost" data-i18n="oe.shipping">Shipping cost</label><span class="cv-in"><input type="number" id="shippingCost" value="0" min="0" step="0.01"><small data-i18n="common.currency">SAR</small></span></div>
+                <div class="cv-field" id="platformFeeRow"><label for="platformFeeSelect" data-i18n="calc.platform_fees">Marketplace fees</label><select id="platformFeeSelect"></select><span id="platformFeeEstimate" class="cv-hint"></span></div>
+                <div class="cv-field"><label for="priceRoundStep" data-i18n="pe.round_to">Round to</label><span class="cv-pair">
+                  <select id="priceRoundStep">
+                    <option value="0" data-i18n="pe.round_off">No rounding</option>
+                    <option value="1">1</option>
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                  </select>
+                  <select id="priceRoundMode" data-i18n-aria="pe.round_to" aria-label="Round to" hidden>
+                    <option value="nearest" data-i18n="pe.round_nearest">nearest</option>
+                    <option value="up" data-i18n="pe.round_up">up</option>
+                    <option value="down" data-i18n="pe.round_down">down</option>
+                  </select></span></div>
+              </div>
+              <div id="extraLinesWrap"><div id="extraLinesList"></div></div>
+              <div id="ppPresetRow" class="cv-pp" style="display:none;"><select id="ppPresetSelect" data-i18n-aria="calc.add_pp_preset" aria-label="Post-process"></select><button type="button" class="iv-link" id="btnAddPpPreset" data-cv-label="calc.add_pp_preset">Post-process</button></div>
+              <div id="volumePricingDetails" hidden>
+                <div id="priceTiersList"></div>
+                <button type="button" id="btnAddPriceTier" class="iv-link" data-cv-label="calc.tier_add">Add tier</button>
+              </div>
+              <div class="cv-links">
+                <button type="button" class="iv-link" id="btnAddExtraLine" data-cv-label="calc.add_extra_line">Add fee</button>
+                <button type="button" class="iv-link" id="btnCalcVolume" aria-expanded="false" aria-controls="volumePricingDetails" data-i18n="calc.volume_pricing">Volume pricing</button>
+              </div>
+            </details>
+
+            <details class="iv-fold cv-group" id="calcGJob">
+              <summary><span class="iv-fold-title" data-i18n="calc.g_job">Job details</span><span class="iv-state" data-cv-hint></span></summary>
+              <div class="cv-row">
+                <div class="cv-field"><label for="calcClientRef" data-i18n="calc.client_ref">Customer PO / reference</label><input type="text" id="calcClientRef" data-i18n-placeholder="calc.optional" placeholder="Optional"></div>
+                <div class="cv-field"><label for="calcCurrency" data-i18n="calc.currency">Currency</label><select id="calcCurrency"></select></div>
+                <div class="cv-field"><label for="depositAmount" data-i18n="pay.deposit_label">Deposit / advance received</label><span class="cv-in"><input type="number" id="depositAmount" min="0" step="0.01" value="0" placeholder="0.00"><small data-i18n="common.currency">SAR</small></span></div>
+              </div>
+              <div class="cv-field" id="calcJobPrinter" hidden><label for="machineAssign" data-i18n="mach.assign">Assign to printer</label><select id="machineAssign"></select></div>
+              <div class="cv-check"><label><input type="checkbox" id="calcRushFee"><span data-i18n="calc.rush_fee_label">Rush / priority job</span></label><span id="rushFeeChip" style="display:none;"></span></div>
+            </details>
+
+            <details class="iv-fold cv-group" id="calcGNotes">
+              <summary><span class="iv-fold-title" data-i18n="calc.g_notes">Notes and print settings</span><span class="iv-state" data-cv-hint></span></summary>
+              <div class="cv-row">
+                <div class="cv-field"><label for="layerHeight" data-cv-label="calc.layer_height">Layer height</label><span class="cv-in"><input type="number" id="layerHeight" step="0.05" min="0.05" max="1" placeholder="0.2"><small></small></span></div>
+                <div class="cv-field"><label for="infill" data-cv-label="calc.infill">Infill</label><span class="cv-in"><input type="number" id="infill" min="0" max="100" step="5" placeholder="20"><small></small></span></div>
+                <div class="cv-field"><label for="printProfile" data-i18n="calc.profile">Profile name</label><input type="text" id="printProfile" data-i18n-placeholder="calc.optional" placeholder="Optional"></div>
+              </div>
+              <div class="cv-row">
+                <div class="cv-field"><label for="partFileRef" data-i18n="calc.file_ref">File / STL reference</label><input type="text" id="partFileRef" data-i18n-placeholder="calc.optional" placeholder="Optional"></div>
+                <div class="cv-field"><label for="partNote" data-i18n="calc.part_note">Part note</label><input type="text" id="partNote" data-i18n-placeholder="calc.part_note_ph" placeholder="e.g. special requirements…"></div>
+              </div>
+            </details>
           </div>
         </div>
 
-          <div class="inline-pair">
-            <div>
-              <label for="partName" data-i18n="calc.part.name">Part name</label>
-              <input type="text" id="partName" data-i18n-placeholder="calc.part.name_ph">
+        <aside class="card cv-price" aria-labelledby="calcPriceTitle">
+          <div class="cv-scroll">
+            <h3 class="cv-title" id="calcPriceTitle" data-i18n="calc.price_title">Price</h3>
+            <div id="cartFromCatalogBanner" class="cart-banner" style="display:none;"></div>
+            <div id="calcParts" hidden>
+              <div class="cv-label" id="calcPartsLabel">Parts in this job</div>
+              <ul id="buildTableBody" class="cv-parts"></ul>
             </div>
-            <div>
-              <label for="partQty" data-i18n="calc.part.qty">Qty</label>
-              <input type="number" id="partQty" value="1" min="1" step="1">
+            <div class="cv-total"><span id="finalPrice">0.00</span><small data-i18n="common.currency">SAR</small></div>
+            <div class="cv-said">
+              <span id="calcNoCostLine" class="calc-no-cost" role="status" style="display:none"></span>
+              <span id="discountLine" style="display:none;"></span>
+              <span id="priceComputedLine" style="display:none;"></span>
+              <span id="priceCurrencyLine" style="display:none;"></span>
+              <span id="calcComponentsLine" style="display:none;"></span>
             </div>
-          </div>
+            <div id="calcFromProductLine" class="calc-from-product" role="status" style="display:none"><span id="calcProductPriceText" data-i18n="calc.price_from_product">Price from the product</span> <button type="button" class="iv-link" id="calcClearProductPrice" data-i18n="calc.price_from_product_clear">Use the calculated price</button></div>
+            <dl class="cv-lines" id="calcSums"></dl>
+            <div class="cv-label" id="calcAllParts" data-i18n="calc.all_parts" hidden>All parts</div>
+            <dl class="cv-lines" id="calcCosts"></dl>
+            <div id="marginWarning" class="margin-warning" style="display:none;"></div>
+            <div id="minOrderWarning" class="margin-warning is-thin" style="display:none;"></div>
+            <div id="priceTiersStrip" class="tier-chips" style="display:none;"></div>
 
-          <div style="margin-top:10px;">
-            <label for="partColour" data-i18n="calc.part_colour">Colour / variant</label>
-            <input type="text" id="partColour" list="partColourList" data-i18n-placeholder="calc.part_colour" placeholder="e.g. Red, RAL 3020">
-            <datalist id="partColourList"></datalist>
-          </div>
-
-          <div class="inline-pair" style="margin-top:10px;">
-            <div>
-              <label for="filamentSelect" data-i18n="calc.part.filament">Filament</label>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span id="filColorDot" style="display:inline-block; width:14px; height:14px; border-radius:50%; background:#888; flex-shrink:0; border:1px solid rgba(255,255,255,0.15); transition:background 0.2s;"></span>
-                <select id="filamentSelect" style="flex:1;"></select>
-              </div>
-              <!-- Feature 3: Specific spool reservation -->
-              <select id="spoolIdPicker" style="width:100%; margin-top:5px; font-size:12px; display:none;"></select>
+            <div class="cv-row">
+              <div class="cv-field"><div class="cv-label cv-tip"><label for="margin" data-i18n="calc.quote.margin" data-tip="tip.margin">Target markup</label></div><span class="cv-in"><input type="number" id="margin" value="30" min="0"><small data-i18n="common.percent">%</small></span></div>
+              <div class="cv-field"><div class="cv-label"><label for="priceOverride" data-i18n="pe.price_override">Or set the price</label><button type="button" class="iv-link" id="btnAiPrice" data-i18n="ai.price_btn">Suggest</button></div>
+                <input type="number" id="priceOverride" min="0" step="0.01" placeholder="Optional" data-i18n-placeholder="calc.optional"></div>
             </div>
-            <div>
-              <label for="partMachineId" data-i18n="calc.part.printer">Printer (per part)</label>
-              <select id="partMachineId"></select>
-            </div>
-          </div>
-
-          <div class="inline-pair">
-            <div>
-              <label for="spoolCost"><span data-i18n="calc.part.spool_cost">Spool cost</span> (<span data-i18n="common.currency">SAR</span>)</label>
-              <input type="number" id="spoolCost" value="75" step="1" min="0">
-            </div>
-            <div>
-              <label for="spoolWeight"><span data-i18n="calc.part.spool_wt">Spool weight</span> (<span data-i18n="common.grams">g</span>)</label>
-              <input type="number" id="spoolWeight" value="1000" min="1">
-            </div>
-          </div>
-
-          <label for="printWeight"><span data-i18n="calc.part.print_wt">Print weight</span> (<span id="printWeightUnit" data-i18n="common.grams">g</span>)</label>
-          <input type="number" id="printWeight" value="150" min="0">
-          <div id="modelDrop" role="button" tabindex="0" data-i18n-aria="intake.drop_aria"
-               aria-label="Drop a model file, or click to choose one"
-               style="margin-top:6px;padding:12px;border:1.5px dashed var(--border);border-radius:var(--radius);
-                      text-align:center;font-size:12px;color:var(--text-muted);cursor:pointer;">
-            <span data-i18n="intake.drop_hint">Drop an STL, OBJ, 3MF or G-code here — or click to choose</span>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-            <button type="button" class="btn ghost small" id="btnEstimateStl" data-i18n="stl.estimate_btn">Estimate from 3D model</button>
-            <button type="button" class="btn ghost small" id="btnSliceQuote" data-i18n="slicer.slice_btn">Slice for exact quote</button>
-          </div>
-          <input type="file" id="stlFileInput" accept=".stl,.obj,.3mf,.gcode,.gco,model/stl,application/sla" style="display:none;">
-          <div id="stlEstimateNote" style="display:none;font-size:12px;color:var(--text-muted);margin-top:6px;padding:8px 10px;background:var(--bg-elev);border-radius:var(--radius);"></div>
-          <div id="calcPlatePick" style="display:none; margin-top:6px;"><label for="calcPlateSelect" style="font-size:12px;" data-i18n="calc.plate_pick">Plates</label> <select id="calcPlateSelect" style="font-size:12.5px;"></select></div>
-
-          <label style="margin-top:8px;" for="supportWeight"><span data-i18n="calc.support_wt">Support weight (g)</span></label>
-          <input type="number" id="supportWeight" value="0" min="0" placeholder="0">
-
-          <label style="margin-top:8px;" data-i18n="link.from_library">From your print library</label>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <select id="partPrintFile" style="flex:1;"><option value="" data-i18n="link.none">— Not from the library —</option></select>
-            <select id="partSetup" style="flex:1;" disabled><option value="" data-i18n="link.no_setup">— Which settings? —</option></select>
-          </div>
-          <div id="partLinkHint" style="display:none;font-size:11px;color:var(--text-muted);margin-top:4px;"></div>
-
-          <label style="margin-top:8px;" for="partNote"><span data-i18n="calc.part_note">Part note</span></label>
-          <input type="text" id="partNote" data-i18n-placeholder="calc.part_note_ph" placeholder="e.g. special requirements…">
-
-          <!-- Extra materials (Feature 8) -->
-          <div id="extraMaterialsList" style="margin-top:6px;"></div>
-          <button class="btn ghost small" id="btnAddExtraMaterial" style="margin-top:6px; font-size:12px;" data-i18n="calc.extra_material">+ Add material</button>
-          <!-- Multicolour: extra filaments/colours, and the purge shared over them by weight -->
-          <div style="margin-top:10px;">
-            <label style="margin:0; font-size:12px;" data-i18n="calc.colours">Colours</label>
-            <div id="colourLinesList" style="margin-top:4px;"></div>
-            <div style="display:flex; gap:8px; align-items:center; margin-top:4px;">
-              <button class="btn ghost small" id="btnAddColourLine" style="font-size:12px;" data-i18n="calc.add_colour">+ Add filament / colour</button>
-              <label for="purgeGrams" style="margin:0; font-size:12px;" data-i18n="calc.purge">Purge / waste (g)</label>
-              <input type="number" id="purgeGrams" min="0" step="0.1" placeholder="0" style="width:80px; font-size:12.5px;">
-            </div>
-          </div>
-          <!-- Consumables per printed piece: magnets, inserts, screws -->
-          <div style="margin-top:10px;">
-            <label style="margin:0; font-size:12px;" data-i18n="calc.consumables">Consumables per piece</label>
-            <div id="consumableLinesList" style="margin-top:4px;"></div>
-            <button class="btn ghost small" id="btnAddConsumableLine" style="margin-top:4px; font-size:12px;" data-i18n="calc.add_consumable">+ Add consumable</button>
-          </div>
-
-
-          <details style="margin-top:12px;">
-            <summary style="cursor:pointer; font-size:12px; color:var(--text-muted); user-select:none;" data-i18n="calc.print_settings">Print settings (optional)</summary>
-            <div class="inline-pair" style="margin-top:8px;">
-              <div>
-                <label for="layerHeight"><span data-i18n="calc.layer_height">Layer height</span> (mm)</label>
-                <input type="number" id="layerHeight" step="0.05" min="0.05" max="1" placeholder="0.2">
-              </div>
-              <div>
-                <label for="infill"><span data-i18n="calc.infill">Infill</span> (%)</label>
-                <input type="number" id="infill" min="0" max="100" step="5" placeholder="20">
-              </div>
-            </div>
-            <label data-i18n="calc.profile" for="printProfile">Profile name</label>
-            <input type="text" id="printProfile" data-i18n-placeholder="calc.profile_ph" placeholder="Quality 0.2mm">
-            <label style="margin-top:10px;" data-i18n="calc.file_ref">File / STL reference</label>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <input type="text" id="partFileRef" data-i18n-placeholder="calc.file_ref_ph" placeholder="e.g. bracket_v3.stl" style="flex:1;">
-              <button type="button" id="btnParseFile" class="btn small ghost" data-i18n="calc.parse_file" data-i18n-title="calc.parse_file_title" title="Parse print time and filament weight from G-code / 3MF">Parse from file</button>
-              <button type="button" id="btnAiQuote" class="btn small ghost" data-i18n="calc.ai_quote" title="Estimate from a plain-language description (AI fills the form; you review)">AI quote</button>
-            </div>
-          </details>
-
-          <!-- Feature 5: Volume / quantity-break pricing -->
-          <details id="volumePricingDetails" style="margin-top:10px;">
-            <summary style="cursor:pointer; font-size:12px; color:var(--text-muted); user-select:none;" data-i18n="calc.volume_pricing">Volume pricing</summary>
-            <div id="priceTiersList" style="margin-top:8px;"></div>
-            <button type="button" id="btnAddPriceTier" class="btn ghost small" style="margin-top:6px; font-size:12px;" data-i18n="calc.tier_add">+ Add tier</button>
-          </details>
-        </div>
-
-        <div class="card machine">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.machine.title">2. Machine & power</span></h3>
-
-          <div class="preset-row">
-            <div style="flex:1;">
-              <label data-i18n="calc.machine.preset" style="margin-top:0;" for="printerPreset">Printer preset</label>
-              <select id="printerPreset" style="margin:0;"></select>
-            </div>
-            <button class="btn small" id="btnSavePreset" style="margin-bottom:1px;" data-i18n="calc.machine.save_preset">Save preset</button>
-            <button class="btn small danger" id="btnDeletePreset" style="display:none; margin-bottom:1px;" data-i18n="calc.machine.del_preset">Delete</button>
-          </div>
-          <div class="preset-row" style="margin-top:8px;">
-            <div style="flex:1;">
-              <label data-i18n="tpl.job_label" style="margin-top:0;" for="jobTemplateSelect">Job template</label>
-              <select id="jobTemplateSelect" style="margin:0;"></select>
-            </div>
-            <button class="btn small primary" id="btnSaveJobTemplate" style="margin-bottom:1px;" data-i18n="tpl.job_save">Save template</button>
-            <button class="btn small danger" id="btnDeleteJobTemplate" style="display:none; margin-bottom:1px;" data-i18n="tpl.job_del">Delete</button>
-          </div>
-
-          <label data-i18n="calc.machine.printer" for="printerModel">Printer name</label>
-          <input type="text" id="printerModel" value="Prusa CORE One+">
-
-          <div class="inline-pair">
-            <div>
-              <label for="printTime"><span data-i18n="calc.machine.time">Print time</span> (<span data-i18n="common.hours">hrs</span>)</label>
-              <input type="number" id="printTime" value="5.5" step="0.1" min="0">
-            </div>
-            <div>
-              <label for="wearRate"><span data-i18n="calc.machine.wear">Wear & tear</span> (<span data-i18n="common.currency">SAR</span> <span data-i18n="calc.machine.per_hr">/ hr</span>)</label>
-              <input type="number" id="wearRate" value="0.75" step="0.05" min="0" data-tip="tip.wear_rate">
-            </div>
-          </div>
-
-              <!-- Resin-specific fields (shown when a resin spool is selected) -->
-              <div id="resinFieldsRow" style="display:none;">
-                <!-- Resin exposure profile preset row -->
-                <div class="preset-row" style="margin-bottom:8px;">
-                  <div style="flex:1;">
-                    <label data-i18n="resin.profile_label" style="margin-top:0;" for="resinProfileSelect">Resin profile</label>
-                    <select id="resinProfileSelect" style="margin:0;"></select>
-                  </div>
-                  <button class="btn small primary" id="btnSaveResinProfile" style="margin-bottom:1px;" data-i18n="resin.save_profile">Save profile</button>
-                  <button class="btn small danger" id="btnDeleteResinProfile" style="display:none; margin-bottom:1px;" data-i18n="common.delete">Delete</button>
-                </div>
-                <div class="inline-pair" style="margin-top:8px;">
-                  <div>
-                    <label data-i18n="calc.resin.layers" for="resinLayers">Layer Count</label>
-                    <input type="number" id="resinLayers" min="1" step="1" placeholder="200">
-                  </div>
-                  <div>
-                    <label data-i18n="calc.resin.layer_height" for="resinLayerHeight">Layer Height (mm)</label>
-                    <input type="number" id="resinLayerHeight" min="0.01" max="0.3" step="0.01" value="0.05">
-                  </div>
-                </div>
-                <div class="inline-pair" style="margin-top:8px;">
-                  <div>
-                    <label data-i18n="calc.resin.exposure" for="resinExposure">Exposure (s/layer)</label>
-                    <input type="number" id="resinExposure" min="0.1" step="0.1" placeholder="2.0">
-                  </div>
-                  <div>
-                    <label data-i18n="calc.resin.base_layers" for="resinBaseLayers">Base Layers</label>
-                    <input type="number" id="resinBaseLayers" min="0" step="1" placeholder="6">
-                  </div>
-                </div>
-                <div class="inline-pair" style="margin-top:8px;">
-                  <div>
-                    <label data-i18n="calc.resin.base_exposure" for="resinBaseExposure">Base Exposure (s)</label>
-                    <input type="number" id="resinBaseExposure" min="0.1" step="0.1" placeholder="40">
-                  </div>
-                  <div style="display:flex;align-items:flex-end;">
-                    <button class="btn ghost small" id="btnComputeResinTime" style="margin-bottom:0;" data-i18n="calc.resin.compute">Compute time &amp; volume</button>
-                  </div>
-                </div>
-              </div>
-
-          <div class="inline-pair">
-            <div>
-              <label for="powerDraw"><span data-i18n="calc.machine.power">Power draw</span> (<span data-i18n="calc.machine.watts">Watts</span>)</label>
-              <input type="number" id="powerDraw" value="150" step="10" min="0">
-            </div>
-            <div>
-              <label style="display:flex;align-items:center;gap:6px;justify-content:space-between;" for="elecRate">
-                <span><span data-i18n="calc.machine.elec">Electricity</span> (<span data-i18n="common.currency">SAR</span> <span data-i18n="calc.machine.per_kwh">/ kWh</span>)</span>
-                <button type="button" id="btnElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;" data-i18n-title="calc.elec_auto_hint" title="Fill from your location's typical electricity rate"><span data-i18n="calc.elec_auto">Auto</span></button>
-              </label>
-              <input type="number" id="elecRate" value="0.18" step="0.01" min="0">
-            </div>
-          </div>
-        </div>
-
-        <div class="card labor">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.labor.title">3. Labor & overhead</span></h3>
-
-          <label for="prepTime"><span data-i18n="calc.labor.prep">Slicer / prep time</span> (<span data-i18n="common.hours">hrs</span>)</label>
-          <input type="number" id="prepTime" value="0.25" step="0.1" min="0">
-
-          <label for="postTime"><span data-i18n="calc.labor.post">Post-processing / assembly</span> (<span data-i18n="common.hours">hrs</span>)</label>
-          <input type="number" id="postTime" value="0.5" step="0.1" min="0">
-
-          <label for="laborRate"><span data-i18n="calc.labor.rate">Labor rate</span> (<span data-i18n="common.currency">SAR</span> <span data-i18n="calc.labor.per_hour">/ hour</span>)</label>
-          <input type="number" id="laborRate" value="90" min="0">
-
-          <label style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;" for="failureRate">
-            <span data-i18n="calc.labor.failure">Failure buffer</span> (<span data-i18n="common.percent">%</span>)
-          </label>
-          <input type="number" id="failureRate" value="10" min="0" max="100" data-tip="tip.failure_rate">
-          <div id="failureRateHint" aria-live="polite" style="font-size:11px; color:var(--primary); font-weight:500; margin-top:4px; text-align:start;"></div>
-        </div>
-
-        <div class="card summary">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.quote.title">4. Build cart & quote</span></h3>
-
-          <!-- Quote templates -->
-          <div class="preset-row" style="margin-bottom: 12px;">
-            <div style="flex:1;">
-              <label data-i18n="calc.tpl.label" style="margin-top:0;" for="quoteTplSelect">Quote template</label>
-              <select id="quoteTplSelect" style="margin:0;"></select>
-            </div>
-            <button class="btn small" id="btnLoadTpl" data-i18n="calc.tpl.load">Load</button>
-            <button class="btn small" id="btnSaveTpl" data-i18n="calc.tpl.save">Save as template</button>
-            <button class="btn small danger" id="btnDeleteTpl" style="display:none;" data-i18n="calc.tpl.delete">Delete</button>
-          </div>
-
-          <div id="cartFromCatalogBanner" class="cart-banner" style="display:none;"></div>
-
-          <label data-i18n="calc.quote.cart">Parts in this project</label>
-          <div class="build-cart">
-            <table>
-              <tbody id="buildTableBody"></tbody>
-            </table>
-          </div>
-
-          <div class="live-line">
-            <span><span data-i18n="calc.quote.live">Live part value</span>:
-              <strong><span id="partLivePrice">0.00</span> <span data-i18n="common.currency">SAR</span></strong>
-            </span>
-            <button class="btn" id="btnAddPart" data-i18n="calc.quote.add_part">+ Add part to cart</button>
-          </div>
-          <div id="costBreakdown" class="cost-breakdown" style="display:none;"></div>
-
-          <hr class="divider">
-
-          <div class="inline-pair biz-only">
-            <div>
-              <label style="display:flex;align-items:center;gap:8px;" for="margin">
-                <span><span data-i18n="calc.quote.margin">Target markup</span> (<span data-i18n="common.percent">%</span>)</span>
-                <button type="button" class="btn ghost small" id="btnAiPrice" title="Suggest a margin from your pricing history" style="margin:0;padding:2px 8px;"><span data-i18n="ai.price_btn">Suggest</span></button>
-              </label>
-              <input type="number" id="margin" value="30" min="0" data-tip="tip.margin">
-            </div>
-            <div>
-              <label for="discountPct"><span data-i18n="calc.quote.discount">Discount</span> (<span data-i18n="common.percent">%</span>)</label>
-              <input type="number" id="discountPct" value="0" min="0" max="100" step="1">
-            </div>
-          </div>
-          <div class="inline-pair biz-only" style="margin-top:10px;">
-            <div>
-              <label for="shippingCost"><span data-i18n="oe.shipping">Shipping cost</span> (<span data-i18n="common.currency">SAR</span>)</label>
-              <input type="number" id="shippingCost" value="0" min="0" step="0.01">
-            </div>
-          </div>
-
-          <div id="extraLinesWrap" class="biz-only" style="margin-top:12px;">
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
-              <label style="margin:0; flex:1; font-size:12.5px;" data-i18n="calc.extra_lines">Extra charges</label>
-              <button class="btn ghost small" id="btnAddExtraLine" data-i18n="calc.add_extra_line">+ Add fee</button>
-            </div>
-            <div id="extraLinesList"></div>
-            <div id="ppPresetRow" style="display:none; margin-top:4px;">
-              <select id="ppPresetSelect" style="font-size:12px; width:auto; margin-inline-end:6px;"></select>
-              <button class="btn ghost small" id="btnAddPpPreset" data-i18n="calc.add_pp_preset">+ Add post-process</button>
-            </div>
-            <div id="platformFeeRow" style="margin-top:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <label for="platformFeeSelect" style="margin:0; font-size:12.5px;" data-i18n="calc.platform_fees">Marketplace fees</label>
-              <select id="platformFeeSelect" style="font-size:12px; width:auto;"></select>
-              <span id="platformFeeEstimate" style="font-size:11.5px; color:var(--text-muted);"></span>
-            </div>
-          </div>
-
-          <div id="priceTiersStrip" class="tier-chips biz-only" style="display:none;"></div>
-
-          <div class="inline-pair" style="margin-top:10px;">
-            <div class="biz-only">
-              <label data-i18n="calc.quote.client">Client</label>
+            <div class="cv-field"><label for="clientInput" data-i18n="calc.quote.client">Customer</label>
               <div class="client-picker">
                 <input type="text" id="clientInput" data-i18n-placeholder="calc.quote.client_ph" autocomplete="off">
                 <div id="clientSuggestions" class="suggest-list" style="display:none;"></div>
-              </div>
-            </div>
-            <div>
-              <label data-i18n="mach.assign" for="machineAssign">Assign to printer</label>
-              <select id="machineAssign"></select>
-            </div>
+              </div></div>
           </div>
-          <div class="inline-pair" style="margin-top:8px;">
-            <div class="biz-only">
-              <label data-i18n="calc.client_ref" for="calcClientRef">Client PO / reference</label>
-              <input type="text" id="calcClientRef" data-i18n-placeholder="calc.client_ref_ph" placeholder="e.g. PO-2024-001">
-            </div>
-            <div>
-              <label data-i18n="calc.currency" for="calcCurrency">Currency</label>
-              <select id="calcCurrency"></select>
-            </div>
+          <div class="cv-actions">
+            <button type="button" class="btn primary" id="btnSaveQuote" data-i18n="intake.import_job" data-i18n-title="calc.save_quote_title" title="Creates a numbered job and adds it to Jobs">Create job</button>
+            <button type="button" class="btn" id="btnSaveAsQuote" data-i18n="calc.quote.save_as_quote">Save as quote</button>
+            <button type="button" class="btn" id="btnAddPart" data-i18n="calc.add_another">Add another part</button>
           </div>
-
-          <div id="marginWarning" class="margin-warning" style="display:none;"></div>
-          <div id="minOrderWarning" class="margin-warning" style="display:none; background:rgba(249,115,22,0.12); color:var(--accent);"></div>
-
-          <!-- Rush fee toggle -->
-          <div class="biz-only" style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px;">
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0; font-weight:normal;">
-              <input type="checkbox" id="calcRushFee" style="width:auto; margin:0;">
-              <span data-i18n="calc.rush_fee_label">Rush / priority order</span>
-            </label>
-            <span id="rushFeeChip" style="display:none; font-size:11.5px; padding:2px 8px; border-radius:10px; background:rgba(249,115,22,0.15); color:var(--accent); font-weight:600;"></span>
-          </div>
-
-          <div class="biz-only" style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; flex-wrap:wrap;">
-            <label for="priceRoundStep" style="margin:0; font-weight:normal;" data-i18n="pe.round_to">Round to</label>
-            <select id="priceRoundStep" style="width:auto;">
-              <option value="0" data-i18n="pe.round_off">No rounding</option>
-              <option value="1">1</option>
-              <option value="5">5</option>
-              <option value="10">10</option>
-            </select>
-            <select id="priceRoundMode" style="width:auto;">
-              <option value="nearest" data-i18n="pe.round_nearest">nearest</option>
-              <option value="up" data-i18n="pe.round_up">up</option>
-              <option value="down" data-i18n="pe.round_down">down</option>
-            </select>
-            <label for="priceOverride" style="margin:0 0 0 8px; font-weight:normal;" data-i18n="pe.price_override">Or set the price</label>
-            <input type="number" id="priceOverride" min="0" step="0.01" style="width:110px;" placeholder="auto" data-i18n-placeholder="pe.price_override_ph">
-          </div>
-
-          <div class="total-display">
-            <div class="label" data-i18n="calc.quote.total">Project total</div>
-            <div class="value">
-              <span id="discountLine" style="display:none; font-size:12px; color:var(--success); margin-inline-end:8px;"></span>
-              <span id="calcNoCostLine" class="calc-no-cost" role="status" style="display:none"></span>
-              <span id="priceComputedLine" style="display:none; font-size:12px; color:var(--text-muted); margin-inline-end:8px;"></span>
-              <span id="priceCurrencyLine" style="display:none; font-size:12px; color:var(--text-muted); margin-inline-end:8px;"></span>
-              <span id="calcComponentsLine" style="display:none; font-size:12px; color:var(--text-muted); margin-inline-end:8px;"></span><span id="calcPendingNote" style="display:none; font-size:12px; color:var(--text-muted); margin-inline-end:8px;" data-i18n="calc.pending_included">Includes the part in the form</span>
-              <span id="finalPrice">0.00</span><span class="unit" data-i18n="common.currency">SAR</span>
-            </div>
-            <div id="calcFromProductLine" class="calc-from-product" role="status" style="display:none"><span id="calcProductPriceText" data-i18n="calc.price_from_product">Price from the product</span> <button type="button" class="btn small" id="calcClearProductPrice" data-i18n="calc.price_from_product_clear">Use the calculated price</button></div>
-          </div>
-
-          <div class="deposit-row biz-only">
-            <label for="depositAmount" data-i18n="pay.deposit_label">Deposit / advance received</label>
-            <div style="display:flex; gap:8px; align-items:center;">
-              <input type="number" id="depositAmount" min="0" step="0.01" value="0" style="flex:1;" placeholder="0.00">
-              <span class="unit" data-i18n="common.currency">SAR</span>
-            </div>
-          </div>
-          <div class="save-btn-row">
-            <button class="btn success" id="btnSaveQuote" data-i18n="calc.quote.save" data-i18n-title="calc.save_quote_title" title="Creates a numbered order and sends it to the production queue" style="flex:1;">Create order &amp; send to queue</button>
-            <button class="btn ghost biz-only" id="btnSaveAsQuote" data-i18n="calc.quote.save_as_quote" title="Save as a quotation for client approval first">Save as Quote</button>
-          </div>
-        </div>
+          <!-- Written by build.js for Bed Ready's page; here the lines above and the parts list say it. -->
+          <div hidden><span id="partLivePrice"></span><span id="calcPendingNote"></span><div id="costBreakdown"></div></div>
+        </aside>
       </div>
     </section>
 
@@ -913,10 +777,10 @@
           <button class="btn small ghost" id="btnSaveFilterPreset" title="Save current filter as a preset" data-i18n-title="flt.save_preset_hint" data-i18n="flt.save_preset">Save filter</button>
           <button class="btn small" id="btnExportCsv" data-i18n="log.export_csv">Export CSV</button>
           <button class="btn small ghost pro-only" id="btnExportAccounting" title="Export accounting journal (CSV)" data-i18n-title="an.accounting_title"><span data-i18n="an.accounting_btn">Accounting</span></button>
-          <button class="btn danger small" id="btnClearLogs" data-i18n="log.clear">Clear all records</button>
         </div>
         <!-- Round 12: Saved filter presets bar -->
         <div id="savedFiltersBar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 10px;"></div>
+        <p id="logOwedLine" class="log-owed-line" hidden></p>
         <div class="table-wrap">
           <table id="logTable">
             <thead>
@@ -1187,25 +1051,20 @@
     </section>
 
     <!-- ===================== INVENTORY ===================== -->
+    <!-- Drawn by renderer/inventory-view.js (refined look, Figma 442:151): the stock list, what runs short, the rest folded. -->
     <section id="inventory-tab" class="tab-content khayt-inventory" role="tabpanel" aria-labelledby="tabbtn-inventory-tab" aria-hidden="true" tabindex="-1">
-      <div id="invStudioStats" class="khayt-inv-stats" style="display:none" aria-hidden="true"></div>
-      <div id="invLocationScopeBanner" style="display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:8px 12px;background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius);"></div>
-      <div id="reorderAlertsSection" style="display:none;"></div>
-      <div id="supplierReorderList" data-simple-pro="inventory" style="margin-bottom:12px;"></div>
-      <div id="pipelineDemand"></div>
-      <!-- What each material costs on the shelf (lib/material-cost.js), as the Mac's MaterialCostCard. -->
-      <div id="materialCostCard"></div>
-      <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
-        <label class="btn ghost small pro-only" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" data-i18n-title="reorder.auto_hint" title="Automatically create draft purchase orders when stock hits its reorder point"><input type="checkbox" id="chkAutoDraftPo" style="width:auto;margin:0;"> <span data-i18n="reorder.auto_toggle">Auto-draft POs</span></label>
-        <button class="btn ghost small" id="btnExportInventoryCsv" title="Export inventory to CSV"><span aria-hidden="true" data-khayt-icon="download" data-icon-size="16"></span> <span data-i18n="common.export_csv">CSV</span></button>
-        <button class="btn ghost small" id="btnSpoolLabels" title="Print QR labels for spools"><span aria-hidden="true" data-khayt-icon="tag" data-icon-size="16"></span> <span data-i18n="lbl.print_spools">Labels</span></button>
-        <button id="btnImportSpoolsCsv" class="btn small ghost" data-i18n="csv.import_spools_btn">Import CSV</button>
-        <button id="btnImportSpoolman" type="button" class="btn small ghost" data-i18n="inv.spoolman_import">Import from Spoolman</button>
-      </div>
-      <div class="grid inv-grid">
-        <div class="card warn">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="inv.add_title">Add filament spool</span></h3>
+      <div id="invLocationScopeBanner" class="iv-scope" style="display:none;"></div>
+      <p id="invShortLine" class="iv-line iv-alert" hidden></p>
 
+      <div id="invAddPanel" class="card iv-add" role="group" aria-labelledby="invAddTitle" hidden>
+        <div class="iv-head">
+          <h3 class="iv-title" id="invAddTitle" data-i18n="inv.add_title">Add filament spool</h3>
+          <button type="button" class="btn ghost small" id="btnInvAddClose" data-i18n="common.close">Close</button>
+        </div>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span> <span data-i18n="inv.browse_catalog">Browse Catalog</span></button>
+            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="camera" data-icon-size="16"></span> <span data-i18n="inv.scan_label">Scan Label</span></button>
+          </div>
           <div class="inline-pair" style="align-items:end;">
             <div>
               <label data-i18n="inv.material" for="invMaterial">Brand & material</label>
@@ -1220,10 +1079,6 @@
                   oninput="var v=this.value.trim(); if(/^#?[0-9a-fA-F]{6}$/.test(v)){ if(v[0]!=='#') v='#'+v; document.getElementById('invColor').value=v; }">
               </div>
             </div>
-          </div>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span> <span data-i18n="inv.browse_catalog">Browse Catalog</span></button>
-            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="camera" data-icon-size="16"></span> <span data-i18n="inv.scan_label">Scan Label</span></button>
           </div>
 
           <div class="inline-pair">
@@ -1255,47 +1110,78 @@
             <select id="invLocation"></select>
           </div>
 
-          <button class="btn primary full" id="btnAddInv" style="margin-top: 12px;" data-i18n="inv.save">Save to inventory</button>
-        </div>
-
-        <div class="card">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-            <h3 class="card-head" style="margin:0;flex:1;"><span class="swatch"></span><span data-i18n="inv.stock">Stock list</span></h3>
-            <button type="button" class="btn small ghost" id="btnLotRecall" data-i18n="inv.lot_recall_open">Lot recall</button>
-            <input type="search" id="invSearch" aria-label="Search inventory" data-i18n-aria="a11y.search_inventory" class="toolbar-search" style="max-width:280px;" data-i18n-placeholder="inv.search_ph">
-            <span id="invSearchCount" class="inv-search-count" aria-live="polite"></span>
-            <select id="invSort" class="toolbar-select" aria-label="Sort" data-i18n-aria="inv.sort_label"></select>
-          </div>
-          <!-- Bulk actions while any spool is ticked (renderer/inventory-list-ui.js; Figma 213:151). -->
-          <div id="invBulkBar" class="inv-bulk" hidden></div>
-          <!-- Inventory valuation summary -->
-          <div id="invValuationSummary" style="display:none; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--text-muted); padding:8px 12px; background:var(--surface-2); border-radius:var(--radius); margin-bottom:12px;"></div>
-          <div class="table-wrap">
-            <table id="inventoryTable">
-              <thead>
-                <tr>
-                  <th class="inv-check"><input type="checkbox" id="invSelectAll"></th>
-                  <th data-i18n="inv.material">Material</th>
-                  <th data-i18n="inv.cost">Cost</th>
-                  <th data-i18n="inv.weight">Weight</th>
-                  <th data-i18n="inv.col_queued">Queued</th>
-                  <th data-i18n="common.actions">Actions</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
+          <button class="btn primary" id="btnAddInv" style="margin-top: 12px;" data-i18n="inv.save">Save to inventory</button>
       </div>
-      <!-- Consumables section -->
-      <div class="card" style="margin-top:16px;">
-        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-          <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="cons.title">Other consumables</span></h3>
-          <select id="consCategoryFilter" class="toolbar-select" style="max-width:170px;" aria-label="Filter by category"></select>
-          <button class="btn small primary" id="btnAddConsumable" data-i18n="cons.add">+ Add Consumable</button>
+
+      <div class="card iv-stock">
+        <div class="iv-head">
+          <h3 class="iv-title" data-i18n="inv.stock">Stock list</h3>
+          <span id="invSearchCount" class="inv-search-count" aria-live="polite"></span>
+          <input type="search" id="invSearch" aria-label="Search inventory" data-i18n-aria="a11y.search_inventory" class="toolbar-search" data-i18n-placeholder="inv.search_ph">
+          <select id="invSort" class="toolbar-select" aria-label="Sort" data-i18n-aria="inv.sort_label"></select>
+          <details class="ovf act-end" id="invListMenu">
+            <summary class="iv-more" role="button" aria-label="More actions" data-i18n-aria="common.more" data-i18n-title="common.more" title="More actions"><span data-khayt-icon="more" data-icon-size="16"></span></summary>
+            <div class="ovf-menu">
+              <button type="button" id="btnInvSelect" data-i18n="inv.select_spools">Select spools</button>
+              <div class="ovf-sep"></div>
+              <button type="button" id="btnSpoolLabels" data-i18n="inv.bulk_labels">Print labels</button>
+              <button type="button" id="btnLotRecall" data-i18n="inv.lot_recall_open">Lot recall</button>
+              <div class="ovf-sep"></div>
+              <button type="button" id="btnImportSpoolsCsv" data-i18n="csv.import_spools_btn">Import CSV</button>
+              <button type="button" id="btnImportSpoolman" data-i18n="inv.spoolman_import">Import from Spoolman</button>
+              <button type="button" id="btnExportInventoryCsv" data-i18n="inv.export_csv">Export CSV</button>
+              <div class="ovf-sep pro-only"></div>
+              <label class="pro-only" data-i18n-title="reorder.auto_hint" title="Automatically create draft purchase orders when stock hits its reorder point"><span data-i18n="inv.auto_orders">Draft orders automatically</span><input type="checkbox" id="chkAutoDraftPo"></label>
+            </div>
+          </details>
+          <button type="button" class="btn primary" id="btnInvAdd" aria-expanded="false" aria-controls="invAddPanel" data-i18n="inv.add_spool">Add spool</button>
         </div>
-        <div class="table-wrap">
-          <table id="consumablesTable">
+        <div id="invValuationSummary" class="iv-line"></div>
+        <!-- While spools are being ticked its actions stand where the totals do (renderer/inventory-list-ui.js). -->
+        <div id="invBulkBar" class="iv-line iv-bulk" hidden></div>
+        <table id="inventoryTable">
+          <thead>
+            <tr>
+              <th class="inv-check"><input type="checkbox" id="invSelectAll"></th>
+              <th data-i18n="dry.f_material">Material</th>
+              <th data-i18n="inv.left">Left</th>
+              <th class="iv-r" data-i18n="inv.open_jobs">For open jobs</th>
+              <th class="iv-r iv-opt" data-i18n="inv.point">Reorder point</th>
+              <th class="iv-r" data-i18n="inv.cost">Spool cost</th>
+              <th aria-label="Actions" data-i18n-aria="common.actions"></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="invUnchosen" class="iv-line iv-sub" hidden></p>
+      </div>
+
+      <div id="invRunningShort" class="card iv-shorts" hidden>
+        <div class="iv-head">
+          <h3 class="iv-title"><span data-i18n="inv.running_short">Running short</span> <span id="invShortCount" class="iv-count"></span></h3>
+          <button type="button" class="iv-link pro-only" id="btnInvDraftAll" data-i18n="inv.draft_orders">Draft orders</button>
+        </div>
+        <ul id="invShortRows" class="iv-rows"></ul>
+      </div>
+
+      <div class="card iv-folds">
+        <!-- What each material costs on the shelf (lib/material-cost.js), as the Mac's MaterialCostCard. -->
+        <details class="iv-fold" id="invFoldPrice">
+          <summary><span class="iv-fold-title" data-i18n="mcost.title">Price on the shelf</span> <span class="iv-state"></span></summary>
+          <div id="materialCostCard"></div>
+        </details>
+        <details class="iv-fold pro-only" id="invFoldOrders">
+          <summary><span class="iv-fold-title" data-i18n="po.title">Purchase Orders</span> <span class="iv-state"></span></summary>
+          <div id="poSection"></div>
+        </details>
+        <details class="iv-fold" id="invFoldConsumables">
+          <summary><span class="iv-fold-title" data-i18n="cons.title">Other consumables</span> <span class="iv-state"></span></summary>
+          <div class="iv-tools">
+            <select id="consCategoryFilter" class="toolbar-select" aria-label="Filter by category"></select>
+            <button class="btn small" id="btnAddConsumable" data-i18n="cons.add">+ Add Consumable</button>
+          </div>
+          <div class="table-wrap">
+            <table id="consumablesTable">
             <thead>
               <tr>
                 <th data-i18n="cons.name">Name</th>
@@ -1307,18 +1193,16 @@
             </thead>
             <tbody></tbody>
           </table>
-        </div>
-      </div>
-
-      <!-- Supplier / vendor database -->
-      <div class="card pro-only" style="margin-top:16px;">
-        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-          <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="sup.title">Suppliers / vendors</span></h3>
-          <input type="search" id="supplierSearch" aria-label="Search suppliers" data-i18n-aria="a11y.search_suppliers" class="search-input" data-i18n-placeholder="sup.search_ph" placeholder="Search suppliers…" style="max-width:200px;">
-          <button class="btn small primary" id="btnAddSupplier" data-i18n="sup.add">+ Add Supplier</button>
-        </div>
-        <div class="table-wrap">
-          <table id="suppliersTable">
+          </div>
+        </details>
+        <details class="iv-fold pro-only" id="invFoldSuppliers">
+          <summary><span class="iv-fold-title" data-i18n="sup.title">Suppliers / vendors</span> <span class="iv-state"></span></summary>
+          <div class="iv-tools">
+            <input type="search" id="supplierSearch" aria-label="Search suppliers" data-i18n-aria="a11y.search_suppliers" class="search-input" data-i18n-placeholder="sup.search_ph" placeholder="Search suppliers…" style="max-width:200px;">
+            <button class="btn small" id="btnAddSupplier" data-i18n="sup.add">+ Add Supplier</button>
+          </div>
+          <div class="table-wrap">
+            <table id="suppliersTable">
             <thead>
               <tr>
                 <th data-i18n="sup.name">Name</th>
@@ -1331,12 +1215,10 @@
             </thead>
             <tbody></tbody>
           </table>
-        </div>
+          </div>
+          <div id="supplierPriceHistoryChart"></div>
+        </details>
       </div>
-      <!-- Purchase Orders (Feature 3) -->
-      <div id="poSection" class="card pro-only" style="margin-top:16px;"></div>
-
-              <div id="supplierPriceHistoryChart" style="margin-top:20px;"></div>
     </section>
 
     <!-- ===================== CLIENTS ===================== -->
@@ -2073,6 +1955,7 @@
               <label data-i18n="set.vat_rate" for="set_vatRate">VAT rate (%)</label>
               <input type="number" id="set_vatRate" value="15" min="0" max="100" step="0.1" data-tip="tip.vat_rate">
               <p style="font-size:11.5px; color:var(--text-muted); margin:4px 0 0;" data-i18n="set.vat_rate_hint"></p>
+              <p id="vatBillsLine" role="status" hidden></p>
             </div>
             <div style="margin-top:12px;">
               <label data-i18n="set.tax_country" for="set_taxCountry">Tax rules for</label>
@@ -2744,15 +2627,17 @@
           <button class="btn" id="btnLoadSample" data-i18n="set.sample_load">Load demo data</button>
           <button class="btn" id="btnClearSample" data-i18n="set.sample_clear">Remove demo data</button>
           <button class="btn" id="btnPruneArchived" data-i18n="prune.btn">Prune archived orders…</button>
+          <button class="btn danger" id="btnClearLogs" aria-describedby="clearLogsWhy" data-i18n="log.clear">Delete all jobs…</button>
           <button class="btn danger" id="btnReset" data-i18n="set.reset">Reset all data…</button>
           <button class="btn danger" id="btnFullWipe" data-i18n="set.full_wipe">Full wipe…</button>
         </div>
+        <p id="clearLogsWhy" data-i18n="log.clear_linked" style="margin:10px 0 0;font-size:var(--fs-meta, 12px);color:var(--text-muted);" hidden>This shop is linked to Khayt Cloud.</p>
         <!-- Pay link v2: reset the shop's signing keys (lost keys). Owner only, with the emailed code; drawn by renderer/quote-pay-link.js only when KHAYT_PAYLINK_V2=1. -->
         <div id="qlkResetHost" hidden></div>
         </div>
 
         <div style="margin-top:18px; padding:14px 16px; background:rgba(43,182,115,0.06); border:1px solid rgba(43,182,115,0.2); border-radius:var(--radius);">
-          <div style="font-size:13px; font-weight:600; margin-bottom:10px;">Data Storage</div>
+          <div style="font-size:13px; font-weight:600; margin-bottom:10px;" data-i18n="set.storage_title">Data Storage</div>
           <div id="storageUsageDisplay" style="font-size:13px;"></div>
         </div>
 
@@ -3011,6 +2896,7 @@
 <script src="../lib/moonraker-history.js"></script>
 <script src="../lib/nozzle-wear-data.js"></script>
 <script src="../lib/nozzle-wear.js"></script>
+<script src="../lib/job-order.js"></script>
 <script src="../lib/queue-groups.js"></script>
 <script src="../lib/print-kits.js"></script>
 <script src="../lib/consumable-categories.js"></script>
@@ -3300,6 +3186,8 @@
 <script src="../lib/inventory-list.js"></script>
 <script src="inventory.js"></script>
 <script src="inventory-list-ui.js"></script>
+<script src="inventory-view.js"></script>
+<script src="calculator-view.js"></script>
 <!-- USB printers (item 103, a preview): read-only Marlin over Web Serial; machines.js draws them. -->
 <script src="../lib/marlin-read.js"></script>
 <script src="../lib/marlin-session.js"></script>
@@ -3338,6 +3226,7 @@
 <script src="../lib/send-checks.js"></script>
 <script src="slice-choice-sheet.js"></script>
 <script src="send-checks-dialog.js"></script>
+<script src="slice-questions.js"></script>
 <script src="../lib/library-health.js"></script>
 <script src="../lib/library-hash-plan.js"></script>
 <script src="../lib/library-similar.js"></script>

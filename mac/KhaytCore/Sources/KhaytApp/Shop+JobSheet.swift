@@ -25,6 +25,8 @@ extension Shop {
         var customer: String?? = .none
         /// The whole new parts list, each part costed; nil leaves the parts.
         var parts: [JSONValue]? = nil
+        /// The job's parts as the book held them when the sheet opened (`ListClash`).
+        var openedParts: JSONValue? = nil
         /// Parts whose cost could not be worked out. Saved without one, the job's price would leave
         /// them out without a word, so the save is refused and names them.
         var notCosted: [String] = []
@@ -68,6 +70,11 @@ extension Shop {
             throw MoveRefused(sentence: save.notCostedText ?? (refusals["not_costed"] ?? "")
                 .replacingOccurrences(of: "{parts}", with: save.notCosted.joined(separator: ", ")), code: "not_costed")
         }
+        if let opened = save.openedParts, let typed = save.parts,
+           ListClash.clashes(opened: ListClash.parts(opened), typed: ListClash.parts(.array(typed)),
+                             stored: ListClash.parts(asObject(order)?["parts"])) {
+            throw MoveRefused(sentence: refusals["list_changed"] ?? "", code: "list_changed")
+        }
         var fields = save.fields
         if case .some(let to) = save.customer { fields["clientId"] = to.map(JSONValue.string) ?? .null }
         if let parts = save.parts { fields["parts"] = .array(parts) }
@@ -90,7 +97,8 @@ extension Shop {
                 // The customer rule's and the price lock's reasons share codes
                 // with the parts rule's (`zatca`…), and each has its own sentence.
                 let key = (r.step == "customer" ? "customer." : r.step == "price" ? "price." : "") + (r.reason ?? "")
-                throw MoveRefused(sentence: refusals[key] ?? refusals[r.reason ?? ""] ?? refusals["unknown"]!,
+                throw MoveRefused(sentence: (refusals[key] ?? refusals[r.reason ?? ""] ?? refusals["unknown"]!)
+                                    .replacingOccurrences(of: "{currency}", with: r.currency ?? ""),
                                   code: r.reason)
             }
             if r.changed { out = r.order }
@@ -150,6 +158,7 @@ extension Shop {
         var out = partsRefusalWords(words)
         for (reason, said) in customerLockWords(words) { out["customer." + reason] = said }
         for (reason, said) in priceLockWords(words) { out["price." + reason] = said }
+        out["list_changed"] = ListClash.sentence(.parts, words)
         return out
     }
 

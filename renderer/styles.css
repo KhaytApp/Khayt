@@ -1046,7 +1046,7 @@ tbody tr:hover { background: var(--surface-2); }
 .toolbar-select {
   width: auto;
   min-width: 90px;
-  max-width: 150px;
+  max-width: 240px;
   padding: 8px 28px 8px 11px;
   font-size: var(--fs-body, 13px);
   color: var(--text);
@@ -5312,13 +5312,12 @@ button.part-status-dot:focus-visible {
   line-height: 1;
   padding: 2px 5px;
   border-radius: 3px;
-  color: var(--text-muted);
+  /* The label's own colour, at full strength: it is chosen for this theme's sidebar, where
+     --text-muted (made for the page) at .55 read as little as 1.6:1. Small keeps it quiet. */
+  color: inherit;
   background: color-mix(in srgb, currentColor 8%, transparent);
-  opacity: .55;
   flex: 0 0 auto;
 }
-.tab-btn:hover .kbd-hint,
-.tab-btn.active .kbd-hint { opacity: .85; }
 
 /* ── AI consent & disclosure ───────────────────────────────────────────────
    One global "AI quote" toggle used to gate four features that transmit very
@@ -5540,6 +5539,8 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 .ovf-menu button:hover, .ovf-menu label:hover { background: var(--surface-2); }
 .ovf-menu .khayt-ico { color: var(--text-muted); flex: 0 0 auto; }
 .ovf-menu button:hover .khayt-ico { color: var(--text); }
+/* No room below it: upwards (shell.js). */
+.ovf.up > .ovf-menu { top: auto; bottom: calc(100% + 6px); }
 /* Destructive sits under a rule, never next to the primary action. */
 .ovf-sep { height: 1px; margin: 5px 3px; background: var(--border); }
 .ovf-menu button.danger { color: #f87171; }
@@ -6391,7 +6392,7 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .pf-facts-line { display: grid; grid-template-columns: 132px 1fr; column-gap: 12px; font-size: var(--fs-meta, 12px); line-height: 1.7; }
 .pf-facts-label { color: var(--ink-3, var(--text-muted)); font-weight: 500; }
 .pf-facts-value { color: var(--ink, var(--text)); overflow-wrap: anywhere; }
-.pf-facts-dim .pf-facts-value { color: var(--ink-4, var(--text-muted)); }
+.pf-facts-dim .pf-facts-value { color: var(--ink-3, var(--text-muted)); }
 .pf-facts-note { font-size: var(--fs-meta, 12px); color: var(--ink-3, var(--text-muted)); }
 
 /* ── The next 48 hours on the machines (renderer/machine-band-view.js; Figma 170:151) ──────────
@@ -6401,11 +6402,11 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .machine-band .mb-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
 .machine-band .mb-title { font-weight: 600; font-size: 15px; color: var(--ink, var(--text)); }
 .machine-band .mb-muted { font-size: var(--fs-meta, 12px); color: var(--ink-3, var(--text-muted)); }
-.machine-band .mb-faint { color: var(--ink-4, var(--text-muted)); }
+.machine-band .mb-faint { color: var(--ink-3, var(--text-muted)); }
 .machine-band .mb-ruler, .machine-band .mb-row { display: grid; grid-template-columns: 168px 1fr 152px; column-gap: 10px; }
 .machine-band .mb-compact .mb-row { grid-template-columns: 126px 1fr 104px; }
 .machine-band .mb-ruler-track { position: relative; height: 16px; }
-.machine-band .mb-tick { position: absolute; transform: translateX(-50%); font: 500 10px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-4, var(--text-muted)); font-variant-numeric: tabular-nums; }
+.machine-band .mb-tick { position: absolute; transform: translateX(-50%); font: 500 10px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-3, var(--text-muted)); font-variant-numeric: tabular-nums; }
 [dir="rtl"] .machine-band .mb-tick { transform: translateX(50%); }
 .machine-band .mb-rows { display: flex; flex-direction: column; gap: 8px; }
 .machine-band .mb-rows.mb-compact { gap: 4px; }
@@ -6487,10 +6488,11 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .wa-step-nophone { color: var(--warning, #8c5405); font-size: var(--fs-meta, 12px); margin: 8px 0 0; }
 
 /* Paid after void (lib/order-payment.js paidAfterVoid; Figma 220:151) */
-.jp-pav { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 10px; border-radius: 8px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: var(--fs-meta, 12.5px); }
-.jp-pav b { font-size: var(--fs-body, 13px); font-weight: 600; }
+.jp-pav { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 10px; border-radius: 8px; background: var(--st-late-bg, #fdecec); color: var(--text); font-size: var(--fs-meta, 12.5px); }
+.jp-pav b { color: var(--st-late-ink, var(--danger)); font-size: var(--fs-body, 13px); font-weight: 600; }
 .jp-pav .jp-actions { margin-top: 6px; }
-.pav-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: var(--fs-eyebrow, 10.5px); font-weight: 600; }
+.jp-money-hero + .jp-pav, .jp-money-bar + .jp-pav, .jp-money-caption + .jp-pav { margin-top: 12px; }
+.pav-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--st-late-bg, #fdecec); color: var(--st-late-ink, var(--danger)); font-size: var(--fs-eyebrow, 10.5px); font-weight: 600; }
 
 /* Board: a column a job from another column is dragged over (renderer/kanban.js setupKanbanDrag). */
 .kanban-col-drop { outline: 2px dashed var(--kh-thread, var(--accent)); outline-offset: -4px; border-radius: 8px; background: color-mix(in srgb, var(--kh-thread, var(--accent)) 6%, transparent); }

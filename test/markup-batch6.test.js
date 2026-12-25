@@ -39,7 +39,7 @@ test('notifications: a hostile project, spool and machine name show as text, esc
     consumables: [],
     clients: [],
     // A maintenance task due on that machine, named by the shop: it reaches the title.
-    KhaytMaintenance: { dueTasks: () => [{ id: 'T1', machineId: 'M1', name: H + 't', status: 'overdue' }] },
+    KhaytMaintenance: { statusWord: (task) => task.status, dueTasks: () => [{ id: 'T1', machineId: 'M1', name: H + 't', status: 'overdue' }] },
     machMaintTasks: [{ id: 'T1' }],
     machineHoursMeter: () => 0,
     // A translation is text too: the group heading is escaped like a name.

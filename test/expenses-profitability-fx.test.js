@@ -49,3 +49,33 @@ test('the actual row converts the price the same way', () => {
   // estimated row (3), then the actual row: revenue, actual cost, profit
   assert.deepEqual(figures(html).slice(3, 6), [375, 150, 225]);
 });
+
+// The real rules in place of the stand-ins: 100 g at 0.08, 2 h at 1 an hour, 6 of preparation for the line, 1 after
+// each piece, 10% for failures. Each piece costs 14.30, three cost 42.90.
+const THREE = { qty: 3, printWeight: 90, supportWeight: 10, printTime: 2, spoolCost: 80, spoolWeight: 1000,
+  wearRate: 1, powerDraw: 0, elecRate: 0, prepTime: 0.6, postTime: 0.1, laborRate: 10, failureRate: 10, labourPerLine: true };
+function rows(order) {
+  for (const f of ['tax', 'pricing', 'currencies', 'order-money', 'part-from-print-file', 'print-rates']) require(`../lib/${f}.js`);
+  const CC = require('../lib/calculator-cost.js');
+  const was = [global.partTotalCost, global.computePartBreakdown];
+  const ctx = { settings: { currency: 'SAR' }, inventory: [] };
+  global.partTotalCost = (p) => CC.partTotalCost(p, ctx);
+  global.computePartBreakdown = (p) => CC.computePartBreakdown(p, ctx);
+  try {
+    const [, planned, , , actual] = figures(buildProfitabilityHtml({ price: 200, printTime: 2, parts: [THREE], ...order }));
+    return { planned, actual };
+  } finally { [global.partTotalCost, global.computePartBreakdown] = was; }
+}
+
+test('three pieces, finished exactly as planned: both rows show the same cost', () => {
+  const typed = rows({ actualWeight: 300, actualPrintTime: 2, actualsSource: { time: 'manual', weight: 'manual' } });
+  assert.equal(typed.planned, 42.9);
+  assert.equal(typed.actual, typed.planned);
+  const read = rows({ actualWeight: 300, actualPrintTime: 6, actualsSource: { time: 'moonraker', weight: 'moonraker' } });
+  assert.equal(read.actual, read.planned, 'the printer ran for all three');
+});
+
+test('three pieces, 60 g less than planned: only the filament comes down, by 60 g', () => {
+  const r = rows({ actualWeight: 240, actualPrintTime: 2 });
+  assert.equal(r.actual, +(r.planned - 60 * 0.08).toFixed(2));
+});

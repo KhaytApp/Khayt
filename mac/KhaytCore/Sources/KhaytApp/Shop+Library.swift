@@ -3227,10 +3227,10 @@ extension Shop {
     }
 
     /// Each spool's size as the cost model reads it: at least a gram, 1000
-    /// when none is recorded.
+    /// when none (or 0) is recorded.
     var spoolSizes: [String: Double] {
         var sizes: [String: Double] = [:]
-        for spool in spools { sizes[spool.id] = max(1, spool.spoolWeight ?? 1000) }
+        for spool in spools { sizes[spool.id] = CalculatorPart.size(grams: spool.spoolWeight) }
         return sizes
     }
 
@@ -3513,9 +3513,11 @@ extension Shop {
                                                      intervalDays: intervalDays) {
             writeProblem = words.callIt(problem); return
         }
+        let gone = words.callIt("mac.record_gone")
         do {
             try await StoreWriter.updateOffMain(build) { root in
-                guard case .array(var rows)? = root[MaintenanceTaskEdit.collection] else { return }
+                guard case .array(var rows)? = root[MaintenanceTaskEdit.collection],
+                      rows.contains(where: { Self.recordId($0) == taskId }) else { throw MoveRefused(sentence: gone) }
                 for i in rows.indices {
                     guard case .object(let task) = rows[i],
                           case .string(let id)? = task["id"], id == taskId else { continue }
@@ -3918,7 +3920,7 @@ extension Shop {
     func modelThumbnail(for job: Order) -> ThumbnailSource? {
         for part in job.parts {
             guard let id = part.printFileId,
-                  let file = libraryFile(id: id) else { continue }
+                  let file = namedModel(id: id) else { continue }
             if let source = thumbnail(for: file) { return source }
         }
         return nil

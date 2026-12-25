@@ -82,7 +82,9 @@ extension Shop {
             }
             guard let moved else {
                 if let reprintId { goToJob(reprintId) }
-                if !done.recorded.reprintUncosted.isEmpty { askReprintPrice(id, for: "qc_fail") }
+                if !done.recorded.reprintUncosted.isEmpty || done.recorded.reprintNoRate != nil {
+                    askReprintPrice(id, for: "qc_fail")
+                }
                 return
             }
             // The move's own news, now that it is written with the failure.
@@ -422,11 +424,16 @@ extension Shop {
                     // An edit, so it is stamped like any other — and undoable.
                     guard case .object(let was) = rows[at] else { return }
                     undo.append(ChangedRecord(collection: "clients", id: client.id, was: was))
+                    if let opened, let list = Self.customerListClash(saving: client, over: was, opened: opened) {
+                        throw MoveRefused(sentence: ListClash.sentence(list, self.words))
+                    }
                     record = Self.customerRecord(saving: client, over: was, opened: opened)
                     StoreWriter.stamp(&record)
                     rows[at] = .object(record)
                     Self.pinJobCurrencies(of: client.id, was: was, now: record, in: &root, undo: &undo)
                 } else {
+                    // Deleted or erased on another device while the sheet was open: never put back by a save.
+                    guard opened == nil else { throw MoveRefused(sentence: self.words.callIt("mac.record_gone")) }
                     StoreWriter.stamp(&record)
                     rows.append(.object(record))
                 }
@@ -441,6 +448,19 @@ extension Shop {
         } catch {
             moveProblem = self.said(error)
         }
+    }
+
+    /// The list of this customer's that changed here and on another device, each through the
+    /// sheet's own open and save, so a respelling isn't a change.
+    static func customerListClash(saving client: Client, over was: [String: JSONValue],
+                                  opened: Client) -> ListClash.List? {
+        guard let now = Client.decoding(was) else { return nil }
+        let base = CustomerSheet.saving(CustomerSheet.opening(opened)).record
+        let there = CustomerSheet.saving(CustomerSheet.opening(now)).record
+        let typed = client.record
+        for (key, list) in [("priceList", ListClash.List.prices), ("addresses", .addresses)]
+        where ListClash.clashes(opened: base[key], typed: typed[key], stored: there[key]) { return list }
+        return nil
     }
 
     /// The customer record a save writes over `was`.
@@ -2007,10 +2027,14 @@ extension Shop {
     ///
     /// Asked on the book as loaded, then done again inside the write on the
     /// book as it is on disk: the counter is a read-modify-write.
-    func issueInvoiceNumberIfOwed(_ id: Order.ID) async {
+    func issueInvoiceNumberIfOwed(_ id: Order.ID, for road: NumberRoad = .drawn) async {
         guard canMoveJobs, permitted("orders", "edit"),
               let build = source.build, let engine, let row = orderRow(id) else { return }
         guard InvoiceNumberOwed.owed(row, settings: settingsDict) else { return }
+        if !road.byItself {
+            await numberFirstSynced(id)
+            guard let now = orderRow(id), InvoiceNumberOwed.owed(now, settings: settingsDict) else { return }
+        }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -2020,15 +2044,15 @@ extension Shop {
                 var orders = Self.rows(root, "printLog")
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let now = Date()
-                let numbered = try await engine.ensureInvoiceNumber(
-                    order: orders[at], settings: Self.settings(root),
-                    year: Calendar.book.component(.year, from: now), orders: orders,
-                    clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
-                guard numbered.number != nil, case .object(var o) = numbered.order else { return }
+                let numbered = try await Self.askForInvoiceNumber(
+                    road, order: orders[at], settings: Self.settings(root), orders: orders,
+                    clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
+                // Marked or claimed instead of numbered: written too (`NumberWait`).
+                guard numbered.order != orders[at], case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
                 root["printLog"] = .array(orders)
-                root["settings"] = numbered.settings
+                if numbered.number != nil { root["settings"] = numbered.settings }
             }
             await load(source)
         } catch {
@@ -2349,7 +2373,13 @@ extension Shop {
                  actuals: Actuals? = nil,
                  // False for a move nobody at this Mac made (the portal watch
                  // acting on a customer's answer): the log credits nobody.
-                 byPersonHere: Bool = true) async {
+                 byPersonHere: Bool = true,
+                 // Who asks for the invoice number a quote is owed (`askForInvoiceNumber`).
+                 numberFor road: NumberRoad = .accepted) async {
+        // Pressed again while the first press still looks (`quoteStillWaits`): nothing.
+        let quote = road == .accepted && stage != .quote && stage != .cancelled && isQuote(id)
+        if quote, quotesLooking.contains(id) { return }
+        if quotesLooking.isEmpty { quotesMovedOn = [] }
         moveProblem = nil
         moveNotices = []
         guard permitted("orders", "edit") else { return }
@@ -2377,6 +2407,7 @@ extension Shop {
         // told about on WhatsApp (`lib/whatsapp-message.js wouldSend`).
         var wasOrder: JSONValue?
         let actor = byPersonHere ? actorHere : nil
+        if quote, !(await quoteStillWaits(id)) { return }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -2384,10 +2415,11 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 wasOrder = Self.rows(root, "printLog").first(where: { Self.recordId($0) == id })
+                if quote { try Self.stillAQuote(wasOrder) }
                 let out = try await Self.applyMove(
                     to: &root, id: id, stage: stage, engine: engine, words: self.words,
                     holdReason: holdReason, qcNotes: qcNotes, qcInspector: qcInspector, actuals: actuals,
-                    actor: actor)
+                    actor: actor, numberFor: road)
                 undoSnapshot = out.undo; said = out.notices
                 // A quote accepted into a job takes its models off Print
                 // next, in this same write (`clearPrintNext(acceptedFrom:)`).
@@ -2400,7 +2432,7 @@ extension Shop {
             // the mutation, so a book that changed hands mid-move throws here —
             // and a shop told which spools were emptied by a move that was
             // refused would be worse than being told nothing.
-            moveNotices = said
+            moveNotices = movedOnNotice + said
             pending.keepUnlessEmpty(undoSnapshot)
             Telemetry.feature(.orderMoved, in: self)
             await load(source)
@@ -2414,6 +2446,9 @@ extension Shop {
             // clean `moveProblem`, so a failure the others report must come after.
             await deliverMove(telegram: telegram, email: mail, portal: portal, webhooks: owed,
                               before: wasOrder, jobId: id)
+        } catch let refusal as MoveRefused where refusal.code == "quote_moved_on" {
+            await load(source)
+            sayMovedOn(id)
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {
@@ -2444,6 +2479,7 @@ extension Shop {
             if let portal { await refresh(portal) }
         }
         if !webhooks.isEmpty { await fire(webhooks) }
+        await sendHeldInvoice(jobId)
     }
 
     /// Whether WhatsApp Cloud is the shop's provider, from the settings alone
@@ -2763,14 +2799,15 @@ extension Shop {
                                   actuals: Actuals? = nil,
                                   // Nil is nobody this Mac can name, the safe
                                   // answer; a person's move here passes `actorHere`.
-                                  actor: (id: String, name: String)? = nil)
+                                  actor: (id: String, name: String)? = nil,
+                                  numberFor road: NumberRoad = .accepted)
     async throws -> MoveOutcome {
 
         var orders = rows(root, "printLog")
         // The book as found, for the undo: the actuals below are written onto
         // `orders` first, and an undo whose before-copy already carried them
         // would leave a job undone from done still holding what it "took".
-        var ordersAsFound = orders
+        let ordersAsFound = orders
         let inventory = rows(root, "inventory")
         let consumables = rows(root, "consumables")
         let machines = rows(root, "machines")
@@ -2893,40 +2930,17 @@ extension Shop {
         if case .object(let was) = target, plainString(was["status"]) == "quote",
            stage != .quote, stage != .cancelled {
             let now = Date()
-            let numbered = try await engine.ensureInvoiceNumber(
-                order: .object(changedOrder), settings: settings,
-                year: Calendar.book.component(.year, from: now), orders: Self.rows(root, "printLog"),
-                clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
-            if numbered.number != nil, case .object(let o) = numbered.order,
+            let numbered = try await askForInvoiceNumber(
+                road, order: .object(changedOrder), settings: settings, orders: Self.rows(root, "printLog"),
+                clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
+            if numbered.number == nil, case .object(let o) = numbered.order {
+                changedOrder = o   // marked or claimed, to be numbered in its turn (`NumberWait`)
+            } else if case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o
                 root["settings"] = .object(s)
-                // AND THE UNDO KEEPS IT. Electron numbers the job before its
-                // Undo snapshot, so undoing the approval puts the status back
-                // and leaves the number on the job — the counter has no gap,
-                // and approving again (`invoiceNumberOwed` is false now) takes
-                // no second number. Written into the before-copy here, so the
-                // field-by-field undo sees no change on these fields — the
-                // buyer and kind stamped with the number included, or an undo
-                // would drop them and nothing would stamp them again. The same
-                // for `invoiceTax`, the tax and seller the invoice was issued
-                // with (lib/invoice-document.js stampInvoiceTax, #3120): an undo
-                // that dropped it would leave a numbered job with no stamp, and
-                // what it owes would follow the live rate from then on.
-                // And `invoiceTaxHeld` (#3135 holds a stamp when the settings were lost; an undo must not drop the hold).
-                if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
-                   case .object(var before) = ordersAsFound[at] {
-                    // A key the first number DROPPED (an early stamp on the quote, lib/order-new.js
-                    // stampNewlyIssued, #3251 review) is dropped here too, or the undo would put it back.
-                    // And the marker and flag of a phone job numbered here (Fable, #3493): an undo that
-                    // put the marker back would leave a numbered job owed, and one that dropped
-                    // `numberedOnArrival` would print the phone's long id again.
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld",
-                                "numberOwed", "numberedOnArrival"] {
-                        before[key] = o[key]
-                    }
-                    ordersAsFound[at] = .object(before)
-                }
+                // AND THE UNDO KEEPS IT, with its date, computer and stamp: `FieldUndo.undoing`, for every
+                // action. Approving again takes no second number and the counter has no gap.
             }
         }
 
@@ -2946,7 +2960,8 @@ extension Shop {
             owed = (try? await engine.webhookDeliveries(
                 order: .object(changedOrder), effects: asked, settings: DevConnectors.withDev(settings),
                 shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
-                clientName: clientName, currency: shopCurrencyOf(settings),
+                clientName: clientName, 
+                currency: PortalPaymentQuestion.jobCurrency(.object(changedOrder), settings: settings, clients: clients),
                 at: ISO8601DateFormatter().string(from: Date()),
                 nowMs: Date().timeIntervalSince1970 * 1000, owed: true)) ?? []
         }
@@ -3225,11 +3240,14 @@ extension Shop {
             // who is signed in — see `lockSessionId`).
             guard self.permittedRestoring(snapshot.map(\.collection)) else { return nil }
             let cardMoved = self.words.callIt("mac.undo_gift_moved")
+            let noNumber = self.words.callIt("mac.cn_counter_unreadable")
             do {
                 let outcome = try await StoreWriter.updateOffMain(build) { root in
                     let outcome = Self.undoing(snapshot, in: &root)
                     // A gift card moved since (spent, restored): refused whole, nothing written.
                     if !outcome.refusedCards.isEmpty { throw MoveRefused(sentence: cardMoved) }
+                    // A credit note made again needs a number, and none can be given: the same.
+                    if !outcome.refusedNotes.isEmpty { throw MoveRefused(sentence: noNumber) }
                     return outcome
                 }
                 self.moveProblem = nil
@@ -3269,11 +3287,11 @@ extension Shop {
     /// `gate` is what the edit is to the staff lock, and it is required.
     /// Written on the write chain, never on the main thread: the window keeps
     /// drawing while the whole book is read and saved.
-    func write(as gate: LockGate, _ change: @escaping @Sendable (inout [String: JSONValue]) -> Void) async {
+    func write(as gate: LockGate, _ change: @escaping @Sendable (inout [String: JSONValue]) throws -> Void) async {
         guard permitted(gate) else { writeProblem = moveProblem; return }
         guard let build = source.build else { return }
         do {
-            try await StoreWriter.updateOffMain(build) { root in change(&root) }
+            try await StoreWriter.updateOffMain(build) { root in try change(&root) }
             writeProblem = nil
             // Read the whole book back rather than patching what is on screen.
             // The screen must show what is on disk, not what this app believes

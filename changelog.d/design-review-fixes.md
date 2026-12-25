@@ -1,0 +1,13 @@
+- A material on an invoice, a customer page, a label or an export no longer ends with "⚠". Older jobs had saved the low-stock sign from the calculator's spool list with the material. Nothing changes in the saved jobs.
+- "Clear all records" is now "Delete all jobs…" and sits in Settings, under Data. It says how many jobs, invoices and payments go and how much is unpaid, saves a backup and checks it first, and tells you where that is. Only the owner can use it, and only in a shop that isn't linked to Khayt Cloud. Numbers already used for invoices, quotes and credit notes aren't given again afterwards.
+- "Reset all data" clears this computer only and signs it out of Khayt Cloud. When you sign in again, your shop comes back.
+- The month goal shows more than 100% when you earned more, and the arrow beside it says that it compares with last month.
+- When Khayt asks which filament settings to slice with, settings for another material come last, under "Different material".
+- The status bar says "3 jobs printing" instead of "3 printing".
+- Inventory: the total value shows its currency, and the list of what to reorder is in your language. So is the button for a print file's photo.
+- Small grey text in the print facts and the machine timeline is easier to read.
+- Settings in Arabic: the shop's own details and the production settings no longer have the same name.
+- The comparison of Simple and Professional no longer lists ZATCA Phase 2, which Khayt doesn't send yet.
+- Restoring a backup, a restore point, an import or an earlier version in a shop linked to Khayt Cloud now says before you confirm that newer changes and deletions come back at the next sync, with their number.
+- Turning the PIN lock off or on is for this computer only: the people in your shop stay on every device. Turning it on again asks for the owner's PIN, or the recovery code if it's forgotten.
+- Pruning archived jobs says that they go on all your devices.

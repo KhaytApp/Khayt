@@ -281,6 +281,10 @@
         case 'syncing':  return { ...seg('wb-dim', 'workbench.status.syncing', false), dot: 'var(--wb-blue)' };
         case 'offline':  return { ...seg('wb-warn', 'workbench.status.offline', false), dot: 'var(--wb-amber)' };
         case 'locked':   return { ...seg('wb-warn', 'workbench.status.locked', false), dot: 'var(--wb-amber)' };
+        // One job (or more) this computer could not send yet, by name.
+        case 'held':     return { html: `<span class="wb-warn">${escapeHtml(typeof syncHeldText === 'function' ? syncHeldText('workbench.status.held') : state)}</span>`, dot: 'var(--wb-amber)', state };
+        // Newer changes wait until an open window is closed: nothing went wrong.
+        case 'window':   return { ...seg('wb-warn', 'cloud.status_window', false), dot: 'var(--wb-amber)' };
         case 'conflict': return { ...seg('wb-warn', 'workbench.status.conflict', false), dot: 'var(--wb-amber)' };
         default:         return { ...seg('wb-bad', 'workbench.status.sync_error', false), dot: 'var(--wb-red)' };
       }
@@ -291,12 +295,18 @@
     // failing, offline, or switched off entirely. When cloud sync is off there
     // is nothing to claim, so the segment is omitted rather than reassuring.
     const sync = syncSegment();
+    // Jobs left without an invoice number because syncing isn't going through: said beside it.
+    const waits = typeof numbersStuckText === 'function' ? numbersStuckText('workbench.status.no_number') : '';
+    if (waits) {
+      sync.dot = 'var(--wb-amber)';
+      sync.html += `${sync.html ? '<span class="sepr">·</span>' : ''}<span class="wb-warn" title="${escapeHtml(numbersStuckText('cloud.numbers_wait'))}">${escapeHtml(waits)}</span>`;
+    }
 
     bar.innerHTML = `
       <span class="wb-dot" style="background:${sync.dot}"></span>
-      <span><b>${escapeHtml(String(openOrders))}</b> ${escapeHtml(tr('workbench.status.orders'))}</span>
+      <span>${countPhraseHtml('workbench.status.orders_n', openOrders)}</span>
       <span class="sepr">·</span>
-      <span><b style="color:var(--wb-blue)">${escapeHtml(String(printing))}</b> ${escapeHtml(tr('workbench.status.printing'))}</span>
+      <span>${countPhraseHtml('workbench.status.printing_n', printing, 'color:var(--wb-blue)')}</span>
       <span class="sepr">·</span>
       <span><b>${escapeHtml(tr('workbench.status.kg', { n: kgToday }))}</b> ${escapeHtml(tr('workbench.status.today'))}</span>
       ${sync.html ? `<span class="sepr">·</span>${sync.html}` : ''}

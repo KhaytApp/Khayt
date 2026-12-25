@@ -330,6 +330,11 @@ struct OrderDetailsSheet: View {
                     custom: custom)
     }
 
+    /// The two lists this sheet writes whole, as they stood when it opened (`ListClash`).
+    static func lists(_ form: Form) -> [String: JSONValue] {
+        ["extraLines": .array(form.lines.map { .object($0.raw) }), "tags": .string(form.tags)]
+    }
+
     /// What the shared rule is handed: ONLY what the shop changed.
     static func fields(opened: Form, now form: Form) -> [String: JSONValue] {
         var out: [String: JSONValue] = [:]
@@ -432,6 +437,7 @@ struct OrderDetailsSheet: View {
         let id = subject.id
         let fields = Self.fields(opened: opened, now: form)
         let customer = Self.customerChange(opened: opened, now: form)
+        let openedLists = Self.lists(opened)
         // The sheet closes when the change is IN the book. It closed first, so
         // a refusal (another computer holds the book, the staff lock, a
         // customer locked since the sheet opened) lost everything typed and
@@ -440,7 +446,8 @@ struct OrderDetailsSheet: View {
         saving = true
         shop.moveProblem = nil
         Task {
-            let wrote = await shop.editOrderDetails(id, fields: fields, customer: customer)
+            let wrote = await shop.editOrderDetails(id, fields: fields, customer: customer,
+                                                    opened: openedLists)
             saving = false
             if wrote { shop.clearQuestion() }
         }

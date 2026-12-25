@@ -48,6 +48,8 @@ extension Shop {
         let merged: KhaytEngine.Merged
         let losses: [SyncLoss]
         let giftSaid: [GiftCardHostRestore.Said]
+        /// Jobs deleted elsewhere whose page this Mac sent (`pagesGone`).
+        var pagesGone: [[String: JSONValue]] = []
     }
 
     func replacedAsk(build: StoreReader.Build, shopId: String) async -> ReplacedAsk {
@@ -65,6 +67,9 @@ extension Shop {
     nonisolated static func mergeFromCloud(into root: inout [String: JSONValue], server: [String: JSONValue],
                                            ask: ReplacedAsk, engine: KhaytEngine, overridden: [SyncLoss] = [],
                                            giftSweep: Bool, today: String, keepAt: URL) async throws -> CloudMergeOut {
+        // A number or a claim Khayt wrote by itself never goes over what another computer wrote on the job.
+        let original = root
+        let own = yieldNumberWrites(&root, server: server, agreed: ask.baseline)
         let before = root
         // AGAIN BEFORE EVERY PASS: a merge raises the shared rule's own note of what was agreed to what it just
         // took. Worked out a second time on the same book, an edit made here no longer counted as one, and
@@ -83,19 +88,22 @@ extension Shop {
         // afterMerge: a job this Mac held waiting while away may have been numbered meanwhile
         // by a computer standing in for it (Dev Hub for Turki, Dec 21). Dated by this moment.
         try await numberAfterMerge(&store, merged: merged, engine: engine)
+        // The marks and claims of the jobs still waiting for a number (`NumberWait`), on the merged book.
+        settleWaits(&store, held: NumberWait.held(rows(original, "printLog")), cloud: server, own: own)
         // A job reversed elsewhere gives its gift-card money back here, in the merge's write (#3243).
         let said = restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                               now: Date(), today: today)
         root = store
-        return CloudMergeOut(merged: merged, losses: losses, giftSaid: said)
+        return CloudMergeOut(merged: merged, losses: losses, giftSaid: said,
+                             pagesGone: pagesGone(before: original, after: store, me: linkedComputerId()))
     }
 
     /// Bring the cloud's copy into the book, before this round chooses what to send. Writes, backs up and
     /// reloads only when the merge changes something, so a round with no news costs a read.
     /// `restored`: a restore not yet carried up was just held over the cloud (`holdRestore`).
-    func takeInCloud(build: StoreReader.Build, connection: CloudReader.Connection, engine: KhaytEngine,
+    func takeInCloud(build: StoreReader.Build, connection: CloudReader.Connection, turn: Int, engine: KhaytEngine,
                      server: [String: JSONValue], rev: Int, restored: Bool) async throws {
-        if !restored, let last = cloudMerged, last.shopId == connection.shopId, last.rev == rev { return }
+        if !restored, let last = cloudMerged, last.shopId == connection.shopId, last.rev == rev { cloudTakenInAt = Date(); return }
         // THE DOOR (Mac audit M3), as on the pull: quarantine, never a refusal.
         let door = await LedgerDoor.quarantined(server)
         await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
@@ -109,6 +117,7 @@ extension Shop {
         var tried = mine
         var out = try await Self.mergeFromCloud(into: &tried, server: door.book, ask: ask, engine: engine,
                                                 giftSweep: giftSweep, today: today, keepAt: keepAt)
+        try await staysWithMerge(build, connection, turn, keptAt: keepAt)
         var book = mine
         let changed = await Task.detached { [tried] in tried != mine }.value
         if changed {
@@ -124,6 +133,7 @@ extension Shop {
                 // Worked out AGAIN on the book as it is now: an edit made since the copy was read is in it.
                 out = try await Self.mergeFromCloud(into: &root, server: door.book, ask: ask, engine: engine,
                                                     giftSweep: giftSweep, today: today, keepAt: keepAt)
+                try await staysWithMerge(build, connection, turn, keptAt: keepAt)
                 book = root
             }
             if giftSweep { markGiftSweepDone(settingsDict) }
@@ -134,12 +144,15 @@ extension Shop {
         await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
                                 book: book, cloud: door.book)
         cloudMerged = CloudMerged(shopId: connection.shopId, rev: rev, store: server)
+        cloudTakenInAt = Date()
         announceSyncLosses(out.losses, file: keepAt)
         noteLedgerSkipped(door.refused, idRefused: out.merged.idRefused, shop: connection.shopId)
         if changed {
+            keepPagesGone(out.pagesGone)
             await load(source)
             sayGiftHostRestores(out.giftSaid, book: book)
             announceVoidedNumbers(out.merged.settledNumberIds)
+            sendOwedPagesAfterMerge()
         }
     }
 

@@ -1,5 +1,5 @@
 {
-  "about": "Credit note numbers (lib/invoice-reversal.js): allocateCreditNoteNumber(settings, year, book) -> CN-{year}-{seq4}, mutating settings.cnNumYear / cnNumNext; the counter moves past every CN-{year}-NNNN already in the book and starts again in January. creditNote(order, { number }) keeps it on the note; creditNoteNumber(order, note) prints note.number, or CN-<job id> for a note without one. twoDevices: lib/invoice-document.js duplicateNumbers finds a shared credit-note number (kind credit_note, per note: id, noteId, sent = printed or sent); renumberCreditNote(order, noteId, settings, book) refuses a printed or sent note (refused: out) and gives an unprinted one the next number of its own year. Written by scripts/write-credit-note-number-vectors.js; do not edit by hand.",
+  "about": "Credit note numbers (lib/invoice-reversal.js): allocateCreditNoteNumber(settings, year, book) -> CN-{year}-{seq4}, mutating settings.cnNumYear / cnNumNext; the counter moves past every CN-{year}-NNNN already in the book and starts again in January. creditNote(order, { number }) keeps it on the note; creditNoteNumber(order, note) prints note.number, or CN-<job id> for a note without one. twoDevices: lib/invoice-document.js duplicateNumbers finds a shared credit-note number (kind credit_note, per note: id, noteId, sent = printed or sent); renumberCreditNote(order, noteId, settings, book) refuses a printed or sent note (refused: out) and gives an unprinted one the next number of its own year. stuck: a counter or a number in the book of 2^53 - 1 or more gives no number (null) and changes nothing; renumberCreditNote then refuses with counter. paper: what a note read again from the book may print (paperNumber); null = print nothing and say why. Written by scripts/write-credit-note-number-vectors.js; do not edit by hand.",
   "vectors": [
     {
       "name": "two credit notes on ONE job get two distinct, sequential numbers",
@@ -256,5 +256,278 @@
       "CN-2026-0001",
       "CN-2026-0002"
     ]
-  }
+  },
+  "stuck": [
+    {
+      "name": "a counter of 1e300",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": 1e+300
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "year": 2026,
+      "number": null,
+      "settingsAfter": {
+        "cnNumYear": 2026,
+        "cnNumNext": 1e+300
+      }
+    },
+    {
+      "name": "a counter as text, 1e300",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": "1e300"
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "year": 2026,
+      "number": null,
+      "settingsAfter": {
+        "cnNumYear": 2026,
+        "cnNumNext": "1e300"
+      }
+    },
+    {
+      "name": "a counter of 2^53 - 1",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": 9007199254740991
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "year": 2026,
+      "number": null,
+      "settingsAfter": {
+        "cnNumYear": 2026,
+        "cnNumNext": 9007199254740991
+      }
+    },
+    {
+      "name": "one below it still counts",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": 9007199254740990
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "year": 2026,
+      "number": "CN-2026-9007199254740990",
+      "settingsAfter": {
+        "cnNumYear": 2026,
+        "cnNumNext": 9007199254740991
+      }
+    },
+    {
+      "name": "last year's broken counter doesn't matter: this year starts at 1",
+      "settings": {
+        "cnNumYear": 2025,
+        "cnNumNext": 1e+300
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "year": 2026,
+      "number": "CN-2026-0001",
+      "settingsAfter": {
+        "cnNumYear": 2026,
+        "cnNumNext": 2
+      }
+    },
+    {
+      "name": "a number in the book that is too large",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": 3
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": [
+            {
+              "id": "x",
+              "amount": 10,
+              "number": "CN-2026-9007199254740991"
+            }
+          ]
+        }
+      ],
+      "year": 2026,
+      "number": null,
+      "settingsAfter": {
+        "cnNumYear": 2026,
+        "cnNumNext": 3
+      }
+    },
+    {
+      "name": "a broken counter from last year stays as it is when the book refuses",
+      "settings": {
+        "cnNumYear": 2025,
+        "cnNumNext": 7
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": [
+            {
+              "id": "x",
+              "amount": 10,
+              "number": "CN-2026-99999999999999999999"
+            }
+          ]
+        }
+      ],
+      "year": 2026,
+      "number": null,
+      "settingsAfter": {
+        "cnNumYear": 2025,
+        "cnNumNext": 7
+      }
+    },
+    {
+      "name": "a counter that is no number starts at 1",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": "abc"
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "year": 2026,
+      "number": "CN-2026-0001",
+      "settingsAfter": {
+        "cnNumYear": 2026,
+        "cnNumNext": 2
+      }
+    },
+    {
+      "name": "a negative counter starts at 1",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": -5
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "year": 2026,
+      "number": "CN-2026-0001",
+      "settingsAfter": {
+        "cnNumYear": 2026,
+        "cnNumNext": 2
+      }
+    }
+  ],
+  "paper": [
+    {
+      "name": "a carried note that was numbered",
+      "job": "J1",
+      "found": {
+        "id": "a",
+        "amount": 5,
+        "carried": true,
+        "number": "CN-2026-0004"
+      },
+      "number": "CN-2026-0004"
+    },
+    {
+      "name": "a carried note whose numbering failed",
+      "job": "J1",
+      "found": {
+        "id": "a",
+        "amount": 5,
+        "carried": true
+      },
+      "number": null
+    },
+    {
+      "name": "a carried note with an empty number",
+      "job": "J1",
+      "found": {
+        "id": "a",
+        "amount": 5,
+        "carried": true,
+        "number": ""
+      },
+      "number": null
+    },
+    {
+      "name": "the numbering failed here, but another computer had numbered it: its number",
+      "job": "J1",
+      "found": {
+        "id": "a",
+        "amount": 5,
+        "carried": true,
+        "number": "CN-2026-0009",
+        "printedAt": "2026-12-24T10:00:00.000Z"
+      },
+      "number": "CN-2026-0009"
+    },
+    {
+      "name": "a note from before notes were numbered",
+      "job": "J1",
+      "found": {
+        "id": "a",
+        "amount": 5
+      },
+      "number": "CN-J1"
+    },
+    {
+      "name": "the note is no longer on the job",
+      "job": "J1",
+      "found": null,
+      "number": null
+    }
+  ]
 }

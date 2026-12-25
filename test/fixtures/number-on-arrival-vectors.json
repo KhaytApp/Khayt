@@ -552,7 +552,7 @@
     },
     {
       "kind": "merge",
-      "name": "the copy a renumber came from wins on rev (an undo, or a settle elsewhere): the renumber's 0050 is voided as renumbered, never lost",
+      "name": "the copy a renumber came from wins on rev (an edit made before the new number arrived): the renumber's 0050 stands on it",
       "incoming": {
         "id": "PR7",
         "status": "completed",
@@ -586,25 +586,16 @@
         "kept": [
           "PR7"
         ],
-        "settled": [
-          "PR7"
-        ],
+        "settled": [],
         "job": {
           "id": "PR7",
-          "invoiceNumber": "INV-2026-0042",
-          "invoiceNum": "INV-2026-0042",
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
           "numberedOnArrival": true,
           "issueDate": "2026-12-20",
           "issuedAt": "2026-12-20T08:00:00.000Z",
           "numberedBy": "compB",
-          "voidedNumbers": [
-            {
-              "number": "INV-2026-0050",
-              "reason": "renumbered",
-              "by": "compB",
-              "issuedAt": "2026-12-20T08:00:00.000Z"
-            }
-          ]
+          "renumberedFrom": "INV-2026-0042"
         }
       }
     },
@@ -660,25 +651,16 @@
         "kept": [
           "PR7"
         ],
-        "settled": [
-          "PR7"
-        ],
+        "settled": [],
         "job": {
           "id": "PR7",
-          "invoiceNumber": "INV-2026-0042",
-          "invoiceNum": "INV-2026-0042",
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
           "numberedOnArrival": true,
           "issueDate": "2026-12-20",
           "issuedAt": "2026-12-20T08:00:00.000Z",
           "numberedBy": "compB",
-          "voidedNumbers": [
-            {
-              "number": "INV-2026-0050",
-              "reason": "renumbered",
-              "by": "compB",
-              "issuedAt": "2026-12-20T08:00:00.000Z"
-            }
-          ]
+          "renumberedFrom": "INV-2026-0042"
         }
       }
     },
@@ -895,7 +877,7 @@
     },
     {
       "kind": "merge",
-      "name": "a plain job numbered twice (not on arrival) is the renumber case as before: taken as it comes",
+      "name": "a plain job renumbered: taken as it comes",
       "incoming": {
         "id": "PX5",
         "status": "completed",
@@ -904,7 +886,8 @@
         "timestamp": "2026-12-10T09:00:00Z",
         "rev": 3,
         "invoiceNumber": "INV-2026-0011",
-        "invoiceNum": "INV-2026-0011"
+        "invoiceNum": "INV-2026-0011",
+        "renumberedFrom": "INV-2026-0010"
       },
       "held": {
         "id": "PX5",
@@ -922,7 +905,8 @@
         "job": {
           "id": "PX5",
           "invoiceNumber": "INV-2026-0011",
-          "invoiceNum": "INV-2026-0011"
+          "invoiceNum": "INV-2026-0011",
+          "renumberedFrom": "INV-2026-0010"
         }
       }
     },
@@ -1239,7 +1223,8 @@
               "reason": "duplicate",
               "by": "compA",
               "issuedAt": "2026-12-21T10:00:00.000Z",
-              "used": true
+              "used": true,
+              "zatca": true
             }
           ]
         }
@@ -1699,7 +1684,8 @@
               "reason": "duplicate",
               "by": "compA",
               "issuedAt": "2026-12-21T10:00:00.000Z",
-              "used": true
+              "used": true,
+              "zatca": true
             }
           ]
         }
@@ -1767,7 +1753,8 @@
               "reason": "duplicate",
               "by": "compA",
               "issuedAt": "2026-12-21T10:00:00.000Z",
-              "used": true
+              "used": true,
+              "zatca": true
             }
           ]
         }
@@ -2748,7 +2735,9 @@
             "kept": "INV-2026-0042",
             "number": "INV-2026-0009",
             "by": "compA",
-            "used": false
+            "used": false,
+            "accounts": false,
+            "zatca": false
           }
         ],
         "nextOnA": "INV-2026-0043"
@@ -2890,6 +2879,203 @@
         },
         "stamped": [
           "PN9"
+        ]
+      }
+    },
+    {
+      "kind": "phone_write",
+      "name": "an older phone's copy without the claim: the book's claim stays, all five fields",
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+        "pendingNumber": true,
+        "pendingNumberAt": "2026-12-20T08:00:00.000Z",
+        "pendingNumberBy": "compB",
+        "pendingNumberClaim": "compA|2026-12-19T08:00:00.000Z",
+        "pendingNumberSeen": "2026-12-20T08:05:00.000Z"
+      },
+      "record": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 4,
+        "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+        "notes": "edited"
+      },
+      "expect": {
+        "record": {
+          "id": "PX1",
+          "status": "completed",
+          "price": 50,
+          "date": "2026-12-10",
+          "timestamp": "2026-12-10T09:00:00Z",
+          "rev": 4,
+          "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+          "notes": "edited",
+          "pendingNumber": true,
+          "pendingNumberAt": "2026-12-20T08:00:00.000Z",
+          "pendingNumberBy": "compB",
+          "pendingNumberClaim": "compA|2026-12-19T08:00:00.000Z",
+          "pendingNumberSeen": "2026-12-20T08:05:00.000Z"
+        },
+        "stamped": [
+          "PX1"
+        ]
+      }
+    },
+    {
+      "kind": "phone_write",
+      "name": "a phone's copy made before the book took the claim over: the book's claim stands",
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+        "pendingNumber": true,
+        "pendingNumberAt": "2026-12-20T08:00:00.000Z",
+        "pendingNumberBy": "compB",
+        "pendingNumberClaim": "compA|2026-12-19T08:00:00.000Z",
+        "pendingNumberSeen": "2026-12-20T08:05:00.000Z"
+      },
+      "record": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 4,
+        "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+        "pendingNumber": true,
+        "pendingNumberAt": "2026-12-19T08:00:00.000Z",
+        "pendingNumberBy": "compA"
+      },
+      "expect": {
+        "record": {
+          "id": "PX1",
+          "status": "completed",
+          "price": 50,
+          "date": "2026-12-10",
+          "timestamp": "2026-12-10T09:00:00Z",
+          "rev": 4,
+          "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+          "pendingNumber": true,
+          "pendingNumberAt": "2026-12-20T08:00:00.000Z",
+          "pendingNumberBy": "compB",
+          "pendingNumberClaim": "compA|2026-12-19T08:00:00.000Z",
+          "pendingNumberSeen": "2026-12-20T08:05:00.000Z"
+        },
+        "stamped": [
+          "PX1"
+        ]
+      }
+    },
+    {
+      "kind": "phone_write",
+      "name": "a phone's copy that still waits, of a job numbered since: the number, and no mark",
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042"
+      },
+      "record": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 4,
+        "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+        "pendingNumber": true,
+        "pendingNumberAt": "2026-12-20T08:00:00.000Z",
+        "pendingNumberBy": "compB",
+        "pendingNumberClaim": "compA|2026-12-19T08:00:00.000Z",
+        "pendingNumberSeen": "2026-12-20T08:05:00.000Z"
+      },
+      "expect": {
+        "record": {
+          "id": "PX1",
+          "status": "completed",
+          "price": 50,
+          "date": "2026-12-10",
+          "timestamp": "2026-12-10T09:00:00Z",
+          "rev": 4,
+          "quoteAcceptedAt": "2026-12-20T07:00:00.000Z",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042"
+        },
+        "stamped": [
+          "PX1"
+        ]
+      }
+    },
+    {
+      "kind": "phone_write",
+      "name": "an older phone's copy without where it was sent: the accounts and ZATCA stay",
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "accountingPushedAt": "2026-12-20T09:00:00.000Z",
+        "zatcaSubmission": {
+          "status": "accepted",
+          "invoiceNumber": "INV-2026-0042",
+          "at": "2026-12-20T09:30:00.000Z"
+        },
+        "zatcaUuid": "u-1"
+      },
+      "record": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 4,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "notes": "edited"
+      },
+      "expect": {
+        "record": {
+          "id": "PX1",
+          "status": "completed",
+          "price": 50,
+          "date": "2026-12-10",
+          "timestamp": "2026-12-10T09:00:00Z",
+          "rev": 4,
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "accountingPushedAt": "2026-12-20T09:00:00.000Z",
+          "zatcaSubmission": {
+            "status": "accepted",
+            "invoiceNumber": "INV-2026-0042",
+            "at": "2026-12-20T09:30:00.000Z"
+          },
+          "zatcaUuid": "u-1",
+          "notes": "edited"
+        },
+        "stamped": [
+          "PX1"
         ]
       }
     },

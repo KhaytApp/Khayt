@@ -193,8 +193,8 @@ public enum CreditNotes {
         let prefix = "CN-\(year)-"
         var hi = 0
         for case .object(let o) in book {
-            guard case .array(let notes)? = o["creditNotes"] else { continue }
-            for case .object(let n) in notes {
+            // An undone note's number stays used (`CreditNotesUndone`).
+            for n in CreditNotesUndone.rows(o["creditNotes"]) + CreditNotesUndone.rows(o[CreditNotesUndone.key]) {
                 guard case .string(let s)? = n["number"], s.hasPrefix(prefix) else { continue }
                 let tail = s.dropFirst(prefix.count)
                 guard !tail.isEmpty, tail.allSatisfy({ $0.isASCII && $0.isNumber }), let seq = Int(tail) else { continue }

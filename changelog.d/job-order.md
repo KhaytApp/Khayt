@@ -1,0 +1,2 @@
+- The job list and each printer's queue now show open jobs in one order: late first, then due today, then the rest by urgency and due date. An urgent job without a date counts as due today.
+- A printer's queue only shows jobs given to that printer. An old job that names a printer two machines share counts for neither.

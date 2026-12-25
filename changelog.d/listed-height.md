@@ -1,0 +1,3 @@
+- **A Bambu Lab X1C, X1E, P1S or P1P that you saved earlier may still have a height of 256 mm.** Bambu Lab lists 250 mm. The printer now shows a line with a button, **Use 250 mm**, that changes only the height. Until you use it, Khayt doesn't send a file higher than 250 mm to that printer, and says why. If you typed another height yourself, nothing changes.
+- A sliced file that is taller than the printer is now stopped also when it doesn't say where its parts stand. Before, Khayt only warned about such a file.
+- When a file is too tall for a printer, Khayt now says which height it has saved for that printer, with a button to change it.

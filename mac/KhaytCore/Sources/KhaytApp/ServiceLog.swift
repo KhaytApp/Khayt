@@ -465,6 +465,7 @@ struct MaintenanceTaskSheet: View {
     @State private var hours: Double = 0
     @State private var days: Double = 0
     @State private var started = false
+    @State private var saving = false
     @State private var starters: [KhaytEngine.MaintenanceStarter] = []
 
     static let width: CGFloat = 400
@@ -533,13 +534,16 @@ struct MaintenanceTaskSheet: View {
         } footer: {
             HStack {
                 if let refusal { Text(words.callIt(refusal)).font(TypeScale.caption()).foregroundStyle(.secondary) }
+                else { SaveProblem(text: shop.writeProblem) }
                 Spacer()
                 Button(words.callIt("common.cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(words.callIt("common.save")) {
                     let draft = (name, hours, days, existing?.id)
                     let opened = existing.map(MaintenanceTaskEdit.opening)
-                    dismiss()
+                    // It closes when the task is IN the book: a refusal used to lose what was typed.
+                    guard !saving else { return }
+                    saving = true
                     Task {
                         if let id = draft.3 {
                             await shop.editMaintenanceTask(id, name: draft.0,
@@ -549,15 +553,18 @@ struct MaintenanceTaskSheet: View {
                             await shop.addMaintenanceTask(machineId: machine.id, name: draft.0,
                                                           intervalHours: draft.1, intervalDays: draft.2)
                         }
+                        saving = false
+                        if shop.writeProblem == nil { dismiss() }
                     }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(refusal != nil)
+                .disabled(refusal != nil || saving)
             }
         }
         .onAppear {
             guard !started else { return }
             started = true
+            shop.writeProblem = nil
             if existing == nil {
                 starters = (try? shop.engine?.maintenanceStarters(kind: shop.kind(of: machine)?.kind ?? "fdm")) ?? []
             }

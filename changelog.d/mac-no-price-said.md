@@ -1,0 +1,1 @@
+- Mac: a connector button that sends an amount says in plain words when the job has no price yet, and an automatic send is kept in the failed list to try again once it has one.

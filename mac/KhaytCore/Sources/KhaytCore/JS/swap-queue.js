@@ -52,6 +52,8 @@
  * and, bundled, the Mac. Needs `color-mix` and `loaded-colours`.
  */
 (function (global) {
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
   const LC = () => (typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours);
   const KC = () => (typeof require === 'function' ? require('./color-mix') : global.KhaytColor);
 
@@ -100,7 +102,7 @@
 
   /** The colours a job needs, each with the job's material. */
   function needsOf(job, tolerance) {
-    const material = String((job && job.material) || '').trim();
+    const material = String(shownMaterial((job && job.material) || '')).trim();
     const list = job && (Array.isArray(job.colors) ? job.colors : Array.isArray(job.colours) ? job.colours : []);
     const model = { colors: (list || []).map((c) => (typeof c === 'string' ? { hex: c } : c)) };
     return LC().needed(model, tolerance).map((hex) => ({ hex, material }));

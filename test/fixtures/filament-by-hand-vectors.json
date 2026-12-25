@@ -1,0 +1,2338 @@
+{
+ "words": {
+  "Generic PETG @U1": "",
+  "Bambu PLA Basic @BBL P1P": "",
+  "Tiertime Generic PLA @UP300 HS": "",
+  "MatterHackers PLA": "",
+  "PolyLite PLA @J1": "",
+  "Bambu PLA Silk+ @BBL P1P": "silk",
+  "Generic PLA Silk @U1": "silk",
+  "Bambu PLA Wood @BBL A1": "wood",
+  "eSUN Woodfill": "wood",
+  "Bambu PLA Glow": "glow",
+  "Bambu PLA Marble": "marble",
+  "Bambu PLA Metal @BBL X1C": "metal",
+  "Bambu PLA Galaxy": "galaxy",
+  "Bambu PETG Matte @BBL P1P 0.6 nozzle": "matte",
+  "Bambu PETG Translucent @BBL X1C": "translucent",
+  "Bambu Support For PLA": "support",
+  "Elegoo PLA @Elegoo Centauri Carbon": "",
+  "Generic TPU 95A @U1": "",
+  "Generic TPU 98A": "",
+  "Volumic PETG Ultra": "",
+  "eSUN PLA+": "",
+  "Bambu PLA Dynamic": "",
+  "Bambu PETG-CF @BBL X1C": "cf",
+  "PETGCF Fast": "cf",
+  "Fiberon PA6-CF20 @System": "cf",
+  "Volumic PETG Ultra carbone Performance": "cf",
+  "Generic ABS-GF": "gf",
+  "Fiberon PETG-ESD @System": "esd",
+  "Conductive PLA": "esd",
+  "Bambu ASA-Aero": "foam",
+  "eSUN PLA-LW": "foam",
+  "Foaming PLA": "foam",
+  "Bambu PLA Tough+ @BBL A1": "tough",
+  "PLA Rainbow Silk": "silk",
+  "PLA Gradient": "gradient",
+  "PLA Dual Color": "gradient",
+  "Bambu TPU 85A @BBL H2D": "85a",
+  "TPU 90 A": "90a",
+  "Bambu TPU for AMS @BBL A1": "ams",
+  "Creality Hyper PLA @K1": "fast",
+  "PLA Turbo": "fast",
+  "PLA Speed": "fast",
+  "Generic PETG HF @BBL X1C": "fast",
+  "Tiertime Generic PLA High Speed@300HS": "fast",
+  "TwoTrees Generic HS PLA @SK1": "fast",
+  "QIDI PLA Rapido @Qidi Q2": "fast",
+  "Snapmaker PLA High Flow": "fast"
+ },
+ "picks": [
+  {
+   "why": "a plain one before silk and wood, whatever the order",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/B PLA Wood.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PLA"
+   ]
+  },
+  {
+   "why": "the slicer's general plain one before the maker's silk",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Lib/filament/Generic PLA @System.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Generic PLA @System"
+   ]
+  },
+  {
+   "why": "only a silk one: refused, and named",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": {
+    "key": "slicer.no_material_profile",
+    "params": {
+     "material": "PLA",
+     "printer": "K1 0.4 nozzle"
+    },
+    "special": [
+     "A PLA Silk"
+    ],
+    "missing": [
+     {
+      "slot": 0,
+      "material": "PLA"
+     }
+    ]
+   }
+  },
+  {
+   "why": "a high-speed one when no plain one fits",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed HS PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed HS PLA"
+   ]
+  },
+  {
+   "why": "but the general plain one before a high-speed one",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed HS PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Lib/filament/Generic PLA @System.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Generic PLA @System"
+   ]
+  },
+  {
+   "why": "the maker's own default may be special",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate",
+     "default_filament_profile": [
+      "A PLA Silk"
+     ]
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Lib/filament/Generic PLA @System.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "A PLA Silk"
+   ]
+  },
+  {
+   "why": "a default that isn't there: never the next special one",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate",
+     "default_filament_profile": [
+      "Zed PLA"
+     ]
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": {
+    "key": "slicer.no_material_profile",
+    "params": {
+     "material": "PLA",
+     "printer": "K1 0.4 nozzle"
+    },
+    "special": [
+     "A PLA Silk"
+    ],
+    "missing": [
+     {
+      "slot": 0,
+      "material": "PLA"
+     }
+    ]
+   }
+  },
+  {
+   "why": "a job that says silk may have it",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA Silk",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "A PLA Silk"
+   ]
+  },
+  {
+   "why": "\"Generic\" before a brand's own",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Acme PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed Generic PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PETG",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed Generic PETG"
+   ]
+  },
+  {
+   "why": "but the brand the material names goes first",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Acme PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed Generic PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Acme PETG",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Acme PETG"
+   ]
+  },
+  {
+   "why": "the brand it names has none here: \"Generic\"",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Acme PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed Generic PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Other PETG",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed Generic PETG"
+   ]
+  },
+  {
+   "why": "a brand it names, but only its silk: not that one",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Acme PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed Generic PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Acme PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed Generic PLA"
+   ]
+  },
+  {
+   "why": "a fibre-filled one its maker calls PETG: not for plain PETG",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Acme PETG-CF.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PETG",
+     "preset": ""
+    }
+   ],
+   "want": {
+    "key": "slicer.no_material_profile",
+    "params": {
+     "material": "PETG",
+     "printer": "K1 0.4 nozzle"
+    },
+    "special": [
+     "Acme PETG-CF"
+    ],
+    "missing": [
+     {
+      "slot": 0,
+      "material": "PETG"
+     }
+    ]
+   }
+  },
+  {
+   "why": "a tough one, a foaming one: not for plain PLA",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Acme PLA Tough.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Bcme PLA LW.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PLA"
+   ]
+  },
+  {
+   "why": "a soft TPU only when that hardness is asked for",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Acme TPU 85A.json": {
+     "filament_type": [
+      "TPU"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed TPU.json": {
+     "filament_type": [
+      "TPU"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "TPU 95A",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed TPU"
+   ]
+  },
+  {
+   "why": "TPU 85A asked for: the 85A one",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Acme TPU 85A.json": {
+     "filament_type": [
+      "TPU"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed Generic TPU.json": {
+     "filament_type": [
+      "TPU"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "TPU 85A",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Acme TPU 85A"
+   ]
+  },
+  {
+   "why": "TPU 85A asked for and only the usual hardness there: refused, not printed too fast",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed Generic TPU.json": {
+     "filament_type": [
+      "TPU"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "TPU 85A",
+     "preset": ""
+    }
+   ],
+   "want": {
+    "key": "slicer.no_material_profile",
+    "params": {
+     "material": "TPU 85A",
+     "printer": "K1 0.4 nozzle"
+    },
+    "special": [
+     "Zed Generic TPU"
+    ],
+    "missing": [
+     {
+      "slot": 0,
+      "material": "TPU 85A"
+     }
+    ]
+   }
+  },
+  {
+   "why": "a job that says silk: the silk one before the plain and the one used last",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed Generic PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Zed PLA Silk",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "A PLA Silk"
+   ]
+  },
+  {
+   "why": "\"Carbon Black\" is a colour: the plain one",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Carbon.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA Carbon Black",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PLA"
+   ]
+  },
+  {
+   "why": "Nylon 12: the maker's PA12",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PA.json": {
+     "filament_type": [
+      "PA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PA12.json": {
+     "filament_type": [
+      "PA12"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Nylon 12",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PA12"
+   ]
+  },
+  {
+   "why": "Nylon 12, and the maker has only PA",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PA.json": {
+     "filament_type": [
+      "PA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PA6.json": {
+     "filament_type": [
+      "PA6"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Nylon 12",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "A PA"
+   ]
+  },
+  {
+   "why": "\"Support for PLA\" isn't a part's PLA",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Support for PLA",
+     "preset": ""
+    }
+   ],
+   "want": {
+    "key": "slicer.no_material_profile",
+    "params": {
+     "material": "Support for PLA",
+     "printer": "K1 0.4 nozzle"
+    },
+    "special": [],
+    "missing": [
+     {
+      "slot": 0,
+      "material": "Support for PLA"
+     }
+    ]
+   }
+  },
+  {
+   "why": "chosen by hand: that one",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Silk",
+     "preset": "",
+     "byHand": "A PLA Silk"
+    }
+   ],
+   "want": [
+    "A PLA Silk"
+   ]
+  },
+  {
+   "why": "chosen by hand: another material counts too",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PETG",
+     "preset": "",
+     "byHand": "Zed PLA"
+    }
+   ],
+   "want": [
+    "Zed PLA"
+   ]
+  },
+  {
+   "why": "chosen by hand, but not for this printer: refused",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Other PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "Another"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": "",
+     "byHand": "Other PLA"
+    }
+   ],
+   "want": {
+    "key": "slicer.no_material_profile",
+    "params": {
+     "material": "PLA",
+     "printer": "K1 0.4 nozzle"
+    },
+    "special": [],
+    "missing": [
+     {
+      "slot": 0,
+      "material": "PLA"
+     }
+    ]
+   }
+  },
+  {
+   "why": "chosen by hand and gone since: refused, nothing in its place",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": "",
+     "byHand": "Gone PLA"
+    }
+   ],
+   "want": {
+    "key": "slicer.no_material_profile",
+    "params": {
+     "material": "PLA",
+     "printer": "K1 0.4 nozzle"
+    },
+    "special": [],
+    "missing": [
+     {
+      "slot": 0,
+      "material": "PLA"
+     }
+    ]
+   }
+  },
+  {
+   "why": "several heads: each head without one is named",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Silk",
+     "preset": ""
+    },
+    {
+     "type": "PLA",
+     "preset": ""
+    },
+    null,
+    {
+     "type": "Moonstuff",
+     "preset": ""
+    }
+   ],
+   "want": {
+    "key": "slicer.no_material_profile",
+    "params": {
+     "material": "Silk",
+     "printer": "K1 0.4 nozzle"
+    },
+    "special": [],
+    "missing": [
+     {
+      "slot": 0,
+      "material": "Silk"
+     },
+     {
+      "slot": 3,
+      "material": "Moonstuff"
+     }
+    ]
+   }
+  },
+  {
+   "why": "several heads, one chosen by hand: the other keeps its own",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Silk",
+     "preset": "",
+     "byHand": "Zed PLA"
+    },
+    {
+     "type": "PETG",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PLA",
+    "Zed PETG"
+   ]
+  },
+  {
+   "why": "a silk one used last in the slicer: not for a job that says only PLA",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "last": [
+    "A PLA Silk"
+   ],
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PLA"
+   ]
+  },
+  {
+   "why": "nor a high-speed one used last",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PETG HF.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "last": [
+    "Zed PETG HF"
+   ],
+   "heads": [
+    {
+     "type": "PETG",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PETG"
+   ]
+  },
+  {
+   "why": "the high-speed one used last when no plain one fits",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PETG HF.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "last": [
+    "Zed PETG HF"
+   ],
+   "heads": [
+    {
+     "type": "PETG",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PETG HF"
+   ]
+  },
+  {
+   "why": "a plain one used last goes before \"Generic\"",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed Generic PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "last": [
+    "Zed PLA"
+   ],
+   "heads": [
+    {
+     "type": "PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PLA"
+   ]
+  },
+  {
+   "why": "the job says silk and one silk one fits: before the default and the one used last",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate",
+     "default_filament_profile": [
+      "Zed PLA"
+     ]
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "last": [
+    "Zed PLA"
+   ],
+   "heads": [
+    {
+     "type": "Silk PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "A PLA Silk"
+   ]
+  },
+  {
+   "why": "the job says silk and two fit: the usual order, here the plain one used last",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/B PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "last": [
+    "Zed PLA"
+   ],
+   "heads": [
+    {
+     "type": "Silk PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "Zed PLA"
+   ]
+  },
+  {
+   "why": "the job says silk, two fit and one of them was used last: that one",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/B PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "last": [
+    "B PLA Silk"
+   ],
+   "heads": [
+    {
+     "type": "Silk PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "B PLA Silk"
+   ]
+  },
+  {
+   "why": "the job says silk, one is for this printer and one is general: the printer's",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/A PLA Silk.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Lib/filament/Generic PLA Silk @System.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "heads": [
+    {
+     "type": "Silk PLA",
+     "preset": ""
+    }
+   ],
+   "want": [
+    "A PLA Silk"
+   ]
+  }
+ ],
+ "choices": [
+  {
+   "why": "the maker's and the person's own first, then the general ones, by material; temperatures for this printer's plate",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "220"
+     ],
+     "textured_plate_temp": [
+      "60"
+     ],
+     "cool_plate_temp": [
+      "35"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed ABS.json": {
+     "filament_type": [
+      "ABS"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "250"
+     ],
+     "textured_plate_temp": [
+      "100"
+     ]
+    },
+    "app/profiles/Lib/filament/Generic PLA @System.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Other PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "Another"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/fdm_filament_pla.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    },
+    "app/profiles/Zed/filament/Hidden PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ],
+     "instantiation": "false"
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "want": [
+    {
+     "name": "Zed ABS",
+     "material": "ABS",
+     "nozzle": 250,
+     "bed": 100,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Generic PLA @System",
+     "material": "PLA",
+     "nozzle": 230,
+     "bed": 70,
+     "cold": false,
+     "fast": false,
+     "general": true
+    }
+   ]
+  },
+  {
+   "why": "a preset that would leave the bed cold is there and marked",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PETG.json": {
+     "filament_type": [
+      "PETG"
+     ],
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "0"
+     ],
+     "hot_plate_temp": [
+      "80"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "want": [
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 230,
+     "bed": 0,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ]
+  },
+  {
+   "why": "what a preset doesn't say is null",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Zed PLA.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "want": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": null,
+     "bed": null,
+     "cold": false,
+     "fast": false,
+     "general": false
+    }
+   ]
+  },
+  {
+   "why": "nothing fits: an empty list",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "default_bed_type": "Textured PEI Plate"
+    },
+    "app/profiles/Zed/process/p.json": {
+     "compatible_printers": [
+      "K1 0.4 nozzle"
+     ]
+    },
+    "app/profiles/Zed/filament/Other PLA.json": {
+     "filament_type": [
+      "PLA"
+     ],
+     "compatible_printers": [
+      "Another"
+     ],
+     "nozzle_temperature": [
+      "230"
+     ],
+     "textured_plate_temp": [
+      "70"
+     ]
+    }
+   },
+   "machine": "K1 0.4 nozzle",
+   "want": []
+  }
+ ],
+ "confirm": [
+  {
+   "job": "PETG",
+   "chosen": "PLA",
+   "want": true
+  },
+  {
+   "job": "PETG",
+   "chosen": "PETG",
+   "want": false
+  },
+  {
+   "job": "PLA Silk",
+   "chosen": "PLA",
+   "want": false
+  },
+  {
+   "job": "PETG-CF",
+   "chosen": "PETG",
+   "want": true
+  },
+  {
+   "job": "PLA",
+   "chosen": "PLA-CF",
+   "want": true
+  },
+  {
+   "job": "PLA",
+   "chosen": "FLEX",
+   "want": true
+  },
+  {
+   "job": "Silk",
+   "chosen": "PLA",
+   "want": false
+  },
+  {
+   "job": "Moonstuff",
+   "chosen": "ABS",
+   "want": false
+  },
+  {
+   "job": "PLA + PETG",
+   "chosen": "PLA",
+   "want": false
+  },
+  {
+   "job": "",
+   "chosen": "PLA",
+   "want": false
+  }
+ ]
+}

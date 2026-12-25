@@ -428,3 +428,19 @@ test('Stripe keeps a shop\'s own https success and cancel URLs, and refuses priv
     assert.equal(sent[1].get('cancel_url'), 'https://khaytapp.com/cancel');
   } finally { global.fetch = realFetch; }
 });
+
+test('a held payment offers Apply only when Apply can book it (Dev Hub, Dec 24)', () => {
+  const C = require('../lib/bnpl-confirm.js');
+  const ctx = () => ({ settings: { currency: 'SAR', exchangeRates: {} }, clients: [], orders: [] });
+  const job = (o) => ({ id: 'J', price: 100, currency: 'USD', ...o });
+  const held = (heldFor, received) => ({ id: 'L', provider: 'tabby', state: 'paid', unapplied: true, heldFor, currency: 'SAR', amount: 100, received });
+  const sar = { amount: 375, currency: 'SAR' };
+  assert.equal(C.canApply(job({}), held('no_rate', sar), ctx()), false, 'no rate on the job');
+  assert.equal(C.canApply(job({ fxRate: 3.75 }), held('no_rate', sar), ctx()), true, 'the job has a saved rate now');
+  assert.equal(C.canApply({ id: 'J', price: 375 }, held('no_rate', sar), ctx()), true, 'the job is in the currency that came in');
+  assert.equal(C.canApply(job({ fxRate: 3.75 }), held('amount', { amount: 0, currency: 'SAR' }), ctx()), false);
+  assert.equal(C.canApply(job({ fxRate: 3.75 }), { ...held('no_rate', sar), unapplied: false }, ctx()), false);
+  const jp = require('fs').readFileSync(require('path').join(__dirname, '../renderer/job-page.js'), 'utf8');
+  assert.match(jp, /BC\.canApply\(o, l, bcCtx\)/);
+  assert.match(jp, /if \(!held\) global\.toast\(t\('bnpl\.dismissed'\)/);
+});

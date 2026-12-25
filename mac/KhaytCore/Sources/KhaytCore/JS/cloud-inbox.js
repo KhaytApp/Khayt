@@ -50,10 +50,46 @@
    * tombstones with it. `applyDeltas` then decides record by record, by the
    * same higher-rev rule every device uses.
    *
+   * ALL OR NOTHING: when it throws, the book and what the engine remembers of it are as they were, so the next
+   * try finds, and names, the same replaced edits. A host that could not write the merged book calls takeBack().
+   *
    * @returns {{store: object, applied: number, skipped: number,
    *            removed: number, conflicts: Array}}
    */
+  let lastMark = null;
   function merge(local, server, opts) {
+    const sync = global.KhaytSync;
+    lastMark = sync && typeof sync.markIndex === 'function' ? sync.markIndex() : null;
+    const putBack = holdBook(local);
+    try { return mergeInto(local, server, opts); } catch (e) { putBack(); takeBack(); throw e; }
+  }
+  /** Forget what the last merge taught the engine: its book was not written. False when there is nothing to put back. */
+  function takeBack() {
+    const mark = lastMark;
+    lastMark = null;
+    return !!(mark && global.KhaytSync.putIndexBack(mark));
+  }
+  /**
+   * The book as it is, to be put back in place: the arrays are the window's own, live ones. The merge replaces
+   * records; only jobs and delete marks are also changed in place, so those keep a flat copy of their fields.
+   * For a host too, when a step of its own fails before the lost copies are written. Call the answer at once,
+   * with nothing awaited since: it takes away whatever a person typed in between.
+   */
+  function holdBook(book) {
+    if (!book || typeof book !== 'object') return () => {};
+    const was = Object.keys(book).map((k) => ({ k, v: book[k], rows: Array.isArray(book[k]) ? book[k].slice() : null }));
+    const fields = [].concat(...['printLog', 'tombstones'].map((k) => (Array.isArray(book[k]) ? book[k] : [])))
+      .filter((r) => r && typeof r === 'object').map((r) => [r, Object.assign({}, r)]);
+    return () => {
+      for (const [r, f] of fields) { for (const k of Object.keys(r)) if (!(k in f)) delete r[k]; Object.assign(r, f); }
+      for (const k of Object.keys(book)) if (!was.some((w) => w.k === k)) delete book[k];
+      for (const w of was) {
+        book[w.k] = w.v;
+        if (w.rows) { w.v.length = 0; for (const r of w.rows) w.v.push(r); }
+      }
+    };
+  }
+  function mergeInto(local, server, opts) {
     const sync = global.KhaytSync;
     if (!sync || typeof sync.applyDeltas !== 'function') {
       throw new Error('cloud-inbox: the merge engine is not loaded');
@@ -109,6 +145,11 @@
     // The host's record of what the server held (the pull's baseRevs), for an overwrite judged
     // after a relaunch: passed through only when given.
     const applyOpts = stampTies ? { appendOnly: APPEND_ONLY.slice(), stampTies: true } : { appendOnly: APPEND_ONLY.slice() };
+    // Another device's edit that this book's newer copy beats is named in `conflicts` (lib/sync.js replacedByOurs).
+    applyOpts.saysReplaced = true;
+    // Only from a host that sends a copy which won a tie (`resend` below): without the word, such a copy stays
+    // here and the conflict says so (`apart`; lib/sync.js winnerSends).
+    if (opts && opts.winnerSends === true) applyOpts.winnerSends = true;
     if (opts && opts.baseRevs && typeof opts.baseRevs === 'object') applyOpts.baseRevs = opts.baseRevs;
     // THE LEDGER DOOR (Mac audit M3): stock rows from the cloud are judged by the ledger's own record
     // rules before they are kept. The pull is the server's whole book every round, so nothing here can
@@ -127,23 +168,26 @@
     const N = global.KhaytOrderNew
       || (typeof require === 'function' ? (() => { try { return require('./order-new.js'); } catch (e) { return null; } })() : null);
     const numbered = N && typeof N.keepNumbers === 'function' && local && Array.isArray(local.printLog)
-      ? JSON.parse(JSON.stringify(local.printLog.filter((o) => N.hasInvoiceNumber(o)))) : null;
+      ? JSON.parse(JSON.stringify(local.printLog.filter((o) => N.hasInvoiceNumber(o) || N.hasProof(o)))) : null;
     // Which jobs the book held, and whether marked: a marker an edit ADDS to one held unmarked is
     // not honoured (lib/order-new.js dropAddedMarkers; Fable, #3446 re-review).
     const marks = N && typeof N.dropAddedMarkers === 'function' && local && Array.isArray(local.printLog)
       ? local.printLog.filter((o) => o && typeof o === 'object' && o.id != null).map((o) => ({ id: o.id, numberOwed: o.numberOwed })) : null;
+    // Jobs waiting for their number, as this book had them (lib/order-new.js keepWaits).
+    const waits = N && typeof N.heldWaits === 'function' && local ? N.heldWaits(local.printLog) : [];
     const report = sync.applyDeltas(local || {}, payload, applyOpts) || {};
     const droppedMarkers = marks && Array.isArray(local.printLog) ? N.dropAddedMarkers(local.printLog, marks) : [];
     // The copies this merge brought, compared even where the book's stood on rev (Fable L9 on #3520).
     const brought = (Array.isArray(payload.deltas) ? payload.deltas : [])
       .filter((d) => d && d.collection === 'printLog' && d.record && typeof d.record === 'object').map((d) => d.record);
+    const waited = waits.length && Array.isArray(local.printLog) ? N.keepWaits(local.printLog, waits, brought) : { numbered: [], marks: [] };
     const settledNumbers = [];
     const keptNumbers = numbered && Array.isArray(local.printLog) && (numbered.length || brought.length)
       ? N.keepNumbers(local.printLog, numbered, { incoming: brought, settled: settledNumbers }) : [];
     return {
       store: local,
-      // Jobs whose invoice number the merge would have dropped, kept (ids).
-      keptNumbers,
+      // Jobs whose invoice number, or whose claim on one, the merge would have dropped, kept (ids).
+      keptNumbers: keptNumbers.concat(waited.numbered.filter((id) => !keptNumbers.includes(id)), waited.marks),
       // Jobs that came with a second number, settled to one (lib/order-new.js keepNumbers; ids).
       settledNumbers,
       // Jobs whose added marker the merge dropped (ids): the book's copy is not the cloud's, so the
@@ -157,12 +201,16 @@
       removed: report.removed || 0,
       // Tombstones added, raised or trimmed: a change to the book with no
       // record applied or removed (lib/sync.js applyDeltas).
-      recorded: report.recorded || 0,
+      recorded: (report.recorded || 0) + waited.numbered.length + waited.marks.length,
       // A local edit thrown away because the record was deleted elsewhere.
       // Delete wins — but not silently, which is what this list is for.
       conflicts: report.conflicts || [],
       // Ties settled by stamping (stampTies only): each is a local change to push.
       stamped: report.stamped || [],
+      // Copies of this book that won a tie and go up as they are (winnerSends): [{ collection, id, rev }].
+      resend: report.resend || [],
+      // Jobs whose two copies had two customer codes (lib/sync.js keepCode): [{ id, kept, lost: the copy whose code went }].
+      codes: report.codes || [],
       // The records the merge applied, for a host that acts on them (#3213 review).
       touched: report.touched || [],
       // Records and tombstones left out for an id that cannot be used safely: [{ collection, id, reason }].
@@ -170,7 +218,7 @@
     };
   }
 
-  const api = { APPEND_ONLY, merge };
+  const api = { APPEND_ONLY, merge, takeBack, holdBook };
   Object.assign(global, { KhaytCloudInbox: api });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

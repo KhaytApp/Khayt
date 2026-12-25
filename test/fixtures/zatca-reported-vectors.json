@@ -1,0 +1,159 @@
+{
+ "note": "Written by scripts/write-zatca-reported-vectors.js. Do not edit by hand.",
+ "settings": {
+  "currency": "SAR"
+ },
+ "clients": [
+  {
+   "id": "US",
+   "currency": "USD"
+  }
+ ],
+ "cases": [
+  {
+   "why": "accepted, the job in dollars",
+   "order": {
+    "id": "J",
+    "currency": "USD",
+    "zatcaSubmission": {
+     "status": "accepted",
+     "at": "2026-11-02T09:00:00.000Z"
+    }
+   },
+   "want": {
+    "currency": "USD",
+    "sure": true,
+    "at": "2026-11-02T09:00:00.000Z"
+   }
+  },
+  {
+   "why": "accepted, only the customer in dollars",
+   "order": {
+    "id": "J",
+    "clientId": "US",
+    "zatcaSubmission": {
+     "status": "accepted",
+     "at": "2026-11-02T09:00:00.000Z"
+    }
+   },
+   "want": {
+    "currency": "USD",
+    "sure": true,
+    "at": "2026-11-02T09:00:00.000Z"
+   }
+  },
+  {
+   "why": "no answer: it may have arrived",
+   "order": {
+    "id": "J",
+    "currency": "USD",
+    "zatcaSubmission": {
+     "status": "error",
+     "at": "2026-11-02T09:00:00.000Z"
+    }
+   },
+   "want": {
+    "currency": "USD",
+    "sure": false,
+    "at": "2026-11-02T09:00:00.000Z"
+   }
+  },
+  {
+   "why": "accepted earlier, no answer to a later try",
+   "order": {
+    "id": "J",
+    "currency": "USD",
+    "zatcaSubmission": {
+     "status": "error",
+     "at": "2026-11-03T09:00:00.000Z"
+    }
+   },
+   "log": [
+    {
+     "orderId": "J",
+     "status": "accepted",
+     "at": "2026-11-02T09:00:00.000Z"
+    }
+   ],
+   "want": {
+    "currency": "USD",
+    "sure": true,
+    "at": "2026-11-02T09:00:00.000Z"
+   }
+  },
+  {
+   "why": "accepted earlier, a later try rejected",
+   "order": {
+    "id": "J",
+    "currency": "USD",
+    "zatcaSubmission": {
+     "status": "rejected",
+     "at": "2026-11-03T09:00:00.000Z"
+    }
+   },
+   "log": [
+    {
+     "orderId": "J",
+     "status": "accepted",
+     "at": "2026-11-02T09:00:00.000Z"
+    }
+   ],
+   "want": {
+    "currency": "USD",
+    "sure": true,
+    "at": "2026-11-02T09:00:00.000Z"
+   }
+  },
+  {
+   "why": "rejected: not reported",
+   "order": {
+    "id": "J",
+    "currency": "USD",
+    "zatcaSubmission": {
+     "status": "rejected",
+     "at": "2026-11-02T09:00:00.000Z"
+    }
+   },
+   "log": [
+    {
+     "orderId": "OTHER",
+     "status": "accepted",
+     "at": "2026-11-02T09:00:00.000Z"
+    }
+   ],
+   "want": null
+  },
+  {
+   "why": "in riyals",
+   "order": {
+    "id": "J",
+    "zatcaSubmission": {
+     "status": "accepted",
+     "at": "2026-11-02T09:00:00.000Z"
+    }
+   },
+   "want": null
+  },
+  {
+   "why": "never sent",
+   "order": {
+    "id": "J",
+    "currency": "USD"
+   },
+   "want": null
+  },
+  {
+   "why": "the shop has checked it",
+   "order": {
+    "id": "J",
+    "currency": "USD",
+    "zatcaSubmission": {
+     "status": "accepted",
+     "at": "2026-11-02T09:00:00.000Z"
+    },
+    "zatcaCurrencyCheckedAt": "2026-11-02T09:00:00.000Z"
+   },
+   "want": null
+  }
+ ]
+}

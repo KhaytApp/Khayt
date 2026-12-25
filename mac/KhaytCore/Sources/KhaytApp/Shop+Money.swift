@@ -638,7 +638,13 @@ extension Shop {
     /// that has not typed its passphrase since the app opened, and the data
     /// key deliberately lives no longer than that.
     var syncLine: (text: String, symbol: String, tone: SyncTone) {
-        switch syncStatus {
+        // A customer's yes that has waited an hour for its invoice number, because nothing here syncs.
+        // Signing in again comes first: that is what lets it go.
+        if syncStatus != .needsSignIn, syncStatus != .syncing,
+           let waits = numbersStuckText("workbench.status.no_number", numbersStuck) {
+            return (waits, "exclamationmark.icloud", .attention)
+        }
+        return switch syncStatus {
         case .off:
             (words.callIt("mac.sync_off"), "icloud.slash", .quiet)
         case .locked:
@@ -661,6 +667,8 @@ extension Shop {
         case .needsSignIn:
             // Not "trying again": nothing is, until the shop signs in.
             (words.callIt("mac.sync_sign_in"), "person.crop.circle.badge.exclamationmark", .attention)
+        case .tooLarge:
+            (words.callIt("mac.sync_too_large"), "exclamationmark.icloud", .attention)
         }
     }
 
@@ -955,6 +963,7 @@ extension Shop {
             moveProblem = words.callIt("inv.already_voided")
             return nil
         }
+        await storeOrderFirstSynced(id)
         var outward = PaymentOutward()
         var recorded: PaymentRecorded?
         let wrote = await writeToOneOrder(id, named: words.callIt("pay.modal_title"), as: .person("invoicing", "edit")) { order, engine, root in
@@ -975,7 +984,7 @@ extension Shop {
                                                             paymentKey: key, opening: opening, answer: answer)
             outward = out
             recorded = done
-            return OneOrderEdit(order: done.order)
+            return OneOrderEdit(order: done.order, settings: out.settings)
         }
         // After the write, like a move's: a delivery that went out for a
         // payment the book then refused to keep would be a lie told outward.
@@ -1020,6 +1029,8 @@ extension Shop {
     struct PaymentOutward {
         var owed: [KhaytEngine.WebhookDelivery] = []
         var mail: OrderEmail?
+        /// The settings with the counter moved on, when the payment made a store order a numbered job.
+        var settings: JSONValue?
     }
 
     /// Record payment's write, shared by every door that records money on a
@@ -1055,15 +1066,23 @@ extension Shop {
 
         // A payment is not a status change and Khayt writes no log line for
         // one, so neither does this.
-        let done = try await engine.recordPayment(
+        let now = Date()
+        var done = try await engine.recordPayment(
             order: order, amount: amount, method: method,
             paidAt: paidAt, today: Self.localDay(), settings: settings,
             orders: Self.rows(root, "printLog"),
             refuseOverCap: refuseOverCap, clients: Self.rows(root, "clients"),
             overpaidWrites: overpaidWrites, keepExcessAsOwedBack: keepExcess,
-            paymentKey: paymentKey, answer: answer, opening: opening)
+            paymentKey: paymentKey, answer: answer, opening: opening,
+            now: now, computer: Self.linkedComputerId())
         // Refused by the rule: nothing is written, and the shop is told why.
         try Self.throwIfRefused(done, words: self.words, settings: settings)
+        // A store order that waited for this money is a job now: numbered here, before anything goes out.
+        if done.filed == true {
+            let numbered = await Self.numberFiled(.accepted, done.order, in: root, engine: engine, now: now)
+            done.order = numbered.order
+            out.settings = numbered.settings
+        }
 
         // ── AND WHAT THE PAYMENT OWES OUTWARD ─────────────────────────
         //
@@ -1083,7 +1102,7 @@ extension Shop {
                     ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
                 clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:],
                                                  in: clients),
-                currency: Self.shopCurrencyOf(settings),
+                currency: PortalPaymentQuestion.jobCurrency(done.order, settings: settings, clients: clients),
                 at: ISO8601DateFormatter().string(from: Date()),
                 nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
         }
@@ -1397,6 +1416,8 @@ extension Shop {
     /// `lib/order-edit.js`'s reasons.
     static func partsRefusalWords(_ words: Words) -> [String: String] {
         ["zatca": words.callIt("mac.parts_locked_zatca"),
+         // With `{currency}`, filled in where it is said.
+         "no_rate": words.callIt("js.reprice_no_rate"),
          "voided": words.callIt("mac.parts_locked_voided"),
          "credited": words.callIt("mac.parts_locked_credited"),
          "cancelled": words.callIt("mac.parts_locked_cancelled"),
@@ -1785,7 +1806,7 @@ extension Shop {
             settings: DevConnectors.withDev(settings),
             shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
             clientName: emailClientName(for: asObject(after) ?? [:], in: rows(root, "clients")),
-            currency: shopCurrencyOf(settings),
+            currency: PortalPaymentQuestion.jobCurrency(after, settings: settings, clients: rows(root, "clients")),
             at: ISO8601DateFormatter().string(from: Date()),
             nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
     }
@@ -1902,6 +1923,7 @@ extension Shop {
                 let actor = self.actor(for: gate)
                 let edit = try await change(target, engine, root)
                 Self.write(&root, "printLog", changed: [edit.order], before: orders, into: &undo)
+                if let settings = edit.settings { root["settings"] = settings }
                 // The rule asked, OR what the job is billed moved: every sheet
                 // that writes one job (Job, Order details, Recalculate…)
                 // republishes the way the desktop's editor does (#3067 review 1).
@@ -1939,6 +1961,8 @@ extension Shop {
         /// The rule's `republish_portal`: the customer's page (and the `due`
         /// the cloud matches payments against) must be put up again (#85).
         var republish = false
+        /// The settings, when the edit gave an invoice number and so moved the shop's counter.
+        var settings: JSONValue? = nil
     }
 
     /// What a job is billed, as the desktop's order editor compares it before
@@ -1967,9 +1991,28 @@ extension Shop {
 
     // MARK: - Money an old defect took off the book
 
-    /// What the affected orders are understating by, in total.
-    var depositsUnaccounted: Double {
-        (erasedDeposits.reduce(0) { $0 + $1.lost } * 100).rounded() / 100
+    /// What the affected orders are understating by, one sum for each currency they are in:
+    /// 100 USD and 50 SAR are not 150 of either.
+    var depositsUnaccounted: String {
+        Self.eachCurrency(erasedDeposits.map { (depositCurrency($0), $0.lost) })
+    }
+
+    nonisolated static func eachCurrency(_ amounts: [(code: String, lost: Double)]) -> String {
+        var sums: [(code: String, lost: Double)] = []
+        for one in amounts {
+            if let at = sums.firstIndex(where: { $0.code == one.code }) { sums[at].lost += one.lost }
+            else { sums.append(one) }
+        }
+        return sums.map { one in
+            // At the currency's own decimals: 0.125 dinars is not 0.13.
+            let unit = pow(10.0, Double(CurrencyDigits.minor(one.code)))
+            return Money.text((one.lost * unit).rounded() / unit, one.code)
+        }.joined(separator: " + ")
+    }
+
+    /// The currency an affected order's figures are in: its own, else its customer's, else the shop's.
+    func depositCurrency(_ entry: KhaytEngine.ErasedDeposit) -> String {
+        PortalPaymentQuestion.jobCurrency(entry.order, settings: settingsDict, clients: clientRows)
     }
 
     /// Put one order's paid figure back.

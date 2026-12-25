@@ -25,7 +25,7 @@ test('a placed Medusa order is paid: the store cannot place an unpaid one', () =
 
 test('an explicit answer in the payload beats the platform default', () => {
   assert.equal(W.decide(medusa({ paid: false })).reason, 'unpaid');
-  assert.equal(W.decide(medusa({ paymentStatus: 'refunded' })).reason, 'unpaid');
+  assert.equal(W.decide(medusa({ paymentStatus: 'refunded' })).reason, 'refunded');
   assert.equal(W.decide(medusa({ paymentStatus: 'captured' })).auto, true);
 });
 

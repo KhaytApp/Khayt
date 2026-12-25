@@ -25,6 +25,9 @@ import KhaytCore
         var before: (() async throws -> Void)?
         /// The next accepted POST's answer never arrives.
         var loseAnswer = false
+        /// The whole book is refused for its size, with this body; a change alone, with `changesTooLarge`.
+        var bookTooLarge: String?
+        var changesTooLarge = false
         var head: Int { chain.last?.rev ?? base.rev }
 
         init(_ book: Book) throws { base = (1, try SyncCrypto.seal(book, dek: SendMergesFirstTests.dek)) }
@@ -49,6 +52,8 @@ import KhaytCore
                 return (try JSONEncoder().encode(held), got.1)
             }
             if let first = before { before = nil; try await first() }
+            if deltas, changesTooLarge { return reply(413, "{\"error\":\"Body too large\"}") }
+            if !deltas, let why = bookTooLarge { return reply(413, why) }
             let sent = try JSONDecoder().decode(Sent.self, from: r.httpBody!)
             if deltas, state == .closed { return reply(404, "{}") }
             if deltas, state == .full { return reply(409, "{\"rev\":\(head),\"compact\":true}") }
@@ -105,13 +110,13 @@ import KhaytCore
         guard case .array(let a)? = b["printLog"] else { return [] }
         return a.compactMap { if case .object(let o) = $0 { return o }; return nil }
     }
-    static func job(_ b: Book, _ id: String = "INV-2026-0042") -> Book { rows(b).first { $0["id"] == .string(id) } ?? [:] }
+    nonisolated static func job(_ b: Book, _ id: String = "INV-2026-0042") -> Book { rows(b).first { $0["id"] == .string(id) } ?? [:] }
     nonisolated static func pay(_ r: inout Book) {
         r["paidAmount"] = .number(100); r["paymentStatus"] = .string("paid"); r["paidAt"] = .string("2026-12-24")
         r["paymentLog"] = .array([.object(["amount": .number(100), "at": .string("2026-12-24"), "method": .string("cash")])])
     }
     nonisolated static func note(_ s: String) -> (inout Book) -> Void { { $0["notes"] = .string(s) } }
-    static let paid: JSONValue = .number(100), early = "2026-12-24T08:00:00.000Z", late = "2099-01-01T00:00:00.000Z"
+    nonisolated static let paid: JSONValue = .number(100), early = "2026-12-24T08:00:00.000Z", late = "2099-01-01T00:00:00.000Z"
 
     static func start(_ shopId: String) -> Book {
         func job(_ id: String, _ name: String) -> JSONValue {
@@ -146,8 +151,10 @@ import KhaytCore
     }
 
     /// Both sides agreed on rev 5 first, as after any ordinary sync.
-    static func bench(_ shape: (inout Book) -> Void = { _ in }, _ body: (Bench) async throws -> Void) async throws {
+    static func bench(_ shape: (inout Book) -> Void = { _ in }, adding jobs: [JSONValue] = [],
+                      _ body: (Bench) async throws -> Void) async throws {
         var book = start("shop_" + UUID().uuidString)
+        if !jobs.isEmpty, case .array(let log)? = book["printLog"] { book["printLog"] = .array(log + jobs) }
         shape(&book)
         try await withPerfBook(book) { shop, url in
             let engine = try KhaytEngine()

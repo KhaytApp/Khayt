@@ -93,6 +93,9 @@ extension Shop {
         let chosen = files.filter { delete.contains($0.id) }
         let own = Set(ownModels(chosen).map(\.id))
         let elsewhere = chosen.map(\.id).filter { !own.contains($0) }
+        // A linked copy stays in a shop that syncs (`sharesLibrary`), and a
+        // merge that leaves one behind merged nothing.
+        if sharesLibrary, chosen.contains(where: \.isLinked) { return MergeRefused(code: "linked_shared") }
         let outside = chosen.filter(Self.keptOutside).map(\.id)
         if !outside.isEmpty, !confirmedOutside { return MergeRefused(code: "outside_needs_confirm", ids: outside) }
         let roots = libraryRoots?.roots ?? []

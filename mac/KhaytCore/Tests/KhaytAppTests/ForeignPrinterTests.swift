@@ -35,14 +35,15 @@ struct ForeignPrinterTests {
         try Data(output.utf8).write(to: made)
         try Data("#!/bin/sh\ntouch '\(ran.path)'\ncp '\(made.path)' \"$1\"\n".utf8).write(to: tool)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
-        shop.defaultSlicer = .init(id: "s", name: "OrcaSlicer", path: tool.path, args: "{output} {model}")
+        shop.defaultSlicer = .init(id: "s", name: "OrcaSlicer", path: tool.path, args: "{output} {model} --load-settings mine.json")
         return Bench(shop: shop, dir: dir, ran: ran)
     }
 
     /// A 3MF, with a project's settings when `config` is given.
-    static func project(_ dir: URL, _ config: String?, member: String = "Metadata/project_settings.config") throws -> URL {
+    static func project(_ dir: URL, _ config: String?, member: String = "Metadata/project_settings.config",
+                        application: String? = nil) throws -> URL {
         let url = dir.appending(path: "plate-\(UUID().uuidString.prefix(6)).3mf")
-        var members: [ZipWrite.Member] = [.init("[Content_Types].xml", Data("<Types/>".utf8)), .init("3D/3dmodel.model", Data("<model/>".utf8))]
+        var members: [ZipWrite.Member] = [.init("[Content_Types].xml", Data("<Types/>".utf8)), .init("3D/3dmodel.model", Data((application.map { "<model><metadata name=\"Application\">\($0)</metadata></model>" } ?? "<model/>").utf8))]
         if let config { members.append(.init(member, Data(config.utf8))) }
         try ZipWrite.archive(members).write(to: url)
         return url
@@ -95,7 +96,7 @@ struct ForeignPrinterTests {
     @Test("this printer's own project, and a model with no settings, go on to the upload")
     func ownProject() async throws {
         for config in [#"{"printer_model":"Snapmaker U1","printer_settings_id":"Snapmaker U1 (0.2 nozzle)","machine_start_gcode":"PRINT_START"}"#, nil] {
-            let b = try await Self.bench(Self.u1)
+            let b = try await Self.bench(Self.u1 + "; machine_start_gcode = PRINT_START\n")
             defer { try? FileManager.default.removeItem(at: b.dir) }
             let url = try Self.project(b.dir, config)
             await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true)
@@ -148,6 +149,66 @@ struct ForeignPrinterTests {
         }
     }
 
+    /// A stand-in named as Bambu Studio is; the real one is never started by a test.
+    @Test("a project of several filaments without the lists Bambu Studio reads unchecked never starts it, nor for a quote")
+    func shortLists() async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let own = try #require(b.shop.defaultSlicer), studio = b.dir.appending(path: "BambuStudio")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: own.path), to: studio)
+        let lists = ["filament_prime_volume", "filament_prime_volume_nc", "filament_change_length",
+                     "filament_change_length_nc", "filament_adhesiveness_category"]
+        func config(_ filaments: Int, _ lengths: [Int?]) -> String {
+            let values = zip(lists, lengths).compactMap { key, n in n.map { "\"\(key)\":[" + Array(repeating: "\"45\"", count: $0).joined(separator: ",") + "]" } }
+            let colours = Array(repeating: "\"#FF0000\"", count: filaments).joined(separator: ",")
+            return "{" + (["\"printer_model\":\"Snapmaker U1\"", "\"filament_colour\":[\(colours)]"] + values).joined(separator: ",") + "}"
+        }
+        let out = b.dir.appending(path: "q.gcode")
+        func started(_ path: String, _ config: String) throws -> Bool {
+            try? FileManager.default.removeItem(at: out)
+            let slicer = KhaytEngine.Slicer(id: "b", name: "Bambu Studio", path: path, args: "")
+            do { try SlicerRun.slice(try Self.project(b.dir, config), with: slicer, argv: [out.path], allowed: true, figuresOnly: true) }
+            catch SlicerRun.Failure.studioLists(.short) {}
+            return FileManager.default.fileExists(atPath: out.path)
+        }
+        let none: [Int?] = [nil, nil, nil, nil, nil], full: [Int?] = [2, 2, 2, 2, 2]
+        #expect(try !started(studio.path, config(2, none)))
+        for i in lists.indices {
+            for short in [nil, 1] as [Int?] {
+                var lengths = full
+                lengths[i] = short
+                #expect(try !started(studio.path, config(2, lengths)), Comment(rawValue: lists[i]))
+            }
+        }
+        #expect(try started(studio.path, config(2, full)))
+        #expect(try started(studio.path, config(1, none)), "one filament has no prime tower")
+        #expect(try started(own.path, config(2, none)), "another slicer")
+
+        // Settings nobody here can read: not started either, whatever the shop's own arguments load.
+        let load = "--load-settings \"/x/machine.json;/x/process.json\" --slice 0 --outputdir {outdir} {model}"
+        let whole = config(2, full), none3MF = b.dir.appending(path: "none.3mf")
+        try Data("not a 3MF".utf8).write(to: none3MF)
+        let files = [try Self.project(b.dir, String(whole.dropLast(20))), try Self.project(b.dir, "[1]", application: "BambuStudio-02.09.00.50"),
+                     try Self.project(b.dir, whole + String(repeating: " ", count: 8 << 20)), none3MF]
+        let engine = try #require(b.shop.engine)
+        for file in files {
+            let slicer = KhaytEngine.Slicer(id: "b", name: "Bambu Studio", path: studio.path, args: load)
+            try? FileManager.default.removeItem(at: out)
+            #expect(throws: SlicerRun.Failure.studioLists(.unread)) {
+                try SlicerRun.slice(file, with: slicer, argv: [out.path], allowed: true, figuresOnly: true)
+            }
+            #expect(!FileManager.default.fileExists(atPath: out.path))
+            let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: file, outDir: b.dir)
+            #expect(input.stops && input.key == "slicer.bambu_model")
+        }
+        // A project Bambu Studio saved itself: the lists are named before anything else is asked; a project without settings, with the shop's own, as before.
+        let slicer = KhaytEngine.Slicer(id: "b", name: "Bambu Studio", path: studio.path, args: load)
+        let short = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: try Self.project(b.dir, config(2, none), application: "BambuStudio-02.09.00.50"), outDir: b.dir)
+        #expect(short.stops && short.key == "slicer.bambu_lists")
+        let bare = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: try Self.project(b.dir, nil), outDir: b.dir)
+        #expect(!bare.stops)
+    }
+
     @Test("a customer's quote is still sliced: its settings are gone, and only its figures are kept")
     func quoteStillSliced() async throws {
         let b = try await Self.bench("; filament used [g] = 57.18\n; estimated printing time (normal mode) = 2h 5m 0s\n")
@@ -172,6 +233,49 @@ struct ForeignPrinterTests {
         let same = try Self.project(b.dir, #"{"printer_model":"Snapmaker U1"}"#)
         try SlicerRun.slice(same, with: slicer, argv: [out.path], allowed: true, figuresOnly: true)
         #expect(FileManager.default.fileExists(atPath: out.path))
+    }
+
+    @Test("Khayt's own slice keeps the start code it was given, or goes nowhere")
+    func startCodeLost() async throws {
+        let config = #"{"printer_model":"Snapmaker U1","machine_start_gcode":"PRINT_START A=\"b\"\nG28"}"#
+        for (end, lost) in [("; machine_start_gcode = PRINT_START A=\\\"b\\\"\\nG28\n", false),
+                            ("; machine_start_gcode = G28 ; home all axes\\nG1 Z5 F5000 ; lift nozzle\\n\n", true), ("", true)] {
+            let b = try await Self.bench(Self.u1 + end)
+            defer { try? FileManager.default.removeItem(at: b.dir) }
+            // No settings of the shop's own, or there is nothing to compare.
+            let tool = try #require(b.shop.defaultSlicer)
+            b.shop.defaultSlicer = .init(id: tool.id, name: tool.name, path: tool.path, args: "{output} {model}")
+            let line = b.shop.words.callIt("slicer.start_code_lost"), url = try Self.project(b.dir, config)
+            await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true)
+            #expect(b.sliced && b.problem != nil && b.problem?.hasSuffix(line) == lost, "\(end): \(b.problem ?? "nothing said")")
+            // The shop's own arguments load settings of their own; a model with none has nothing to compare.
+            let gcode = b.dir.appending(path: "made.txt"), own = try #require(b.shop.defaultSlicer)
+            #expect(SlicerRun.look(at: gcode, of: url, slicer: .init(id: "o", name: "OrcaSlicer", path: own.path, args: "--load-settings /a.json {model}")).problem == nil)
+            #expect(SlicerRun.look(at: gcode, of: try Self.project(b.dir, nil), slicer: own).problem == nil)
+            // The weight of a slice that lost its settings is no quote (sliceCustomerUpload asks the same).
+            #expect(SlicerRun.keptStartCode(try Data(contentsOf: gcode), of: url, slicer: own) == !lost)
+        }
+    }
+
+    @Test("a file without a start code goes to no printer, by any road, and no tick lets it", arguments: [ForeignPrinter.Route.phone, .sheet])
+    func noStartCode(_ route: ForeignPrinter.Route) async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let engine = try #require(b.shop.engine), machine = try #require(b.shop.machines.first)
+        let none = "; printer_model = Snapmaker U1\nG90\nM83\nG1 X10 Y10 E1\n"
+        let plain = b.dir.appending(path: "part.gcode"), plate = b.dir.appending(path: "part.gcode.3mf")
+        try Data(none.utf8).write(to: plain)
+        try ZipWrite.archive([.init("[Content_Types].xml", Data("<Types/>".utf8)), .init("Metadata/plate_1.gcode", Data(("; printer_model = Snapmaker U1\nPRINT_START\nG1 X1 Y1 E1\n").utf8)),
+                              .init("Metadata/plate_2.gcode", Data(none.utf8))]).write(to: plate)
+        for file in [plain, plate] {
+            #expect(await ForeignPrinter.facts(file).startCode == FileStart.none, "\(file.lastPathComponent)")
+        }
+        let answer = try #require(await b.shop.sendAnswer(plain, on: machine, engine: engine, route: route)?.answer)
+        #expect(!answer.send && !answer.start && !answer.askStart)
+        let found = try #require(answer.blocked.first { $0.code == "no-start-code" })
+        let said = ForeignPrinter.said(found, route: route, for: machine, in: b.shop)
+        #expect(said.contains(b.shop.words.callIt("sc.no_start")) && said.contains(b.shop.words.callIt("sc.no_start_hint", ["printer": .string("Big one")])), "\(said)")
+        #expect(Shop.findingJSON(found) == .object(["code": .string("no-start-code"), "severity": .string("block"), "start": .string("none")]))
     }
 
     @Test("a slicer that refuses the settings is said in words, not as a number or a list")
@@ -212,7 +316,7 @@ struct ForeignPrinterTests {
 
     @Test("the tick answers for the text it was shown with, and for nothing else")
     func tickIsItsText() async throws {
-        let home = "; printer_model = Workshop\nG28\n"
+        let home = "; printer_model = Workshop\nG28\n; machine_start_gcode = G28\n"
         let b = try await Self.bench(home)
         defer { try? FileManager.default.removeItem(at: b.dir) }
         let machine = try #require(b.shop.machines.first)
@@ -662,6 +766,15 @@ struct ForeignPrinterTests {
         #expect(fm.fileExists(atPath: mine.path))
     }
 
+    @Test("a customer's quote asks whether the slicer kept the project's settings before it reads the weight")
+    func quoteKeepsSettings() throws {
+        let lan = MenuCoverageTests.source("LanServer.swift")
+        let from = try #require(lan.range(of: "func sliceCustomerUpload(")), rest = lan[from.upperBound...]
+        let asked = try #require(rest.range(of: "SlicerRun.keptStartCode(made, of: sliceable, slicer: slicer)"))
+        let read = try #require(rest.range(of: "SlicerRun.totalsText(of: gcode)"))
+        #expect(asked.lowerBound < read.lowerBound)
+    }
+
     @Test("both of the phone's checks are the strict one, and the sheet's tick names its file and printer")
     func wiring() throws {
         let phone = MenuCoverageTests.source("Shop+PhonePrinterSend.swift")
@@ -679,6 +792,7 @@ struct ForeignPrinterTests {
         let from = try #require(door.range(of: "await ForeignPrinter.frozen(original)"))
         let check = try #require(door.range(of: "await blockingCheck(file, on: machine"))
         #expect(from.lowerBound < check.lowerBound)
-        #expect(door[from.upperBound...].range(of: "original") == nil)
+        // Its name alone: the start is told to the phone under it.
+        #expect(door[from.upperBound...].replacing("original.lastPathComponent", with: "").range(of: "original") == nil)
     }
 }

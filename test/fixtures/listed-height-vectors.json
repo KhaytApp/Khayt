@@ -1,0 +1,477 @@
+{
+ "printers": [
+  {
+   "why": "X1 Carbon, picked from Khayt's list",
+   "machine": {
+    "printerModel": "bambu-x1c",
+    "printerModelName": "Bambu Lab X1 Carbon",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "want": {
+    "stored": 256,
+    "listed": 250
+   },
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 250
+   }
+  },
+  {
+   "why": "X1E",
+   "machine": {
+    "printerModel": "bambu-x1e",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "want": {
+    "stored": 256,
+    "listed": 250
+   },
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 250
+   }
+  },
+  {
+   "why": "P1S by a slicer's full name",
+   "machine": {
+    "printerModel": "Bambu Lab P1S 0.4 nozzle",
+    "printerModelName": "Bambu Lab P1S 0.4 nozzle",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "want": {
+    "stored": 256,
+    "listed": 250
+   },
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 250
+   }
+  },
+  {
+   "why": "P1P by its name",
+   "machine": {
+    "printerModel": "Bambu Lab P1P",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "want": {
+    "stored": 256,
+    "listed": 250
+   },
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 250
+   }
+  },
+  {
+   "why": "already 250",
+   "machine": {
+    "printerModel": "bambu-p1s",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 250
+    }
+   },
+   "want": null,
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 250
+   }
+  },
+  {
+   "why": "the shop typed another height",
+   "machine": {
+    "printerModel": "bambu-p1s",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 240
+    }
+   },
+   "want": null,
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 240
+   }
+  },
+  {
+   "why": "another width stays when the height is corrected",
+   "machine": {
+    "printerModel": "bambu-p1s",
+    "bed": {
+     "x": 250,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "want": {
+    "stored": 256,
+    "listed": 250
+   },
+   "after": {
+    "x": 250,
+    "y": 256,
+    "z": 250
+   }
+  },
+  {
+   "why": "an A1 really has 256",
+   "machine": {
+    "printerModel": "bambu-a1",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "want": null,
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 256
+   }
+  },
+  {
+   "why": "another maker's 256",
+   "machine": {
+    "printerModel": "elegoo-centauri-carbon",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "want": null,
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 256
+   }
+  },
+  {
+   "why": "no model said",
+   "machine": {
+    "name": "Bambu Lab P1S",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "want": null,
+   "after": {
+    "x": 256,
+    "y": 256,
+    "z": 256
+   }
+  },
+  {
+   "why": "no bed stored",
+   "machine": {
+    "printerModel": "bambu-p1s"
+   },
+   "want": null,
+   "after": null
+  }
+ ],
+ "files": [
+  {
+   "why": "a finished file 253 mm high",
+   "machine": {
+    "printerModel": "Bambu Lab P1S 0.4 nozzle",
+    "printerModelName": "Bambu Lab P1S 0.4 nozzle",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 253,
+    "source": "placed-extents"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "block",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 3
+    },
+    "stored": 256,
+    "listed": 250
+   }
+  },
+  {
+   "why": "its own top counts without an outline of the parts",
+   "machine": {
+    "printerModel": "Bambu Lab P1S 0.4 nozzle",
+    "printerModelName": "Bambu Lab P1S 0.4 nozzle",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 253,
+    "source": "toolpath"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "block",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 3
+    },
+    "stored": 256,
+    "listed": 250
+   }
+  },
+  {
+   "why": "a model's own size may still be laid down: worth a look",
+   "machine": {
+    "printerModel": "Bambu Lab P1S 0.4 nozzle",
+    "printerModelName": "Bambu Lab P1S 0.4 nozzle",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 253,
+    "source": "mesh"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "warn",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 3
+    },
+    "stored": 256,
+    "listed": 250
+   }
+  },
+  {
+   "why": "249 mm fits",
+   "machine": {
+    "printerModel": "Bambu Lab P1S 0.4 nozzle",
+    "printerModelName": "Bambu Lab P1S 0.4 nozzle",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 249,
+    "source": "placed-extents"
+   },
+   "want": null
+  },
+  {
+   "why": "a height nobody can read is no refusal",
+   "machine": {
+    "printerModel": "Bambu Lab P1S 0.4 nozzle",
+    "printerModelName": "Bambu Lab P1S 0.4 nozzle",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": null,
+    "source": "toolpath"
+   },
+   "want": null
+  },
+  {
+   "why": "above 256 as well",
+   "machine": {
+    "printerModel": "Bambu Lab P1S 0.4 nozzle",
+    "printerModelName": "Bambu Lab P1S 0.4 nozzle",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 300,
+    "source": "placed-extents"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "block",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 50
+    },
+    "stored": 256,
+    "listed": 250
+   }
+  },
+  {
+   "why": "corrected on the printer: the usual finding",
+   "machine": {
+    "printerModel": "bambu-p1s",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 250
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 253,
+    "source": "placed-extents"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "block",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 3
+    }
+   }
+  },
+  {
+   "why": "corrected on the printer, without an outline of the parts: still stopped",
+   "machine": {
+    "printerModel": "bambu-p1s",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 250
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 253,
+    "source": "toolpath"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "block",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 3
+    }
+   }
+  },
+  {
+   "why": "any other printer: the file's own top stops it too",
+   "machine": {
+    "model": "Snapmaker U1",
+    "bed": {
+     "x": 270,
+     "y": 270,
+     "z": 270
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 280,
+    "source": "toolpath"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "block",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 10
+    }
+   }
+  },
+  {
+   "why": "any other printer: a model may be laid down",
+   "machine": {
+    "model": "Snapmaker U1",
+    "bed": {
+     "x": 270,
+     "y": 270,
+     "z": 270
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 280,
+    "source": "mesh"
+   },
+   "want": {
+    "code": "bed-height",
+    "severity": "warn",
+    "over": {
+     "x": 0,
+     "y": 0,
+     "z": 10
+    }
+   }
+  },
+  {
+   "why": "an A1 takes 253",
+   "machine": {
+    "printerModel": "bambu-a1",
+    "bed": {
+     "x": 256,
+     "y": 256,
+     "z": 256
+    }
+   },
+   "bounds": {
+    "x": 50,
+    "y": 50,
+    "z": 253,
+    "source": "placed-extents"
+   },
+   "want": null
+  }
+ ]
+}

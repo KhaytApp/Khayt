@@ -235,6 +235,8 @@ func withPerfBook(_ root: [String: JSONValue],
     }
     await shop.settleLibraryWrites()
     await shop.load(.sample)
+    // A sync that a test left running ends before the folder is the next test's: it writes beside the book.
+    while shop.syncInFlight || shop.cloudBusy { try? await Task.sleep(for: .milliseconds(5)) }
     PerfBook.uninstall()
     UserDefaults.standard.set(spotlight, forKey: Spotlight.defaultsKey)
     try? FileManager.default.removeItem(at: support.deletingLastPathComponent())

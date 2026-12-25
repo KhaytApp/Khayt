@@ -1,0 +1,1 @@
+- A job waiting for a price no longer asks for one again after a computer on Mac 4.0.0-beta.49 has worked it out from the job's parts. Added charges or shipping alone still don't count as a price.

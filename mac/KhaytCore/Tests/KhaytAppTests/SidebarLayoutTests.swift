@@ -152,6 +152,7 @@ struct SidebarLayoutTests {
         let labels: Set<String> = [
             "mac.sync_off", "mac.sync_locked", "mac.sync_on", "mac.sync_sending",
             "mac.sync_waiting", "mac.sync_done", "mac.sync_retrying", "mac.sync_sign_in",
+            "mac.sync_too_large",
         ]
         let source = MenuCoverageTests.source("Shop+Money.swift")
         guard let start = source.range(of: "    var syncLine: "),

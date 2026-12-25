@@ -8,5 +8,5 @@
 .inv-adopt-sub { font-size: var(--fs-meta, 12px); color: var(--text-muted); }
 .inv-adopt-line { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: var(--fs-body, 13px); }
 .inv-adopt-line.is-good { background: var(--st-done-bg, #dcfce7); color: var(--success); }
-.inv-adopt-line.is-bad { background: var(--st-late-bg, #fdecec); color: var(--danger); }
+.inv-adopt-line.is-bad { background: var(--st-late-bg, #fdecec); color: var(--st-late-ink, var(--danger)); }
 .inv-adopt-refused { margin: 0; font-size: var(--fs-meta, 12px); color: var(--warning); }

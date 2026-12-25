@@ -78,8 +78,9 @@ const CASES = [
   { name: 'a EUR job with a rate: shipping, a fixed extra line and an agreed price back in SAR, then converted again', role: 'operator', body: {},
     book: book([job({ currency: 'EUR', fxRate: 4.1, shippingCost: 10, extraLines: [{ label: 'Setup', amount: 20 }],
       parts: [part({ agreedPrice: 15 }), part({ id: 'P-y', name: 'Lid' })] })]) },
-  { name: 'a EUR job with no rate: kept as written, stamped in the shop currency', role: 'operator', body: {},
-    book: book([job({ currency: 'EUR', shippingCost: 10, extraLines: [{ label: 'Setup', amount: 20 }] })],
+  // With shipping or a fixed line in euros it is refused (test/fixtures/job-rate-vectors.json).
+  { name: 'a EUR job with no rate and no amount of its own in euros: stamped in the shop currency', role: 'operator', body: {},
+    book: book([job({ currency: 'EUR', extraLines: [{ label: 'Care', pct: 10 }] })],
       { settings: Object.assign({}, SETTINGS, { exchangeRates: {} }) }) },
   { name: 'a once-job: product parts without labour, labour 70 and packaging 9.75 carried unconverted (#2577)', role: 'operator', body: {},
     book: book([job({ productId: 'PR1', labourCost: 70, packagingCost: 9.75,

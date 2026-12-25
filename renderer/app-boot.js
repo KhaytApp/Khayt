@@ -37,7 +37,8 @@ function normalizeWizardFlagsAfterLoad() {
   const hasShopData =
     printLog.length > 0 ||
     clients.length > 0 ||
-    machines.length > 0;
+    machines.length > 0 ||
+    operators.length > 0;
   if (hasShopData) {
     settings.firstRun = false;
     settings.firstRunDone = true;
@@ -259,10 +260,8 @@ function initWizard() {
     // gets ZATCA invoices, and it gets VAT with them; every other new shop gets neither.
     const vatRegistered = ($('#wizCurrency')?.value || settings.currency) === 'SAR' && $('#wizEnableZatca')?.checked === true;
     settings.enableZatca = vatRegistered;
-    if (vatRegistered) {
-      settings.enableVat = true;
-      if (!(+settings.vatRate > 0)) settings.vatRate = 15;
-    }
+    // Saudi Arabia's 15%, the switch and the tax profile together: the bills go by the profile (lib/settings-edit.js saudiVat).
+    if (vatRegistered) settings = KhaytSettingsEdit.saudiVat(settings);
     const enableOnline = $('#wizEnableOnline')?.checked === true;
     settings.onlineEnabled = enableOnline;
     if (enableOnline && typeof applyOnlineLanPrefs === 'function') {
@@ -273,8 +272,7 @@ function initWizard() {
       settings.enableZatca = false;
       settings.onlineEnabled = false;
       // No commerce, no tax (#2958 read, D2): VAT off and its rate cleared too.
-      settings.enableVat = false;
-      settings.vatRate = 0;
+      settings = KhaytSettingsEdit.setVat(settings, false);
     }
 
     if (!securitySkipped && pendingPin && pendingRecoveryCode) {
@@ -283,9 +281,7 @@ function initWizard() {
       if (admin && bizName) admin.name = bizName;
     } else {
       settings.securityEnabled = false;
-      settings.recoveryCodeHash = '';
-      settings.operatorLockEnabled = false;
-      operators = [];
+      settings.operatorLockEnabled = false;   // the lock only: people in the book stay, here and on the shop's other devices
       settings.activeOperatorId = null;
     }
 
@@ -585,6 +581,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   refreshCurrencyLabels();
   initialRender();
   if (typeof wireFormLabels === 'function') wireFormLabels(); // a11y: associate static form labels
+  if (typeof followNewJobPreset === 'function') followNewJobPreset();   // the preset marked "Use for new jobs"
   updateNotifBadge();
   applyProductionPause();
   // Feature 7 (new 8-pack): Apply operator permissions at startup
@@ -759,11 +756,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       Promise.resolve()
         .then(() => flushSave())
         .catch((e) => console.error('flushSave on quit failed:', e))
+        // A copy the disk refused earlier: one more try, as it is in memory only.
+        .then(() => (typeof KhaytCloudSync !== 'undefined' && KhaytCloudSync.writeOwed ? KhaytCloudSync.writeOwed() : null))
+        .catch((e) => console.error('writing the kept copies on quit failed:', e))
         .finally(() => { try { window.hubAPI.flushSaveDone(); } catch (_) { /* quitting anyway */ } });
     });
   }
   // Backstop for paths that bypass before-quit (e.g. a reload or an OS-level close).
-  window.addEventListener('pagehide', () => { try { flushSave(); } catch (_) { /* best effort */ } });
+  window.addEventListener('pagehide', () => {
+    try { flushSave(); } catch (_) { /* best effort */ }
+    try { if (typeof KhaytCloudSync !== 'undefined') KhaytCloudSync.sendOwed(); } catch (_) { /* best effort */ }
+  });
+  window.addEventListener('pageshow', () => { if (typeof KhaytCloudSync !== 'undefined') KhaytCloudSync.shownAgain(); });
 
   if (window.hubAPI?.onLanSpoolAdded) {
     window.hubAPI.onLanSpoolAdded(spool => {
@@ -1115,6 +1119,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { if (typeof drainLanOwed === 'function') drainLanOwed(); } catch (e) { console.error('drainLanOwed:', e); }
   // A job owed an invoice number that a failed ask left without one is numbered by main now (#3178 review 6).
   try { if (typeof sweepUnnumbered === 'function') sweepUnnumbered().catch((e) => console.error('sweepUnnumbered:', e)); } catch (e) { console.error('sweepUnnumbered:', e); }
+  setInterval(() => {
+    if (typeof sweepUnnumbered === 'function') sweepUnnumbered().catch((e) => console.error('sweepUnnumbered:', e));
+    if (typeof pushReleasedAccounting === 'function') pushReleasedAccounting();
+  }, 5 * 60 * 1000);
   try { if (typeof resumePluginOutbox === 'function') resumePluginOutbox(); } catch (e) { console.error('resumePluginOutbox:', e); }
   try { if (typeof watchPluginInstallLinks === 'function') watchPluginInstallLinks(); } catch (e) { console.error('watchPluginInstallLinks:', e); }
   try { if (typeof retryFailedAccountingPushes === 'function') retryFailedAccountingPushes(); } catch (e) { console.error('retryFailedAccountingPushes:', e); }
@@ -1127,7 +1135,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const names = Array.isArray(payload && payload.collections) ? payload.collections.filter((n) => typeof n === 'string') : [];
     if (!names.length) return;
     try {
+      const pages = typeof publishedPages === 'function' && names.some((n) => n === 'printLog' || n === 'clients') ? publishedPages() : null;
       if (await mergeCollectionsFromDisk(names)) renderAfterBookUpdate(names);
+      // The customer's pages the phone's change moved are published again (renderer/integrations.js).
+      if (pages) republishMovedPages(pages).catch((e) => console.error('republishMovedPages:', e));
       // Jobs main numbered (or kept the number of) in a phone's fold, at the phone's rev: stamped as
       // changed here so this save gives them a new rev and the cloud hears of the number (#3446).
       const numbered = Array.isArray(payload && payload.numbered) ? payload.numbered.filter((x) => typeof x === 'string') : [];
@@ -1136,9 +1147,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       // ONE JOB, TWO NUMBERS settled in a phone's write: the same notice as a cloud merge's (Fable L11).
       const settled = Array.isArray(payload && payload.settled) ? payload.settled.filter((x) => typeof x === 'string') : [];
       if (settled.length) {
-        toast(t('inv.twice_toast', { where: t('set.inv_num_title') }), 'warning', 12000);
+        const twice = typeof numberedTwiceText === 'function' ? numberedTwiceText(new Set(settled)) : '';
+        if (twice) toast(twice, 'warning', 12000);
         if (typeof renderVoidedBlock === 'function') renderVoidedBlock();
       }
+      // A payment on a phone's older copy, which the book's newer one replaced (lib/lan-store-deltas.js):
+      // main kept the phone's copy; said here, once, like a cloud merge's.
+      if (typeof reportReplacedOverWifi === 'function') reportReplacedOverWifi(payload && payload.replaced);
     } catch (e) { console.error('lan-book-updated:', e); }
   });
 

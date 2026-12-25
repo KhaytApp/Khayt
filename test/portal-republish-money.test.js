@@ -12,6 +12,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+globalThis.shopField = (f) => (f === 'biz' ? 'Najd Prints' : '');   // without a shop name no page nobody is known for is sent
 require('../lib/tax.js');
 require('../lib/order-money.js');
 const Pay = require('../lib/order-payment.js');

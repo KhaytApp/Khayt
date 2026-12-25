@@ -44,7 +44,8 @@ function board({ mode = 'business', clients = [], machines = [], orders = [], la
     localeTag: () => lang, localName: (c) => c.nameEn, jobRef: (o) => (typeof o === 'string' ? o : o.id),
     escapeHtml: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
     clientById: (id) => clients.find((c) => c.id === id) || null,
-    fmtOrderPrice: (n) => `${(+n).toFixed(2)} SAR`, safeCssColor: (c) => c,
+    fmtOrderPrice: (n) => `${(+n).toFixed(2)} SAR`, fmtJobPrice: (o) => `${(+o.price).toFixed(2)} SAR`,
+    priceIsTbd: (o) => o.priceToSet === true, priceTbdText: () => 'Price to be set', safeCssColor: (c) => c,
     paymentBadge: () => '<span class="badge">voided</span>', formatDueDateBadge: () => '',
     getPriorityLevel: () => 'normal', priorityBadgeHtml: () => '',
     openJobPage: (id) => opens.push(id),
@@ -239,7 +240,7 @@ test('the scale: six sizes and four radii, linked; the board reads them; columns
   assert.match(css, /\.kc-name \{ font-size: var\(--fs-body\); font-weight: 600;/);
   assert.match(css, /\.kc-meta,\n\.kc-where \{[^}]*font-size: var\(--fs-meta\);/);
   assert.doesNotMatch(css.slice(css.indexOf('/* ── The Jobs board')), /font-size: \d/, 'no size off the scale');
-  assert.match(read('renderer/css/inventory-list.css'), /#inventoryTable \{ font-size: var\(--fs-body\); \}/);
+  assert.match(read('renderer/css/inventory.css'), /#inventoryTable \{[^}]*font-size: var\(--fs-body\); \}/);
 });
 
 test('the new words are in all nine languages, with the same placeholders', () => {
@@ -253,4 +254,13 @@ test('the new words are in all nine languages, with the same placeholders', () =
       assert.equal(ph(L[k]), ph(EN[k]), `${lang} ${k} placeholders`);
     }
   }
+});
+
+test('a job without a price says so: no amount, no paid chip, and no Mark paid in its menu', () => {
+  const { card } = board({ clients: [riyadh] });
+  const o = { id: 'JOB-9', project: 'Lamp', clientId: 'c1', status: 'completed', price: 0, priceToSet: true, parts: [], date: ymd(-3) };
+  const c = card(o, 'completed', { isPaid: true });
+  assert.equal(c.txt('.kc-price'), 'Price to be set');
+  assert.equal(c.el.querySelector('.kc-chip'), null);
+  assert.ok(!c.menu.includes('pay'), c.menu.join(' '));
 });

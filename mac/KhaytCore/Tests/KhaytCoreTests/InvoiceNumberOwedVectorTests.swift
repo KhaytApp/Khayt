@@ -31,6 +31,21 @@ struct InvoiceNumberOwedVectorTests {
         return nil
     }
 
+    @Test("a copy without a number keeps the book's, with its stamp whole: the shared cases")
+    func keptFromDisk() throws {
+        let data = try Data(contentsOf: Self.repo.appending(path: "test/fixtures/issue-stamp-vectors.json"))
+        let cases = Self.arr(Self.obj(try JSONValue.decode(JSONValue.self, from: data))["vectors"])
+            .map(Self.obj).filter { $0["op"] == .string("disk") }
+        #expect(cases.count == 2)
+        for c in cases {
+            let got = InvoiceNumberOwed.keepIssuedFromDisk(Self.obj(c["job"]), disk: Self.obj(c["disk"]))
+            let want = Self.obj(c["expect"])
+            for key in ["invoiceNumber"] + InvoiceNumberOwed.issueStampFields {
+                #expect((got[key] ?? .null) == (want[key] ?? .null), Comment(rawValue: "\(Self.str(c["name"]) ?? ""): \(key)"))
+            }
+        }
+    }
+
     static func numberer(_ engine: KhaytEngine, computer: String?, adopt: Bool = false) -> InvoiceNumberOwed.Numberer {
         { order, settings, year, orders, clients in
             try await engine.ensureInvoiceNumber(order: order, settings: settings, year: year, orders: orders,

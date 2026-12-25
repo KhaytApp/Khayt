@@ -167,6 +167,8 @@ function processRecurringOrders() {
       timerPausedMs: null,
       // Clear fields that must not carry over from the parent order
       survey: null,
+      // Its own customer link, not the parent's, and no page yet.
+      trackingToken: randomCode(), trackingCodeAt: undefined, cloudPublished: false, portalPageBy: undefined, portalTakedownPending: undefined,
       // The parent's timelapse is a video of THAT print, not of this one.
       printerTimelapse: null,
       paymentStatus: null,
@@ -260,7 +262,9 @@ function fireOrderWebhook(type, order, opts) {
       at: new Date().toISOString(),
       shopName: shopField('biz') || 'Khayt',
       clientName: client ? (typeof localName === 'function' ? localName(client) : client.name) : '',
-      currency: (typeof currencySymbol === 'function') ? currencySymbol() : '',
+      // The mark the job's price is in (its own, else its customer's), not the shop's beside it.
+      currency: (typeof orderCurrencySymbol === 'function') ? orderCurrencySymbol(order)
+        : ((typeof currencySymbol === 'function') ? currencySymbol() : ''),
     });
     if (opts && typeof opts.id === 'string' && opts.id) payload.id = opts.id;
     // Route through the durable delivery path when it is available: exponential backoff,
@@ -311,11 +315,23 @@ function processPaymentReminders() {
   // A CARD, not a toast (Dec 3 review, item 17; Figma 221:151): the invoices due a reminder stay on
   // the dashboard until handled. "Not now" hides one until this check runs again.
   remindersNotNow.clear();
-  renderRemindersDue(due);
+  redrawReminders(due);
 }
 
 /** Invoices the shop put off with "Not now", until the next check. */
 const remindersNotNow = new Set();
+
+/** The reminders due now, without the ones put off with "Not now" (`dueList`: already worked out). */
+function remindersDueNow(dueList) {
+  if (typeof KhaytPaymentReminder === 'undefined') return [];
+  let due = dueList;
+  if (!Array.isArray(due)) {
+    if (!KhaytPaymentReminder.reminderConfig(settings).enabled) return [];
+    const owedOf = (o) => (typeof orderOwedBase === 'function' ? orderOwedBase(o) : (+o.price || 0) - (+o.paidAmount || 0));
+    due = KhaytPaymentReminder.selectInvoicesDueForReminder(printLog, settings, owedOf, Date.now(), clients);
+  }
+  return due.filter((o) => o && !remindersNotNow.has(o.id));
+}
 
 /**
  * The dashboard's "Payment reminders due" card (Figma 221:151). It NEVER sends by itself: each Send
@@ -325,14 +341,12 @@ const remindersNotNow = new Set();
 function renderRemindersDue(dueList) {
   const el = typeof document !== 'undefined' ? document.getElementById('remindersDue') : null;
   if (!el || typeof KhaytPaymentReminder === 'undefined') return;
-  let due = dueList;
-  if (!Array.isArray(due)) {
-    const cfg = KhaytPaymentReminder.reminderConfig(settings);
-    if (!cfg.enabled) { el.innerHTML = ''; return; }
-    const owedOf = (o) => (typeof orderOwedBase === 'function' ? orderOwedBase(o) : (+o.price || 0) - (+o.paidAmount || 0));
-    due = KhaytPaymentReminder.selectInvoicesDueForReminder(printLog, settings, owedOf, Date.now(), clients);
+  // The refined Today has them among "Needs you" (themes/workbench/screens.js); the other looks have this card.
+  if (document.body.classList.contains('khayt-workbench')) {
+    el.innerHTML = '';
+    return;
   }
-  const shown = due.filter((o) => o && !remindersNotNow.has(o.id));
+  const shown = remindersDueNow(dueList);
   if (!shown.length) { el.innerHTML = ''; return; }
   const who = (o) => { const c = o.clientId ? clients.find((x) => x.id === o.clientId) : null; return c ? localName(c) : (o.project || ''); };
   const owed = (o) => (typeof orderOwedBase === 'function' ? orderOwedBase(o) : 0);
@@ -347,15 +361,22 @@ function renderRemindersDue(dueList) {
     </section>`;
 }
 
+/** The card, or the refined Today that has the same reminders in its list. */
+function redrawReminders(dueList) {
+  renderRemindersDue(dueList);
+  const host = typeof document !== 'undefined' ? document.getElementById('dashboardContent') : null;
+  if (host && host.querySelector('.td-today') && window.KhaytWorkbench) window.KhaytWorkbench.renderDashboard(host);
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('click', async (e) => {
     const later = e.target.closest && e.target.closest('[data-rd-later]');
-    if (later) { remindersNotNow.add(later.getAttribute('data-rd-later')); renderRemindersDue(); return; }
+    if (later) { remindersNotNow.add(later.getAttribute('data-rd-later')); redrawReminders(); return; }
     const send = e.target.closest && e.target.closest('[data-rd-send]');
     if (!send || send.disabled) return;
     send.disabled = true;   // one press, one customer
     try { if (typeof sendPaymentReminder === 'function') await sendPaymentReminder(send.getAttribute('data-rd-send')); }
-    finally { send.disabled = false; renderRemindersDue(); }
+    finally { send.disabled = false; redrawReminders(); }
   });
 }
 
@@ -956,6 +977,7 @@ function openLogEnvModal() {
     startQuoteFollowUpTimer,
     processPaymentReminders,
     renderRemindersDue,
+    remindersDueNow,
     startPaymentReminderTimer,
     renderGiftCards,
     openCreateGiftCardModal,

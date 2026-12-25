@@ -25,17 +25,20 @@ extension Shop {
     /// any other sync loss, and a marker older than `RestoreGuard.lifetime` is
     /// dropped with a notice instead of overriding other devices for ever.
     @discardableResult
-    func holdRestore(build: StoreReader.Build, cloud: [String: JSONValue]) async throws -> Bool {
+    func holdRestore(build: StoreReader.Build, cloud: [String: JSONValue], engine: KhaytEngine) async throws -> Bool {
         guard let marker = liveRestoreMarker(build) else { return false }
         let keepAt = SyncLosses.fileURL(for: build.storeURL)
         // lock: system — cloud sync's safety net, keeping what a merge would have dropped.
-        // On the write chain: this runs inside an automatic sync.
-        let (losses, pending) = try await StoreWriter.updateOffMain(build, recordingDeletes: false) { root in
+        // On the write chain: this runs inside an automatic sync. Its closure may run twice, so it starts from `marker`.
+        var losses: [SyncLoss] = [], pending = marker
+        try await StoreWriter.updateAsync(build, recordingDeletes: false) { root in
             var held = marker
+            try await RestoreErased.heard(from: cloud, into: &root, engine: engine)
             let out = RestoreGuard.hold(root, over: cloud, pending: &held)
             try SyncLosses.keep(out.overridden, at: keepAt)
             root = out.book
-            return (out.overridden, held)
+            losses = out.overridden
+            pending = held
         }
         try? RestoreGuard.save(pending, for: build.storeURL)
         announceSyncLosses(losses, file: keepAt)
@@ -58,6 +61,48 @@ extension Shop {
         await noteSyncAgreement(build: build, shopId: shopId, engine: engine, book: book, cloud: cloud)
     }
 
+    // MARK: - The shop a sync set out for
+
+    /// The cloud was locked, or the book, the shop or the account changed, while a sync was on its way.
+    struct LeftTheShop: Error {}
+
+    /// STILL THE BOOK, THE SHOP AND THE UNLOCK THIS SYNC BEGAN WITH? A lock or a sign-out drops the key, and
+    /// a sync already on its way holds its own: it went on to merge, to send, and to keep the decrypted cloud
+    /// it had just been told to forget. Asked before and after every request, inside the write of a merge,
+    /// and before the numbers.
+    func stays(_ build: StoreReader.Build, _ connection: CloudReader.Connection, _ turn: Int) throws {
+        guard source.build == build, cloudDek != nil, cloudTurn == turn, Self.cloudConnected(settingsDict),
+              let now = try? CloudReader.connection(settingsDict),
+              now.shopId == connection.shopId, now.url == connection.url else { throw LeftTheShop() }
+    }
+
+    /// The same, for a merge just worked out and not yet written. `mergeFromCloud` has kept what the merge
+    /// would replace; left here, it replaces nothing, so that one file goes with it. Otherwise the banner
+    /// offers a copy that was never taken, and the merge that does take it says nothing ("said once").
+    func staysWithMerge(_ build: StoreReader.Build, _ connection: CloudReader.Connection, _ turn: Int,
+                        keptAt: URL) async throws {
+        // lock: system — takes away only the copies this same merge kept a moment ago and never used.
+        #if DEBUG
+        await mergeWorkedOutForTests?()
+        #endif
+        do { try stays(build, connection, turn) } catch {
+            try? FileManager.default.removeItem(at: keptAt)
+            throw error
+        }
+    }
+
+    /// A sync that found it had been left: nothing is said, and nothing it read stays in memory.
+    func leaveSync() {
+        forgetCloud()
+        // A reload between the merge's copies and their removal has shown them.
+        if let shown = syncLossNotice, shown.files.contains(where: { !FileManager.default.fileExists(atPath: $0.path) }) {
+            Task { await reloadSyncLosses(for: source.build) }
+        }
+        cloudSent = nil
+        cloudCheck = nil
+        syncWasLeft = true
+    }
+
     // MARK: - The baseline
 
     /// Hand the shared rule what this Mac last agreed with the cloud on, so a
@@ -70,6 +115,8 @@ extension Shop {
     /// After an exchange that succeeded: what the two copies now agree on.
     func noteSyncAgreement(build: StoreReader.Build, shopId: String, engine: KhaytEngine,
                            book: [String: JSONValue], cloud: [String: JSONValue]) async {
+        // Of the book and the shop that are open: another shop's figures would pause this one's sync.
+        guard source.build == build, cloudShopId == shopId else { return }
         let next = SyncBaseline.load(for: build.storeURL, shopId: shopId)
             .agreeing(book: book, cloud: cloud)
         next.save(for: build.storeURL)

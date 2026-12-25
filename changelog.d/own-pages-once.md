@@ -1,0 +1,16 @@
+- When you change your shop's name, address, tax, VAT number, currency, map link or pickup hours, the customer pages that this computer published get the new details by themselves. It begins 5 to 20 minutes after the change and sends about four pages a minute, open jobs first. Before, a page kept the old details until its job changed.
+- "Delete all jobs" leaves nothing behind that could delete the jobs of a shop you sign in to later.
+- The question before a restore or an import now says whose copy it is: from this shop, from before the shop was linked to Khayt Cloud, or from another shop. It also says what this computer hasn't sent yet and would lose.
+- After restoring a copy of another shop, or one from before the link, this computer stops syncing with the shop it held before. It used to go on until Khayt was restarted.
+- Changing a PIN or an access level, adding an owner, or removing a person who has a PIN now asks for an owner's PIN or the recovery code, also when the PIN lock is off on this computer. With two owners, either one's PIN is taken.
+- The app checks the same again when it saves, and puts back what an owner's PIN was not given for. What another device of the shop changed is taken as it is.
+- "Reset all data" now clears every list on this computer, also the library, the activity log, maintenance, loyalty and stock movements, which used to stay. Its question names them, and says that model files stay and that invoice numbers start again at 1.
+- After Khayt Cloud refuses a customer page, Khayt no longer tries one more page after every sync.
+- When a customer page belongs to another Khayt Cloud account, Khayt says so, with the page's address, instead of calling it taken down.
+- An older credit note for a customer in a three-decimal currency prints again with the decimals it was issued with.
+- A large model split over several files is centred on the new bed when it's converted.
+- Snapshot history is for the owner's sign-in only, and a refusal shows the cloud's own sentence.
+- After restoring an older book, Khayt says that customer pages are sent again with that book's shop details.
+- Country names in the tax list, the inventory's Sort menu, spool weights and "Data storage" now follow the app's language.
+- About 3,300 texts in eight languages were proofread: clearer sentences and one word per thing.
+- The comparison of Simple and Professional in Settings is written in all nine languages, not only English and Arabic.

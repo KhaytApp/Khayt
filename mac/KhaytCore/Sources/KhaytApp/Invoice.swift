@@ -168,40 +168,29 @@ enum Invoice {
     /// The document itself.
     static func document(_ paper: Ingredients, engine: KhaytEngine,
                          words: Words) async -> InvoiceDocument? {
-        // The QR, when the shop is registered AND every required field is
-        // there. A refusal is passed to the document so it can say WHICH field
-        // is missing, rather than printing an empty box.
+        // The QR, by the shared rule (lib/zatca-qr.js `invoiceQr`): riyals at the rate saved on the job,
+        // and AS ISSUED: the one its first paper had, kept on the job. A refusal is passed to the
+        // document so it can say WHY, rather than printing an empty box.
         var qrSvg = ""
         var qrProblem: String?
+        var qrKeep: JSONValue?
         // No QR on a proforma: it is not a tax invoice, and the document
         // leaves the box out for one.
         if !paper.proforma, case .bool(true)? = paper.settings["enableZatca"] {
-            // `try?` on a call returning an optional gives an optional
-            // optional; flattened once so "the call failed" and "the shop is
-            // ready" are not the same value.
-            let refusal = (try? await engine.zatcaReadiness(
-                settings: paper.settings, sellerName: paper.sellerName)).flatMap { $0 }
-            // Tags 4 and 5 are RIYALS. A job saved in a client's currency is
-            // converted at the rate stored on it when it was saved; with no
-            // rate there is no honest figure and no QR (`qrAmounts`).
-            let riyals = try? await engine.zatcaAmounts(
-                order: paper.row, settings: paper.settings,
+            let qr = try? await engine.invoiceQr(
+                order: paper.row, settings: paper.settings, clients: paper.clients,
+                sellerName: paper.sellerName, timestamp: paper.timestamp,
                 total: paper.subtotal + paper.taxTotal, vatAmount: paper.taxTotal)
-            if let refusal {
-                qrProblem = words.zatcaRefusal(refusal)
-            } else if case .refused(let why)? = riyals {
-                qrProblem = words.zatcaRefusal(why)
-            } else if case .amounts(let total, let vat)? = riyals,
-                let tag = await zatcaQrTag(
-                engine: engine,
-                sellerName: paper.sellerName,
-                vatNumber: Shop.plainString(paper.settings["vat"]) ?? "",
-                timestamp: paper.timestamp,
-                total: Self.amount(total),
-                vatAmount: Self.amount(vat)) {
+            if let qr, !qr.ok {
+                qrProblem = words.zatcaRefusal(qr.missing)
+            } else if let qr, let tag = qrTag(qr.text) {
                 qrSvg = tag
             } else {
                 qrProblem = words.callIt("inv.qr_failed")
+            }
+            // One that could not be drawn is not on the paper, so it is not kept.
+            if let qr, !qr.ok || !qrSvg.isEmpty {
+                qrKeep = qr.keep
             }
         }
 
@@ -227,10 +216,12 @@ enum Invoice {
         if let part = paper.milestone, paper.proforma {
             money["milestone"] = part.document(of: paper.price)
         }
-        return try? await engine.invoiceHtml(
+        var document = try? await engine.invoiceHtml(
             order: paper.row, settings: paper.settings, clients: paper.clients,
             currencies: paper.currencies, language: paper.language,
             money: money, sellerFields: paper.sellerFields, orders: paper.orders)
+        document?.keepQr = qrKeep
+        return document
     }
 
     /// The currency table the document formats against.
@@ -251,7 +242,13 @@ enum Invoice {
                            total: String, vatAmount: String) async -> String? {
         guard let payload = try? await engine.zatcaPayload(sellerName: sellerName, vatNumber: vatNumber,
                                                            timestamp: timestamp, total: total, vatAmount: vatAmount),
-              let image = qrImage(payload) else { return nil }
+              let tag = qrTag(payload) else { return nil }
+        return tag
+    }
+
+    /// A QR's content as the paper's `<img>`. Nil when it can't be drawn.
+    static func qrTag(_ payload: String) -> String? {
+        guard !payload.isEmpty, let image = qrImage(payload) else { return nil }
         return "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
     }
 

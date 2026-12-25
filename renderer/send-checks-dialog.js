@@ -79,7 +79,7 @@ function rows(findings, ctx) {
     const tool = bdi(String(f.slot || '?'));
     const want = isObj(f.want) ? filament(f.want.type, f.want.colour) : bdi('?');
     const have = isObj(f.have) ? filament(f.have.material, f.have.colour) : null;
-    let title = null, hint = null;
+    let title = null, hint = null, act = null;
     switch (f.code) {
       case 'type-unsupported':
         title = f.reason === 'not_sliced' ? say('sc.not_sliced')
@@ -95,8 +95,11 @@ function rows(findings, ctx) {
       }
       case 'bed-height': {
         const sizes = { model: b && b.z ? mm(b.z) : bdi('?'), bed: bed && bed.z ? mm(bed.z) : bdi('?') };
+        // A stop with no tick: the saved height may be the one that is wrong, so it says where to change it.
+        if (hard) act = 'edit-printer';
+        if (f.listed) { title = say('sc.listed_too_tall', { height: bdi(n1(b && b.z)), listed: bdi(n1(f.listed)), stored: bdi(n1(f.stored)), printer }); break; }
         title = say(hard ? 'sc.too_tall' : 'sc.may_too_tall', sizes);
-        hint = hard ? say('sc.too_big_hint', { printer }) : say('sc.may_not_fit_hint');
+        hint = hard ? say('sc.too_big_hint', { printer }) + ' ' + say('sc.height_saved', { height: sizes.bed, printer }) : say('sc.may_not_fit_hint');
         break;
       }
       case 'bed-rotate':
@@ -161,6 +164,10 @@ function rows(findings, ctx) {
         title = say('sc.not_sliced');
         hint = say('sc.slice_for', { printer });
         break;
+      case 'no-start-code':
+        title = say('sc.no_start');
+        hint = say(f.start === 'none' ? 'sc.no_start_hint' : 'sc.basic_start_hint', { printer });
+        break;
       // Nobody can tell whose file it is. `unread`: its contents were not read. A stop is Khayt's
       // own slice, or a project before it: `ask` when the shop's tick can answer it.
       case 'not-checked': {
@@ -175,7 +182,7 @@ function rows(findings, ctx) {
       default: continue;
     }
     // A stop the shop's tick below can answer is amber: a red cross says there is no way on.
-    out.push({ kind: hard && f.ask ? 'warn' : kind, code: f.code, title, hint });
+    out.push(Object.assign({ kind: hard && f.ask ? 'warn' : kind, code: f.code, title, hint }, act ? { act } : {}));
   }
   return out;
 }
@@ -253,10 +260,12 @@ function sendRuleFor(machine, facts, q) {
   return Object.assign({}, rule, { shown, ask });
 }
 
+/** The printer's editor, for whoever may change it (renderer/machines.js). */
+const mayEditPrinter = () => typeof openMachineEditor === 'function' && (typeof operatorCan !== 'function' || operatorCan('inventory', 'edit'));
 const ICON = { ok: '✓', warn: '!', block: '✕', info: '?' };
 const linesHtml = (lines) => lines.map((r) => `<div class="sc-row is-${r.kind}" data-sc-code="${esc(r.code)}">
       <span class="sc-icon" aria-hidden="true">${ICON[r.kind]}</span>
-      <div class="sc-text"><div class="sc-title">${r.title}</div>${r.hint ? `<div class="sc-hint">${r.hint}</div>` : ''}</div>
+      <div class="sc-text"><div class="sc-title">${r.title}</div>${r.hint ? `<div class="sc-hint">${r.hint}</div>` : ''}${r.act && mayEditPrinter() ? `<button type="button" class="btn small sc-act" data-act="${r.act}">${esc(tr('mach.edit'))}</button>` : ''}</div>
     </div>`).join('');
 /** A tick, never on by itself. */
 const tickHtml = (id, label, hint) => `<label class="scs-tick"><input type="checkbox" data-sc-tick="${id}"><span>${label}${hint ? `<br><span class="scs-tick-hint">${hint}</span>` : ''}</span></label>`;
@@ -388,6 +397,9 @@ function askSend(opts) {
       send.setAttribute('aria-disabled', String(st.stop));
       send.textContent = st.label;
     }));
+    // Nothing is sent: the file is judged afresh the next time, by what is saved then.
+    const edit = overlay.querySelector('[data-act="edit-printer"]');
+    if (edit) edit.addEventListener('click', () => { done(null); openMachineEditor(opts.machine.id); });
     // Judged again on the press: the printer may have said something new since.
     send.addEventListener('click', () => { const st = state(); if (st && !st.stop) done(st.answer); });
     return send;
@@ -430,11 +442,34 @@ function askWhose(machine, held) {
   });
 }
 
+/**
+ * A project Bambu Studio would strip of its settings (main's `convert`, runSlice): Khayt can make it one
+ * it reads, so that is offered instead of a refusal. True when the answer was one of those, and it is dealt with.
+ */
+async function offeredConvert(r) {
+  const c = r && !r.ok && r.convert;
+  if (!c || !c.path || typeof openConverter !== 'function' || typeof confirmModal !== 'function') return false;
+  if (await confirmModal(tr('slicer.bambu_convert'), { okText: tr('sc.convert'), cancelText: tr('common.cancel') })) openConverter({ path: c.path, name: c.name });
+  return true;
+}
+
 /** What the shop is told after a send: it is printing, it waits on the printer, or it went and was not started, and why. */
 function sentText(machine, sent) {
   const name = { name: (machine && machine.name) || '' };
   if (sent && sent.notStarted) return tr('sc.not_started', name) + ' ' + tr('sc.check_failed', name);
   return tr(sent && sent.started ? 'slicer.sent' : 'sc.uploaded', name);
+}
+
+/** The job's own note names the filament settings a person chose for its print. It never fails a send that went. */
+function noteByHand(order, names) {
+  const line = global.KhaytSliceQuestions ? global.KhaytSliceQuestions.noteOf(names) : '';
+  if (!order || !line) return;
+  // Found again by id: a sync may have put another copy of the job in the book meanwhile.
+  const job = (typeof printLog !== 'undefined' && printLog.find((x) => x && x.id === order.id)) || order;
+  const notes = String(job.internalNotes || '');
+  if (notes.split('\n').includes(line)) return;
+  job.internalNotes = notes ? notes + '\n' + line : line;
+  if (typeof saveAll === 'function') saveAll();
 }
 
 /**
@@ -455,7 +490,7 @@ function sentText(machine, sent) {
 async function sendToPrinterChecked(opts) {
   const o = opts || {};
   const api = (typeof window !== 'undefined' && window.hubAPI) || {};
-  const machine = o.machine;
+  let machine = o.machine;
   // The printer's heads cannot take the job (lib/head-map.js verdict): ONE
   // sentence in the shop's words (`refusal`), said instead of "slicing
   // failed", because nothing failed: it was not sliced, on purpose.
@@ -482,19 +517,42 @@ async function sendToPrinterChecked(opts) {
     // Whose project is it, before anything is sliced. The tick is about this file and this printer, and
     // is forgotten with this send: the text it was shown with goes along, and main judges it.
     let sure;
+    // What the shop answered for this print, when nobody named the material or no profile was for it.
+    let material = o.material, byHand, saidHeads;
+    const Q = global.KhaytSliceQuestions;
+    const shown = { order: o.order };
     const whenOurs = async (call) => {
+      let nozzleAsked = false;
       for (;;) {
         const r = await call();
-        if (!r || !r.before) return r;
-        sure = await askWhose(machine, r);
-        if (!sure) return null;
+        if (r && r.before) {
+          sure = await askWhose(machine, r);
+          if (!sure) return null;
+          continue;
+        }
+        const q = Q && Q.question(r);
+        // A nozzle that is still unknown after its answer was kept is not asked about again.
+        if (!q || (q.ask === 'nozzle' && nozzleAsked)) return r;
+        if (r.name) shown.file = r.name;
+        if (r.proposal) shown.heads = r.proposal.heads;
+        const a = await Q.answer(r, Object.assign({ machine }, shown));
+        if (a === false) return r;
+        if (!a) return null;
+        if (a.machine) { machine = a.machine; nozzleAsked = true; }
+        // About a head: what is on that head. Without heads: what the print is in.
+        if (a.heads) saidHeads = Object.assign({}, saidHeads, a.heads);
+        else if (a.material) material = a.material;
+        if (a.byHand) byHand = Object.assign({}, byHand, a.byHand);
       }
     };
     if (api.slicePlan && typeof global.openSliceChoiceSheet === 'function') {
-      const plan = await whenOurs(() => api.slicePlan({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material, substitutes: subs, sure }));
-      if (plan === null) return { ok: false, cancelled: true };
+      const plan = await whenOurs(() => api.slicePlan({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material, saidHeads, substitutes: subs, byHand, sure }));
+      if (plan === null || await offeredConvert(plan)) return { ok: false, cancelled: true };
       if (!plan || !plan.ok) throw fail(plan);
-      choice = await global.openSliceChoiceSheet({ machine, plan, order: o.order });
+      shown.file = plan.name;
+      shown.heads = plan.proposal && plan.proposal.heads;
+      // Settings chosen by hand already: that dialog said Slice & check, and the sheet has nothing to add.
+      choice = byHand && !plan.presetError ? {} : await global.openSliceChoiceSheet({ machine, plan, order: o.order });
       if (!choice) return { ok: false, cancelled: true };
       // "Use for this job too": saved to the job, with what each replaced, so
       // the next send maps it by itself (lib/head-map.js applySubstitutes).
@@ -506,14 +564,15 @@ async function sendToPrinterChecked(opts) {
         if (typeof saveAll === 'function') saveAll();
       }
     }
-    const r = await whenOurs(() => api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material,
-      chosen: choice && choice.chosen, substitutes: subs, sure }));
-    if (r === null) return { ok: false, cancelled: true };
+    const r = await whenOurs(() => api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material,
+      saidHeads, chosen: choice && choice.chosen, substitutes: subs, byHand, sure }));
+    if (r === null || await offeredConvert(r)) return { ok: false, cancelled: true };
     if (!r || !r.ok) throw fail(r);
     const ok = await openSendChecks({ machine, facts: r.facts, route: 'own-slice', sure, substituted: r.substituted, objectsUnsure: r.objectsUnsure });
     if (!ok) { try { await api.sliceDiscard({ token: r.token }); } catch (_) { /* gone anyway when it expires */ } return { ok: false, cancelled: true }; }
     const sent = await api.printerSendSliced({ token: r.token, machine, startPrint: ok.start, sure: ok.sure });
     if (!sent || !sent.ok) throw fail(sent);
+    noteByHand(o.order, r.presets && r.presets.byHand);
     return { ok: true, sent };
   }
   const facts = (o.orderFile ? await api.printerSendFacts({ orderFile: o.orderFile }) : await api.printerSendFacts({ gcodePath: o.path }))
@@ -528,10 +587,11 @@ async function sendToPrinterChecked(opts) {
   return { ok: true, sent };
 }
 
-const api = { rows, metaLine, sendRuleFor, dialogState, dialogHtml, beforeHtml, sentText, withSubstitutes, openSendChecks, sendToPrinterChecked };
+const api = { esc, bdi, say, ask, tickHtml, rows, metaLine, sendRuleFor, dialogState, dialogHtml, beforeHtml, sentText, noteByHand, withSubstitutes, openSendChecks, offeredConvert, sendToPrinterChecked };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytSendChecksView = api;
 global.openSendChecks = openSendChecks;
 global.sendToPrinterChecked = sendToPrinterChecked;
+global.offeredConvert = offeredConvert;
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

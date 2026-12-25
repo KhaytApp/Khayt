@@ -865,7 +865,7 @@ test('the outbound conditions still match the renderer they were copied from', (
     // test/portal-refresh.test.js. What is pinned here is that the renderer
     // still asks the module rather than opening with its own copy again.
     ['republishPortalIfPublished asks the module', integrations,
-      "const req = KhaytPortalRefresh.requestFor(order, {"],
+      "const req = KhaytPortalRefresh.requestFor(order, portalPageCtx());"],
     ['portal-refresh owns the guards', portal,
       "if (!o.cloudPublished || !o.trackingToken) return false;"],
     ['portal-refresh owns the cloud guard', portal,

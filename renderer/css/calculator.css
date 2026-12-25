@@ -1,0 +1,134 @@
+/* Calculator (refined look, Figma 442:151, approved Dec 25): the part, its groups folded, the price beside
+   them. Drawn by renderer/calculator-view.js. Folds, links and the "⋯" button: css/inventory.css.
+   Type on the C2 scale: 12 labels and meta, 14 body, 16 card titles, 28 the price. */
+.khayt-calculator [hidden] { display: none !important; }
+.khayt-calculator { font-size: var(--fs-body); }
+.cv-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 24px; align-items: start; }
+.cv-main { display: grid; gap: 24px; min-inline-size: 0; }
+.khayt-calculator .card { margin: 0; padding: 18px 16px; }
+.khayt-calculator .card.cv-groups { padding-block: 0; }
+.cv-head { display: flex; align-items: center; gap: 8px; margin-block-end: 8px; }
+.cv-title { margin: 0; margin-inline-end: auto; font-family: var(--font-display, inherit); font-size: var(--fs-head); font-weight: 600; }
+
+/* Fields */
+.cv-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.cv-name { grid-template-columns: minmax(0, 1fr) 112px; grid-auto-flow: row; }
+.cv-field { min-inline-size: 0; margin-block-start: 12px; }
+.khayt-calculator .cv-field label { margin: 0 0 6px; font-size: var(--fs-meta); font-weight: 500; }
+.cv-label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--fs-meta); font-weight: 500; color: var(--text-dim); }
+.cv-label .iv-link { font-size: var(--fs-meta); }
+.khayt-calculator .cv-field :is(input:not([type="checkbox"]), select) { inline-size: 100%; max-inline-size: none; min-inline-size: 0; margin: 0; }
+.cv-tip { justify-content: flex-start; align-items: center; gap: 2px; block-size: 23px; }
+.khayt-calculator .cv-tip label { margin: 0; }
+.cv-in { position: relative; display: block; }
+.cv-in > small { position: absolute; inset-block: 0; inset-inline-end: 12px; display: flex; align-items: center; gap: 3px; font-size: var(--fs-meta); color: var(--text-muted); pointer-events: none; }
+.khayt-calculator .cv-in > input { padding-inline-end: 52px !important; }
+.khayt-calculator .cv-in:has(> small > span) > input { padding-inline-end: 84px !important; }
+.khayt-calculator input[type="number"] { font-family: var(--font-mono, ui-monospace, monospace) !important; }
+.khayt-calculator input[type="number"]::placeholder { font-family: var(--font-body, sans-serif); }
+.khayt-calculator input[type="number"]::-webkit-inner-spin-button { display: none; }
+.cv-in.has-dot > #filColorDot { position: absolute; inset-block-start: 50%; inset-inline-start: 12px; inline-size: 14px; block-size: 14px; translate: 0 -50%; border-radius: 50%; border: 1px solid var(--border); background: var(--text-muted); pointer-events: none; }
+.khayt-calculator .cv-in.has-dot > select { padding-inline-start: 34px; }
+.cv-pair { display: flex; gap: 6px; }
+.cv-hint, .cv-note { margin-block-start: 6px; font-size: var(--fs-meta); color: var(--text-muted); }
+.cv-hint:empty { display: none; }
+.cv-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-block-start: 16px; }
+.cv-check { display: flex; align-items: center; gap: 12px; margin-block-start: 16px; }
+.khayt-calculator .cv-check label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-body); font-weight: 400; color: var(--text); cursor: pointer; }
+.cv-check input { inline-size: auto; margin: 0; }
+#rushFeeChip { font-size: var(--fs-meta); color: var(--text-muted); }
+
+/* The file */
+.cv-file { display: flex; align-items: center; gap: 12px; min-block-size: 42px; padding-inline: 16px; border: 1px dashed var(--border); border-radius: var(--radius); }
+.cv-file.is-chosen { gap: 8px; column-gap: 12px; border-style: solid; }
+.cv-file:is(.drop-hot, :has(.drop-hot)) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.khayt-calculator #modelDrop { flex: 1; padding-block: 10px; color: var(--text-dim); cursor: pointer; background: none; border: 0; outline-offset: 2px; }
+.khayt-calculator #modelDrop:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+.cv-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-file small { flex: none; font-size: var(--fs-meta); color: var(--text-muted); }
+.cv-file .iv-link { flex: none; }
+.cv-gap { flex: 1; }
+
+/* The groups */
+#resinFieldsRow[style*="none"] + .cv-group { border-block-start: 0; }
+.cv-group > summary { block-size: 48px; padding-block: 0; align-items: center; }
+.cv-group .iv-state { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-group .iv-fold-title { flex: none; }
+.cv-group[open] > summary .iv-state { color: var(--text-muted); }
+.cv-group .cv-field { margin-block-start: 4px; }
+.cv-group .cv-row + .cv-row .cv-field, .cv-group .cv-row + .cv-field, .cv-group .cv-pp { margin-block-start: 12px; }
+.cv-group :is(#colourLinesList, #extraMaterialsList, #consumableLinesList, #extraLinesList, #priceTiersList):not(:empty) { margin-block-start: 12px; }
+.cv-amount { flex: none; margin-inline-start: auto; }
+.cv-amount b, .cv-lines b { font-family: var(--font-mono, ui-monospace, monospace); font-weight: 500; font-variant-numeric: tabular-nums; }
+.cv-amount small, .cv-lines small { font-size: var(--fs-meta); color: var(--text-muted); }
+.khayt-calculator #extraLinesList select { min-inline-size: 84px; }
+.cv-pp { display: flex; align-items: center; gap: 12px; }
+.khayt-calculator .cv-pp select { inline-size: auto; }
+.khayt-calculator .cv-group .btn.danger.small { background: none; border-color: transparent; color: var(--text-muted); }
+
+/* The price: always in view, its buttons too. What is longer than the window scrolls above them. */
+.khayt-calculator .card.cv-price { position: sticky; inset-block-start: 0; display: flex; flex-direction: column; max-block-size: calc(100vh - 176px); padding: 0; }
+.cv-scroll { flex: 0 1 auto; min-block-size: 0; overflow-y: auto; padding: 18px 16px 4px; }
+.cv-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 18px; }
+.khayt-calculator .cv-actions .btn { justify-content: center; border-radius: 999px !important; white-space: normal; }
+.cv-actions .btn.primary { grid-column: 1 / -1; }
+.cv-total { display: flex; align-items: baseline; gap: 8px; margin-block: 14px 6px; }
+#calculator-tab #finalPrice { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-title); font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.cv-total small { color: var(--text-muted); font-size: var(--fs-body); }
+.cv-said { display: grid; gap: 2px; font-size: var(--fs-meta); color: var(--text-muted); }
+.khayt-calculator .calc-from-product { text-align: start; margin-block: 2px 6px; }
+.cv-lines { margin: 0; padding-block: 4px 8px; }
+.cv-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 4px; }
+.cv-lines dt { color: var(--text-dim); }
+.cv-lines dd { margin: 0; white-space: nowrap; }
+#calcCosts { border-block: 1px solid var(--border); padding-block-start: 8px; }
+#calcAllParts { padding-block: 10px 4px; border-block-start: 1px solid var(--border); }
+#calcAllParts:not([hidden]) + #calcCosts { border-block-start: 0; padding-block-start: 0; }
+/* "60% margin" has its own line; this one only speaks when something is wrong. */
+.cv-price #marginWarning:not(.is-thin, .is-loss):not(:has(span ~ span)) { display: none !important; }
+
+.khayt-calculator .suggest-list { position: static; margin-block-start: 6px; }   /* the card scrolls: a list over it would be cut */
+
+/* The parts of the job. More than about four scroll in their own box, so the price below stays in view. */
+#calcParts { margin-block-start: 12px; }
+.cv-parts { list-style: none; margin: 0; padding: 0; max-block-size: min(270px, 24vh); overflow-y: auto; border-block-end: 1px solid var(--border); }
+.cv-parts > li { display: flex; align-items: center; gap: 4px; padding-block: 9px; }
+.cv-parts > li + li { border-block-start: 1px solid var(--border); }
+.cv-parts > li > .iv-more, #btnCalcFileClear { border: 0; background: none; color: var(--text-muted); }
+.cv-part-text { flex: 1; min-inline-size: 0; }
+.cv-part-text strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.cv-part-text small { display: block; font-size: var(--fs-meta); color: var(--text-muted); }
+.cv-part-text .cv-more { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The "⋯" menu */
+#calcMore > .ovf-menu { min-inline-size: 300px; max-block-size: min(560px, 70vh); overflow-y: auto; }
+#calcMore .ovf-menu :is(button, label, summary) { font-family: inherit; font-size: var(--fs-body); font-weight: 400; color: var(--text); }
+.cv-sub > summary { display: flex; align-items: center; padding: 7px 9px; border-radius: 7px; line-height: 1.2; list-style: none; cursor: pointer; }
+.cv-sub > summary::-webkit-details-marker { display: none; }
+.cv-sub > summary:hover { background: var(--surface-2); }
+.cv-sub > summary::after { content: ''; inline-size: 7px; block-size: 7px; margin-inline: auto 4px; border-block-end: 1.5px solid var(--text-muted); border-inline-end: 1.5px solid var(--text-muted); transform: rotate(-45deg); }
+[dir="rtl"] .cv-sub > summary::after { transform: rotate(45deg); }
+.cv-sub[open] > summary::after { transform: rotate(45deg) !important; }
+.cv-sub > div { padding-inline-start: 10px; }
+.cv-sub p { margin: 0; padding: 6px 9px; font-size: var(--fs-meta); color: var(--text-muted); }
+.cv-saved { display: flex; }
+#calcMore .cv-saved > button:first-child { flex: 1; min-inline-size: 0; justify-content: space-between; }
+#calcMore .cv-saved > .cv-del { flex: none; inline-size: auto; }
+#calcMore .cv-tick { justify-content: space-between; margin: 0; }
+.cv-tick small { display: block; margin-block-start: 3px; font-size: var(--fs-meta); color: var(--text-muted); }
+.cv-tick input { flex: none; inline-size: auto; margin: 0; }
+
+/* The app's smallest window is 1024 wide: the price stays beside the part there too. */
+@media (max-width: 1180px) {
+  .cv-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+  .cv-row { align-items: end; }   /* a name on two lines keeps the fields in one line */
+  .cv-actions .btn { padding-inline: 8px; }
+  :is(#calcGExtras, #calcGPower, #calcGLabour) .cv-row { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cv-file { flex-wrap: wrap; row-gap: 4px; padding-block: 8px; }
+  .khayt-calculator #modelDrop { padding-block: 2px; flex-basis: 200px; }
+}
+@media (max-width: 860px) {   /* only a zoomed window gets here */
+  .cv-grid { grid-template-columns: minmax(0, 1fr); }
+  .khayt-calculator .card.cv-price { max-block-size: none; position: static; }
+  .cv-row:not(.cv-name) { grid-auto-flow: row; }
+}

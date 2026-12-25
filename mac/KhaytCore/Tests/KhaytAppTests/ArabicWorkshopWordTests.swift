@@ -12,7 +12,7 @@ struct ArabicWorkshopWordTests {
     /// right after the verb, or after the copies that did it («حلّت النسخة الأحدث … محل تغيير»). So
     /// «حلّت المحل» and «حلّت نسخ أحدث في محلك» are still caught.
     static let notTheWord = try! NSRegularExpression(
-        pattern: "(?<![\\u0621-\\u064A])(?!(?<!في )(?<=حل\\u0651?ت? (?:(?:النسخة|النسخ|نسخ) [^.،:]{0,40} )?)محل)(ال|لل|ل|و|ب|وال|بال)?(محل(?!ي)|مطبع[ةت])")
+        pattern: "(?<![\\u0621-\\u064A])(?!(?<!في )(?<=حل\\u0651?ت? (?:(?:النسخة|النسخ|نسخ|تغييرات) [^.،:]{0,40} )?)محل)(ال|لل|ل|و|ب|وال|بال)?(محل(?!ي)|مطبع[ةت])")
 
     /// متجر where the English names a store; anything else is the business wearing the wrong word.
     /// `mac.ws_page` is the web store's own page ("Shop page" in English, a page OF the online store).

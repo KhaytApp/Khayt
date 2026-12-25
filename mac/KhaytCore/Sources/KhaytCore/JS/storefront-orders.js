@@ -198,9 +198,24 @@
     return null;
   }
 
+  /**
+   * The currency the order's total is in, as the platform says it ("USD"), or null when it doesn't.
+   * Beside the amount first (Salla's `amounts.total: { amount, currency }`), then the order's own.
+   * Only a three-letter code counts.
+   */
+  function orderCurrencyFrom(source, payload) {
+    const o = orderObject(source, payload);
+    const total = o.amounts && typeof o.amounts === 'object' ? o.amounts.total : null;
+    for (const c of [total && typeof total === 'object' ? total.currency : null, o.currency, o.currency_code]) {
+      const code = typeof c === 'string' ? c.trim().toUpperCase() : '';
+      if (/^[A-Z]{3}$/.test(code)) return code;
+    }
+    return null;
+  }
+
   const api = {
     sourceOrderIdFrom, alreadyRecorded, noteFor, recordedNoteRef,
-    orderObject, orderTitleFrom, customerNameFrom, orderPriceFrom, money,
+    orderObject, orderTitleFrom, customerNameFrom, orderPriceFrom, orderCurrencyFrom, money,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytStorefrontOrders = api;

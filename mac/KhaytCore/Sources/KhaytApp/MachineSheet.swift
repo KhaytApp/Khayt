@@ -995,11 +995,7 @@ struct MachineSheet: View {
             ])
             // Through the shared rule, which drops a colour it cannot read.
             if kind == "fdm" {
-                input["loaded"] = .array(loadedRows.filter(\.on).map {
-                    .object(["slot": .number(Double($0.id)),
-                             "hex": .string(NSColor($0.colour).hexString ?? ""),
-                             "material": .string($0.material.trimmingCharacters(in: .whitespaces))])
-                })
+                input["loaded"] = LoadedRow.input(loadedRows)
             }
             // The plug through the shared rule. Its secrets are the sheet's
             // to add: absent keeps what is stored.
@@ -1527,6 +1523,22 @@ struct LoadedRow: Identifiable, Equatable {
             }
             return LoadedRow(id: slot, on: false, colour: .white, material: "PLA")
         }
+    }
+
+    /// The rows as the shared rule takes them (`lib/machine-edit.js`), only the heads that hold something.
+    static func input(_ rows: [LoadedRow]) -> JSONValue {
+        .array(rows.filter(\.on).map {
+            .object(["slot": .number(Double($0.id)),
+                     "hex": .string(NSColor($0.colour).hexString ?? ""),
+                     "material": .string($0.material.trimmingCharacters(in: .whitespaces))])
+        })
+    }
+
+    /// The same for a machine as the book holds it now; nil when it can't be read.
+    static func input(of machine: JSONValue) -> JSONValue? {
+        guard let data = try? JSONEncoder().encode(machine),
+              let read = try? JSONDecoder().decode(Machine.self, from: data) else { return nil }
+        return input(rows(for: read))
     }
 }
 

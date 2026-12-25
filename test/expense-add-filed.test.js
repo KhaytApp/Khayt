@@ -120,9 +120,8 @@ test('EVERY renderer file is scanned: each change to the expense list is a known
     // NOT ADDS
     'renderer/expenses.js|expenses[at] = out.expense',                       // the editor's edit, after editExpense
     'renderer/expenses.js|expenses = expenses.filter(e => e.id !== id)',     // delete, after deleteRefusal
-    'renderer/app-state.js|expenses = []',                                    // a fresh book
+    'renderer/app-state.js|expenses = []',                                    // a fresh book: a restore and "Reset all data"
     'renderer/app-state.js|expenses       = store.expenses.filter(isObj)',    // the book as loaded
-    'renderer/settings.js|expenses = []',                                     // reset all data
     // deleting a job (and its undo) keeps every expense, its link cleared (lib/record-delete.js)
     'renderer/invoicing.js|({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book)',
     'renderer/invoicing.js|({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back)',

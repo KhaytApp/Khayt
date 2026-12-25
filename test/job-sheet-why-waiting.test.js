@@ -24,6 +24,7 @@ function sheet() {
   w.eval('var settings = { currency: "SAR", mode: "business" }, printLog = [], clients = [], inventory = [], machines = [], products = [], expenses = [];');
   w.t = (k, v) => (v ? `${k} ${JSON.stringify(v)}` : k);
   w.i18n = { current: 'en', t: w.t };
+  w.shownMaterial = require('../lib/invoice-document.js').shownMaterial;
   w.escapeHtml = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   w.CSS = { escape: (v) => String(v).replace(/[^a-zA-Z0-9_-]/g, (c) => '\\' + c) };
   w.toast = () => {};

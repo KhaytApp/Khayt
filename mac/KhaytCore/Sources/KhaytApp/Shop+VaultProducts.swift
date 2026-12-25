@@ -72,6 +72,8 @@ extension Shop {
         guard let result = await backUpModels(only: missing) else {
             return cloudLibraryProblem ?? words.callIt("mac.cloudlib_not_set_up")
         }
+        // Stopped part-way: the vault was locked, which `backUpModels` has said.
+        if result.done < result.total { return cloudLibraryProblem ?? words.callIt("mac.vault_locked") }
         if result.failed > 0 || result.total < missing.count {
             return Shop.say(words, "mac.vl_err_missing", max(missing.count - (result.done - result.failed), 1))
         }

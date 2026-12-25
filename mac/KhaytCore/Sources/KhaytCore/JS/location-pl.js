@@ -228,6 +228,9 @@
     // No machines to each pile's P&L: depreciation is charged above, once,
     // over the range, rather than month by month by each pile.
     const rows = [];
+    // With `noteCtx`: what the P&L of each site says about its own figures (lib/print-rates.js KhaytReportNotes).
+    const N = c.noteCtx ? (global.KhaytReportNotes || (typeof require === 'function' ? require('./print-rates.js').reportNotes : null)) : null;
+    const told = [];
     for (const [locationId, p] of piles) {
       const periods = P.pnlByPeriod(p.orders, p.expenses, {
         settings, clients: c.clients || [], currencies: c.currencies || null,
@@ -238,6 +241,7 @@
         // The pile's hours, with the WHOLE book to judge their jobs by: an
         // hour on a voided job is out wherever the job was filed.
         timeEntries: p.labour, jobs: book,
+        ...(N ? { noteCtx: c.noteCtx } : {}),
       });
       const sum = (k) => periods.reduce((s, r) => s + (+r[k] || 0), 0);
       const revenue = sum('revenue'), cogs = sum('cogs'), expenses = sum('expenses');
@@ -258,6 +262,8 @@
         // rather than a 0% that reads as "broke even".
         marginPct: revenue > 0 ? Math.round(((revenue - costs) / revenue) * 1000) / 10 : null,
       };
+      const notes = N ? N.joined(periods.map((x) => x.notes)) : null;
+      if (notes) { told.push(notes); if (notes.estimated > 0) row.estimated = true; }
       const empty = !row.orders && !row.revenue && !row.costs;
       if (locationId === UNASSIGNED && empty) continue;
       rows.push(row);
@@ -268,7 +274,7 @@
       if (b.locationId === UNASSIGNED) return -1;
       return (b.revenue - a.revenue) || (order.get(a.locationId) - order.get(b.locationId));
     });
-    return { rows, located: true };
+    return { rows, located: true, ...(N ? { notes: N.joined(told) } : {}) };
   }
 
   /**

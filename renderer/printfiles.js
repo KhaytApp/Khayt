@@ -75,9 +75,11 @@
    * A model the Mac archived (archivedAt — by the shop, or because its vault
    * file was trashed) stays in the book but out of the grid, its counts and
    * its chips, as on the Mac (lib/library-archive.js). */
+  /* …without the linked models deleted on this computer only (renderer/linked-folders-ui.js `shown`). */
+  const mine = () => (global.KhaytLinkedUI ? global.KhaytLinkedUI.shown(printFiles) : (Array.isArray(printFiles) ? printFiles : []));
   const _LA = () => (typeof window !== 'undefined' && window.KhaytLibraryArchive) || null;
   function pool() {
-    const all = Array.isArray(printFiles) ? printFiles : [];
+    const all = mine();
     const la = _LA();
     return la ? la.pool(all, _archived) : all;
   }
@@ -195,7 +197,7 @@
    *  "Resin" come from. */
   function knownTags() {
     const shared = _T();
-    if (shared) return shared.tagCounts(printFiles || []).map(([label]) => label);
+    if (shared) return shared.tagCounts(mine()).map(([label]) => label);
     return [...new Set((printFiles || []).flatMap((r) => (r.tags || []).map((x) => String(x).trim())).filter(Boolean))];
   }
 
@@ -284,7 +286,7 @@
    *  grid shows only the archived models, as the Mac's Archived filter does. */
   function archivedBarHtml() {
     const la = _LA();
-    const n = la ? la.archivedCount(printFiles) : 0;
+    const n = la ? la.archivedCount(mine()) : 0;
     if (!n) return '';
     return `<div class="pf-folderbar" role="group" aria-label="${escapeHtml(t('plib.archived') || 'Archived')}">`
       + `<button type="button" class="pf-folderchip ${_archived ? 'on' : ''}" data-act="pf-archived" aria-pressed="${_archived}" title="${escapeHtml(t('plib.archived_hint') || '')}">`
@@ -864,7 +866,7 @@
       const cache = (typeof machineStatusCache !== 'undefined' && machineStatusCache) || {};
       const list = fitMachines().map((m) => ({
         id: m.id, name: m.name || '',
-        bed: m.bed && typeof m.bed === 'object' ? m.bed : null,
+        bed: m.bed && typeof m.bed === 'object' ? KhaytPrinterCatalog.bedOf(m) : null,
         live: LC ? LC.normalizeLoaded((cache[m.id] || {}).loaded) : [],
       }));
       return { list, LC, sig: JSON.stringify(list.map((m) => [m.id, m.name, m.bed, m.live])) };
@@ -1744,10 +1746,37 @@
     }
     // Models linked on another computer are never deleted from here (lib/library-health.js
     // linkedElsewhere): nothing is deleted, as for a selection partly off screen.
+    // …but in a shop that syncs it can be hidden here (askToHide).
+    const LU = global.KhaytLinkedUI;
     const away = recs.filter(isLinkedElsewhere);
-    if (away.length) { explainLinkedElsewhere(away, recs.length); return; }
-    const n = recs.length;
-    askWhereToDelete(recs).then((asked) => { if (!asked) bulkDeletePlain(recs); });
+    const hideable = away.filter((r) => LU && LU.canHide(r));
+    const stuck = away.filter((r) => !hideable.includes(r));
+    if (stuck.length) { explainLinkedElsewhere(stuck, recs.length); return; }
+    const rest = recs.filter((r) => !away.includes(r));
+    const del = () => { if (rest.length) askWhereToDelete(rest).then((asked) => { if (!asked) bulkDeletePlain(rest); }); };
+    if (hideable.length) askToHide(hideable, del); else del();
+  }
+
+  /**
+   * Deleting a linked model in a shop that syncs: its record stays, for another computer may link the same
+   * file (settings never sync, so neither sees the other's link). Only this computer stops showing it.
+   */
+  function askToHide(recs, then) {
+    const names = `<ul class="pf-del-list">${recs.slice(0, 8).map((r) => `<li>${escapeHtml(r.name || r.originalName || r.id)}</li>`).join('')}
+        ${recs.length > 8 ? `<li class="pf-del-more">${escapeHtml(t('plib.and_n_more', { n: String(recs.length - 8) }))}</li>` : ''}</ul>`;
+    openFormModal({
+      title: t('plib.linked_hide_title'), sizeLg: false, saveLabel: t('plib.linked_hide_btn'),
+      bodyHtml: `<p>${escapeHtml(t('plib.linked_hide_ask', { n: String(recs.length) }))}</p>${names}`,
+      onSave() {
+        const ids = recs.map((r) => r.id);
+        global.KhaytLinkedUI.hide(ids);
+        ids.forEach((id) => _selected.delete(id));
+        renderPrintFiles();
+        toast(t('plib.linked_hidden', { n: String(ids.length) }), 'success', 9000);
+        // The question about the others opens once this window has closed.
+        if (then) setTimeout(then, 0);
+      },
+    });
   }
 
   function bulkDeletePlain(recs) {
@@ -2026,7 +2055,10 @@
     const rows = visibleRows();
     const total = pool().length;
     if (!hasHub) return `<div class="pf-empty">${escapeHtml(t('plib.desktop_only') || 'The print-file library is available in the desktop app.')}</div>`;
-    if (isGallery) return galleryHtml();
+    // Linked models this computer doesn't show: said at the end, with the way back (renderer/linked-folders-ui.js).
+    const LU = global.KhaytLinkedUI;
+    const hiddenLine = LU && LU.hiddenLineHtml ? LU.hiddenLineHtml() : '';
+    if (isGallery) return galleryHtml() + hiddenLine;
     if (_healthOpen) return healthHtml();
     const painted = rows.slice(0, _page);
     const more = rows.length - painted.length;
@@ -2037,7 +2069,7 @@
              <span class="pf-more-n">${escapeHtml(t('plib.n_of_m', { n: String(painted.length), m: String(rows.length) }))}</span>
            </div>` : '')
       : `<div class="pf-empty">${escapeHtml(total ? ((_tagFilter || _folderFilter || _catFilter || _fitsOn || _smart || (_RG() && _RG().isActive(_rangesNow()))) ? (t('plib.no_filter_match') || 'No files match this filter.') : (t('plib.no_match') || 'No files match your search.')) : (t('plib.empty') || 'No print files yet. Add your first STL, 3MF or G-code file.'))}</div>`;
-    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + groupHeadHtml() + grid;
+    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + groupHeadHtml() + grid + hiddenLine;
   }
 
   /** Drop from the selection whatever the current filter, search or view
@@ -2289,7 +2321,7 @@
   function findSimilar(id) {
     const S = _SIM(); if (!S) return;
     const la = _LA();
-    const all = (printFiles || []).filter(Boolean).map((r) => ({
+    const all = mine().filter(Boolean).map((r) => ({
       id: r.id, title: r.name || r.originalName || '', group: groupOf(r), tags: r.tags || [],
       contentHash: r.contentHash || null, geometryKey: r.geometryKey || null,
       archived: !!(la && la.isArchived(r)),
@@ -2348,7 +2380,7 @@
     _healthGroups = null;
     if (_healthOpen) renderList();
     const la = _LA();
-    const recs = (printFiles || []).filter((r) => r && r.id);
+    const recs = mine().filter((r) => r && r.id);
     // Archived models are put aside by the rule; their disk is not asked.
     const presence = await healthPresence(recs.filter((r) => !(la && la.isArchived(r))));
     if (run !== _healthRun) return;   // closed, or checked again, meanwhile
@@ -2377,7 +2409,7 @@
       addedAt: (typeof r.createdAt === 'number' ? r.createdAt : Date.parse(r.createdAt)) || 0,
     }))) : null;
     _healthGroups = H.groups(models,
-      ms.filter((m) => m && !m.retiredAt).map((m) => ({ id: m.id, kind: m.kind, bed: m.bed })),
+      ms.filter((m) => m && !m.retiredAt).map((m) => ({ id: m.id, kind: m.kind, bed: KhaytPrinterCatalog.bedOf(m) })),
       H.productFacts(ps));
     if (_healthOpen) { renderList(); scrollToDuplicates(); }
   }
@@ -2601,6 +2633,7 @@
       case 'pf-ranges-clear': { if (_RG()) _ranges = _RG().empty(); resetPage(); renderList(); break; }
       case 'pf-tag': { const tg = btn.dataset.tag || ''; _tagFilter = (_tagFilter.toLowerCase() === tg.toLowerCase()) ? '' : tg; resetPage(); renderList(); break; }
       case 'pf-tag-clear': _tagFilter = ''; resetPage(); renderList(); break;
+      case 'pf-show-hidden': global.KhaytLinkedUI.showHidden(); break;
       case 'pf-archived': _archived = !_archived; resetPage(); renderList(); break;
       /* `data-unfiled` rather than a value, and case-folded like every other
        * comparison here: the bar's chip carries the spelling used MOST while a
@@ -2715,7 +2748,7 @@
   function duplicateCount() {
     const H = _LH(); if (!H || typeof H.duplicates !== 'function') return 0;
     const la = _LA();
-    const live = (printFiles || []).filter((r) => r && r.id).map((r) => dupModelOf(r, la)).filter((m) => !m.archived);
+    const live = mine().filter((r) => r && r.id).map((r) => dupModelOf(r, la)).filter((m) => !m.archived);
     const d = H.duplicates(live);
     return d.sameFile.flat().length + d.looksSame.flat().length;
   }
@@ -3392,8 +3425,12 @@
    * "From slicer" inbox (renderer/connected-apps.js).
    */
   async function addFromPath(srcPath, sha256) {
-    const have = sha256 ? (printFiles || []).find((r) => r && r.contentHash === sha256) : null;
+    const have = sha256 ? mine().find((r) => r && r.contentHash === sha256) : null;
     if (have) return have;
+    // The same bytes in a model hidden here whose file this computer still reads: it shows again, no second one.
+    const LU = global.KhaytLinkedUI;
+    const away = sha256 && LU ? (printFiles || []).find((r) => r && r.contentHash === sha256 && r.externalPath && LU.pathHere(r)) : null;
+    if (away) { LU.showHidden([away.id]); return away; }
     const hub = api(); if (!hub || !hub.printLibCopyPath) return null;
     const id = uid('PF');
     let r;
@@ -3852,7 +3889,10 @@
 
   async function deletePrintFile(id) {
     const rec = (printFiles || []).find((r) => r.id === id); if (!rec) return;
-    if (isLinkedElsewhere(rec)) { explainLinkedElsewhere([rec], 1); return; }
+    if (isLinkedElsewhere(rec)) {
+      if (global.KhaytLinkedUI && global.KhaytLinkedUI.canHide(rec)) askToHide([rec]); else explainLinkedElsewhere([rec], 1);
+      return;
+    }
     // A model with an online copy is asked about where it should go (askWhereToDelete).
     if (await askWhereToDelete([rec])) return;
     openFormModal({
@@ -4112,13 +4152,15 @@
         <label style="margin-top:10px;">${escapeHtml(t('plib.photo') || 'Photo (optional)')}</label>
         <div style="display:flex;align-items:center;gap:10px;">
           <img id="pfPhotoPrev" src="${rec.userPhoto ? safeImageSrc(rec.userPhoto) : ''}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;${rec.userPhoto ? '' : 'display:none;'}background:var(--bg-elev);">
-          <input type="file" id="pfPhoto" accept="image/*">
+          <input type="file" id="pfPhoto" accept="image/*" hidden>
+          <button type="button" class="btn small" id="pfPhotoPick">${escapeHtml(t('oe.add_photo'))}</button>
           ${rec.userPhoto ? `<button type="button" class="btn small ghost" id="pfPhotoClear">${escapeHtml(t('common.remove') || 'Remove')}</button>` : ''}
         </div>
         <!-- How it prints: what the file itself says (lib/print-facts.js; Figma 190:151). Read-only. -->
         <div id="pfFacts" class="pf-facts" hidden></div>`,
       onMount(modal) {
         fillPrintFacts(modal.querySelector('#pfFacts'), rec);
+        modal.querySelector('#pfPhotoPick').addEventListener('click', () => modal.querySelector('#pfPhoto').click());
         /* Clicking a chip edits the text box rather than a hidden model, so what
          * you see in the field is always what will be saved — and a tag typed by
          * hand and one added by chip end up in the same place. */

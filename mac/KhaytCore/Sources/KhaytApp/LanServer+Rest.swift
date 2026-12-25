@@ -640,8 +640,14 @@ extension Shop {
             }
         }
         let out = try await applyLanRest(into: &root, engine: engine, op: op, args: args)
-        guard out.changed != nil, let after = rows(root, "printLog").first(where: { recordId($0) == id }) else {
+        guard out.changed != nil, var after = rows(root, "printLog").first(where: { recordId($0) == id }) else {
             return LanRestApplied(outcome: out)
+        }
+        var reply = out
+        if op == "orderPayment", let filed = try await filedOverWifi(before: before, after: after, args: args,
+                                                                     settings: settings, root: &root, engine: engine) {
+            after = filed
+            reply = Self.said(out, of: filed)
         }
         var owed = LanOwed(jobId: id)
         switch op {
@@ -671,7 +677,60 @@ extension Shop {
         default:
             break
         }
-        return LanRestApplied(outcome: out, owed: owed)
+        return LanRestApplied(outcome: reply, owed: owed)
+    }
+
+    /// A STORE ORDER THIS PAYMENT MADE A JOB (lib/lan-rest.js numbers it itself, as the desktop may). Here only
+    /// the one door gives a number, and a phone's payment is nobody at this Mac: in a shop that syncs it waits
+    /// its turn. So the job is written again from the payment alone, with the counter as it was, and asks there.
+    /// Nil for any other payment.
+    ///
+    /// When the payment made here doesn't file it as well, what the phone's request wrote stands, but NOT its
+    /// number: that one the door never gave. It is taken out again with the counter, and the job asks the door.
+    ///
+    /// Of what `lib/lan-rest.js` writes on the job, only `paymentAudit` isn't written by the payment here:
+    /// a field it writes from now on has to be carried over too (`StorePaidJobTests` compares the two).
+    static func filedOverWifi(before: JSONValue, after: JSONValue, args: [JSONValue], settings: [String: JSONValue],
+                              root: inout [String: JSONValue], engine: KhaytEngine) async throws -> JSONValue? {
+        guard let was = asObject(before), let given = asObject(after),
+              plainString(was["status"]) == "quote", plainString(given["status"]) == "pending" else { return nil }
+        let now = Date()
+        var log = rows(root, "printLog")
+        guard let at = log.firstIndex(where: { recordId($0) == recordId(before) }) else { return nil }
+        var total = 0.0, method = ""
+        if case .number(let n)? = given["paidAmount"] { total = n }
+        if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
+        log[at] = before
+        let done = try await engine.recordPayment(
+            order: before, amount: total, method: method, paidAt: keptDay(given) ?? localDay(), today: localDay(),
+            settings: settings, orders: log, clients: rows(root, "clients"), now: now, computer: linkedComputerId())
+        var job = given
+        if done.filed == true, case .object(let filed) = done.order {
+            job = filed
+            job["paymentAudit"] = given["paymentAudit"]
+        } else if !InvoiceNumberOwed.hasNumber(was) {
+            for k in InvoiceNumberOwed.numberingWrites where k != "rev" && k != "updatedAt" { job[k] = was[k] }
+            NumberWait.mark(&job, at: StoreWriter.iso(now), computer: linkedComputerId())
+        }
+        // The counter alone goes back: anything else the request changed in Settings stays.
+        var counted = Self.settings(root)
+        for k in ["invNumNext", "invNumYear"] { counted[k] = settings[k] }
+        if counted != Self.settings(root) { root["settings"] = .object(counted) }
+        log[at] = .object(job)
+        root["printLog"] = .array(log)
+        let numbered = await numberFiled(.movedOverWifi, .object(job), in: root, engine: engine, now: now)
+        log[at] = numbered.order
+        root["printLog"] = .array(log)
+        if let moved = numbered.settings { root["settings"] = moved }
+        return numbered.order
+    }
+
+    /// The reply, with the number the job was really given, or none yet.
+    nonisolated static func said(_ out: KhaytEngine.LanRestOutcome, of job: JSONValue) -> KhaytEngine.LanRestOutcome {
+        guard case .object(var body) = out.body, case .object(var order)? = body["order"], let o = asObject(job) else { return out }
+        order["invoiceNumber"] = plainString(o["invoiceNumber"]).map(JSONValue.string) ?? .null
+        body["order"] = .object(order)
+        return KhaytEngine.LanRestOutcome(status: out.status, body: .object(body), store: out.store)
     }
 
     /// The shared rule's own answer for a payment just added, on the job as it
@@ -686,12 +745,14 @@ extension Shop {
         if case .object(let o) = after, case .number(let n)? = o["paidAmount"] { total = n }
         var method = ""
         if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
-        let done = try await engine.recordPayment(order: before, amount: total, method: method,
+        var done = try await engine.recordPayment(order: before, amount: total, method: method,
                                                   paidAt: day, today: day, settings: settings,
                                                   orders: rows(root, "printLog"), clients: rows(root, "clients"))
+        // A store order it made a job: the receipt names the number the job was given.
+        if done.filed == true { done.order = after }
         guard let asked = done.webhookEffects, !asked.isEmpty else { return (done, []) }
         let clientName = await emailClientName(for: asObject(after) ?? [:], in: rows(root, "clients"))
-        let currency = await shopCurrencyOf(settings)
+        let currency = PortalPaymentQuestion.jobCurrency(after, settings: settings, clients: rows(root, "clients"))
         let hooks = (try? await engine.webhookDeliveries(
             order: after, effects: asked, settings: DevConnectors.withDev(settings),
             shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
@@ -757,7 +818,7 @@ extension Shop {
         do {
             move = try await applyMove(to: &moved, id: id, stage: stage, engine: engine, words: words,
                                            // Over the LAN: nobody at this Mac did this.
-                                           actor: nil)
+                                           actor: nil, numberFor: .movedOverWifi)
         } catch let refused as MoveRefused {
             let body: JSONValue = .object(["error": .string("Move refused"),
                                            "code": .string(refused.code ?? "refused"),
@@ -800,7 +861,8 @@ extension Shop {
         var moved = root
         let move: MoveOutcome
         do {
-            move = try await applyMove(to: &moved, id: id, stage: .completed, engine: engine, words: words, actor: nil)
+            move = try await applyMove(to: &moved, id: id, stage: .completed, engine: engine, words: words, actor: nil,
+                                       numberFor: .movedOverWifi)
         } catch let refused as MoveRefused {
             let body: JSONValue = .object(["error": .string("Move refused"),
                                            "code": .string(refused.code ?? "refused"),

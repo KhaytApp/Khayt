@@ -53,15 +53,32 @@ function orderNetRevenue(o) {
  */
 function agedFilterIds(pay) {
   if (pay !== 'past_payment' && pay !== 'owes') return null;
+  const keep = pay === 'past_payment' ? (r) => r.overdue : (r) => r.owed > 0;
+  return new Set(agedJobs(printLog).rows.filter(keep).map((r) => r.id));
+}
+
+/** lib/receivables.js over these jobs. */
+function agedJobs(jobs) {
   const R = globalThis.KhaytReceivables;
-  if (!R || typeof R.aged !== 'function') return new Set();
-  const { rows } = R.aged(printLog, {
+  if (!R || typeof R.aged !== 'function') return { rows: [], total: 0 };
+  return R.aged(jobs, {
     settings, clients, orders: printLog, now: new Date(),
     currencies: (typeof KhaytCurrencies !== 'undefined' && KhaytCurrencies.CURRENCIES) || undefined,
     language: (typeof i18n !== 'undefined' && i18n.current) || 'en',
   });
-  const keep = pay === 'past_payment' ? (r) => r.overdue : (r) => r.owed > 0;
-  return new Set(rows.filter(keep).map((r) => r.id));
+}
+
+/** Over the list of who owes: everything owed to the shop, and how much of it is overdue. */
+function renderOwedLine() {
+  const el = $('#logOwedLine');
+  if (!el) return;
+  const on = (logPayFilter === 'owes' || logPayFilter === 'past_payment')
+    && (typeof operatorCan !== 'function' || operatorCan('analytics', 'view'));
+  el.hidden = !on;
+  if (!on) return;
+  const { rows, total } = agedJobs(typeof orderMatchesActiveLocation === 'function' ? printLog.filter(orderMatchesActiveLocation) : printLog);
+  const past = rows.filter((r) => r.overdue).reduce((n, r) => n + r.owed, 0);
+  el.textContent = t('log.owed_line', { total: fmtPrice(total), overdue: fmtPrice(past) });
 }
 
 /** Open the jobs list on one payment filter alone (Today's Chase and Who owes me). */
@@ -157,14 +174,13 @@ function renderDepositAuditBanner() {
   const hits = A.findErasedDeposits(printLog);
   if (!hits.length) { el.innerHTML = ''; return; }
 
-  const cur = (typeof currencySymbol === 'function') ? currencySymbol() : '';
-  const money = (n) => `${(typeof fmtMoney === 'function' ? fmtMoney(n) : Math.round(n))}${cur ? ' ' + cur : ''}`;
+  const money = (n, o) => fmtMoneyMinor(n, orderCurrency(o));   // the job's own currency
   const rows = hits.map((e) => `
     <div class="dep-audit-row">
       <span class="dep-audit-name">${escapeHtml(e.order.project || jobRef(e.order))}</span>
-      <span class="dep-audit-gap">${escapeHtml(money(e.currentPaid))}</span>
+      <span class="dep-audit-gap">${escapeHtml(money(e.currentPaid, e.order))}</span>
       <span class="dep-audit-arrow" aria-hidden="true">→</span>
-      <span class="dep-audit-fixed">${escapeHtml(money(e.recovered))}</span>
+      <span class="dep-audit-fixed">${escapeHtml(money(e.recovered, e.order))}</span>
       <button type="button" class="btn small" data-act="dep-restore" data-id="${escapeHtml(e.order.id)}">${escapeHtml(t('dep.restore_btn') || 'Restore')}</button>
     </div>`).join('');
 
@@ -240,6 +256,7 @@ function renderLogs() {
     }
   });
   renderKitStrip();
+  renderOwedLine();
   const filtered = getFilteredLogs();
 
   // Reset display limit when any filter or sort criterion changes
@@ -326,15 +343,15 @@ function renderLogs() {
           return hasDue ? `<span style="font-size:10px; background:var(--primary); color:#fff; padding:1px 5px; border-radius:3px; margin-top:2px; display:inline-block;">${escapeHtml(t('ord.inst_badge'))}</span>` : '';
         })()}
       </td>
-      <td>${paymentBadge(log)}</td>
-      <td style="font-size: 12.5px; color: var(--text-dim);">${escapeHtml(log.material)}</td>
-      <td style="color: var(--success); font-weight: 600; font-variant-numeric: tabular-nums; white-space:nowrap;">${fmtOrderPrice(log.price, log)}</td>
+      <td>${priceIsTbd(log) ? '' : paymentBadge(log)}</td>
+      <td style="font-size: 12.5px; color: var(--text-dim);">${escapeHtml(shownMaterial(log.material))}</td>
+      <td style="color: ${priceIsTbd(log) ? 'var(--text-muted)' : 'var(--success)'}; font-weight: 600; font-variant-numeric: tabular-nums; white-space:nowrap;">${escapeHtml(fmtJobPrice(log))}</td>
       <td style="text-align:center;">${marginHtml}</td>
       <td class="log-actions-td">
         <div class="row-actions-wrap">
           <!-- ── Primary actions (always visible) ── -->
           <button class="btn small primary" data-act="edit-log" data-id="${log.id}" title="${escapeHtml(t('common.edit'))}">${escapeHtml(t('common.edit'))}</button>
-          <button class="btn small ${isPaid ? 'success' : 'primary'}" data-act="${isPaid ? 'unpay' : 'pay'}" data-id="${log.id}" title="${escapeHtml(isPaid ? t('pay.mark_unpaid') : t('pay.mark_paid'))}">${isPaid ? '✓' : _lgIco('receipt', '💳')}</button>
+          ${priceIsTbd(log) ? '' : `<button class="btn small ${isPaid ? 'success' : 'primary'}" data-act="${isPaid ? 'unpay' : 'pay'}" data-id="${log.id}" title="${escapeHtml(isPaid ? t('pay.mark_unpaid') : t('pay.mark_paid'))}">${isPaid ? '✓' : _lgIco('receipt', '💳')}</button>`}
           <button class="btn small" data-act="invoice" data-id="${log.id}" title="${escapeHtml(t('inv.print'))}">${escapeHtml(t('inv.print'))}</button>
           <button class="btn small ghost" data-act="inv-pdf" data-id="${log.id}" title="${escapeHtml(t('inv.save_pdf'))}">PDF</button>
           <!-- ⋯ dropdown trigger -->
@@ -476,12 +493,17 @@ function renderBatchBar() {
 async function batchExportPDFs() {
   const ids = [...selectedOrders];
   if (ids.length === 0) return;
+  const held = [];
   for (let i = 0; i < ids.length; i++) {
     toast(t('batch.exporting', { n: i + 1, total: ids.length }), 'info', 1600);
+    const o = printLog.find((x) => x.id === ids[i]);
+    // Nobody can be asked in a batch: these are left out, and named.
+    if (o && typeof storeLetsAsk === 'function' && !(await storeLetsAsk(o, 'invoice', null, { quiet: true }))) { held.push(jobRef(o)); continue; }
     await exportInvoicePDF(ids[i], { askWhere: false, openAfter: false });
     await new Promise(r => setTimeout(r, 120));
   }
-  toast(t('batch.done', { n: ids.length }), 'success');
+  if (held.length) toast(t('store.batch_left_out', { ids: held.join(', ') }), 'warning', 12000);
+  if (ids.length > held.length) toast(t('batch.done', { n: ids.length - held.length }), 'success');
 }
 
 function batchWaSend() {
@@ -495,7 +517,7 @@ function batchWaSend() {
     if (!o) return '';
     const client = o.clientId ? clientById(o.clientId) : null;
     const name = client ? (localName(client)) : (o.project || '');
-    return `<div style="font-size:12px;color:var(--text-dim);padding:2px 0;">${escapeHtml(jobRef(o))} — ${escapeHtml(name)} — ${fmtOrderPrice(o.price, o)}</div>`;
+    return `<div style="font-size:12px;color:var(--text-dim);padding:2px 0;">${escapeHtml(jobRef(o))} — ${escapeHtml(name)} — ${fmtJobPrice(o)}</div>`;
   }).join('');
   openFormModal({
     title: `${t('batch.wa_all')} (${ids.length})`,
@@ -873,14 +895,14 @@ async function batchArchiveOrders() {
 function exportOrdersCsv() {
   const rows = getFilteredLogs();
 
-  const headers = ['ID', 'Date', 'Client', 'Material', 'Print Time (hrs)', `Price (${currencySymbol()})`, 'Status', 'Payment', 'Paid Amount', 'Due Date', 'Machine', 'Tags', 'Notes'];
+  const headers = ['ID', 'Date', 'Client', 'Material', 'Print Time (hrs)', 'Price', 'Status', 'Payment', 'Paid Amount', 'Due Date', 'Machine', 'Tags', 'Notes', 'Currency'];
   const lines = [
     headers.map(csvEsc).join(','),
     ...rows.map(o => [
       o.id,
       o.date,
       o.project || '',
-      o.material || '',
+      shownMaterial(o.material) || '',
       o.printTime,
       o.price,
       o.status,
@@ -889,7 +911,8 @@ function exportOrdersCsv() {
       o.dueDate || '',
       machines.find(m => m.id === o.machineId)?.name || '',
       (o.tags || []).join(', '),
-      (o.notes || '').replace(/\n/g, ' ')
+      (o.notes || '').replace(/\n/g, ' '),
+      orderCurrency(o),   // each row's own: a USD job stood under "Price (SAR)"
     ].map(csvEsc).join(','))
   ];
 
@@ -906,6 +929,7 @@ function exportOrdersCsv() {
     renderDepositAuditBanner,
     getFilteredLogs,
     clearLogFilters,
+    showJobsByPayment,
     renderLogs,
     renderBatchBar,
     batchExportPDFs,

@@ -1,0 +1,8 @@
+/* "Use for new jobs", under the printer preset (Figma 419:201). */
+.new-jobs-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px;
+  padding: 10px; border: 1px solid var(--border-soft); border-radius: var(--r-sm, 8px); cursor: pointer; }
+.new-jobs-row[hidden] { display: none; }
+.new-jobs-row strong { display: block; font-size: var(--fs-body, 13px); }
+.new-jobs-row small { display: block; margin-top: 3px; color: var(--text-dim); font-size: var(--fs-meta, 12px); }
+.new-jobs-row input { width: auto; margin: 0; flex: none; }
+.new-jobs-stale { margin: 8px 0 0; color: var(--text-dim); font-size: var(--fs-meta, 12px); }

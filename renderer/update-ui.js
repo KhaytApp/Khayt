@@ -70,6 +70,8 @@
     if (typeof flushSave === 'function') {
       await withTimeout(flushSave(), 20_000, 'flushSave');
     }
+    // The installer closes the window before Khayt quits, so the quit's last try for copies the disk refused is made here.
+    if (typeof KhaytCloudSync !== 'undefined' && KhaytCloudSync.writeOwed) await withTimeout(KhaytCloudSync.writeOwed(), 10_000, 'writeOwed');
     await withTimeout(
       window.hubAPI?.writeUpdateBackup?.('__COPY_STORE__', version),
       12_000,

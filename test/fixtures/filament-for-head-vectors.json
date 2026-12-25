@@ -1530,6 +1530,20 @@
     "TPU 95A": "TPU",
     "PA": "PA",
     "Nylon": "PA",
+    "PET-G": "PETG",
+    "eSUN PET G": "PETG",
+    "PET-G CF": "PETG-CF",
+    "Nylon 12": "PA",
+    "PA6 Nylon": "PA6",
+    "Nylon PA12+CF15": "PA12-CF",
+    "PLA PETG": "",
+    "PLA Carbon Black": "PLA",
+    "PETG Glass": "PETG",
+    "PLA Carbon Fibre": "PLA-CF",
+    "Carbon-filled PETG": "PETG-CF",
+    "PETG Glass Fiber": "PETG-GF",
+    "Support for PLA": "",
+    "PLA Support": "",
     "PA6-CF": "PA6-CF",
     "PA 12": "PA12",
     "PAHT-CF": "PAHT-CF",
@@ -1696,6 +1710,172 @@
           "type": "PLA + PETG",
           "preset": ""
         }
+      ]
+    }
+  ],
+  "unsaid": [
+    {
+      "why": "the job names no material and the head reports none: Khayt asks",
+      "in": {
+        "plan": "stl",
+        "settingsXml": null,
+        "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+        "count": 1,
+        "loaded": [
+          {
+            "slot": 0,
+            "hex": "#FFFFFF",
+            "material": ""
+          }
+        ]
+      },
+      "want": [
+        0
+      ]
+    },
+    {
+      "why": "the job names one",
+      "in": {
+        "plan": "stl",
+        "settingsXml": null,
+        "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+        "count": 1,
+        "loaded": [
+          {
+            "slot": 0,
+            "hex": "#FFFFFF",
+            "material": ""
+          }
+        ],
+        "material": "PETG"
+      },
+      "want": []
+    },
+    {
+      "why": "the head reports one",
+      "in": {
+        "plan": "stl",
+        "settingsXml": null,
+        "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+        "count": 1,
+        "loaded": [
+          {
+            "slot": 0,
+            "hex": "#FFFFFF",
+            "material": "PLA"
+          }
+        ]
+      },
+      "want": []
+    },
+    {
+      "why": "a head chosen by hand that reports none",
+      "in": {
+        "plan": "stl",
+        "settingsXml": null,
+        "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+        "count": 2,
+        "loaded": [
+          {
+            "slot": 0,
+            "hex": "#FFFFFF",
+            "material": "PLA"
+          },
+          {
+            "slot": 1,
+            "hex": "#FFFFFF",
+            "material": ""
+          }
+        ],
+        "chosen": {
+          "0": 1
+        }
+      },
+      "want": [
+        1
+      ]
+    },
+    {
+      "why": "a head chosen by hand that reports PETG",
+      "in": {
+        "plan": "stl",
+        "settingsXml": null,
+        "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+        "count": 2,
+        "loaded": [
+          {
+            "slot": 0,
+            "hex": "#FFFFFF",
+            "material": ""
+          },
+          {
+            "slot": 1,
+            "hex": "#FFFFFF",
+            "material": "PETG"
+          }
+        ],
+        "chosen": {
+          "0": 1
+        }
+      },
+      "want": []
+    },
+    {
+      "why": "another printer's project says it itself",
+      "in": {
+        "plan": "replace-config",
+        "projectConfig": {
+          "filament_type": [
+            "PLA",
+            "PETG",
+            "PLA"
+          ],
+          "filament_colour": [
+            "#000000",
+            "#FFFFFF",
+            "#FF0000"
+          ],
+          "filament_settings_id": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "settingsXml": "<metadata key=\"extruder\" value=\"1\"/>",
+        "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+        "count": 1,
+        "loaded": [
+          {
+            "slot": 0,
+            "hex": "#000000",
+            "material": ""
+          }
+        ]
+      },
+      "want": []
+    },
+    {
+      "why": "two filaments, one head reports its material",
+      "in": {
+        "plan": "add-config",
+        "settingsXml": "<metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"2\"/>",
+        "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+        "count": 2,
+        "loaded": [
+          {
+            "slot": 0,
+            "hex": "#FFFFFF",
+            "material": "PLA"
+          },
+          {
+            "slot": 1,
+            "hex": "#FFFFFF",
+            "material": ""
+          }
+        ]
+      },
+      "want": [
+        1
       ]
     }
   ],

@@ -1,0 +1,1205 @@
+{
+ "codes": [
+  {
+   "dataKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "customerKey": "e3914d844ee18e783716ca8be3528066b4c3ac97c3cad8b1f1547c51c29f3fc5",
+   "codes": [
+    {
+     "id": "INV-2026-0042-K7Q2",
+     "code": "46a53878d8374a59341272563ac8203c"
+    },
+    {
+     "id": "QUO-2026-0007",
+     "code": "e355ed9395d4028b6d1250c7a0c47f18"
+    },
+    {
+     "id": "1042",
+     "code": "852e7f937febfd26851c6f8e814e905f"
+    },
+    {
+     "id": "طلب-٤٢",
+     "code": "e1bdaad933beaa2612041a748d575996"
+    },
+    {
+     "id": "é",
+     "code": "0fb1d8e1eb75879fef02deba371d845d"
+    },
+    {
+     "id": "é",
+     "code": "6f82f251c5c3911e3baee337db374568"
+    },
+    {
+     "id": " INV-1 ",
+     "code": "d2edc703ccaec169fd1c725a77c3d5c6"
+    },
+    {
+     "id": "J~1x",
+     "code": "2623b37d4937a3b8bb5807d9b9fdde4f"
+    }
+   ]
+  },
+  {
+   "dataKey": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "customerKey": "1e38c78a088dc4892ac6f435c61340ad36ebe04580720724b0f023fe48d712b7",
+   "codes": [
+    {
+     "id": "INV-2026-0042-K7Q2",
+     "code": "c82a4609b9eb0691ab58fbaf13380406"
+    },
+    {
+     "id": "QUO-2026-0007",
+     "code": "690c61c3a31bfc6971b9696fd6b8c367"
+    },
+    {
+     "id": "1042",
+     "code": "99d678aef319209f3d099eff19b19199"
+    },
+    {
+     "id": "طلب-٤٢",
+     "code": "8d291fa5cda09c591399c52ba693ac21"
+    },
+    {
+     "id": "é",
+     "code": "6c9325d622c41e0f63ec6dca96b0d931"
+    },
+    {
+     "id": "é",
+     "code": "56beb599c28e10a1b25d5308f1e96d03"
+    },
+    {
+     "id": " INV-1 ",
+     "code": "de9e2ebcc3b6807f63d5fa3d7498652e"
+    },
+    {
+     "id": "J~1x",
+     "code": "ed802923bc15a017976e42c9a8f7e80e"
+    }
+   ]
+  }
+ ],
+ "merges": [
+  {
+   "why": "nobody has a code",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "then": {
+    "code": null,
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   },
+   "turned": {
+    "code": null,
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "only mine has one, the cloud is newer",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "only mine has one, the cloud is newer and nothing else differs",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "only the cloud has one, mine is newer",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   }
+  },
+  {
+   "why": "only mine has one, the same version, the cloud was saved later",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 3,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 3,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 3,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   }
+  },
+  {
+   "why": "only the cloud has one, the same version, mine was saved later",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 3,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 3,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 3,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   }
+  },
+  {
+   "why": "only mine has one, the same version saved at the same moment: sent as it is, the version never raised",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "an empty code is none",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "trackingToken": ""
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "an app up to 4.17.2 wins without the code, and its page is up",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cloudPublished": true,
+    "portalPageBy": {
+     "id": "PC-1",
+     "at": "2026-12-25T07:00:00.000Z"
+    }
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": true,
+    "publisher": "PC-1",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": true,
+    "publisher": "PC-1",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "two codes, no page: the lower one",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lostPageBy": null,
+    "sendAsItIs": false
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "two codes, no page, the other way round",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "trackingToken": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "two codes, one page up: that one, though it is the higher",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "cloudPublished": true,
+    "portalPageBy": {
+     "id": "PC-1",
+     "at": "2026-12-25T07:00:00.000Z"
+    }
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "then": {
+    "code": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "codeAt": null,
+    "published": true,
+    "publisher": "PC-1",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "codeAt": null,
+    "published": true,
+    "publisher": "PC-1",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "two codes, two pages: the lower one, with its own publisher",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "cloudPublished": true,
+    "portalPageBy": {
+     "id": "PC-1",
+     "at": "2026-12-25T09:00:00.000Z"
+    }
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cloudPublished": true,
+    "portalPageBy": {
+     "id": "PC-2",
+     "at": "2026-12-25T07:00:00.000Z"
+    }
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": true,
+    "publisher": "PC-2",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lostPageBy": "PC-1",
+    "sendAsItIs": false
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": true,
+    "publisher": "PC-2",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lostPageBy": "PC-1",
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "replaced on purpose, the old page still marked as up",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "cccccccccccccccccccccccccccccccc",
+    "trackingCodeAt": "2026-12-25T08:00:00.000Z"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 5,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cloudPublished": true,
+    "portalPageBy": {
+     "id": "PC-2",
+     "at": "2026-12-25T07:00:00.000Z"
+    }
+   },
+   "then": {
+    "code": "cccccccccccccccccccccccccccccccc",
+    "codeAt": "2026-12-25T08:00:00.000Z",
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 5,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lostPageBy": "PC-2",
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "cccccccccccccccccccccccccccccccc",
+    "codeAt": "2026-12-25T08:00:00.000Z",
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 5,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lostPageBy": "PC-2",
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "replaced twice: the later one",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "cccccccccccccccccccccccccccccccc",
+    "trackingCodeAt": "2026-12-25T09:00:00.000Z"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "trackingCodeAt": "2026-12-25T08:00:00.000Z"
+   },
+   "then": {
+    "code": "cccccccccccccccccccccccccccccccc",
+    "codeAt": "2026-12-25T09:00:00.000Z",
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "lostCode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "cccccccccccccccccccccccccccccccc",
+    "codeAt": "2026-12-25T09:00:00.000Z",
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "lostCode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "replaced, a date nobody can read is no date",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "trackingCodeAt": "soon"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lostPageBy": null,
+    "sendAsItIs": false
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "replaced here, and an old app wins without a code",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "cccccccccccccccccccccccccccccccc",
+    "trackingCodeAt": "2026-12-25T08:00:00.000Z"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "then": {
+    "code": "cccccccccccccccccccccccccccccccc",
+    "codeAt": "2026-12-25T08:00:00.000Z",
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "cccccccccccccccccccccccccccccccc",
+    "codeAt": "2026-12-25T08:00:00.000Z",
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "an erased customer: the old code never comes back",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "client": "",
+    "clientErasedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "cccccccccccccccccccccccccccccccc",
+    "trackingCodeAt": "2026-12-25T08:00:00.000Z"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 6,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "client": "Sara",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cloudPublished": true,
+    "portalPageBy": {
+     "id": "PC-2",
+     "at": "2026-12-25T07:00:00.000Z"
+    }
+   },
+   "then": {
+    "code": "cccccccccccccccccccccccccccccccc",
+    "codeAt": "2026-12-25T08:00:00.000Z",
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 6,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lostPageBy": "PC-2",
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "cccccccccccccccccccccccccccccccc",
+    "codeAt": "2026-12-25T08:00:00.000Z",
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 6,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lostPageBy": "PC-2",
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "an erased customer, the page still coming down: the code stays until it is",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "client": "",
+    "clientErasedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cloudPublished": false,
+    "portalTakedownPending": true
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "client": "Sara",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cloudPublished": true,
+    "portalPageBy": {
+     "id": "PC-2",
+     "at": "2026-12-25T07:00:00.000Z"
+    }
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": "PC-2",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": "PC-2",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "a job put back after a delete keeps the code it had, whatever its id gives",
+   "mine": {
+    "id": "J2-new",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "cloud": {
+    "id": "J2-new",
+    "project": "Vase",
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "then": {
+    "code": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 120,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  },
+  {
+   "why": "a phone's edit that waited while a computer made the code",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "notes": "call first"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": true
+   }
+  },
+  {
+   "why": "a phone's edit that arrived, its answer lost, sent once more",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "notes": "call first"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T09:00:00.000Z",
+    "notes": "call first"
+   },
+   "then": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   },
+   "turned": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "codeAt": null,
+    "published": false,
+    "publisher": null,
+    "price": 100,
+    "rev": 5,
+    "updatedAt": "2026-12-25T10:00:00.000Z",
+    "lostCode": null,
+    "lostPageBy": null,
+    "sendAsItIs": false
+   }
+  }
+ ],
+ "sends": [
+  {
+   "why": "the cloud lacks the code",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z"
+   },
+   "send": true
+  },
+  {
+   "why": "it has it",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "send": false
+  },
+  {
+   "why": "mine lacks it: a merge brings it, nothing is sent",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "send": false
+  },
+  {
+   "why": "two codes, mine is the one that stands",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "send": true
+  },
+  {
+   "why": "two codes, the cloud's is",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "send": false
+  },
+  {
+   "why": "something else differs too, saved at the same moment: as before",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 120,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z"
+   },
+   "send": false
+  },
+  {
+   "why": "another version: sent as every edit is",
+   "mine": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 4,
+    "updatedAt": "2026-12-25T08:00:00.000Z",
+    "trackingToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "cloud": {
+    "id": "J1",
+    "project": "Vase",
+    "price": 100,
+    "rev": 3,
+    "updatedAt": "2026-12-25T08:00:00.000Z"
+   },
+   "send": false
+  }
+ ]
+}

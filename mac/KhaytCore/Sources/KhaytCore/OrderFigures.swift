@@ -110,6 +110,11 @@ public enum OrderFiguresRule {
 
     struct Split { let subtotal: Double; let taxTotal: Double; let total: Double }
 
+    /// What a net amount is multiplied by to carry these taxes.
+    static func grossFactor(_ rates: [Rate]) -> Double {
+        rates.reduce(1.0) { $0 + ($1.compound ? $0 : 1) * ($1.percent / 100) }
+    }
+
     static func computeTax(_ amount: Double, _ profile: Profile) -> Split {
         let base0 = amount.isFinite ? amount : 0
         let rates = profile.rates
@@ -118,8 +123,7 @@ public enum OrderFiguresRule {
             let v = round2(base0)
             return Split(subtotal: v, taxTotal: 0, total: v)
         }
-        var factor = 1.0
-        for r in rates { factor += (r.compound ? factor : 1) * (r.percent / 100) }
+        let factor = grossFactor(rates)
         let subtotalRaw = exclusive ? base0 : base0 / factor
         var running = subtotalRaw
         var raw: [Double] = []

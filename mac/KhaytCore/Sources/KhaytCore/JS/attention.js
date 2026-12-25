@@ -229,12 +229,48 @@ function selectAttention(input) {
       ...(m.currency ? { currency: m.currency } : {}), ...(m.bare ? { bare: true } : {}), ...(m.note ? { note: m.note, asked: m.asked } : {}) });
   }
 
+  // ── Invoices sent to ZATCA with another currency's amounts as riyals (the caller opts in) ──
+  // `inp.zatcaForeign`: [{ order, currency }] (lib/zatca-qr.js reportedForeign).
+  for (const m of Array.isArray(inp.zatcaForeign) ? inp.zatcaForeign : []) {
+    const o = m && m.order;
+    if (!o || !o.id) continue;
+    items.push({ severity: 'warn', kind: 'zatca_currency', id: o.id, name: o.project || '', currency: m.currency || '' });
+  }
+
+  // ── Salla and Zid orders that may be billed with the tax twice (the caller opts in) ──
+  // `inp.storeOver`: [{ order, platform, billed, reported, invoiced, currency }] (lib/store-order-job.js billedOver).
+  for (const m of Array.isArray(inp.storeOver) ? inp.storeOver : []) {
+    const o = m && m.order;
+    if (!o || !o.id) continue;
+    items.push({ severity: 'warn', kind: 'store_over', id: o.id, name: o.project || '', platform: m.platform, billed: m.billed,
+      reported: m.reported, over: m.over, invoiced: m.invoiced === true, currency: m.currency || '' });
+  }
+
+  // ── Quotes a customer approved that wait on the shop (the caller opts in) ──
+  // `inp.heldApprovals`: [{ order, line }] (lib/portal-owner.js responseFor `held`), the line already worded.
+  for (const m of Array.isArray(inp.heldApprovals) ? inp.heldApprovals : []) {
+    const o = m && m.order;
+    if (!o || !o.id || !m.line) continue;
+    items.push({ severity: 'warn', kind: 'approval_held', id: o.id, name: o.project || '', line: m.line });
+  }
+
   // ── Customer pages the cloud refused to take (desktop only: the caller opts in) ──
   // `inp.portalNotUpdated`: the jobs whose portal page was given up on (lib/portal-refresh.js
   // pagesNotUpdated). A host that does not pass it lists nothing here, as before.
   for (const o of Array.isArray(inp.portalNotUpdated) ? inp.portalNotUpdated : []) {
     if (!o || !o.id) continue;
     items.push({ severity: 'warn', kind: 'portal', id: o.id, name: o.project || '' });
+  }
+
+  // ── A print the printer reported and Khayt couldn't put on a job (lib/lan-rest.js printerEventJob) ──
+  // `printUnsure` on the machine: { event, at, jobs, file?, held? }. Until somebody moves one of those jobs, a day at most.
+  for (const m of machines) {
+    const u = m && m.printUnsure;
+    const at = u ? Date.parse(u.at) : NaN;
+    if (!u || !Array.isArray(u.jobs) || !u.jobs.length || !(now - at < DAY_MS)) continue;
+    const stood = u.held ? ['on_hold'] : u.event === 'print_started' ? ['pending', 'queued'] : ['printing'];
+    if (!u.jobs.every((id) => orders.some((o) => o && String(o.id) === id && stood.includes(o.status || 'pending') && (!o.machineId || o.machineId === m.id)))) continue;
+    items.push({ severity: 'warn', kind: 'print_unsure', id: m.id, name: m.name || '', event: u.event, jobs: u.jobs.length, job: String((orders.find((o) => o && String(o.id) === u.jobs[0]) || {}).project || u.jobs[0]), file: typeof u.file === 'string' ? u.file : '', held: !!u.held });
   }
 
   // ── Work that has missed its promised date ──────────────────────────

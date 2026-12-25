@@ -147,3 +147,12 @@ test('the demo shop a new install seeds exports with its columns filled', () => 
   assert.notEqual(columnOf(byName['inventory.csv'], 'Remaining (g)'), '');
   assert.notEqual(columnOf(byName['machines.csv'], 'Model'), '');
 });
+
+test('orders.csv: each order in its own currency, last column', () => {
+  const [orders] = buildCsvBundle({
+    settings: { currency: 'SAR' }, clients: [{ id: 'C1', nameEn: 'Sara', currency: 'EUR' }],
+    printLog: [{ id: 'A', price: 100, currency: 'USD' }, { id: 'B', price: 100 }, { id: 'C', price: 100, clientId: 'C1' }],
+  }).filter((f) => f.name === 'orders.csv');
+  const last = orders.content.replace(/^\ufeff/, '').trim().split('\r\n').map((l) => l.split(',').pop());
+  assert.deepEqual(last, ['"Currency"', '"USD"', '"SAR"', '"EUR"']);
+});

@@ -14,6 +14,9 @@ let currentExtraLines = [];
 let lastQuote = null;
 // Extra material rows for the current part being configured
 let currentExtraMaterials = [];
+// The calculator's own example is no longer in the form (formIsExample): somebody typed, or something filled it.
+let calcExampleOver = false;
+function endExample() { calcExampleOver = true; }
 // Multicolour and bought-in pieces for the part in the form (from a tester's
 // report; the shapes are the Mac's, #1743). Extra colour lines beyond the main
 // filament: [{filamentId, grams}]. Purge grams shared over the colours by
@@ -127,6 +130,46 @@ function shopRateDefaults() {
     : { wearRate: 0.75, powerDraw: 150, elecRate: 0.18, prepTime: 0.25, postTime: 0.5, laborRate: 90, failureRate: 10 };
 }
 
+/** What a new job's part is costed at: the preset marked "Use for new jobs", else the shop's default rates. */
+function newJobPresetRow() {
+  return (typeof KhaytPrintRates !== 'undefined' && typeof printers !== 'undefined') ? KhaytPrintRates.newJobPreset(printers) : null;
+}
+function newJobRates() {
+  const preset = newJobPresetRow();
+  return preset ? KhaytPrintRates.ratesFor({ settings: (typeof settings !== 'undefined' && settings) || {}, preset }) : shopRateDefaults();
+}
+const RATE_FIELDS = ['wearRate', 'powerDraw', 'elecRate', 'prepTime', 'postTime', 'laborRate', 'failureRate'];
+/**
+ * THE CALCULATOR FOLLOWS THE PRESET FOR NEW JOBS: it opens on it, and takes one marked or changed since (here
+ * or on another computer) while nothing is being worked on. With parts in the cart, figures typed or a rate
+ * changed by hand it stays as it is, and a line says the rates have changed. Someone who picked another preset
+ * is left alone. `calcFollows`: what it took last, { id, rates }, and `shown`, the preset the list still showed
+ * when its mark was switched off here.
+ */
+let calcFollows = null;
+function followNewJobPreset() {
+  const select = $('#printerPreset'), line = $('#newJobsStale');
+  if (!select || typeof KhaytPrintRates === 'undefined') return;
+  const row = newJobPresetRow(), next = { id: row ? row.id : '', rates: newJobRates() };
+  const was = calcFollows;
+  if (!was || (!was.id && !next.id)) {
+    calcFollows = was && was.shown ? { ...next, shown: was.shown } : next;
+    if (!row || select.value) return;
+  } else {
+    if (JSON.stringify([was.id, was.rates]) === JSON.stringify([next.id, next.rates])) { if (line) line.hidden = true; return; }
+    if (select.value !== (was.shown || was.id)) { calcFollows = { id: null }; if (line) line.hidden = true; return; }   // their own choice
+    const clean = !currentBuild.length && !formHasPendingPart() && !String($('#partName')?.value || '').trim()
+      && !$('#btnAddPart')?.dataset?.editing && RATE_FIELDS.every((k) => String($('#' + k)?.value ?? '') === String(was.rates[k]));
+    if (!clean) { if (line) line.hidden = false; return; }
+    calcFollows = next;
+  }
+  if (line) line.hidden = true;
+  select.value = next.id;
+  if (row) applyPreset(row.id);
+  else { for (const k of RATE_FIELDS) $('#' + k).value = next.rates[k]; updateGrandTotal(); }
+  updateDeletePresetBtn();
+}
+
 /**
  * Put the shop's electricity price in the calculator, unless someone has typed
  * their own there. `prevDefault` is what the field would have held before (the
@@ -234,6 +277,7 @@ if (typeof document !== 'undefined') {
         if ($('#partName') && fs.partName)         $('#partName').value     = fs.partName;
         if ($('#printWeight') && fs.printWeight)   $('#printWeight').value  = fs.printWeight;
         if ($('#printTime') && fs.printTime)       $('#printTime').value    = fs.printTime;
+        if (fs.typed) endExample();
         if ($('#resinLayers') && fs.resinLayers)           $('#resinLayers').value           = fs.resinLayers;
         if ($('#resinLayerHeight') && fs.resinLayerHeight) $('#resinLayerHeight').value       = fs.resinLayerHeight;
         if ($('#resinExposure') && fs.resinExposure)       $('#resinExposure').value          = fs.resinExposure;
@@ -271,6 +315,8 @@ function saveBuildDraft() {
       spoolCost:   $('#spoolCost')?.value || '',
       spoolWeight: $('#spoolWeight')?.value || '',
       partQty:     $('#partQty')?.value || '1',
+      // 150 g typed by a person is still theirs after a restart; an emptied form comes back as the example.
+      typed: calcExampleOver && !!($('#printWeight')?.value || $('#printTime')?.value),
       partName:    $('#partName')?.value || '',
       printWeight: $('#printWeight')?.value || '',
       printTime:   $('#printTime')?.value || '',
@@ -422,13 +468,13 @@ function formPerLine() {
   return true;
 }
 
-function calculateLivePartCost() {
-  // Snapshot the DOM into a part-shaped object and reuse the pure helper.
-  // qty and filamentId MUST be included or the live preview disagrees with the cart:
-  // packaging is divided by qty (so a 20-unit part previewed at 17.00 and landed in the
-  // cart at 7.50), and filamentId selects the resin per-kg cost branch, so a resin part
-  // silently changed price on being added.
-  return computePartBaseCost(applyPartExtras({
+/**
+ * The part in the form, as every sum on this page costs it. One shape for all:
+ * the total built its own, without the labour rule (`labourPerLine`), so with a
+ * quantity above 1 the price fell when the part was added to the job.
+ */
+function formPart() {
+  return {
     qty:           $('#partQty')?.value || 1,
     filamentId:    $('#filamentSelect')?.value || '',
     spoolCost:     $('#spoolCost').value,
@@ -446,7 +492,16 @@ function calculateLivePartCost() {
     extraMaterials: currentExtraMaterials.filter(m => m.material && m.weight > 0),
     orderLevelCosts: formPartMarked() ? true : undefined,
     labourPerLine: formPerLine() ? true : undefined,
-  }));
+  };
+}
+
+function calculateLivePartCost() {
+  // Snapshot the DOM into a part-shaped object and reuse the pure helper.
+  // qty and filamentId MUST be included or the live preview disagrees with the cart:
+  // packaging is divided by qty (so a 20-unit part previewed at 17.00 and landed in the
+  // cart at 7.50), and filamentId selects the resin per-kg cost branch, so a resin part
+  // silently changed price on being added.
+  return computePartBaseCost(applyPartExtras(formPart()));
 }
 
 /** AI price assist: recommend a margin from the shop's realized history for the
@@ -590,18 +645,8 @@ function updateGrandTotal() {
     if (clear) clear.style.display = ended ? 'none' : '';
     if (clear) clear.onclick = () => { clearCatalogPrice(); updateGrandTotal(); };
   }
-  const snap = {
-    spoolCost: $('#spoolCost').value, spoolWeight: $('#spoolWeight').value,
-    printWeight: $('#printWeight').value, supportWeight: $('#supportWeight')?.value || 0,
-    printTime: $('#printTime').value,
-    wearRate: $('#wearRate').value, powerDraw: $('#powerDraw').value,
-    elecRate: $('#elecRate').value, prepTime: $('#prepTime').value,
-    postTime: $('#postTime').value, laborRate: $('#laborRate').value,
-    failureRate: $('#failureRate').value,
-    filamentId: $('#filamentSelect')?.value || '',
-    extraMaterials: currentExtraMaterials.filter(m => m.material && m.weight > 0),
-    qty: $('#partQty')?.value || 1,
-  };
+  const snap = formPart();
+  const bare = { ...snap, extraMaterials: [] };   // the plain part, for the refined Calculator's own lines
   applyPartExtras(snap);
   const bd = computePartBreakdown(snap);
   const liveBase = bd.material + bd.machine + bd.labor + bd.buffer;
@@ -664,7 +709,9 @@ function updateGrandTotal() {
   // tester read that as "the total never changes".
   let pendingBase = 0;
   if (currentBuild.length > 0) {
-    totalCost = currentBuild.reduce((s, p) => s + (+p.baseCost || 0), 0);
+    // What a volume-priced part costs, not the pre-margin price it is stored with (snapshotPartFromFormRaw).
+    totalCost = currentBuild.reduce((s, p) => s + (KhaytPricing.activePriceTier(p.priceTiers || [], p.qty) && +p.unitCost > 0
+      ? +p.unitCost * Math.max(1, +p.qty || 1) : (+p.baseCost || 0)), 0);
     totalBase = currentBuild.reduce((s, p) => s + (isAgreed(p) ? 0 : (+p.baseCost || 0)), 0);
     agreedAmount = currentBuild.reduce((s, p) => s + (isAgreed(p) ? +p.agreedPrice * Math.max(1, +p.qty || 1) : 0), 0);
     if (formHasPendingPart()) {
@@ -672,7 +719,7 @@ function updateGrandTotal() {
       pendingBase = activeTier
         ? (margin > 0 ? activeTier.pricePerUnit * qty / (1 + margin / 100) : activeTier.pricePerUnit * qty)
         : liveBase * qty;
-      totalCost += pendingBase;
+      totalCost += liveBase * qty;
       totalBase += pendingBase;
     }
   } else {
@@ -874,6 +921,23 @@ function updateGrandTotal() {
     breakdownScope,
   });
 
+  // The refined Calculator (calculator-view.js): the same figures, written out. `cost` is what the
+  // margin below is measured against.
+  if (globalThis.KhaytCalculatorView?.here?.()) {
+    const named = (id) => { const it = inventory.find((i) => i.id === id); return it ? it.material : ''; };
+    globalThis.KhaytCalculatorView.draw({
+      bd, bare, bareBd: computePartBreakdown(bare), qty, quote: _q, finalPrice, discountPct, overhead: _q.overhead || 0, noCost: noCost.length > 0,
+      pending: currentBuild.length > 0 && formHasPendingPart(),
+      all: currentBuild.length ? bdForChart : { material: bd.material * qty, machine: bd.machine * qty, labor: bd.labor * qty, buffer: bd.buffer * qty },
+      cost: totalCost + (_q.overhead || 0) + shippingCost + finalPrice * (_q.feePct || 0) / 100,
+      packaging: Math.max(0, computePartBreakdown({ ...bare, spoolCost: 0 }).material) * qty,
+      purge: currentPurgeGrams, tiers: !!activeTier,
+      extraNames: currentColourLines.filter((l) => l.filamentId && +l.grams > 0).map((l) => named(l.filamentId))
+        .concat(currentExtraMaterials.filter((m) => m.material && m.weight > 0).map((m) => m.material), (snap.consumables || []).map((c) => c.name)),
+      extraLabels: (currentExtraLines || []).map((l) => l && l.label).filter(Boolean),
+    });
+  }
+
   const discountLine = $('#discountLine');
   if (discountLine) {
     if (discountPct > 0) {
@@ -961,7 +1025,7 @@ function snapshotPartFromFormRaw() {
     name:          $('#partName').value.trim() || t('calc.part.name_ph'),
     colour:        ($('#partColour')?.value || '').trim(),
     partNote:      ($('#partNote')?.value || '').trim(),
-    material:      opt?.text || '',
+    material:      opt?.dataset?.material ?? (opt?.text || ''),   // not the text: that carries the low-stock sign
     filamentId:    filamentSelect.value,
     spoolCost:     clampPositive($('#spoolCost').value),
     spoolWeight:   Math.max(1, num($('#spoolWeight').value, 1)),
@@ -1018,7 +1082,31 @@ function snapshotPartFromFormRaw() {
  * being edited, which editPart takes OUT of the cart while it is in the form.
  */
 function formHasPendingPart() {
-  return clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0;
+  const example = formIsExample();   // asked every time: seeing other values there once ends it
+  return (clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0)
+    && !(currentBuild.length > 0 && example);
+}
+
+/**
+ * The form still holds the page's own example (150 g, 5.5 h) and nobody has touched it. Beside parts that came
+ * from elsewhere, a copied job's or a product's, it is no part: copying a job of 16.00 right after the start
+ * saved 198.65, with a second part named after the box's hint. In an empty cart it counts, as it always did.
+ *
+ * It ends for good, until the next start, once anything is typed in these fields (the same figures too), or they
+ * have held anything else (a file, an emptied form): 150 g and 5.5 h typed by a person are a part. Choosing a
+ * printer or a spool doesn't end it: the page chooses those itself, and neither says there is a second part.
+ */
+const EXAMPLE_FIELDS = ['printWeight', 'printTime', 'supportWeight', 'partQty', 'partName', 'partFileRef'];
+if (typeof document !== 'undefined' && document.addEventListener) {
+  for (const kind of ['input', 'change']) document.addEventListener(kind, (e) => { if (EXAMPLE_FIELDS.includes(e.target?.id)) endExample(); }, true);
+}
+function formIsExample() {
+  if (calcExampleOver || !$('#printWeight')?.defaultValue) return false;
+  const own = (id) => { const el = $('#' + id); return !el || el.value === el.defaultValue; };
+  const shown = !$('#btnAddPart')?.dataset?.editing && EXAMPLE_FIELDS.every(own)
+    && ![currentExtraMaterials, currentColourLines, currentConsumableLines, currentPriceTiers].some((l) => l.length > 0);
+  if (!shown) endExample();
+  return shown;
 }
 
 /**
@@ -1132,7 +1220,7 @@ function addPart() {
   renderPriceTiers();
   const addBtn = $('#btnAddPart');
   if (addBtn && addBtn.dataset.editing) {
-    addBtn.textContent = t('calc.quote.add_part');
+    addBtn.textContent = globalThis.KhaytCalculatorView?.here?.() ? t('calc.add_another') : t('calc.quote.add_part');
     delete addBtn.dataset.editing;
     delete addBtn.dataset.editingId;
     delete addBtn.dataset.editingAt;
@@ -1194,7 +1282,12 @@ function editPart(index) {
   setVal('#printProfile',  part.profile || '');
   setVal('#partFileRef',   part.fileRef || '');
   if ($('#partPrintFile')) {
-    $('#partPrintFile').value = part.printFileId || '';
+    const pick = $('#partPrintFile');
+    pick.value = part.printFileId || '';
+    // A model this computer hides is not in the list; the part that names it keeps it.
+    const kept = part.printFileId && pick.value !== part.printFileId && typeof printFiles !== 'undefined'
+      ? (printFiles || []).find((f) => f && f.id === part.printFileId) : null;
+    if (kept) { pick.add(new Option(kept.name || kept.originalName || kept.id, kept.id)); pick.value = kept.id; }
     $('#partPrintFile').dispatchEvent(new Event('change', { bubbles: true }));
     if ($('#partSetup')) $('#partSetup').value = part.setupId || '';
   }
@@ -1248,7 +1341,7 @@ function editPart(index) {
   // Scroll form into view and highlight the add button
   const addBtn = $('#btnAddPart');
   if (addBtn) {
-    addBtn.textContent = t('calc.cart.update');
+    addBtn.textContent = globalThis.KhaytCalculatorView?.here?.() ? t('calc.update_part') : t('calc.cart.update');
     addBtn.dataset.editing = '1';
     // The part's id and place, so Update puts back the same part (addPart).
     if (part.id) addBtn.dataset.editingId = String(part.id); else delete addBtn.dataset.editingId;
@@ -1263,7 +1356,9 @@ function editPart(index) {
 
 function renderBuild() {
   const tbody = $('#buildTableBody');
-  if (currentBuild.length === 0) {
+  if (globalThis.KhaytCalculatorView?.here?.()) {
+    // Its parts are drawn with the price (updateGrandTotal, below).
+  } else if (currentBuild.length === 0) {
     tbody.innerHTML = `<tr><td colspan="3" class="empty" style="text-align:center;padding:14px;color:var(--text-muted);font-size:12.5px;">${escapeHtml(t('calc.quote.empty'))}</td></tr>`;
   } else {
     tbody.innerHTML = currentBuild.map((part, i) => {
@@ -1290,7 +1385,7 @@ function renderBuild() {
           ${tierBadge}
           ${(part.agreedPrice !== undefined && part.agreedPrice !== null && part.agreedPrice !== '' && Number.isFinite(+part.agreedPrice))
             ? `<span class="tier-applied-badge">${escapeHtml(t('ce.pl_autofill'))} · ${fmtMoney(+part.agreedPrice)}</span>` : ''}
-          <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(part.material)}</div>
+          <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(shownMaterial(part.material))}</div>
           ${(part.extraMaterials || []).filter(m => m.material).map(m =>
             `<div style="font-size:11px; color:var(--text-muted); margin-inline-start:8px;">+ ${escapeHtml(m.material)} ${m.weight ? m.weight + 'g' : ''}</div>`
           ).join('')}
@@ -1550,35 +1645,112 @@ function renderCartBanner() {
 function renderPrinterPresets() {
   const select = $('#printerPreset');
   const prev = select.value;
-  select.innerHTML = [
+  const forNew = newJobPresetRow();
+  const html = [
     `<option value="">${escapeHtml(t('calc.machine.no_preset'))}</option>`,
-    ...printers.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
+    ...printers.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p === forNew ? t('calc.new_jobs_option', { name: p.name }) : p.name)}</option>`)
   ].join('');
+  if (select.dataset.drawn !== html) { select.innerHTML = html; select.dataset.drawn = html; }   // run after every sync: an open list stays open
   if (printers.find(p => p.id === prev)) select.value = prev;
   updateDeletePresetBtn();
+  newJobPresetNews(forNew);
+  followNewJobPreset();
+}
+
+/**
+ * SAID ONCE, on each computer: another preset is for new jobs now, or none is any more (deleted or switched off
+ * on another computer, or its mark lost to an edit made there before it arrived). Settings don't sync, so
+ * each computer remembers the last one itself.
+ */
+const NEW_JOBS_KEY = 'khayt.newJobPreset';
+function rememberNewJobPreset(row) {
+  try { if (row) localStorage.setItem(NEW_JOBS_KEY, JSON.stringify({ id: row.id, name: String(row.name || '') })); else localStorage.removeItem(NEW_JOBS_KEY); } catch (_) { /* no storage: nothing to say later */ }
+}
+function newJobPresetNews(now) {
+  let was = null;
+  let kept;
+  try { kept = localStorage.getItem(NEW_JOBS_KEY); } catch (_) { return; }
+  try { was = JSON.parse(kept); } catch (_) { /* unreadable: nothing remembered */ }
+  if (!was || typeof was !== 'object') was = null;
+  if (!was && !now) return;
+  rememberNewJobPreset(now);
+  if (was && now && was.id === now.id) return;
+  if (!now) toast(t('calc.new_jobs_gone', { name: was.name }), 'info', 9000);
+  else toast(t('calc.new_jobs_changed', { name: now.name || '', old: was ? was.name : t('js.khayt_rates') }), 'info', 9000);
+}
+/** After a sync: one mark only (lib/print-rates.js tidyNewJobs), then the list, the news and the calculator. */
+function newJobPresetsMerged() {
+  const rows = KhaytPrintRates.tidyNewJobs(printers);
+  if (rows.length) printers = printers.map(p => rows.find(r => r.id === p.id) || p);
+  renderPrinterPresets();
+}
+
+/** The "Use for new jobs" switch, for the preset chosen. */
+function toggleNewJobPreset(on) {
+  const id = $('#printerPreset').value;
+  const rows = id ? KhaytPrintRates.markNewJobs(printers, on ? id : null, Date.now()) : [];
+  if (!rows.length) return;
+  printers = printers.map(p => rows.find(r => r.id === p.id) || p);
+  rememberNewJobPreset(newJobPresetRow());   // done here, so nothing to announce
+  // The form holds what the shop chose; switched off, it still shows that preset (`shown`).
+  calcFollows = { id: on ? id : '', rates: newJobRates(), ...(on ? {} : { shown: id }) };
+  saveAll();
+  renderPrinterPresets();
 }
 
 function updateDeletePresetBtn() {
   const btn = $('#btnDeletePreset');
-  if (btn) btn.style.display = $('#printerPreset').value ? 'inline-flex' : 'none';
+  const id = $('#printerPreset').value;
+  shownPreset = id;
+  if (btn) btn.style.display = id ? 'inline-flex' : 'none';
+  // The switch belongs to the preset chosen (Figma 419:152).
+  const row = $('#newJobsRow');
+  if (row) { row.hidden = !id; $('#newJobsSwitch').checked = !!id && (newJobPresetRow() || {}).id === id; }
 }
 
 function applyPreset(presetId) {
   const p = printers.find(x => x.id === presetId);
   if (!p) return;
-  if (p.name)        $('#printerModel').value  = p.name;
-  if (p.wearRate    !== undefined) $('#wearRate').value    = p.wearRate;
-  if (p.powerDraw   !== undefined) $('#powerDraw').value   = p.powerDraw;
-  // A preset with no electricity figure of its own (blank, as an old preset
-  // can be) means the shop's price, as lib/print-rates.js ratesFor reads it —
-  // not 0, which is what copying the blank across made it.
-  if (p.elecRate    !== undefined) $('#elecRate').value    =
-    (p.elecRate === null || String(p.elecRate).trim() === '') ? shopRateDefaults().elecRate : p.elecRate;
-  if (p.laborRate   !== undefined) $('#laborRate').value   = p.laborRate;
-  if (p.failureRate !== undefined) $('#failureRate').value = p.failureRate;
-  if (p.prepTime    !== undefined) $('#prepTime').value    = p.prepTime;
-  if (p.postTime    !== undefined) $('#postTime').value    = p.postTime;
+  if (p.name) $('#printerModel').value = p.name;
+  // As every other road reads it (lib/print-rates.js ratesFor): a rate the preset doesn't say is the shop's
+  // own price or Khayt's default, not what the field held before.
+  const rates = KhaytPrintRates.ratesFor({ settings: (typeof settings !== 'undefined' && settings) || {}, preset: p });
+  for (const k of RATE_FIELDS) $('#' + k).value = rates[k];
+  typedRates.clear();
   updateGrandTotal();
+}
+
+/** The form holds preset `id`'s rates, saved or chosen here: when it is the one for new jobs, nothing has changed. */
+function takeNewJobRates(id) {
+  if ((newJobPresetRow() || {}).id === id) calcFollows = { id, rates: newJobRates() };
+}
+
+/** The rates typed since the last preset or opening, and the preset the list showed before a pick. */
+const typedRates = new Map();
+let shownPreset = '';
+function noteTypedRate(field, value) { typedRates.set(field, String(value)); }
+/**
+ * A PRESET CHOSEN IN THE LIST (Dev Hub Dec 24): it replaces every rate. When one the user typed goes with them,
+ * said, with Undo: all seven rates, the printer's name and the preset as they were. Nothing typed is lost: quiet.
+ */
+function pickPreset(presetId) {
+  const p = printers.find(x => x.id === presetId);
+  if (!p) return;
+  const el = (k) => $('#' + k);
+  const was = { rates: RATE_FIELDS.map((k) => [k, el(k).value]), name: $('#printerModel').value, preset: shownPreset, follows: calcFollows, typed: [...typedRates] };
+  applyPreset(presetId);
+  takeNewJobRates(presetId);
+  const lost = was.typed.some(([k, v]) => { const before = was.rates.find((r) => r[0] === k)[1]; return v.trim() !== '' && v === before && Number(v) !== Number(el(k).value); });
+  if (!lost) return;
+  toast(t('calc.typed_rates_replaced', { name: p.name }), 'info', 9000, { undo: () => {
+    for (const [k, v] of was.rates) el(k).value = v;
+    $('#printerModel').value = was.name;
+    $('#printerPreset').value = was.preset;
+    calcFollows = was.follows;
+    typedRates.clear(); for (const [k, v] of was.typed) typedRates.set(k, v);
+    updateDeletePresetBtn();
+    updateGrandTotal();
+  } });
 }
 
 // Auto-fill the calculator's printer fields from an assigned machine. A machine
@@ -1617,6 +1789,7 @@ function saveCurrentAsPreset() {
       if (!name) { toast(t('tpl.need_name'), 'error'); return false; }
       const existingIdx = printers.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
       const preset = {
+        ...(existingIdx >= 0 ? printers[existingIdx] : {}),   // what it says besides its rates (newJobsAt) stays
         id:          existingIdx >= 0 ? printers[existingIdx].id : uid('PRNTR'),
         name,
         wearRate:    num($('#wearRate').value,    0.75),
@@ -1629,6 +1802,8 @@ function saveCurrentAsPreset() {
       };
       if (existingIdx >= 0) printers[existingIdx] = preset;
       else printers.push(preset);
+      typedRates.clear();   // saved with it
+      takeNewJobRates(preset.id);
       saveAll();
       renderPrinterPresets();
       $('#printerPreset').value = preset.id;
@@ -1642,9 +1817,15 @@ function saveCurrentAsPreset() {
 async function deleteCurrentPreset() {
   const val = $('#printerPreset').value;
   if (!val) return;
-  const ok = await confirmModal(t('common.delete') + '?', { danger: true });
+  const forNew = (newJobPresetRow() || {}).id === val;
+  const ok = await confirmModal(t('common.delete') + '?' + (forNew ? '\n\n' + t('calc.new_jobs_delete') : ''), { danger: true });
   if (!ok) return;
   printers = printers.filter(p => p.id !== val);
+  if (forNew) {   // said in the question: no older mark takes over
+    for (const row of KhaytPrintRates.markNewJobs(printers, null, Date.now())) printers = printers.map(p => (p.id === row.id ? row : p));
+    rememberNewJobPreset(null);
+    calcFollows = null;
+  }
   saveAll();
   renderPrinterPresets();
   toast(t('calc.machine.preset_deleted'), 'success');
@@ -1673,6 +1854,7 @@ function applyJobTemplate(tplId) {
   if (tpl.margin      !== undefined && $('#margin'))      $('#margin').value      = tpl.margin;
   if (tpl.spoolCost   !== undefined && $('#spoolCost'))   $('#spoolCost').value   = tpl.spoolCost;
   if (tpl.spoolWeight !== undefined && $('#spoolWeight')) $('#spoolWeight').value = tpl.spoolWeight;
+  endExample();   // the template's figures, whatever they are
   if (tpl.printWeight !== undefined && $('#printWeight')) $('#printWeight').value = tpl.printWeight;
   if (tpl.printTime   !== undefined && $('#printTime'))   $('#printTime').value   = tpl.printTime;
   if (tpl.wearRate    !== undefined && $('#wearRate'))    $('#wearRate').value    = tpl.wearRate;
@@ -1935,7 +2117,7 @@ function populateFilamentDropdown() {
    * valued every partly-used spool at full purchase cost") and
    * lib/po-audit.js:64. This dropdown was the one feeding it the wrong number. */
   select.innerHTML = inventory.map(item => `
-    <option value="${item.id}" data-cost="${spoolCostBasis(item) || ''}" data-weight="${Math.max(1, +item.spoolWeight || 1000)}" data-color="${escapeHtml(item.color || '#888888')}">
+    <option value="${item.id}" data-cost="${spoolCostBasis(item) || ''}" data-weight="${Math.max(1, +item.spoolWeight || 1000)}" data-color="${escapeHtml(item.color || '#888888')}" data-material="${escapeHtml(item.material || '')}">
       ${escapeHtml(item.material)}${item.weight <= (item.reorderPoint ?? settings.lowStockThreshold) ? '  ⚠' : ''}
     </option>`).join('');
   if (inventory.find(i => i.id === previous)) {
@@ -2019,7 +2201,7 @@ function updateResinFieldsVisibility() {
   renderResinProfiles();
   // Swap the printWeight label unit
   const pwUnitEl = $('#printWeightUnit');
-  if (pwUnitEl) pwUnitEl.textContent = isResin ? 'mL' : (t('common.grams') || 'g');
+  if (pwUnitEl && !globalThis.KhaytCalculatorView?.here?.()) pwUnitEl.textContent = isResin ? 'mL' : (t('common.grams') || 'g');
 }
 
   /**
@@ -2092,12 +2274,13 @@ function updateResinFieldsVisibility() {
           };
           const client = KhaytAiQuote.createAiQuoteClient({ transport, model: settings.ai.model });
           const draft = await client.extract(desc, { materials: inventory });
-          const { part, assumptions } = KhaytAiQuote.draftToPart(draft, { inventory, defaults: shopRateDefaults() });
+          const { part, assumptions } = KhaytAiQuote.draftToPart(draft, { inventory, defaults: newJobRates() });
           // No /60 any more: `draftToPart` returns HOURS, like every other
           // part in the app. It used to hand back the model's minutes in a
           // field named `printTime`, and this line was the only thing standing
           // between that and a ninety-minute job quoted as ninety hours.
           if (part.printTime && $('#printTime')) $('#printTime').value = part.printTime.toFixed(2);
+          endExample();
           if (part.printWeight && $('#printWeight')) $('#printWeight').value = part.printWeight.toFixed(1);
           if (typeof updateGrandTotal === 'function') updateGrandTotal();
           const note = assumptions.length ? '\n• ' + assumptions.join('\n• ') : '';
@@ -2176,6 +2359,7 @@ function updateResinFieldsVisibility() {
 
   const api = {
     formHasPendingPart,
+    formIsExample,          // inventory.js cartBefore: an untouched example is no part of the cart
     uncostedInForm,     // order-flows.js Log: a copied part with no cost (duplicateOrder)
     uncostedInCart,
     noCostText,
@@ -2207,8 +2391,12 @@ function updateResinFieldsVisibility() {
     renderPriceTiers,
     renderCartBanner,
     renderPrinterPresets,
+    newJobPresetRow,
+    followNewJobPreset,
+    newJobPresetsMerged,
+    toggleNewJobPreset,
     updateDeletePresetBtn,
-    applyPreset,
+    applyPreset, pickPreset, noteTypedRate, RATE_FIELDS,
     applyMachineToCalculator,
     saveCurrentAsPreset,
     deleteCurrentPreset,

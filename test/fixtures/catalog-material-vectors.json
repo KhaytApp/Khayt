@@ -1,0 +1,108 @@
+{
+ "catalog": {
+  "filaments": [
+   {
+    "b": "Acme",
+    "n": "Easy",
+    "m": "PLA"
+   },
+   {
+    "b": "Acme",
+    "n": "Easy Tough",
+    "m": "PETG"
+   },
+   {
+    "b": "Acme",
+    "n": "Night PLA",
+    "m": "PLA"
+   },
+   {
+    "b": "Bolt",
+    "n": "Twin",
+    "m": "PLA"
+   },
+   {
+    "b": "Bolt",
+    "n": "Twin",
+    "m": "ABS"
+   },
+   {
+    "b": "Bolt",
+    "n": "Odd",
+    "m": "PEEK"
+   },
+   {
+    "b": "Bolt",
+    "n": "PolySupport",
+    "m": "PLA"
+   },
+   {
+    "b": "Bolt",
+    "n": "Flex",
+    "m": "TPU-95A"
+   }
+  ]
+ },
+ "cases": [
+  {
+   "why": "the catalogue's name, with its colour: its material behind it",
+   "name": "Acme Easy – Black",
+   "want": "Acme Easy – Black (PLA)"
+  },
+  {
+   "why": "without a colour, in other letters",
+   "name": "acme easy",
+   "want": "acme easy (PLA)"
+  },
+  {
+   "why": "the longest name counts",
+   "name": "Acme Easy Tough – Red",
+   "want": "Acme Easy Tough – Red (PETG)"
+  },
+  {
+   "why": "a name that only begins the same",
+   "name": "Acme Easyflow – Red",
+   "want": "Acme Easyflow – Red"
+  },
+  {
+   "why": "a name that says its material stays",
+   "name": "Acme Night PLA – Blue",
+   "want": "Acme Night PLA – Blue"
+  },
+  {
+   "why": "a shop that wrote its own material keeps it",
+   "name": "Acme Easy PETG",
+   "want": "Acme Easy PETG"
+  },
+  {
+   "why": "two filaments of one name and two materials: nobody knows",
+   "name": "Bolt Twin – White",
+   "want": "Bolt Twin – White"
+  },
+  {
+   "why": "a material Khayt doesn't slice for",
+   "name": "Bolt Odd – Natural",
+   "want": "Bolt Odd – Natural"
+  },
+  {
+   "why": "a support filament stays what it is",
+   "name": "Bolt PolySupport – White",
+   "want": "Bolt PolySupport – White"
+  },
+  {
+   "why": "a material written with its hardness",
+   "name": "Bolt Flex – Clear",
+   "want": "Bolt Flex – Clear (TPU-95A)"
+  },
+  {
+   "why": "a name the catalogue doesn't have",
+   "name": "Moonstuff",
+   "want": "Moonstuff"
+  },
+  {
+   "why": "nothing",
+   "name": "",
+   "want": ""
+  }
+ ]
+}

@@ -55,11 +55,48 @@
   const PAID_WHEN_PLACED = ['medusa'];
 
   /** Payment words, as the platforms spell them, that mean the money is in. */
-  const PAID = new Set(['paid', 'captured', 'authorized', 'authorised', 'completed',
-    'succeeded', 'success']);
+  const PAID = new Set(['paid', 'captured', 'completed', 'succeeded', 'success']);
   /** …and the ones that mean it is not, or has gone back. */
-  const UNPAID = new Set(['unpaid', 'not_paid', 'awaiting', 'pending', 'requires_action',
-    'failed', 'canceled', 'cancelled', 'voided', 'refunded', 'partially_refunded']);
+  const UNPAID = new Set(['unpaid', 'not_paid', 'awaiting', 'pending', 'requires_action', 'failed']);
+  /**
+   * THE STORE'S STATUS THAT WINS OVER `paid: true`. A store keeps the day an order was paid after it is
+   * refunded (WooCommerce's date_paid), and a card can be charged for part of it (Medusa's
+   * partially_captured): both arrive as `paid: true`, and neither is an order paid in full.
+   */
+  const NOT_IN_FULL = {
+    partially_paid: 'partly_paid', partly_paid: 'partly_paid', partial: 'partly_paid',
+    partially_captured: 'partly_paid', partially_authorized: 'partly_paid', partially_authorised: 'partly_paid',
+    refunded: 'refunded', partially_refunded: 'refunded', partly_refunded: 'refunded', refund: 'refunded',
+    restored: 'refunded', restoring: 'refunded',   // Salla's words for a returned order
+    canceled: 'cancelled', cancelled: 'cancelled', voided: 'cancelled', void: 'cancelled',
+    authorized: 'authorized', authorised: 'authorized',   // held on the card, not collected
+  };
+
+  /**
+   * WHAT THE STORE SAYS OF THE MONEY, from Khayt Cloud: `storePayment: { state, received, currency }`, only
+   * on an import with the shop's key. Its state wins over every older word below.
+   */
+  const STATES = { paid: 'paid', authorized: 'authorized', partly_paid: 'partly_paid', partly_refunded: 'refunded',
+    refunded: 'refunded', cancelled: 'cancelled', unpaid: 'unpaid' };
+  const sp = (payload) => { const v = (payload || {}).storePayment; return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+  /**
+   * The state a store's order is marked with when what is still owed only the store knows: 'partly_paid',
+   * 'partly_refunded', 'refunded', 'cancelled', or 'unknown' for a state Khayt Cloud sent and this Khayt
+   * doesn't know. Else ''. (KhaytOrderPayment.storePaymentAnswer.)
+   */
+  function storeState(payload) {
+    const p = payload || {};
+    const sent = str(sp(p).state);
+    if (sent && !own(STATES, sent)) return 'unknown';
+    if (sent === 'partly_refunded') return sent;
+    const state = paidState(p);
+    if (!sent && state === 'refunded' && /^part(ial)?ly_/.test(wordOf(p))) return 'partly_refunded';
+    return ['partly_paid', 'refunded', 'cancelled'].includes(state) ? state : '';
+  }
+  /** The platform's own status word, spelled one way. */
+  const wordOf = (p) => lower(p.paymentStatus || p.payment_status).replace(/[\s-]+/g, '_');
 
   /** Which storefront a queue item came from, or ''. */
   function platformOf(payload) {
@@ -73,17 +110,23 @@
   }
 
   /**
-   * Has the customer paid? `'paid'`, `'unpaid'` or `'unknown'`.
+   * Has the customer paid? `'paid'`, `'unpaid'` or `'unknown'`; or `'partly_paid'`, `'refunded'` or
+   * `'cancelled'`, which the store's status says and which win over `paid: true` (NOT_IN_FULL); or
+   * `'authorized'`, held on the card and not collected.
    *
-   * An explicit answer in the payload wins: `paid` as a boolean, or the
+   * Otherwise an explicit answer in the payload wins: `paid` as a boolean, or the
    * platform's own `paymentStatus`. Only when the payload says nothing does
    * the platform decide — and only a platform that cannot place an unpaid
    * order (see PAID_WHEN_PLACED) turns "nothing said" into "paid".
    */
   function paidState(payload) {
     const p = payload || {};
+    const said = wordOf(p);
+    const state = str(sp(p).state);
+    // A state we don't know never falls back to the older words: a new one is no reason to record money.
+    if (state) return own(STATES, state) ? STATES[state] : 'unknown';
+    if (own(NOT_IN_FULL, said)) return NOT_IN_FULL[said];
     if (typeof p.paid === 'boolean') return p.paid ? 'paid' : 'unpaid';
-    const said = lower(p.paymentStatus || p.payment_status);
     if (PAID.has(said)) return 'paid';
     if (UNPAID.has(said)) return 'unpaid';
     return PAID_WHEN_PLACED.includes(platformOf(p)) ? 'paid' : 'unknown';
@@ -100,19 +143,24 @@
    *                         one nothing can tell a retry from a second order,
    *                         so it waits for a person.
    *   - `unpaid`          — the store says it has not been paid.
+   *   - `partly_paid`     — part of it has been paid.
+   *   - `refunded`        — the money, or some of it, has gone back.
+   *   - `cancelled`       — cancelled or voided at the store.
    *   - `payment_unknown` — the store did not say, and the platform can place
    *                         an unpaid order.
-   *   - `ok`              — a paid web-store order: make the job.
+   *   - `ok`              — a paid web-store order: make the job. An order whose money is held on the card
+   *                         (`authorized`) too, as before; what is recorded is storePayment's to say.
    */
   function decide(payload) {
     const p = payload || {};
     const platform = platformOf(p);
     const paid = paidState(p);
-    const out = (reason) => ({ auto: reason === 'ok', platform, paid: paid === 'paid', reason });
+    const out = (reason) => ({ auto: reason === 'ok', platform, paid: paid === 'paid' || paid === 'authorized', reason });
     if (!platform) return out('hand_request');
     if (!str(p.ref)) return out('no_reference');
     if (paid === 'unpaid') return out('unpaid');
     if (paid === 'unknown') return out('payment_unknown');
+    if (paid !== 'paid' && paid !== 'authorized') return out(paid);
     return out('ok');
   }
 
@@ -505,11 +553,11 @@
 
   // ── WHAT THE ORDER COMES TO ─────────────────────────────────────────────
 
-  /** A money figure, or null — never 0 for "not said". */
+  /** A money figure: a number, or plain decimal text, from 0 to under 1e9. Else null, never 0 for "not said". */
   const moneyOf = (v) => {
-    if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) return null;
-    const n = Number(v);
-    return Number.isFinite(n) && n >= 0 ? n : null;
+    const n = typeof v === 'number' ? v
+      : typeof v === 'string' && /^\s*(\d+\.?\d*|\.\d+)\s*$/.test(v) ? Number(v) : NaN;
+    return Number.isFinite(n) && n >= 0 && n < 1e9 ? n : null;
   };
   const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -640,11 +688,121 @@
     return sum;
   }
 
+  /** The currency code a job is kept in: `order`'s own, its customer's, or the shop's. */
+  function jobCode(order, ctx) {
+    const c = ctx || {}, settings = c.settings || {};
+    const Money = global.KhaytOrderMoney || (typeof require === 'function' ? require('./order-money.js') : null);
+    return str(Money ? Money.orderCurrency(order || {}, { settings, clients: c.clients || [] }) : settings.currency).toUpperCase() || 'SAR';
+  }
+
+  /** `n` at the currency's own decimals: 12.345 stays so in dinars, and is 12.35 in riyals. */
+  function atMinor(n, code) {
+    const Cur = global.KhaytCurrencies || (typeof require === 'function' ? require('./currencies.js') : null);
+    const unit = Math.pow(10, Cur ? Cur.minorDigits(code) : 2);
+    return Math.round((n + Number.EPSILON) * unit) / unit;
+  }
+
+  /** Was the store paid in another currency than `code`? Only when it says which. */
+  const paidInAnother = (payload, code) => {
+    const cur = str(sp(payload).currency).toUpperCase();
+    return !!cur && cur !== code;
+  };
+
+  /**
+   * What the shop received for an order PAID IN FULL (`storePayment.received`: tax and shipping in it,
+   * discounts off), in the currency `code` and at its decimals; else null. It is the job's price too (lib/store-order-job.js
+   * askingPrice): lines of 100 and 80 paid after a store discount is a job of 80, with nothing owed.
+   */
+  function receivedInFull(payload, code) {
+    const r = sp(payload);
+    if (paidState(payload) !== 'paid' || r.state !== 'paid' || !str(r.currency) || paidInAnother(payload, code)) return null;
+    const got = moneyOf(r.received);
+    return got === null ? null : atMinor(got, code);
+  }
+
+  function taxOnTop(settings) {
+    const T = global.KhaytTax || (typeof require === 'function' ? require('./tax.js') : null);
+    const profile = T ? T.profileFromSettings(settings) : null;
+    return !!profile && profile.mode === 'exclusive' && profile.rates.length > 0;
+  }
+
+  /**
+   * What a store order says was paid, as the job is made from it. One of:
+   *
+   *   { action: 'none' }                  a request typed into a form, or an order not paid in full: nothing
+   *                                       is recorded. Also when the shop received 0.
+   *   { action: 'record', amount, from }  record `amount` through the shared payment rule
+   *                                       (KhaytOrderPayment.recordPayment: method "other", today).
+   *                                       `from`: 'store', what the store says it received; or 'lines',
+   *                                       added up because the store sent no total, which the host keeps
+   *                                       on the job (`storePaidFrom: 'lines'`). Not in a shop that adds
+   *                                       tax on top: nothing says whether the store's prices have it.
+   *   { action: 'flag', reason }          `storePaidUnknown: true` on the job (lib/order-payment.js
+   *                                       storePaidWaits). `reason`: 'no_amount'; 'currency', the store's is
+   *                                       another one; or 'reserved', held on the card and not collected yet,
+   *                                       for which the host also sets `storePaidReserved: true`.
+   *
+   * NEVER THE JOB'S OWN BILL: a price out of the catalogue is not what the customer paid (Dev Hub, Dec 24).
+   * `order` is the job, for its currency; `ctx` = { settings, clients }.
+   * test/fixtures/store-payment-vectors.json.
+   */
+  function storePayment(payload, order, ctx) {
+    const p = payload || {}, settings = (ctx || {}).settings || {};
+    const state = platformOf(p) ? paidState(p) : '';
+    if (state === 'authorized') return { action: 'flag', reason: 'reserved' };
+    if (state !== 'paid') return { action: 'none' };
+    const code = jobCode(order, ctx);
+    if (paidInAnother(p, code)) return { action: 'flag', reason: 'currency' };
+    const got = receivedInFull(p, code);
+    if (got !== null) return got > 0 ? { action: 'record', amount: got, from: 'store' } : { action: 'none' };
+    if (moneyOf(p.paidTotal) === null && taxOnTop(settings)) return { action: 'flag', reason: 'no_amount' };
+    // Lines at 0 are not a payment of 0: the store said paid, and nothing says how much.
+    const lines = paidTotal(p, { settings });
+    return lines > 0 ? { action: 'record', amount: lines, from: 'lines' } : { action: 'flag', reason: 'no_amount' };
+  }
+
+  /**
+   * Does this order come in as a JOB, not a quote? A store order paid in full, with an amount to record (or
+   * received as 0: free). One whose amount or price nobody knows yet waits as a quote until the shop answers.
+   */
+  function comesInAsJob(payload, order, ctx) {
+    return !!platformOf(payload) && paidState(payload) === 'paid' && storePayment(payload, order, ctx).action !== 'flag';
+  }
+
+  const MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/;
+  /** A moment with its time zone, since 2000, in ms; else null. */
+  function momentOf(v) {
+    const ms = typeof v === 'string' && MOMENT.test(v) ? Date.parse(v) : NaN;
+    return Number.isFinite(ms) && ms >= Date.UTC(2000, 0, 1) ? ms : null;
+  }
+  /** `storePayment.paidAt`, when it says a moment, else ''. */
+  const paidAtOf = (payload) => { const v = sp(payload || {}).paidAt; return momentOf(v) === null ? '' : v; };
+
+  /**
+   * THE DAY A STORE ORDER WAS PAID, for the payment record (Dev Hub Dec 24). The invoice and the tax still go by
+   * the day the order became a job (lib/payment-terms.js); the earliest of the two is January's work. The day of `paidAt` when the store gave one, else of `filedAt`, when the order reached
+   * Khayt Cloud; in the shop's time zone and never after `today`, which is the answer when neither can be read.
+   * `timeZone`: this computer's when not given.
+   */
+  function dayPaid(paidAt, filedAt, ctx) {
+    const { today, timeZone } = ctx || {};
+    for (const v of [paidAt, filedAt]) {
+      const ms = momentOf(v);
+      if (ms === null) continue;
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(ms).map((x) => [x.type, x.value]));
+      const day = `${p.year}-${p.month}-${p.day}`;
+      if (!today || day <= today) return day;
+    }
+    return today || null;
+  }
+
   const api = {
+    paidAtOf, dayPaid,
     PLATFORMS, PAID_WHEN_PLACED,
-    platformOf, paidState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf, madeCustomerUntouched, madeClientRemovable, madeForPending,
+    platformOf, paidState, storeState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf, madeCustomerUntouched, madeClientRemovable, madeForPending,
     storeStatusOf, scopedRef, statusFor, fingerprint, pending,
-    linePrices, paidTotal,
+    linePrices, paidTotal, storePayment, comesInAsJob, receivedInFull, paidInAnother,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytWebstoreOrder = api;

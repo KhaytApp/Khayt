@@ -480,6 +480,7 @@ struct ColourPlanEngineTests {
         ])
         let s = try await engine.summariseColourPlan(plan, inventory: Self.shelf, settings: [:])
         #expect(abs((s.rows[0].cost ?? 0) - 1.2) < 1e-9)
+        // "white" is a 500 g spool: a gram is priced over the spool's size, never what is left on it.
         #expect(abs(s.totalCost - (1.2 + 0.84)) < 1e-9)
         #expect(s.slots == ["red", "white"])
         #expect(s.overflow == 0)

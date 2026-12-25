@@ -106,6 +106,13 @@ const KNOWN_ABSENT = {
     ['KhaytForeman', 'renderer/dashboard.js'],
     ['KhaytForemanShell', 'renderer/themes.js'],
     ['KhaytIntakeView', 'renderer/wire-events.js'],
+    // Khayt's refined Inventory (Dec 25); Bed Ready keeps the page inventory.js draws. Every read is guarded.
+    ['KhaytInventoryView', 'renderer/inventory.js'],
+    ['KhaytInventoryView', 'renderer/wire-events.js'],
+    // Khayt's refined Calculator, the same way.
+    ['KhaytCalculatorView', 'renderer/build.js'],
+    ['KhaytCalculatorView', 'renderer/machines.js'],
+    ['KhaytCalculatorView', 'renderer/wire-events.js'],
     ['KhaytMedusa', 'renderer/settings.js'],
     ['KhaytMeridian', 'renderer/dashboard.js'],
     ['KhaytMeridianShell', 'renderer/themes.js'],
@@ -129,10 +136,13 @@ const KNOWN_ABSENT = {
     // Tabby/Tamara are Khayt's business feature (payment links); the dashboard's read of the held
     // payments is guarded, so Bed Ready lists none (#3141).
     ['KhaytBnplConfirm', 'renderer/dashboard.js'],
+    // ZATCA is Khayt's business feature; the dashboard's read is guarded, so Bed Ready lists none.
+    ['KhaytZatcaQr', 'renderer/dashboard.js'],
     // Credit notes (#3075/#3086): Bed Ready is hobbyist-only and issues none. Both reads are guarded:
     // the duplicate-numbers screen groups by the stored number when the module is absent, and its
     // "New number" button does nothing, so the money code is deliberately not loaded there.
     ['KhaytInvoiceReversal', 'lib/invoice-document.js'],
+    ['KhaytInvoiceReversal', 'lib/order-new.js'],
     ['KhaytInvoiceReversal', 'renderer/settings.js'],
     // Gift cards are Khayt's business feature: Bed Ready holds none, so the cloud merge's gift-card
     // restore (#3211, restoreGiftCardsAfterMerge) is a guarded read that does nothing there.

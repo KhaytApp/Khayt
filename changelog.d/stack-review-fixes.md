@@ -1,0 +1,3 @@
+- An order your store partly refunded now says what to record, so the customer isn't asked for the refunded part again.
+- "Pipeline demand" and the reorder suggestions follow the location you have chosen.
+- The customer page of a job you deleted is taken down after a restart only once Khayt has synced, so a page you published again on another computer stays up.

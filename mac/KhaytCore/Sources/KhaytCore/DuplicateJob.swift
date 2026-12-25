@@ -217,10 +217,19 @@ public enum DuplicateJob {
         } else {
             input.removeValue(forKey: "overheadPerHour")
         }
+        // Amounts in a currency nobody has a rate for: never on the new job, the caller refuses.
+        if let code = shop["noRate"], code != .null { input["noRate"] = code }
         // 6. A customer the book no longer has: a walk-in.
         if let id = liveClientId(.object(o), clients: book.clients) { input["clientId"] = id }
         else { input.removeValue(forKey: "clientId") }
         return input
+    }
+
+    /// The currency nobody has a rate for that `jobInput` found on the original, or nil
+    /// (`lib/record-duplicate.js refusal`'s `no_rate`).
+    public static func noRate(_ input: [String: JSONValue]) -> String? {
+        if case .string(let code)? = input["noRate"], !code.isEmpty { return code }
+        return nil
     }
 
     // MARK: - The route (`orderDuplicate`)
@@ -314,6 +323,13 @@ public enum DuplicateJob {
         guard !rows(input["parts"]).isEmpty else {
             return Outcome(status: 409, body: .object(["error": .string("A job with no parts cannot be priced again"),
                                                        "code": .string("no_parts")]),
+                           order: nil, settings: nil, input: input)
+        }
+        // Nor one with amounts in a currency nobody has a rate for: 10 pounds are not 10 riyals.
+        if let code = noRate(input) {
+            return Outcome(status: 409, body: .object([
+                "error": .string("This job has amounts in \(code), and there is no rate for it in Settings"),
+                "code": .string("no_rate"), "currency": .string(code)]),
                            order: nil, settings: nil, input: input)
         }
         // Nor one whose parts say nothing to price it from: the copy would open at 0, at

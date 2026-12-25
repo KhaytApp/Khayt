@@ -287,10 +287,15 @@
     const unpriced = !!(Parts && typeof Parts.priceNeeded === 'function' && Parts.priceNeeded(o));
     // Nor is it paid: owing nothing yet, it read as settled.
     if (unpriced) Object.assign(payload, { priceToSet: true, paid: false });
+    // PAID AT THE STORE, AMOUNT UNKNOWN or partly paid, refunded or cancelled there
+    // (lib/order-payment.js storePaymentAnswer): the page asks for nothing.
+    const Pay = sibling('KhaytOrderPayment');
+    const nothingAsked = unpriced || !!(Pay && typeof Pay.storePaymentAnswer === 'function'
+      && Pay.storePaymentAnswer(o, 'auto').answer !== 'allow');
     // The deposit the page's pay-deposit button charges: quoteDepositAsked, the SAME figure `due`
     // says — what is left of the deposit after what was paid toward it, capped at the cash owed, and
     // none past the quote's last day (the cloud's deposit block does not check expiry itself).
-    if (isQuote && !unpriced) {
+    if (isQuote && !nothingAsked) {
       const asked = quoteDepositAsked(o, c);
       const text = asked > 0 ? pageMoney(asked, code) : '';
       if (text && +text > 0) {
@@ -300,11 +305,11 @@
     }
     // An http(s) address only, as the balance's pay link below already was: this
     // goes onto a public page, and a `javascript:` link is not a way to pay.
-    if (isQuote && !unpriced && /^https?:\/\//i.test(String(o.cloudPayUrl || ''))) payload.payUrl = o.cloudPayUrl;
+    if (isQuote && !nothingAsked && /^https?:\/\//i.test(String(o.cloudPayUrl || ''))) payload.payUrl = o.cloudPayUrl;
 
     // An outstanding balance on an active order — let the customer pay it from
     // the portal, the way the quote deposit works.
-    if (!isQuote && !unpriced && o.status !== 'completed' && o.status !== 'delivered') {
+    if (!isQuote && !nothingAsked && o.status !== 'completed' && o.status !== 'delivered') {
       // Against what is DUE: tax on top is owed too — except on an order
       // settled before it was (`orderDueRaw`), which owes nothing more.
       // The CASH still owed (cashOwedRaw): a gift card, a credit note or a carried credit that
@@ -343,6 +348,9 @@
       if (shipping) payload.shipping = shipping;
     }
 
+    // Which currency the symbol stands for ("$" is several): the cloud asks for a new approval when it changes.
+    if (payload.currency && code) payload.currencyCode = code;
+
     const built = {
       kind: isQuote ? 'quote' : 'order',
       payload,
@@ -351,7 +359,7 @@
     if (typeof o.intakeId === 'string' && o.intakeId) built.intakeId = o.intakeId;
     // What the customer is asked to pay, for the cloud's matching: beside customerEmail, never in
     // the public payload (dueFor).
-    const due = unpriced ? null : dueFor(o, c);
+    const due = nothingAsked ? null : dueFor(o, c);
     if (due) built.due = due;
     return built;
   }
@@ -571,6 +579,149 @@
   }
 
   /**
+   * WHO PUBLISHED THE PAGE LAST: `portalPageBy: { id, at }` on the job, written at publish. The id is the
+   * random one the computer made for itself, no name; it is on neither the page nor the API. It is no edit
+   * of its own (lib/sync.js leaves it out of a job's content), a phone never sets it (PHONE_NEVER in
+   * lib/lan-store-deltas.js), and `at` is always past the one before, whatever the clock says.
+   * `print` (shopPrint): the shop's details the page was built from, so another computer can tell whether its
+   * own are the same: `{ id, at, shop, pay }`.
+   */
+  function publishedBy(order, self, now, print) {
+    if (typeof self !== 'string' || !self) return { portalPageBy: undefined };
+    const was = pageBy(order), p = print || {};
+    const by = { id: self, at: new Date(Math.max(Number(now) || 0, was ? was.at + 1 : 0)).toISOString() };
+    if (isPrint(p.shop) && isPrint(p.pay)) { by.shop = p.shop; by.pay = p.pay; }
+    return { portalPageBy: by };
+  }
+
+  /**
+   * THE SHOP'S DETAILS A PAGE IS BUILT FROM, as two short fingerprints (Dev Hub, Dec 25). Settings don't sync, so
+   * a computer may take another's page over only when its own are the same (samePrint).
+   *   `shop`  names and addresses in every language, VAT number, pickup hours, map link, currency, and the tax
+   *           the bills go by: its mode and rates, 'none' without a rate; and the language the page is written in
+   *           (`lang`, this computer's own; missing is 'en'), so an English computer doesn't turn an Arabic page English
+   *   `pay`   the pay link this computer remembers; it counts only for a job without a link of its own
+   * Text trimmed and in Unicode's composed form (NFC); an empty field is left out, so "" and missing are one.
+   * `key=value`, sorted by key, joined by U+001F; then FNV-1a (32 bits) over the UTF-16 units twice, from
+   * 0x811c9dc5 and from 0x01234567, eight hex digits each.
+   */
+  const isPrint = (v) => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+  function shopPrint(settings) {
+    const s = settings && typeof settings === 'object' ? settings : {};
+    const clean = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).normalize('NFC').split('\u001f').join(' ').trim() : '');
+    const fields = { currency: clean(s.currency), hours: clean(s.pickupHours), map: clean(s.pickupMapUrl), vat: clean(s.vat), lang: clean(s.lang).toLowerCase() || 'en' };
+    const Lang = sibling('KhaytContentLanguages');
+    for (const base of ['addr', 'biz']) {
+      const keys = Lang && typeof Lang.allKeys === 'function' ? Lang.allKeys(base) : [base + 'En', base + 'Ar'];
+      for (const k of [base, ...keys]) fields[k] = clean(s[k]);
+    }
+    const Tax = sibling('KhaytTax');
+    const prof = Tax && typeof Tax.profileFromSettings === 'function' ? Tax.profileFromSettings(s) : { rates: [] };
+    fields.tax = prof.rates.length ? prof.mode + ':' + prof.rates.map((r) => String(r.percent) + (r.compound ? 'c' : '')).join('+') : 'none';
+    const text = Object.keys(fields).filter((k) => fields[k]).sort().map((k) => k + '=' + fields[k]).join('\u001f');
+    return { shop: print16(text), pay: print16(clean((s.cloud || {}).lastPayUrl)) };
+  }
+  function print16(text) {
+    return [0x811c9dc5, 0x01234567].map((from) => {
+      let h = from;
+      for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+      return h.toString(16).padStart(8, '0');
+    }).join('');
+  }
+  /** Was the job's page built from the details `print` stands for? A page without fingerprints (an older version's): no. */
+  function samePrint(order, print) {
+    const o = order || {}, by = o.portalPageBy && typeof o.portalPageBy === 'object' ? o.portalPageBy : {}, p = print || {};
+    if (!isPrint(by.shop) || by.shop !== p.shop) return false;
+    return /^https?:\/\//i.test(String(o.cloudPayUrl || '')) || (isPrint(by.pay) && by.pay === p.pay);
+  }
+  /**
+   * THE SHOP'S DETAILS CHANGED (a new address, a VAT number, opening hours): the pages this computer (`self`)
+   * published still show the old ones, and nothing else touches the page of a finished job. → those jobs, open ones
+   * first, else in book order. Each is owed this once: publishing stamps the new details (publishedBy).
+   * Never another computer's page (settings don't sync, so two computers would undo each other's), nor one nobody is
+   * known for or without fingerprints (up to 4.17.2), nor one already waiting for a retry, given up or coming down.
+   * Nothing without a shop name. Another LANGUAGE alone is no change of the shop's details: whoever switches the app
+   * to Arabic for a minute doesn't turn every page Arabic. Nor is the remembered pay link. Pure.
+   */
+  const APP_LANGS = ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh'];
+  const CLOSED = ['completed', 'shipped', 'delivered', 'cancelled', 'canceled', 'voided', 'split'];
+  function pagesToRenew(orders, self, settings, named) {
+    if (typeof self !== 'string' || !self || named !== true) return [];
+    const s = settings && typeof settings === 'object' ? settings : {};
+    const now = new Set([s.lang, ...APP_LANGS].map((lang) => shopPrint({ ...s, lang }).shop));
+    const due = (Array.isArray(orders) ? orders : []).filter((o) => {
+      if (!o || o.cloudPublished !== true || typeof o.trackingToken !== 'string' || !o.trackingToken) return false;
+      if (o.portalTakedownPending === true || o.portalRepublishOwed === true || o.portalRepublishGaveUp === true) return false;
+      const by = pageBy(o);
+      return !!by && by.id === self && isPrint(o.portalPageBy.shop) && !now.has(o.portalPageBy.shop);
+    });
+    const open = (o) => !CLOSED.includes(o.status) && o.voidedAt == null;
+    return [...due.filter(open), ...due.filter((o) => !open(o))];
+  }
+  /**
+   * DO THE PAGES GO OUT AGAIN? Only when the shop's details changed ON THIS COMPUTER (review of Dec 25, O1). `last`:
+   * the print (renewPrint) it last finished for, kept beside the book and never in it. Going by the pages alone, two
+   * computers with one id (a copied data folder) and different addresses would each undo the other's pages for ever.
+   * `due`: how many pages pagesToRenew names now. → 'remember' (keep renewPrint as `last`, send nothing: the first
+   * look ever, or no page to send), 'none' (nothing changed here), or 'begin'. The app's language is no change. Pure.
+   */
+  function renewPrint(settings) { return shopPrint({ ...(settings && typeof settings === 'object' ? settings : {}), lang: 'en' }).shop; }
+  function renewTurn(last, settings, due) {
+    if (!isPrint(last)) return 'remember';
+    if (last === renewPrint(settings)) return 'none';
+    return due > 0 ? 'begin' : 'remember';
+  }
+  /** → { id, at } (ms), or null: nobody known, or not a value publishedBy wrote. */
+  function pageBy(order) {
+    const v = (order || {}).portalPageBy;
+    const at = v && typeof v === 'object' && typeof v.at === 'string' ? Date.parse(v.at) : NaN;
+    return typeof (v || {}).id === 'string' && v.id && at <= 253402300799999 ? { id: v.id, at } : null;   // to the year 9999: a date past it is nobody's
+  }
+
+  /**
+   * WHOSE TURN is an owed page? It is built from the publishing computer's settings (shop name, address,
+   * tax, language), and settings don't sync, so another computer would put its own on it. This computer
+   * (`self`): at once. Nobody known (`by`), as on every page up to 4.17.2: at once with a shop name (`named`), never
+   * without one, which would put "Khayt" on the customer's page. Another one waits REPUBLISH_OTHERS_WAIT_MS from when it
+   * first saw the page owed (`seenAt`), and never sends one without a shop name (`named`), or one built from
+   * other shop details than its own (`same`: samePrint). Asked after republishDue. Pure.
+   *
+   * A PHONE'S CHANGE (`phone`, owedByPhone) waits REPUBLISH_PHONE_WAIT_MS (Dev Hub, Dec 25): a payment taken on
+   * the phone while the publishing computer is off left the customer's page asking for money already paid. Each
+   * computer adds its own fixed part of REPUBLISH_PHONE_EXTRA_MS (phoneExtraOf), so two that see the change together
+   * don't both take the page over.
+   */
+  const REPUBLISH_OTHERS_WAIT_MS = 15 * 60 * 1000;
+  const REPUBLISH_PHONE_WAIT_MS = 5 * 60 * 1000;
+  const REPUBLISH_PHONE_EXTRA_MS = 3 * 60 * 1000;
+  /** This computer's own part of the extra, 0 to 180000 ms: FNV-1a (32 bits) over its id's UTF-16 units. */
+  function phoneExtraOf(self) {
+    let h = 0x811c9dc5;
+    for (const c of typeof self === 'string' ? self.split('') : []) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+    return h % (REPUBLISH_PHONE_EXTRA_MS + 1);
+  }
+  const waited = (c, ms) => Number.isFinite(c.seenAt) && Number(c.now) - c.seenAt >= ms;
+  /** Owed with no failed try behind it: marked for a phone's change (a phone publishes nothing). A failed publish counts its tries. */
+  function owedByPhone(order) {
+    const o = order || {};
+    return o.portalRepublishOwed === true && !(Number(o.portalRepublishTries) > 0);
+  }
+  function republishTurn(o) {
+    const c = o || {};
+    if (c.by && c.by === c.self) return true;
+    if (!c.by) return c.named === true;
+    return c.named === true && c.same === true && waited(c, c.phone === true ? REPUBLISH_PHONE_WAIT_MS + phoneExtraOf(c.self) : REPUBLISH_OTHERS_WAIT_MS);
+  }
+
+  /** An owed page nobody here will send: another computer's or nobody's, its wait over, and no shop name, or other shop details, to send it with. Same input.
+   *  A phone's change: only once every other computer has had its turn. */
+  function republishLeft(o) {
+    const c = o || {};
+    const can = c.named === true && (!c.by || c.same === true);
+    return !(c.by && c.by === c.self) && !can && waited(c, c.phone === true ? REPUBLISH_PHONE_WAIT_MS + REPUBLISH_PHONE_EXTRA_MS : REPUBLISH_OTHERS_WAIT_MS);
+  }
+
+  /**
    * The published quotes whose last day has PASSED since their page was last published, so their
    * `due` (a deposit) must come off: nothing else republishes a quote on the day after it expires
    * (#3044 re-review). `today`: the shop's local YYYY-MM-DD. A job is owed this ONCE per expiry
@@ -598,6 +749,16 @@
   }
 
   /**
+   * The job's page as it would be published now, as text; '' when nothing is published. Compared before
+   * and after a change that came from a phone: a phone publishes nothing itself, so the computer that
+   * takes its change publishes the page again when this differs (renderer/integrations.js).
+   */
+  function pageOf(order, ctx) {
+    const req = requestFor(order, ctx);
+    return req ? JSON.stringify(req) : '';
+  }
+
+  /**
    * The path the request is PUT to, under the shop's cloud base URL.
    *
    * Spelled here rather than in each host because it is the one part of the
@@ -614,7 +775,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, REPUBLISH_GIVE_UP_AFTER, requestFor, pathFor, shippingFor,
+    renewPrint, renewTurn, wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, republishTurn, republishLeft, shopPrint, samePrint, pagesToRenew, publishedBy, pageBy, REPUBLISH_OTHERS_WAIT_MS, REPUBLISH_PHONE_WAIT_MS, REPUBLISH_PHONE_EXTRA_MS, phoneExtraOf, owedByPhone, REPUBLISH_GIVE_UP_AFTER, requestFor, pageOf, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

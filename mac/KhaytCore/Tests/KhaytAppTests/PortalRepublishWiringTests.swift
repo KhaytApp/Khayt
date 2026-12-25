@@ -124,6 +124,8 @@ extension LibraryEditPerfTests {
             j["portalRepublishNextAt"] = .number(1000)
             jobs[0] = .object(j); root["printLog"] = .array(jobs)
         }
+        var settings = Shop.settings(root)
+        settings["bizEn"] = .string("Bracket Works"); root["settings"] = .object(settings)
         try await withPerfBook(root) { shop, url in
             await shop.drainPortalRepublish()
             // No cloud: requestFor builds nothing, so nothing is owed any more (the desktop's rule).

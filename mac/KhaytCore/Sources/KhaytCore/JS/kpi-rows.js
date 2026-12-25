@@ -199,6 +199,12 @@
       if (!hasInputs || !(each > 0)) each = (+p.unitCost || 0) > 0 ? +p.unitCost : Math.max(0, +p.baseCost || 0);
       parts += each * qty;
     }
+    // With `noteCtx`, a job with a part saved without its rates or its filament's price costs what the P&L
+    // counts for it (lib/pnl-report.js stockedCost), so the two cannot disagree about that job.
+    const N = c.noteCtx ? notesRule() : null;
+    if (N && P && typeof P.stockedCost === 'function' && +order.costBasis > 0 && N.estimated(order, c.noteCtx)) {
+      return P.stockedCost(order, Object.assign({}, costCtx, { noteCtx: c.noteCtx })) + oncePackaging;
+    }
     const share = (P && typeof P.stockShare === 'function') ? P.stockShare(order, costCtx) : 1;
     return parts * share + oncePackaging;
   }
@@ -214,6 +220,36 @@
     return !!on && on <= o.dueDate;
   }
 
+  const notesRule = () => {
+    const N = (typeof global !== 'undefined' && global.KhaytReportNotes) || null;
+    if (N) return N;
+    const R = sibling('KhaytPrintRates', './print-rates.js');
+    return (typeof global !== 'undefined' && global.KhaytReportNotes) || (R && R.reportNotes) || null;
+  };
+
+  /** The jobs a KPI view is about: its days, its location, its rules for what counts. */
+  function inView(inp) {
+    const from = inp.from || '';
+    const to = inp.to || '';
+    const locId = inp.locationId || '';
+    const locationOf = typeof inp.locationOf === 'function' ? inp.locationOf : null;
+    return (Array.isArray(inp.orders) ? inp.orders : []).filter((o) => {
+      if (!counts(o)) return false;
+      if (!inRange(o.date, from, to)) return false;
+      // A location filter with no way to read an order's location matches
+      // everything, rather than silently hiding the whole book.
+      if (locId && locationOf && locationOf(o) !== locId) return false;
+      return true;
+    });
+  }
+
+  /** What to say under those KPIs (lib/print-rates.js KhaytReportNotes), about the finished jobs in them. */
+  function kpiNotes(input) {
+    const inp = input || {};
+    const N = inp.noteCtx ? notesRule() : null;
+    return N ? N.notesOf(inView(inp).filter(isDone), inp.noteCtx) : null;
+  }
+
   /**
    * The rows `KhaytKpi.computeKpis` wants.
    *
@@ -227,14 +263,11 @@
    *        per order, already in the shop's base currency
    * @param {(o: object) => string} [input.clientName]
    * @param {string} [input.unassigned]  what to call an order with no client
+   * @param {object} [input.noteCtx]  with it, a finished job nobody has priced is left out; `kpiNotes` names it
    */
   function kpiRows(input) {
     const inp = input || {};
-    const orders = Array.isArray(inp.orders) ? inp.orders : [];
-    const from = inp.from || '';
-    const to = inp.to || '';
-    const locId = inp.locationId || '';
-    const locationOf = typeof inp.locationOf === 'function' ? inp.locationOf : null;
+    const N = inp.noteCtx ? notesRule() : null;
     const money = typeof inp.money === 'function' ? inp.money : () => ({});
     const clientName = typeof inp.clientName === 'function' ? inp.clientName : () => '';
     const unassigned = inp.unassigned || '—';
@@ -251,14 +284,7 @@
         ? (typeof tax.profileForOrder === 'function' ? tax.profileForOrder(o, inp.settings) : tax.profileFromSettings(inp.settings))
         : null);
 
-    return orders.filter((o) => {
-      if (!counts(o)) return false;
-      if (!inRange(o.date, from, to)) return false;
-      // A location filter with no way to read an order's location matches
-      // everything, rather than silently hiding the whole book.
-      if (locId && locationOf && locationOf(o) !== locId) return false;
-      return true;
-    }).map((o) => {
+    return inView(inp).filter((o) => !(N && isDone(o) && N.unpriced(o))).map((o) => {
       const m = money(o) || {};
       const netRevenue = () => {
         const profile = profileOf(o);
@@ -335,14 +361,15 @@
     return {
       revenue,
       goal,
-      pct: goal > 0 ? Math.min(100, (revenue / goal) * 100) : 0,
+      pct: goal > 0 ? Math.min(100, (revenue / goal) * 100) : 0,   // the bar
+      earnedPct: goal > 0 ? (revenue / goal) * 100 : 0,             // what is said: 129%, not a full 100%
       reached: goal > 0 && revenue >= goal,
       forecast: day > 0 && day < days && revenue > 0 ? Math.round((revenue / day) * days) : null,
       deltaPct: previous > 0 ? ((revenue - previous) / previous) * 100 : null,
     };
   }
 
-  const api = { bounds, inRange, counts, isDone, doneOn, localDayOf, onTime, orderCost, kpiRows,
+  const api = { bounds, inRange, counts, isDone, doneOn, localDayOf, onTime, orderCost, kpiRows, kpiNotes,
     tradeRevenue, goalPace };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytKpiRows = api;

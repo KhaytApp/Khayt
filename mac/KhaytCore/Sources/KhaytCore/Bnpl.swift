@@ -102,14 +102,24 @@ public struct BnplResult: Codable, Sendable, Equatable {
     public var remoteStatus: String?
     public var step: String?
     public var captured: Bool?
+    /// For a paid check: what the provider says it took, `{ amount, currency }`. `.null` is the
+    /// provider NOT saying, which is held for the shop (lib/bnpl-confirm.js cameIn); nil is a host
+    /// that does not pass it on, where the asked amount counts. The two must not be mixed up.
+    public var received: JSONValue?
+    /// Part of what came in had been given back before it was booked: a closed link then says so.
+    public var refunded: Bool?
+    /// Taken by hand at the provider while the payment is still open: `{ amount, currency }`, said meanwhile.
+    public var takenSoFar: JSONValue?
 
     public init(ok: Bool, status: Int? = nil, error: String? = nil, url: String? = nil,
                 checkoutId: String? = nil, paymentId: String? = nil, orderId: String? = nil,
                 state: String? = nil, remoteStatus: String? = nil, step: String? = nil,
-                captured: Bool? = nil) {
+                captured: Bool? = nil, received: JSONValue? = nil,
+                refunded: Bool? = nil, takenSoFar: JSONValue? = nil) {
         self.ok = ok; self.status = status; self.error = error; self.url = url
         self.checkoutId = checkoutId; self.paymentId = paymentId; self.orderId = orderId
         self.state = state; self.remoteStatus = remoteStatus; self.step = step; self.captured = captured
+        self.received = received; self.refunded = refunded; self.takenSoFar = takenSoFar
     }
 
     /// A provider's status is a string by its docs; anything else is read as
@@ -132,6 +142,10 @@ public struct BnplResult: Codable, Sendable, Equatable {
         remoteStatus = text(.remoteStatus)
         step = text(.step)
         captured = try? c.decodeIfPresent(Bool.self, forKey: .captured)
+        refunded = try? c.decodeIfPresent(Bool.self, forKey: .refunded)
+        takenSoFar = try? c.decodeIfPresent(JSONValue.self, forKey: .takenSoFar)
+        // `decodeIfPresent` would read a null as absent.
+        received = c.contains(.received) ? ((try? c.decode(JSONValue.self, forKey: .received)) ?? .null) : nil
     }
 
     var json: JSONValue {
@@ -154,6 +168,21 @@ public enum BnplHeld {
             if let a = l["appliedAt"], a != .null { return nil }
             return l
         }
+    }
+
+    /// `paidIn(link)`: what came in on a link, in the currency it came in, else what the customer
+    /// was asked for. `amount` alone is in the JOB's currency on a link made since Dec 2026.
+    public static func paidIn(_ link: [String: JSONValue]) -> (amount: Double, currency: String) {
+        func number(_ v: JSONValue?) -> Double {
+            if case .number(let n)? = v { return n }
+            return 0
+        }
+        if case .object(let got)? = link["received"] {
+            return (number(got["amount"]), JSSemantics.text(got["currency"]))
+        }
+        let asked = number(link["askedAmount"])
+        return (asked > 0 ? asked : number(link["amount"]),
+                JSSemantics.text(link["currency"]).trimmingCharacters(in: .whitespaces).uppercased())
     }
 
     /// `dismissUnapplied(order, linkId, now)`: "It was the same payment". The

@@ -141,6 +141,9 @@ enum SendChecks {
             return Line(title: words.callIt("mac.sc_unnamed"), hint: words.callIt("mac.sc_sliced_hint", ["name": .string(printer)]))
         case "not-sliced":
             return Line(title: words.callIt("mac.send_not_sliced"))
+        case "no-start-code":
+            return Line(title: words.callIt("sc.no_start"),
+                        hint: words.callIt(f.start == FileStart.none.rawValue ? "sc.no_start_hint" : "sc.basic_start_hint", ["printer": .string(printer)]))
         case "head-not-reported":
             return Line(title: words.callIt("mac.sc_not_reported", ["n": tool]), hint: words.callIt("mac.sc_not_checked"))
         default:

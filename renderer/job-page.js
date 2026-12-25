@@ -55,10 +55,11 @@
     if (!parts.length) return html`<p class="jp-empty">${t('jp.no_parts')}</p>`;
     return parts.map((p) => {
       const qty = Math.max(1, +p.qty || 1);
-      const what = [`×${qty}`, [p.material, p.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+      const what = [`×${qty}`, [shownMaterial(p.material), p.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       const g = +p.printWeight || +p.weight || 0;
       const h = +p.printTime || 0;
-      const size = [g ? `${Math.round(g)} g` : '', h ? `${Math.floor(h)}h ${Math.round((h % 1) * 60)}m` : ''].filter(Boolean).join(' · ');
+      const mins = Math.round(h * 60);
+      const size = [g ? t('ca.grams', { n: Math.round(g) }) : '', h ? t('board.hours_minutes', { h: Math.floor(mins / 60), m: mins % 60 }) : ''].filter(Boolean).join(' · ');
       return html`<div class="jp-part"><div><div class="jp-part-name">${p.name || '—'}</div>
         <div class="jp-sub">${what}</div></div><div class="jp-num">${size}</div></div>`;
     });
@@ -210,6 +211,45 @@
       </div>`).concat((BC && BC.askedShortLinks ? BC.askedShortLinks(o, bcCtx) : []).map((x) => html`<div class="jp-pav" role="alert">
         <b>${t('bnpl.asked_short', { service: svcOf(x.link), amount: paidText(x.link), owed: money(o, x.owed), project })}</b>
       </div>`));
+    // Its invoice went to ZATCA with another currency's amounts as riyals (lib/zatca-qr.js reportedForeign).
+    const zf = global.KhaytZatcaQr && global.KhaytZatcaQr.reportedForeign
+      ? global.KhaytZatcaQr.reportedForeign(o, global.settings, global.clients, ((global.settings || {}).zatcaPhase2 || {}).submissions) : null;
+    const zatcaOld = !zf ? '' : html`<div class="jp-pav" role="alert">
+        <b>${t(zf.sure ? 'zatca2.foreign_line' : 'zatca2.foreign_maybe', { currency: zf.currency })}</b>
+        <span>${t('zatca2.foreign_ask')}</span>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="zatca-checked">${t('bnpl.checked')}</button></div>
+      </div>`;
+    // A Salla or Zid order that may be billed with the tax twice (lib/store-order-job.js billedOver).
+    const so = global.KhaytStoreOrderJob && global.KhaytStoreOrderJob.billedOver
+      ? global.KhaytStoreOrderJob.billedOver(o, { settings: global.settings, clients: global.clients, orders: global.printLog || [] }) : null;
+    const service = so ? t('secret.area.' + so.platform) : '';
+    const storeOver = !so ? '' : html`<div class="jp-pav" role="alert">
+        <b>${t('store.over_line', { service, billed: money(o, so.billed), total: money(o, so.reported), over: money(o, so.over) })}</b>
+        <span>${t(so.invoiced ? 'store.over_invoiced' : 'store.over_check', { service })}</span>
+        ${typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit') ? ''
+      : html`<div class="jp-actions"><button type="button" class="btn small" data-jp="store-over-checked">${t('bnpl.checked')}</button></div>`}
+      </div>`;
+    // Paid at the store, amount unknown (lib/order-payment.js storePaidWaits): the shop answers it.
+    const payCtx = { settings: global.settings, clients: global.clients, orders: global.printLog || [] };
+    const storeOffer = OP && OP.storePaidWaits && OP.storePaidWaits(o) ? { amount: OP.storePaidOffer(o, payCtx) } : null;
+    const storePaid = !storeOffer ? '' : html`<div class="jp-pav" role="alert">
+        <b>${t(o.storePaidReserved === true ? 'pay.store_reserved' : 'pay.store_unknown')}</b>
+        <span>${t(o.storePaidReserved === true ? 'store.reserved_hint' : 'store.paid_hint')}</span>
+        ${storeOffer.amount === null ? html`<span>${t('store.paid_set_price')}</span>` : ''}
+        ${typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit') ? ''
+      : html`<div class="jp-actions">${storeOffer.amount === null ? '' : html`<button type="button" class="btn small" data-jp="store-paid-record">${t('store.paid_record', { amount: money(o, storeOffer.amount) })}</button>`}
+          ${ownerHere() ? html`<button type="button" class="btn small" data-jp="store-paid-not">${t('store.paid_not')}</button>` : ''}</div>`}
+      </div>`;
+    // Partly paid, refunded, cancelled at the store (storeAsksFirst): the payment that really came
+    // (Record payment is in the money block above), or "it wasn't paid".
+    const storeState = OP && OP.storeAsksFirst && !storeOffer ? OP.storeAsksFirst(o) : '';
+    const storeHint = { partly_paid: 'store.check_record', partly_refunded: 'store.check_kept' }[storeState] || 'store.check_first';
+    const storeSaid = !storeState ? '' : html`<div class="jp-pav" role="alert">
+        <b>${t('pay.store_state_' + storeState)}</b>
+        <span>${t(storeHint)}</span>
+        ${!ownerHere() || (typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit')) ? ''
+      : html`<div class="jp-actions"><button type="button" class="btn small" data-jp="store-paid-not">${t('store.paid_not')}</button></div>`}
+      </div>`;
     // Something left to do at Tabby or Tamara: a part captured by hand, only a part booked, never finished.
     const bnplNotes = (BC && BC.linkNotices && global.bnplNoticeText ? BC.linkNotices(o, bcCtx) : []).map((n) => html`<div class="jp-pav" role="alert">
         <b>${global.bnplNoticeText({ ...n, provider: n.link.provider }, project)}</b>
@@ -217,7 +257,7 @@
       </div>`);
     const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
         <b>${l.heldFor ? t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: svcOf(l), amount: paidText(l), project }) : t('bnpl.unapplied_line', { service: svcOf(l), amount: paidText(l) })}</b>
-        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>
+        <div class="jp-actions">${BC.canApply(o, l, bcCtx) ? html`<button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>` : ''}
           <button type="button" class="btn small" data-jp="bnpl-same" data-link="${String(l.id)}">${t(l.heldFor ? 'bnpl.handled' : 'bnpl.same_payment')}</button></div>
       </div>`);
     // THE CREDIT NOTES ISSUED ON THIS JOB (#3174, Figma 259:351; the Mac's InvoiceBlock): its number,
@@ -225,7 +265,9 @@
     // has no number until its first print or send, which gives it one.
     const R = global.KhaytInvoiceReversal;
     const notes = (Array.isArray(o.creditNotes) ? o.creditNotes : []).filter((n) => n && n.id != null);
-    const cnRows = !notes.length || !R ? '' : html`<div class="jp-cn-list">${notes.map((n, i) => {
+    // Taken back (lib/order-new.js keepUndone): its number stays used, so it stays listed.
+    const undone = (Array.isArray(o.creditNotesUndone) ? o.creditNotesUndone : []).filter((n) => n && n.number);
+    const cnRows = !(notes.length || undone.length) || !R ? '' : html`<div class="jp-cn-list">${notes.map((n, i) => {
       const carried = n.carried === true && !(typeof n.number === 'string' && n.number);
       const own = carried ? '' : R.creditNoteNumber(o, n);
       // A note from before notes were numbered prints its job's number, so #n tells several apart.
@@ -236,7 +278,7 @@
       return html`<div class="jp-cn-row"><span class="jp-cn-line">${line}</span>
         <span class="jp-cn-acts"><button type="button" class="btn ghost small" data-jp="cn-print" data-note="${String(n.id)}">${t('jp.cn_print_again')}</button>
         <button type="button" class="btn ghost small" data-jp="cn-send" data-note="${String(n.id)}">${t('jp.cn_send')}</button></span></div>`;
-    })}</div>`;
+    })}${undone.map((n) => html`<div class="jp-cn-row"><span class="jp-cn-line">${[n.number, day(n.at) || '', '\u2212 ' + money(o, +n.amount || 0), t('jp.cn_cancelled')].filter(Boolean).join(' · ')}</span></div>`)}</div>`;
     // THE MONEY BLOCK (C1, Figma 294:151, at the C2 type scale): what is owed is the headline, beside
     // the button that changes it; a bar says how far along the money is; the rows say where the
     // figures come from. Display only: every figure is a lib/ rule's (order-money, order-payment,
@@ -245,9 +287,10 @@
     const hero = html`<div class="jp-money-hero">
         <div class="jp-money-figure${b.late ? ' is-late' : ''}${b.state === 'settled' ? ' is-settled' : ''}">
           <span class="jp-money-label">${b.label}</span>
-          <span class="jp-money-amount">${money(o, b.headline)}</span>
+          ${b.tbd ? html`<span class="jp-money-amount is-tbd">${global.priceTbdText()}</span>` : html`<span class="jp-money-amount">${money(o, b.headline)}</span>`}
           ${b.late ? html`<span class="jp-money-late">${b.late}</span>` : ''}
         </div>
+        ${b.tbd ? html`<div class="jp-money-acts"><button type="button" class="btn primary" data-jp="set-price">${t('job.set_price')}</button></div>` : ''}
         ${b.state === 'owed' && mayEditInvoicing() ? html`<div class="jp-money-acts">
           ${b.late && typeof global.sendPaymentReminder === 'function' ? html`<button type="button" class="btn" data-jp="money-remind">${t('dash.reminder_send')}</button>` : ''}
           <button type="button" class="btn primary" data-jp="money-pay">${t('jp.step.record_payment')}</button></div>` : ''}
@@ -256,28 +299,33 @@
         ${b.bar.map((s) => html`<span class="jp-money-seg is-${s.kind}" style="inline-size:${s.pct.toFixed(2)}%"></span>`)}</div>` : '';
     const caption = b.caption ? html`<p class="jp-money-caption">${b.caption}</p>` : '';
     // On a quote the headline IS the total (Figma D), so its rows are only the split.
-    const taxRows = b.tax ? [quote ? '' : row(t('jp.total_incl', { tax: b.tax.name }), money(o, b.total)),
+    const taxRows = b.tbd ? [] : b.tax ? [quote ? '' : row(t('jp.total_incl', { tax: b.tax.name }), money(o, b.total)),
       row(t('jp.before_tax', { tax: b.tax.name }), money(o, b.tax.net)),
       ...b.tax.lines.map((l) => row(`${l.label} ${l.percent}%`, money(o, l.amount)))]
       : [quote ? '' : row(t('common.total'), money(o, b.total))];
     const rows = [...taxRows,
       b.credited > 0 ? row(t('doc.credit_notes'), '− ' + money(o, b.credited)) : '',
-      quote ? '' : row(t('jp.paid'), money(o, paid)),
+      // A store order is paid before it is a job, so its quote says what came in.
+      quote && !(paid > 0) ? '' : row(t('jp.paid'), money(o, paid)),
+      paid > 0 && o.storePaidFrom === 'lines' ? html`<p class="jp-note">${t('store.paid_lines')}</p>` : '',
       carryRow,
       owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : ''];
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
-      mismatch, bnplOld, bnplNotes, bnplHeld, pav,
+      quote && typeof heldApprovalLine === 'function' && heldApprovalLine(o) ? html`<p class="jp-note jp-pav-excess" role="status">${heldApprovalLine(o)}</p>` : '',
+      storePaid, storeSaid, zatcaOld, storeOver, mismatch, bnplOld, bnplNotes, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
       // figures (lib/portal-refresh.js republishFailed). Publishing again from the portal sheet clears it.
       o.portalRepublishGaveUp === true ? html`<p class="jp-note jp-pav-excess">${t('jp.portal_not_updated')}</p>` : '',
+      // Another computer published it last, and without a shop name this one never sends it by itself.
+      typeof portalPageLeft === 'function' && portalPageLeft(o) ? html`<p class="jp-note jp-pav-excess">${t(KhaytPortalRefresh.pageBy(o) || shopNamed() ? 'jp.portal_other_computer' : 'jp.portal_no_name')}</p>` : '',
       // The shop's own numbers, not the customer's: muted, under a rule.
       html`<div class="jp-money-rows is-shop">${[row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted'),
       // A product's labour and packaging, charged once at the order level.
       once > 0 ? row(t('jp.labour_once'), money(o, once / fx), 'is-muted') : '',
-      row(t('jp.margin'), margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted')]}</div>`]}`;
+      row(t('jp.margin'), b.tbd ? '—' : margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted')]}</div>`]}`;
   }
 
   /** "{n} days late", with the language's own plural form when it has one (Arabic: one, two, few). */
@@ -324,6 +372,9 @@
       : null;
 
     let state = 'closed';
+    // Nobody has set its price (lib/part-from-print-file.js): the 0 on it is not a total.
+    const tbd = typeof global.priceIsTbd === 'function' && global.priceIsTbd(o)
+      && !o.voidedAt && !o.creditedAt && o.status !== 'cancelled';
     if (steps.stage === 'quote') state = 'quote';
     else if (o.voidedAt || o.creditedAt || o.status === 'cancelled') state = 'closed';
     else if (owed > 0.005) state = 'owed';
@@ -369,7 +420,7 @@
       if (credited > 0) caption = [caption, t('jp.credited_tail', { amount: money(o, credited) })].filter(Boolean).join(' · ');
     }
 
-    return { state, label, headline, total, credited, late: late.trim(), bar, caption, tax };
+    return { state, label, headline, total, credited, late: late.trim(), bar, caption, tax, ...(tbd ? { tbd: true } : {}) };
   }
 
   const PR = () => global.KhaytPaymentReminder;
@@ -466,7 +517,7 @@
     const cur = o.operatorId && !live.some((op) => op.id === o.operatorId) ? ops.find((op) => op.id === o.operatorId) : null;
     const opts = [html`<option value="">${t('jp.no_operator')}</option>`]
       .concat(live.map((op) => html`<option value="${op.id}"${op.id === o.operatorId ? ' selected' : ''}>${op.name || op.id}</option>`))
-      .concat(o.operatorId && !live.some((op) => op.id === o.operatorId) ? [html`<option value="${o.operatorId}" selected>${(cur && cur.name) || o.operatorId}</option>`] : []);
+      .concat(o.operatorId && !live.some((op) => op.id === o.operatorId) ? [html`<option value="${o.operatorId}" selected>${(cur && cur.name) || t('op.former')}</option>`] : []);
     return html`<label class="jp-op">${t('jp.operator')} <select data-jp-op>${opts}</select></label>`;
   }
 
@@ -480,10 +531,28 @@
     return true;
   }
 
+  /**
+   * "No invoice number yet", beside the job's own number, while syncing has been down for over an
+   * hour (lib/order-new.js numbersStuck). The status bar says it too, but not every look has one.
+   */
+  function numberWaitsHtml(o) {
+    const say = (key) => (typeof numbersStuckText === 'function' ? numbersStuckText(key, o) : '');
+    const line = say('workbench.status.no_number');
+    return html`<div id="jpNumberWaits" class="jp-number-waits"${line ? '' : html` hidden`} title="${line ? say('cloud.numbers_wait') : ''}">${line}</div>`;
+  }
+
+  /** Syncing came back or stopped while the page is open: only that line is drawn again. */
+  function paintJobNumberWaits() {
+    const el = document.getElementById('jpNumberWaits');
+    const o = el && byId(openId);
+    if (o) el.outerHTML = html`${numberWaitsHtml(o)}`;
+  }
+
   function pageHtml(o) {
     const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const ref = typeof jobRef === 'function' ? jobRef(o) : o.id;
-    const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', o.material || ''].filter(Boolean).join(' · ');
+    const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', shownMaterial(o.material) || ''].filter(Boolean).join(' · ');
+    const who = operatorHtml(o);
     const blocked = [steps.primary, ...(steps.secondary || [])].find((s) => s && s.blocked);
     const track = (steps.track || []).map((tk) => html`<li class="jp-track-step is-${tk.state}"><span class="jp-dot"></span>
         <span class="jp-track-name">${stageWord(tk.stage)}</span><span class="jp-sub">${day(tk.at)}</span></li>`);
@@ -493,10 +562,11 @@
       <header class="jp-head">
         <div class="jp-head-text">
           <div class="jp-eyebrow">${t('jp.eyebrow', { ref })}</div>
+          ${numberWaitsHtml(o)}
           <h2 class="jp-title">${o.project || ref}
             <span class="badge ${steps.pill.stage === 'paid' ? 'pay-paid' : steps.pill.stage}">${stageWord(steps.pill.stage)}</span>
             ${steps.late ? html`<span class="badge overdue">${t('jp.late')}</span>` : ''}</h2>
-          <div class="jp-sub">${sub} · ${operatorHtml(o)}</div>
+          <div class="jp-sub">${sub}${sub && who ? ' · ' : ''}${who}</div>
         </div>
         <div class="jp-steps" role="group" aria-label="${t('jp.next_steps')}">
           ${(steps.secondary || []).map((s) => stepBtn(s, false))}
@@ -621,10 +691,12 @@
       if (out.overpaid > 0) global.toast(t('pay.overpaid', { amount: money(o, out.overpaid) }), 'warning', 12000);
       else global.toast(t('bnpl.applied'), 'success');
     } else {
+      const held = !!((o.bnplLinks || []).find((x) => x && String(x.id) === String(linkId)) || {}).heldFor;
       const out = BC.dismissUnapplied(o, linkId, new Date().toISOString());
       if (!out.ok) return;
       if (typeof global.saveAll === 'function') global.saveAll();
-      global.toast(t('bnpl.dismissed'), 'success');
+      // A held payment was taken care of by hand, not "the same payment": the line simply goes.
+      if (!held) global.toast(t('bnpl.dismissed'), 'success');
     }
     render();
   }
@@ -677,6 +749,36 @@
     const typed = document.getElementById('pavAmount');
     const hint = document.getElementById('pavPaidIn');
     if (typed && hint) typed.addEventListener('input', () => { hint.textContent = paidBackText(o, typed.value); });
+  }
+
+  /** The shop's answer to "paid at the store, amount unknown": all that is owed was paid, or nothing was. */
+  async function answerStorePaid(id, wasPaid) {
+    const P = global.KhaytOrderPayment;
+    if (!byId(id) || !P || !mayEditInvoicing()) return;
+    if (!wasPaid && !ownerHere()) { global.toast(t('store.not_paid_owner'), 'error', 7000); return; }
+    // Asked once: "it wasn't paid" can't be taken back.
+    const asked = wasPaid ? [] : P.storeNotPaidWords(byId(id));
+    if (!wasPaid && (!asked.length || !(await global.confirmModal(asked.map((k) => t(k)).join(' '), { title: t('store.paid_not_q'), okText: t('store.paid_not'), focusCancel: true })))) { render(); return; }
+    // Read AFTER the question: a merge may have replaced the job, or another device answered it. Then
+    // nothing is written, and the page shows the job as it is now.
+    const o = byId(id);
+    if (!o || !mayEditInvoicing()) return;
+    // Another answer than the one asked about, by now: shown again, nothing written.
+    if (wasPaid ? !P.storePaidWaits(o) : (!ownerHere() || P.storeNotPaidWords(o).join() !== asked.join())) { render(); return; }
+    const today = global.localDateStr();
+    const ctx = { settings: global.settings, clients: global.clients, orders: global.printLog || [], today, computer: typeof global.knownComputer === 'function' ? global.knownComputer() : undefined };
+    const amount = wasPaid ? P.storePaidOffer(o, ctx) : null;
+    if (wasPaid && amount === null) return;
+    const r = wasPaid ? P.recordPayment(o, { amount, method: 'other', paidAt: P.storePaidDay(o, ctx) }, ctx) : P.storeNotPaid(o);
+    if (!r || r.refused || r.ask || r.ok === false) return;
+    // Settled, so it is a job now (lib/order-payment.js filedAsJob). The store sent the buyer its own receipt.
+    await global.runPaymentEffects(o, r.effects.filter((e) => e.type !== 'email'));
+    render();
+  }
+
+  /** Is the owner at this computer? Without people or a lock, whoever is here is. */
+  function ownerHere() {
+    return typeof global.currentOperatorRoleKey !== 'function' || global.currentOperatorRoleKey() === 'owner';
   }
 
   /** Money moves only for a profile that may edit invoicing (as a payment is gated). */
@@ -794,6 +896,7 @@
     if (!b) return;
     if (b.dataset.jp === 'back') { closeJobPage(); return; }
     if (b.dataset.jp === 'edit') { openJobSheet(openId); return; }
+    if (b.dataset.jp === 'set-price') { global.openToSetPrice(openId); return; }
     if (b.dataset.jp === 'ms-refresh') { refreshMilestones(); return; }
     if (b.dataset.jp === 'plan') { openPaymentPlanDialog(openId); return; }
     if (b.dataset.jp === 'money-pay') { if (mayEditInvoicing()) openPaymentModal(openId); return; }
@@ -865,6 +968,17 @@
       if (o && mayEditInvoicing() && global.KhaytBnplConfirm.reviewBooked(o, b.dataset.link, new Date().toISOString()).ok) { global.saveAll(); render(); }
       return;
     }
+    if (b.dataset.jp === 'zatca-checked') {
+      const o = byId(openId);
+      if (o && mayEditInvoicing() && global.KhaytZatcaQr.reviewReported(o, new Date().toISOString()).ok) { global.saveAll(); render(); }
+      return;
+    }
+    if (b.dataset.jp === 'store-over-checked') {
+      const o = byId(openId);
+      if (o && mayEditInvoicing() && global.KhaytStoreOrderJob.overChecked(o, new Date().toISOString()).ok) { global.saveAll(); render(); }
+      return;
+    }
+    if (b.dataset.jp === 'store-paid-record' || b.dataset.jp === 'store-paid-not') { answerStorePaid(openId, b.dataset.jp === 'store-paid-record'); return; }
     if (b.dataset.jp === 'bnpl-noted') {
       const o = byId(openId);
       if (o && mayEditInvoicing() && global.KhaytBnplConfirm.takenCare(o, b.dataset.link, b.dataset.kind).ok) { global.saveAll(); render(); }
@@ -943,5 +1057,5 @@
     global.saveAll = wrapped;
   }
 
-  Object.assign(global, { openJobPage, closeJobPage, refreshJobPage, openRecordRefund: openRefundAfterVoid });
+  Object.assign(global, { openJobPage, closeJobPage, refreshJobPage, paintJobNumberWaits, openRecordRefund: openRefundAfterVoid });
 })(typeof window !== 'undefined' ? window : globalThis);

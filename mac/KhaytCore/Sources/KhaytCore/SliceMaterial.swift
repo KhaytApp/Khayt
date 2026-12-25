@@ -10,16 +10,22 @@ public enum SliceMaterial {
     /// The material a slicer's settings are written for ("PLA+" is PLA, "PETG-CF" isn't PETG); empty when the
     /// name says none Khayt knows, or two of them (`lib/loaded-colours.js kind`).
     public static func kind(_ material: String) -> String {
-        let s = material.uppercased(), all = NSRange(s.startIndex..., in: s)
+        // "PET-G" is PETG. "Support for PLA" is what comes off the part, not the part's PLA.
+        let s = material.uppercased().replacing(/(^|[^A-Z])PET[ -]G(?=$|[^A-Z])/, with: { $0.output.1 + "PETG" })
+        let all = NSRange(s.startIndex..., in: s)
         func found(_ pattern: String) -> [String] {
             guard let r = try? NSRegularExpression(pattern: "(?:^|[^A-Z])(" + pattern + ")(?=$|[^A-Z])") else { return [] }
             return r.matches(in: s, range: all).compactMap { Range($0.range(at: 1), in: s).map { String(s[$0]) } }
         }
-        let bases = Set(found("PETG|PCTG|PET|PLA|ABS|ASA|TPU|PC|PAHT|PPA|PPS|PA[ -]?(?:612|66|6|11|12)|PA|NYLON|PVA|BVOH|HIPS|PP|PE")
+        if s.contains(/(?:^|[^A-Z])SUPPORT/) { return "" }
+        var bases = Set(found("PETG|PCTG|PET|PLA|ABS|ASA|TPU|PC|PAHT|PPA|PPS|PA[ -]?(?:612|66|6|11|12)|PA|NYLON|PVA|BVOH|HIPS|PP|PE")
             .map { $0 == "NYLON" ? "PA" : $0.filter { $0 != " " && $0 != "-" } })
+        // "PA6 Nylon" and "Nylon PA12" say one material twice.
+        if bases.count == 2, bases.contains(where: { $0.contains(/^PA[0-9]/) }) { bases.remove("PA") }
         guard bases.count == 1, let base = bases.first else { return "" }
-        if !found("CF\\d*|CARBON").isEmpty { return base + "-CF" }
-        if !found("GF\\d*|GLASS").isEmpty { return base + "-GF" }
+        // "Carbon" and "Glass" alone are colours ("PLA Carbon Black"): filled only when the name says so.
+        if !found("CF\\d*|CARBON[ -]?(?:FIB(?:RE|ER)S?|FILLED)").isEmpty { return base + "-CF" }
+        if !found("GF\\d*|GLASS[ -]?(?:FIB(?:RE|ER)S?|FILLED)").isEmpty { return base + "-GF" }
         return base + (found("AERO|LW|FOAM(?:ING)?").isEmpty ? "" : "-AERO")
     }
 

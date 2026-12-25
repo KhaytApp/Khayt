@@ -641,3 +641,39 @@ test('no customers, an empty list or a customer not found stamps the kind only, 
     assert.equal(order.invoiceType, 'simplified');
   }
 });
+
+test('one way of writing an amount, and no drawing code as text', () => {
+  const html = (name) => { const c = CASES.find((x) => x.name === name); return render(c.order, c.opts, c.money); };
+  const usd = html('dollars-ar');
+  assert.equal((usd.match(/\$/g) || []).length, (usd.match(/<bdi dir="ltr">[−\d.,]+<\/bdi>\u00a0<bdi class="cur">\$<\/bdi>/g) || []).length, 'every $ is written the one way');
+  assert.ok(usd.includes('<bdi dir="ltr">−'), 'the minus goes with its figure');
+  const foreign = html('foreign-currency');
+  assert.ok(!foreign.includes('&lt;svg'), 'the riyal sign is drawn');
+  assert.match(foreign, /131\.25<span class="unit"><svg class="riyal"/);
+  // It is the price at the job's rate: the total, or the total before a tax that is added on top.
+  assert.ok(foreign.includes('>Total in SAR<'));
+  const c = CASES.find((x) => x.name === 'foreign-currency');
+  const onTop = render(c.order, { settings: Object.assign({}, SHOP, { tax: { name: 'VAT', mode: 'exclusive', rates: [{ id: 'v', label: 'VAT', percent: 15 }] } }) }, c.money);
+  assert.ok(onTop.includes('>Total before tax in SAR<') && !onTop.includes('>Total in SAR<'));
+  assert.match(onTop, /131\.25<span class="unit"><svg class="riyal"/, 'the figure is the same');
+  for (const n of ['plain-en', 'plain-ar']) assert.ok(!html(n).includes('class="cur"'), 'the riyal is written as before');
+  const riyalAr = render(CASES.find((x) => x.name === 'discount-rush-shipping').order, { settings: Object.assign({}, SHOP, { contentLangs: ['ar', 'en'] }), language: 'ar' });
+  assert.match(riyalAr, /<bdi dir="ltr">−162\.50<\/bdi> <svg class="riyal"/, 'in Arabic the minus stands before its figure');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'invoice.css'), 'utf8'), /\.row \.v \.unit \{ margin-inline-start: 4px; \}/, 'a space before the riyal on Total and Paid');
+});
+
+test('invoice.css: the greys can be read, on paper and on the Modern band', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'invoice.css'), 'utf8');
+  const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const base = css.slice(css.indexOf('.inv {'));
+  const v = (name, from = base) => new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(from)[1];
+  for (const ground of ['#ffffff', v('cream'), v('highlight')]) assert.ok(ratio(v('ink-mute'), ground) >= 4.5, ground);
+  const band = /\.inv-header > \* \{([^}]*)\}/.exec(css)[1];
+  assert.match(band, /--brand: #fff; --ink: #fff; --ink-soft: #fff;/);
+  assert.ok(ratio(v('ink-mute', band), v('brand')) >= 4.5);
+  assert.match(css, /\.mark:empty \{ display: none; \}/);
+  for (const copy of ['ios/KhaytCompanion/Resources', 'mac/KhaytCore/Sources/KhaytApp/Resources']) {
+    assert.equal(fs.readFileSync(path.join(__dirname, '..', copy, 'invoice.css'), 'utf8'), css, `${copy} has the same invoice.css`);
+  }
+});

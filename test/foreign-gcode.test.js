@@ -252,7 +252,7 @@ test('a Bambu with two nozzles is refused, however the shop wrote its name, and 
   }
   // Against Bambu Studio's own presets: the count is theirs, not ours.
   for (const [model, nozzles] of Object.entries(VEC.stockNozzles)) {
-    const r = M.convertMembers(from('Snapmaker U1'), { targetProfile: { id: 'x', name: model, flavour: 'bambu', printerModel: model } });
+    const r = M.convertMembers(from('Snapmaker U1'), { targetProfile: { id: 'x', name: model, flavour: 'bambu', printerModel: model, bed: { x: 180, y: 180, z: 180 } } });
     assert.equal(r.ok ? null : r.code, nozzles > 1 ? 'two_nozzles' : null, model);
   }
 });

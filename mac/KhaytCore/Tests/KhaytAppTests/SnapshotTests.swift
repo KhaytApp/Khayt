@@ -1017,11 +1017,9 @@ import KhaytCore
         let engine = try #require(shop.engine)
         let at = "2026-09-02T10:15:00.000Z"
 
-        let read = try await engine.zatcaReporting(
-            settings: ["enableZatca": .bool(true),
-                       "zatcaPhase2": .object(["enabled": .bool(true),
-                                               "pcsid": .string("cert")])],
-            orders: [
+        let charges: [String: JSONValue] = ["enableZatca": .bool(true), "enableVat": .bool(true), "vatRate": .number(15),
+                                            "zatcaPhase2": .object(["enabled": .bool(true), "pcsid": .string("cert")])]
+        let orders: [JSONValue] = [
                 .object(["id": .string("ORD-1"), "status": .string("completed"),
                          "zatcaSubmission": .object([
                             "status": .string("accepted"), "icv": .number(41),
@@ -1037,8 +1035,14 @@ import KhaytCore
                             "status": .string("error"), "icv": .number(43),
                             "at": .string(at),
                             "message": .string("Network unreachable")])]),
-            ])
+            ]
+        let read = try await engine.zatcaReporting(settings: charges, orders: orders, sending: true)
         #expect(read.unreported == 3, "only the accepted one is settled")
+        // A shop that charges no VAT has nothing to report.
+        var free = charges
+        free["enableVat"] = .bool(false)
+        let none = try await engine.zatcaReporting(settings: free, orders: orders, sending: true)
+        #expect(none.unreported == 0)
 
         try render(
             VStack(alignment: .leading, spacing: 16) {

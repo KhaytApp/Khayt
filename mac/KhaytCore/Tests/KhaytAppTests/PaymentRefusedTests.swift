@@ -59,6 +59,6 @@ struct PaymentRefusedTests {
     func callersStop() {
         #expect(MenuCoverageTests.source("Shop+Money.swift").contains("try Self.throwIfRefused(done, words: self.words, settings: settings)"))
         #expect(MenuCoverageTests.source("Shop+Bnpl.swift").contains("try Self.throwIfRefused(done, words: self.words, settings: settings)"))
-        #expect(MenuCoverageTests.source("OnlineOrders.swift").contains("if done.refused == nil { job = done.order }"))
+        #expect(MenuCoverageTests.source("OnlineOrders.swift").contains("if done.refused == nil, done.ask == nil { job = done.order; recorded = true }"))
     }
 }

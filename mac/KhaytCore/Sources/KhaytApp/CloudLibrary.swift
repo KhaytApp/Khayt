@@ -906,11 +906,13 @@ extension Shop {
     /// is on. Best effort, like the other app's: a failure is said, never a
     /// reason to undo the import.
     func backUpToCloud(ids: [String]) async {
+        let turn = cloudTurn
         guard let engine, let config = await cloudConfig(), config.backsUp else { return }
         var failed = 0
         var backedUp: FileStates = [:]
         let remote = libraryRemoteId
         for file in files where ids.contains(file.id) {
+            if vaultLocked(config, since: turn) { break }
             guard let url = modelFile(for: file) else { continue }
             // Never a file its drive has not downloaded: uploading it reads
             // it, and reading it downloads it. The storage pass indexes an
@@ -926,7 +928,7 @@ extension Shop {
                 try await CloudLibrary.ensureInBucket(config.remote, key: key, file: url, engine: engine)
                 backedUp[file.id, default: [:]][url.lastPathComponent] = LibrarySyncIndex.backedUp(url, remote: remote)
             }
-            catch { failed += 1 }
+            catch { if vaultLocked(config, since: turn) { break }; failed += 1 }
         }
         recordSync(backedUp)
         if failed > 0 { cloudLibraryProblem = words.callIt("mac.cloudlib_backup_some_failed", ["n": .number(Double(failed))]) }
@@ -951,6 +953,7 @@ extension Shop {
     /// try again", which used to send the shop to Settings to upload the WHOLE
     /// library — hours for a big one — to sell a single model.
     func backUpModels(only: Set<String>?) async -> (done: Int, failed: Int, total: Int)? {
+        let turn = cloudTurn
         guard let engine, let config = await cloudConfig(), let roots = libraryRoots else {
             cloudLibraryProblem = words.callIt("mac.cloudlib_not_set_up"); return nil
         }
@@ -966,6 +969,7 @@ extension Shop {
         var proved: FileStates = [:]
         let remote = libraryRemoteId
         for file in all {
+            if vaultLocked(config, since: turn) { break }
             cloudProgress = (done: done, total: all.count, name: file.filename)
             let key = S3.objectKey(prefix: config.prefix, id: file.id ?? "", filename: file.filename)
             do {
@@ -975,7 +979,7 @@ extension Shop {
                     proved[id, default: [:]][file.filename] = LibrarySyncIndex.backedUp(url, remote: remote)
                 }
             }
-            catch { failed += 1 }
+            catch { if vaultLocked(config, since: turn) { break }; failed += 1 }
             done += 1
         }
         recordSync(proved)
@@ -1041,6 +1045,7 @@ extension Shop {
         // Deleting this Mac's copies of the library's files is the storage
         // setting's business (the staff lock): it went unasked.
         guard permitted("settings", "edit") else { cloudLibraryProblem = moveProblem; return }
+        let turn = cloudTurn
         guard let engine, let config = await cloudConfig(), let roots = libraryRoots else {
             cloudLibraryProblem = words.callIt("mac.cloudlib_not_set_up"); return
         }
@@ -1057,6 +1062,7 @@ extension Shop {
         var moved = 0, freed = 0.0
         var failures: [String] = []
         for (i, file) in candidates.enumerated() {
+            if vaultLocked(config, since: turn) { break }
             cloudProgress = (done: i, total: candidates.count, name: file.filename)
             let url = URL(fileURLWithPath: file.fullPath)
             let key = S3.objectKey(prefix: config.prefix, id: file.id ?? "", filename: file.filename)
@@ -1073,7 +1079,7 @@ extension Shop {
         cloudLibraryNote = words.callIt("mac.cloudlib_freed", ["n": .number(Double(moved)),
                                                      "total": .number(Double(candidates.count)),
                                                      "size": .string(human)])
-        if !failures.isEmpty { cloudLibraryProblem = failures.prefix(3).joined(separator: "\n") }
+        if !failures.isEmpty, !vaultLocked(config, since: turn) { cloudLibraryProblem = failures.prefix(3).joined(separator: "\n") }
         await load(source)
     }
 
@@ -1661,6 +1667,7 @@ extension Shop {
     /// An error from the bucket, in the shop's language when it is one of
     /// ours; the system's own description otherwise.
     func cloudSay(_ error: Error) -> String {
+        if error is LeftTheShop { return words.callIt("mac.vault_locked") }
         if let g = error as? GoogleSignIn.Failure {
             switch g {
             case .google(let said): return words.callIt("mac.gdrive_page_google_said") + " " + said

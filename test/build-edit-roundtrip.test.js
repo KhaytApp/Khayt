@@ -46,7 +46,7 @@ test('the attached file is cleared after adding, so it cannot leak onto the next
 test('the live cost preview snapshots the same cost inputs as the cart', () => {
   // Omitting qty made packaging un-amortised (a 20-unit part previewed at 17.00 and
   // landed in the cart at 7.50); omitting filamentId skipped the resin per-kg branch.
-  const preview = between('function calculateLivePartCost', '\n}');
+  const preview = between('function formPart()', '\n}');
   for (const field of ['qty', 'filamentId', 'supportWeight', 'printWeight', 'printTime']) {
     assert.ok(new RegExp(`\\b${field}\\s*:`).test(preview),
       `the live preview omits ${field}, so it will disagree with the cart`);

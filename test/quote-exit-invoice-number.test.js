@@ -65,10 +65,10 @@ test('every desktop path that moves a job calls it', () => {
   const flows = read('renderer/order-flows.js');
   const upd = flows.slice(flows.indexOf('function updateStatus('), flows.indexOf('function holdOrder('));
   // Both branches: the completion prompt, and the plain move.
-  assert.equal((upd.match(/ensureOrderInvoiceNumber\(order, newStatus\)/g) || []).length, 2);
+  assert.equal((upd.match(/ensureOrderInvoiceNumber\(order, newStatus, \{ auto \}\)/g) || []).length, 2);
   // The plain move takes it before the Undo snapshot, so an Undo keeps the
   // number and moving the quote out again leaves no gap in the sequence.
-  assert.ok(upd.indexOf('ensureOrderInvoiceNumber(order, newStatus);\n  const _undoIdx')
+  assert.ok(upd.indexOf('ensureOrderInvoiceNumber(order, newStatus, { auto });\n  const _undoIdx')
     > 0, 'numbered before the Undo snapshot');
   // The batch bar goes through moveOrdersTo, which numbers before the rule moves it.
   const logs = read('renderer/logs.js');

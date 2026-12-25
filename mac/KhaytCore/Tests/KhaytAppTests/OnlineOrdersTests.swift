@@ -210,7 +210,7 @@ struct OnlineOrderReadingTests {
         let engine = try #require(shop.engine)
         var root: [String: JSONValue] = ["settings": .object(shop.settingsDict), "products": .array(shop.productRows),
                                          "printLog": .array([]), "clients": .array([])]
-        let put = try await Shop.putOnlineOrder(order, input: job.input, paid: false, into: &root,
+        let put = try await Shop.putOnlineOrder(order, input: job.input, into: &root,
                                                 engine: engine, now: Date())
         #expect(put.recorded != .alreadyThere)
         let made = try #require(Shop.rows(root, "printLog").compactMap(Shop.asObject)
@@ -240,7 +240,7 @@ struct OnlineOrderReadingTests {
         #expect(Shop.plainString(job.input["notes"])?.contains(said) != true, "notes print on the customer's packing slip")
         var root: [String: JSONValue] = ["settings": .object(shop.settingsDict), "products": .array(shop.productRows),
                                          "printLog": .array([]), "clients": .array([])]
-        let put = try await Shop.putOnlineOrder(order, input: job.input, paid: true, into: &root,
+        let put = try await Shop.putOnlineOrder(order, input: job.input, into: &root,
                                                 engine: engine, now: Date())
         guard case .made(let id, _, _, let paid) = put.recorded else { Issue.record("not recorded"); return }
         #expect(!paid && put.webhooks.isEmpty)
@@ -266,6 +266,17 @@ struct OnlineOrderReadingTests {
                 .replacingOccurrences(of: "{products}", with: "Lamp, Vase")
             #expect(Shop.withoutOnlineToDo([noPrice, paid, "0.6 nozzle"].joined(separator: "\n")) == "0.6 nozzle", "\(lang)")
             #expect(Shop.withoutOnlineToDo(noPrice).isEmpty, "\(lang)")
+        }
+        // What the store said of the payment, too: the shared rule's own list.
+        let js = try String(contentsOf: PrinterFinderTests.repoRoot.appending(path: "lib/record-duplicate.js"), encoding: .utf8)
+        for said in StoreNotes.sentences {
+            #expect(js.contains("\"\(said)\""), "\(said)")
+            #expect(Shop.withoutOnlineToDo(said + "\n0.6 nozzle") == "0.6 nozzle")
+        }
+        #expect(StoreNotes.sentences.count == 45)
+        let shop = await Self.shop()
+        for key in ["store.partly_paid", "store.refunded", "store.cancelled", "store.unpaid", "store.unknown"] {
+            #expect(StoreNotes.sentences.contains(shop.words.callIt(key)), "\(key): \(shop.words.callIt(key))")
         }
         #expect(Shop.withoutOnlineToDo("0.6 nozzle\n\nCall first") == "0.6 nozzle\n\nCall first")
         #expect(Shop.withoutOnlineToDo("").isEmpty)

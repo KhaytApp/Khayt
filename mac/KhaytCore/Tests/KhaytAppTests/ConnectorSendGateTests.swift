@@ -124,6 +124,60 @@ extension LibraryEditPerfTests {
         }
     }
 
+    /// A made-up connector whose button and event both state what the customer owes.
+    static func gatePays() async throws -> JSONValue {
+        let shop = await ConnectorInstallTests.shop()
+        let engine = try #require(shop.engine)
+        let manifest = try JSONDecoder().decode(JSONValue.self, from: Data(#"""
+        {"khayt": {"manifest": 1}, "id": "com.example.pays", "name": {"en": "Pays"}, "publisher": "Example Ltd",
+         "version": "1.0.0", "domains": ["api.example.com"],
+         "actions": [{"id": "link", "label": {"en": "Link"}, "placement": "order", "kind": "post",
+                      "url": "https://api.example.com/link", "send": ["order.number", "order.total"]}],
+         "events": [{"event": "order_shipped", "url": "https://api.example.com/shipped", "send": ["order.number", "order.total"]}],
+         "scopes": []}
+        """#.utf8))
+        return try await engine.pluginConsentedEntry(prev: .null, manifest: manifest)
+    }
+
+    @Test("a job nobody has priced: the button names it in words, the event is kept as failed, and both go once it has a price")
+    func connectorGateNoPrice() async throws {
+        let entry = try await Self.gatePays()
+        try await Self.gateWithLamha { shop, _, calls, url in
+            shop.liveConnectorsForTests = [entry]
+            await shop.confirmConnector(entry)
+            let build = try #require(shop.source.build)
+            func price(_ change: @escaping @Sendable (inout [String: JSONValue]) -> Void) async throws {
+                try await StoreWriter.updateOffMain(build) { root in
+                    guard case .array(var log)? = root["printLog"], case .object(var job)? = log.first else { return }
+                    change(&job)
+                    log[0] = .object(job)
+                    root["printLog"] = .array(log)
+                }
+                await shop.load(shop.source)
+            }
+            try await price { $0["priceToSet"] = .bool(true); $0["price"] = .number(0); $0["priceSource"] = nil }
+            let button = ConnectorButton(entryId: "com.example.pays", actionId: "link", label: "Link", opensPage: false)
+            let said = await shop.pressConnector(button, jobId: "J-1", clientId: nil)
+            let words = try #require(shop.priceNotSet("J-1"))
+            #expect(!said.ok)
+            #expect(said.message == words, "the shop reads a code: \(said.message)")
+
+            let item = ConnectorQueued(delivery: "dlv_p1", id: "com.example.pays", event: "order_shipped", orderId: "J-1", attempt: 1)
+            await shop.sendConnectorEvent(item)
+            #expect(calls.count == 0, "an amount went out for a job with no price")
+            let kept = await shop.failedConnectorEvents(pluginId: "com.example.pays")
+            #expect(kept.map(\.delivery) == ["dlv_p1"], "the event was dropped: nobody is told, and nothing can be sent again")
+            #expect(kept.first?.message == Shop.noPriceYet)
+            #expect(shop.noPriceText("J-1") == words)
+
+            try await price { $0["priceToSet"] = nil; $0["price"] = .number(120); $0["priceSource"] = .string("override") }
+            await shop.retryFailedConnectorEvent(delivery: "dlv_p1")
+            #expect(calls.count == 1, "Retry did not send it after the price was set")
+            #expect(try Self.gateOutbox(url).isEmpty)
+            #expect(await shop.pressConnector(button, jobId: "J-1", clientId: nil).ok)
+        }
+    }
+
     @Test("a refresh on an unconfirmed Mac neither posts nor counts as run")
     func connectorGateRefreshGate() async throws {
         try await Self.gateWithLamha(refresh: true) { shop, _, calls, _ in

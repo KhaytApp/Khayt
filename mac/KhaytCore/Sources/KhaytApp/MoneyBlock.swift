@@ -64,6 +64,13 @@ struct MoneyBlock: View {
                      fraction: job.settledFraction)
     }
 
+    /// The job is in one currency and its customer is kept in another: said, so the figure is not
+    /// taken for the customer's money. A job with no currency of its own is in its customer's.
+    static func currencyLine(job: String, client: Client?, words: Words) -> String? {
+        guard !job.isEmpty, let client, !client.currency.isEmpty, client.currency != job else { return nil }
+        return words.callIt("mac.job_other_currency", ["job": .string(job), "customer": .string(client.currency)])
+    }
+
     var body: some View {
         let state = Self.state(of: job)
         let words = shop.words
@@ -89,6 +96,13 @@ struct MoneyBlock: View {
                     .frame(height: 8)
             }
             if let line = Self.detailLine(state, job: job, words: words) {
+                Text(line)
+                    .font(TypeScale.caption())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let line = Self.currencyLine(job: job.currency, client: job.clientId.flatMap { id in shop.clients.first { $0.id == id } },
+                                            words: words) {
                 Text(line)
                     .font(TypeScale.caption())
                     .foregroundStyle(.secondary)

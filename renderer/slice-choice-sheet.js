@@ -61,6 +61,7 @@ function sheetState(plan, chosen) {
     const clash = Number.isInteger(head) && (takenBy[head] || []).length > 1;
     let status;
     if (!h || clash) { status = 'none'; open++; }
+    else if (f.assumed && Number.isInteger(head) && picked) status = 'same';   // nobody named it: it prints as what the head holds
     else if (picked && (problem[f.index] || head !== headOf[f.index])) {
       status = 'substitute';
       substitutes.push({ index: f.index, from: { type: f.type, colour: f.colour }, type: h.material || f.type, colour: h.hex });
@@ -104,16 +105,18 @@ function openSliceChoiceSheet(opts) {
       const sw = (c) => `<span class="scs-swatch" style="background:${hex(c) || 'transparent'}"></span>`;
       const rowHtml = (r) => {
         const f = r.filament;
-        const opts = [`<option value="" ${r.head === null ? 'selected' : ''} disabled>${esc(tr('scs.choose_head', { spool: spoolName(f.colour, f.type) }))}</option>`]
+        // Nobody named its material: called by its number.
+        const named = spoolName(f.colour, f.type), called = named || tr('scs.filament_n', { n: r.index + 1 });
+        const opts = [`<option value="" ${r.head === null ? 'selected' : ''} disabled>${esc(tr('scs.choose_head', { spool: called }))}</option>`]
           .concat(r.options.map((x) => `<option value="${x.head}" ${x.head === r.head ? 'selected' : ''} ${x.taken ? 'disabled' : ''}>${esc(x.label)}${x.taken ? ' · ' + esc(tr('scs.taken')) : ''}</option>`)).join('');
-        const status = r.status === 'same' ? `<div class="scs-ok">✓ ${esc(tr('scs.ok_same'))}</div>`
+        const status = r.status === 'same' ? (named ? `<div class="scs-ok">✓ ${esc(tr('scs.ok_same'))}</div>` : '')
           : r.status === 'substitute' ? `<div class="scs-sub">! ${esc(tr('scs.sub_line', { to: spoolName(r.options.find((x) => x.head === r.head).hex, (loaded.find((h) => h.slot === r.head) || {}).material), from: spoolName(f.colour, f.type) }))}</div>`
-          : `<div class="scs-bad">✕ ${esc(tr('scs.no_head', { spool: spoolName(f.colour, f.type) }))}</div>`;
+          : `<div class="scs-bad">✕ ${esc(tr('scs.no_head', { spool: called }))}</div>`;
         return `<div class="scs-row" data-index="${r.index}">
-            <div class="scs-fil">${sw(f.colour)}<div><div class="scs-fil-name">${esc(spoolName(f.colour, f.type) || f.type)}</div>
-              <div class="scs-fil-sub">${esc(tr('scs.filament_n', { n: r.index + 1 }))}</div></div></div>
+            <div class="scs-fil">${sw(f.colour)}<div><div class="scs-fil-name">${esc(called)}</div>
+              ${named ? `<div class="scs-fil-sub">${esc(tr('scs.filament_n', { n: r.index + 1 }))}</div>` : ''}</div></div>
             <span class="scs-arrow">→</span>
-            <select class="form-control scs-pick" data-index="${r.index}" aria-label="${esc(tr('scs.choose_head', { spool: spoolName(f.colour, f.type) }))}">${opts}</select>
+            <select class="form-control scs-pick" data-index="${r.index}" aria-label="${esc(tr('scs.choose_head', { spool: called }))}">${opts}</select>
           </div>${status}`;
       };
       const subLine = st.substitutes.length
@@ -129,8 +132,9 @@ function openSliceChoiceSheet(opts) {
           <div class="scs-eyebrow">${esc(tr('scs.eyebrow_printer'))}</div>
           ${names ? `<div class="scs-field"><span class="scs-label">${esc(tr('scs.printer'))}</span> <b>${esc(names.machine)}</b></div>
             <div class="scs-source">● ${esc(sourceLine(names.printerFrom))}</div>
-            <div class="scs-field"><span class="scs-label">${esc(tr('scs.process'))}</span> <b>${esc(names.process)}</b></div>` : ''}
-          ${plan.presetError ? `<div class="scs-bad">✕ ${esc(plan.presetError.key ? tr(plan.presetError.key) : plan.presetError.error)}</div>` : ''}
+            <div class="scs-field"><span class="scs-label">${esc(tr('scs.process'))}</span> <b>${esc(names.process)}</b></div>${names.filament ? `
+            <div class="scs-field"><span class="scs-label">${esc(tr('calc.part.filament'))}</span> <b>${esc(names.filament)}</b></div>` : ''}` : ''}
+          ${plan.presetError ? `<div class="scs-bad">✕ ${esc(plan.presetError.key ? tr(plan.presetError.key, plan.presetError.params) : plan.presetError.error)}</div>` : ''}
           ${st.asIs ? `<div class="scs-note">${esc(tr('scs.as_is'))}</div>` : ''}
           ${loaded.length ? `<div class="scs-eyebrow">${esc(tr('scs.eyebrow_loaded', { printer }))}</div>
             <div class="scs-strip">${(pr.heads || []).map((h) => `<span>${sw(h.hex)} ${esc(tr('scs.head_opt', { n: h.slot + 1, spool: spoolName(h.hex, h.material) }))}</span>`).join('')}</div>` : ''}

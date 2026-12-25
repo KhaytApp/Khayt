@@ -41,6 +41,8 @@ struct LibraryDeletePlan: Equatable, Sendable {
     var cloudOnly: [String] = []
     /// The file is the shop's own, in its own folder: the entry goes, not the file.
     var inPlace: [String] = []
+    /// Those stay in the shop's book for its other computers (`Shop.sharesLibrary`).
+    var inPlaceStays = false
     /// No online copy: deleting it from this Mac deletes it for good.
     var onlyHere: [String] = []
     /// Of `cloudOnly`, the ones the shop put in the bucket itself.
@@ -418,7 +420,10 @@ extension Shop {
                                          modelFile: { [libraryRoot = roots.roots] in Shop.modelFile(for: $0, roots: libraryRoot) })
         // Still the question on screen?
         let open = pendingLibraryDelete.map { [$0.id] } ?? pendingLibraryDeletes.map(\.id)
-        if open == plan.ids { deletePlan = plan }
+        if open == plan.ids {
+            deletePlan = plan
+            deletePlan?.inPlaceStays = sharesLibrary
+        }
     }
 
     /// The SECOND LOCK, as `confirmLibraryDeletes` has it: the question's
@@ -463,7 +468,11 @@ extension Shop {
                          ? words.callIt("mac.delete_only_here_all")
                          : line("mac.delete_only_here", plan.onlyHere.count))
         }
-        if !plan.inPlace.isEmpty { lines.append(line("mac.delete_in_place", plan.inPlace.count)) }
+        if !plan.inPlace.isEmpty {
+            lines.append(plan.inPlaceStays
+                         ? words.callIt("mac.delete_in_place_stays", ["n": .number(Double(plan.inPlace.count))])
+                         : line("mac.delete_in_place", plan.inPlace.count))
+        }
         if plan.onlineCount > 0 {
             lines.append(line("mac.delete_completely_says", plan.onlineCount))
             if !plan.handPlaced.isEmpty { lines.append(line("mac.delete_hand_placed", plan.handPlaced.count)) }
@@ -520,8 +529,12 @@ extension Shop {
         let gone = Set(plan.inPlace + (includingOnlyHere ? plan.onlyHere : []))
         let records = files.filter { gone.contains($0.id) }
         if !records.isEmpty { await deleteLibraryFiles(records) } else { await load(source) }
-        importNote = words.callIt("mac.delete_local_done", ["n": .number(Double(removed)),
-                                                            "gone": .number(Double(records.count))])
+        // Linked models that only left this Mac's library are said by the delete.
+        if !(sharesLibrary && records.contains(where: \.isLinked)) || removed > 0 {
+            let left = sharesLibrary ? records.filter { !$0.isLinked } : records
+            importNote = words.callIt("mac.delete_local_done", ["n": .number(Double(removed)),
+                                                                "gone": .number(Double(left.count))])
+        }
         if !failures.isEmpty { importProblem = failures.prefix(5).joined(separator: "\n") }
     }
 
@@ -537,10 +550,12 @@ extension Shop {
         let chosen = Set(plan.ids.map(LibraryLocation.itemDirName))
         let roots = libraryRoots?.roots ?? []
         let keptFor = await PinWork.run { Shop.keysNamedOnDisk(roots: roots, except: chosen) }
-        let result = await Self.deleteOnlineCopies(plan, ids: plan.ids, remote: r.remote, bucket: r.bucket,
+        // A linked model another computer may use keeps its online copy too.
+        let stays = sharesLibrary ? Set(plan.inPlace) : []
+        let result = await Self.deleteOnlineCopies(plan, ids: plan.ids.filter { !stays.contains($0) }, remote: r.remote, bucket: r.bucket,
                                                    remoteTag: r.tag, keptFor: keptFor, prefix: r.prefix,
                                                    fetch: CloudLibrary.fetch)
-        let done = Set(result.done)
+        let done = Set(result.done).union(stays)
         let records = files.filter { done.contains($0.id) }
         if !records.isEmpty { await deleteLibraryFiles(records) }
         let titles = Dictionary(files.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })

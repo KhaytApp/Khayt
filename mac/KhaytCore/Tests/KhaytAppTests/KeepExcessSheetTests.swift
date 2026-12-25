@@ -131,6 +131,6 @@ struct KeepExcessSheetTests {
         #expect(money.contains("overpaidWrites: opening != nil, keepExcess: keepExcess,"))
         #expect(money.contains("paymentKey: key, opening: opening, answer: answer)"))
         #expect(money.contains("overpaidWrites: overpaidWrites, keepExcessAsOwedBack: keepExcess,"))
-        #expect(money.contains("paymentKey: paymentKey, answer: answer, opening: opening)"))
+        #expect(money.contains("paymentKey: paymentKey, answer: answer, opening: opening,"))
     }
 }

@@ -25,6 +25,11 @@ import KhaytCore
 ///   a send that starts a print, 24 hours for one that only sends the file. A retry
 ///   is told how the first went and sends nothing. A send this Mac cannot write
 ///   down is refused before anything reaches the printer.
+/// - **A Stop said meanwhile calls a start off** (`Shop+PhoneStops`), up to the last look
+///   before the upload; after it, the print is stopped as soon as the printer has it.
+/// - **One computer per relayed send** (`RelayedSendTurn`): it is claimed in the cloud
+///   before the upload. Another computer had it: nothing is sent or said, and the
+///   sendId is remembered. Not known: nothing is sent, and the sendId is over.
 ///
 /// Reached from `LanServer` (signed, enrolled phones whose role allows
 /// `machines:control` and the shop's per-printer "send") and from the cloud
@@ -99,12 +104,24 @@ extension Shop {
                                           busy: printerBusy.contains(id) || sendingTo[id] != nil)
     }
 
+    /// Whether this Mac has a current reading of the printer: what `phoneStartGate` goes by.
+    func phoneSees(_ id: Machine.ID, now: Date = Date()) -> Bool {
+        guard let seen = printers.readings[id], let state = seen.status?.state, !state.isEmpty else { return false }
+        return now.timeIntervalSince(seen.at) <= Self.phoneStartFreshFor
+    }
+
     private nonisolated static func refuse(_ status: Int, _ reason: String,
                                            _ more: [String: JSONValue] = [:]) -> (Int, String) {
         var body: [String: JSONValue] = ["ok": .bool(false), "reason": .string(reason)]
         for (k, v) in more { body[k] = v }
         return (status, jsonText(body))
     }
+
+    /// Why a send is "busy" (or its start refused) when another copy of Khayt has the book. Beside the reason,
+    /// not in its place: a phone that doesn't know this word still asks again.
+    nonisolated static let otherCopyWhy = "other-copy"
+    nonisolated static let otherCopyHasIt: [String: JSONValue] = [
+        "why": .string(otherCopyWhy), "message": .string("Another copy of Khayt on this Mac holds the book")]
 
     nonisolated static func jsonText(_ object: [String: JSONValue]) -> String {
         (try? String(decoding: JSONEncoder().encode(JSONValue.object(object)), as: UTF8.self))
@@ -202,7 +219,9 @@ extension Shop {
     }
 
     nonisolated static func findingJSON(_ f: KhaytEngine.SendFinding) -> JSONValue {
-        .object(["code": .string(f.code), "severity": .string(f.severity)])
+        var row: [String: JSONValue] = ["code": .string(f.code), "severity": .string(f.severity)]
+        if let start = f.start { row["start"] = .string(start) }
+        return .object(row)
     }
 
     // MARK: - POST /api/printer/{machineId}/send
@@ -211,8 +230,12 @@ extension Shop {
     /// relay. A send is answered only to whoever made it.
     /// `relayedAt`: when a relayed command was said (the oldest of its stamps;
     /// nil on the LAN).
+    /// `askTurn`: a relayed command's claim on the send, asked at most once. Nothing is
+    /// uploaded before it says `go`. Nil on the LAN. `order`: the command's row in the cloud.
+    /// `again`: a repeat that waited for the first one's answer.
     func phonePrinterSend(_ machineId: String, body value: JSONValue?, who: String, relayedAt: Date? = nil,
-                          now: Date = Date()) async -> (Int, String) {
+                          now: Date = Date(), askTurn: SendClaim? = nil, order: Int? = nil,
+                          note: RelayNote? = nil, again: Bool = false) async -> (Int, String) {
         // lock: system — a paired phone's send; the LAN route takes a signed enrolled device whose role allows machines:control and the shop's per-printer "send", the relay a sealed command from a write-role member holding the shop key; the phone's role is the authority, so this Mac's staff lock is not asked (sendToPrinter byPhone)
         guard engine != nil else { return Self.refuse(503, "busy") }
         keepPhoneSendsOnDisk()
@@ -227,16 +250,40 @@ extension Shop {
             // `changed` only when it is NOT the same send: the same body to the same
             // printer over the other road (LAN, relay) is a retry, told how it went.
             guard held.machineId == machineId, held.body == body else { return Self.refuse(409, "changed") }
-            if let refused = held.refused { return (refused.status, refused.answer) }
+            // Another computer's: quiet to the relay; over the Wi-Fi the phone waits for this
+            // Mac, so it is told.
+            if held.state == PhoneSendLog.elsewhere {
+                return Self.road(held.who) == Self.road(who) ? Self.notMine
+                    : (200, Self.jsonText(RelayedSendTurn.ended(body.sendId, RelayedSendTurn.elsewhere)))
+            }
+            // Its claim is still being asked: whose it is is not known yet.
+            if held.unclaimed, held.state == "sending" {
+                guard !again, let first = phoneTurns.underway[body.sendId] else { return Self.refuse(503, "busy") }
+                return await repeatedAfter(first, machineId, body: value, who: who, relayedAt: relayedAt, now: now, askTurn: askTurn, order: order, note: note)
+            }
+            if let refused = held.refused {
+                if held.unsure == true { note?.unsure = true }
+                return (refused.status, refused.answer)
+            }
             return (200, Self.jsonText(held.answer(body.sendId)))
         }
+        // OVER THE WI-FI, only the copy that owns the book sends, read fresh from the file: two copies of
+        // Khayt open on one book each know a printer the other may be sending to. "busy" is asked again by
+        // the phone itself, and nothing is remembered. (The relay asks before it hands a command over, and its
+        // claim keeps a second computer from starting.) Asked again before the upload and before the start.
+        let build = source.build
+        func otherCopy() -> Bool {
+            guard askTurn == nil, relayedAt == nil, let build else { return false }
+            return !StoreLock.weOwnIt(build)
+        }
+        if otherCopy() { return Self.refuse(503, "busy", Self.otherCopyHasIt) }
         // CLAIMED NOW, before the first await (Fable, #3504 review): this runs on
         // the main actor, so nothing else reads the log between the check above
         // and this line. A second request with the same sendId that arrives
         // while this one awaits the checks is a repeat, never a second send.
         // A refusal below settles it (`refuse`).
         let sendId = body.sendId
-        let claim = PhoneSendLog.Entry(machineId: machineId, body: body, who: who, state: "sending", at: now)
+        let claim = PhoneSendLog.Entry(machineId: machineId, body: body, who: who, state: "sending", at: now, relayed: askTurn != nil)
         let kept = phoneSends.put(sendId, claim)
         // A REFUSED START STAYS REFUSED (the #3540 review, M1; Dev Hub, Dec 22): a phone
         // that slept before it read this answer asks the same send again, perhaps the next
@@ -245,13 +292,58 @@ extension Shop {
         // A person who still wants it taps Send again, which is a new sendId. Only "busy"
         // gives the claim back: the phone asks that one again itself. So does a file sent
         // without a start, which moves nothing.
-        func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
+        let came = phoneSendClock()
+        let start = body.start ? phoneTurns.begin(machineId, said: Self.saidHere(relayedAt ?? now, now: now, local: came, order: order),
+                                                  relayed: askTurn != nil) : nil
+        let answered = start?.answered ?? PhoneLatch<Bool>()
+        phoneTurns.underway[sendId] = answered
+        // The upload ends the start itself, once it has it.
+        var handedOver = false
+        defer {
+            phoneTurns.underway[sendId] = nil
+            if !handedOver, let start { phoneTurns.end(start, started: false, at: phoneSendClock()) }
+            answered.open(true)
+        }
+        var claimAsked = false
+        func turn(_ said: String) async -> RelayedSendTurn.Outcome {
+            guard let askTurn, !claimAsked else { return .go }
+            claimAsked = true
+            let got = await askTurn(Self.object(said))
+            phoneSends.settleTurn(sendId, claim, got)
+            start?.turn = got
+            return got
+        }
+        /// A Stop said after this start came first: nothing starts. The other computer must
+        /// hear it, and only the one that has the send says "stopped".
+        func calledOff() async -> (Int, String) {
+            let said = Self.jsonText(RelayedSendTurn.ended(sendId, RelayedSendTurn.stopped))
+            phoneSends.end(sendId, RelayedSendTurn.stopped)
+            switch await turn(said) {
+            case .go: return (200, said)
+            case .elsewhere: return Self.notMine
+            case .unchecked:
+                phoneSends.end(sendId, RelayedSendTurn.notClaimed)
+                return (200, Self.jsonText(RelayedSendTurn.ended(sendId, RelayedSendTurn.notClaimed)))
+            }
+        }
+        func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) async -> (Int, String) {
             let answer = Self.refuse(status, reason, more)
             if Self.keepsRefused(start: body.start, reason: reason) {
                 phoneSends.keepRefused(sendId, claim, status: answer.0, answer: answer.1, reason: reason, more)
             } else {
                 phoneSends.release(sendId)
             }
+            // Made without a current reading of the printer: it takes the send from nobody,
+            // and a computer that can see the printer speaks first.
+            let said = Self.object(answer.1)
+            if askTurn != nil, !claimAsked, RelayedSendTurn.claims(said),
+               !RelayedSendTurn.claims(said, knows: phoneSees(machineId)) {
+                phoneSends.keepUnsure(sendId)
+                note?.unsure = true
+                return answer
+            }
+            // The other computer must hear it too, or it starts what this one refused.
+            if RelayedSendTurn.claims(said), await turn(answer.1) == .elsewhere { return Self.notMine }
             return answer
         }
         // NOT WRITTEN DOWN, NOT SENT: after a restart this Mac would not know the send,
@@ -260,65 +352,131 @@ extension Shop {
             let (why, message) = phoneSends.damaged ? (PhonePrinterSend.whyLogDamaged, PhoneSendLog.damagedMessage)
                 : phoneSends.unreadable ? (PhonePrinterSend.whyLogUnreadable, PhoneSendLog.unreadableMessage)
                 : (PhonePrinterSend.whyNotSaved, PhonePrinterSend.notSavedMessage)
-            return refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason,
+            return await refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason,
                           ["message": .string(message), "why": .string(why)])
         }
         // Asked on arrival, after the checks, and again right before the upload.
-        let arrived = Date()
+        let arrived = phoneSendClock()
         func late() -> Bool {
             guard body.start, let relayedAt else { return false }
-            return now.addingTimeInterval(Date().timeIntervalSince(arrived)).timeIntervalSince(relayedAt) > Self.relayedStartMaxAge
+            return now.addingTimeInterval(phoneSendClock().timeIntervalSince(arrived)).timeIntervalSince(relayedAt) > Self.relayedStartMaxAge
         }
-        if late() { return refuse(409, "stale") }
+        if late() { return await refuse(409, "stale") }
         let machine: Machine
         switch phoneSendMachine(machineId) {
-        case .failure(let r): return refuse(r.status, r.reason)
+        case .failure(let r): return await refuse(r.status, r.reason)
         case .success(let m): machine = m
         }
-        guard source.build != nil else { return refuse(409, "read-only") }
+        guard source.build != nil else { return await refuse(409, "read-only") }
         // Not this Mac's staff lock: the PHONE's role is the authority, already
         // judged by the LAN gate or the relay (`relayedRoleAllows`), as for its
         // pause and stop. A shop whose Mac sits at its lock screen still takes a
         // send from the owner's phone (beta.48 review, M4, decided for Turki).
         // The start gates (start literally true, idle, bed cleared) still hold.
-        guard let engine, let job = phoneSendJob(body.jobId) else { return refuse(404, "no-job") }
+        guard let engine, let job = phoneSendJob(body.jobId) else { return await refuse(404, "no-job") }
         guard let url = phoneSendFiles(for: job).first(where: { $0.id == body.file })?.url else {
-            return refuse(404, "no-file")
+            return await refuse(404, "no-file")
         }
         // The shared fit, then the shared checks: what sendToPrinter would
         // refuse, said to the phone with its code rather than as a failed send.
         let fit: KhaytEngine.UploadFit
         do { fit = try await PrinterSend.fit(type: machine.printerApi?.type ?? "", name: url.lastPathComponent, engine: engine) }
-        catch { return refuse(503, "busy") }
+        catch { return await refuse(503, "busy") }
         if !fit.ok {
             let code = fit.code ?? "unsupported"
-            return refuse(422, code, code == "wrong_kind" ? ["kind": fit.kind.map(JSONValue.string) ?? .null] : [:])
+            return await refuse(422, code, code == "wrong_kind" ? ["kind": fit.kind.map(JSONValue.string) ?? .null] : [:])
         }
         // Not asked is not a pass: "busy", which the phone asks again.
-        guard let asked = await sendAnswer(url, on: machine, engine: engine, route: .phone)?.answer else { return refuse(503, "busy") }
-        if !asked.send { return refuse(422, "blocked", ["findings": .array(asked.blocked.map(Self.findingJSON))]) }
+        guard let asked = await sendAnswer(url, on: machine, engine: engine, route: .phone)?.answer else { return await refuse(503, "busy") }
+        if !asked.send { return await refuse(422, "blocked", ["findings": .array(asked.blocked.map(Self.findingJSON))]) }
         // Nothing shows that the file is for this printer: it may be sent, not started. Said
         // as `blocked`, which every phone has words for: one that does not know a start's
         // `why` says the printer isn't idle. The row is there for a file nobody read, too.
         if body.start, !asked.start {
             let row: JSONValue = .object(["code": .string("not-checked"), "severity": .string("info")])
-            return refuse(422, "blocked", ["findings": .array([row])])
+            return await refuse(422, "blocked", ["findings": .array([row])])
         }
-        if body.start, let why = phoneStartGate(machine) {
-            return refuse(409, "start-refused", ["why": .string(why)])
+        if let start {
+            // A pause or stop said before this start is done with the printer first.
+            await PhoneTurns.all(phoneTurns.controls.filter { $0.machineId == machine.id && $0.seq < start.seq }.map(\.done),
+                                 within: phoneTurns.turnWait)
+            if start.stopped { return await calledOff() }
+            // Two starts at once: the one said first has the printer.
+            let taken = phoneTurns.starts.contains { $0.machineId == machine.id && $0.seq < start.seq && !$0.stopped }
+            if let why = taken ? "not-idle" : phoneStartGate(machine) {
+                return await refuse(409, "start-refused", ["why": .string(why)])
+            }
         }
-        if late() { return refuse(409, "stale") }
-        let start = body.start
+        if late() { return await refuse(409, "stale") }
+        let sending = Self.jsonText(["ok": .bool(true), "sendId": .string(sendId), "state": .string("sending")])
+        // THE CLAIM, after every check and before the upload.
+        if askTurn != nil {
+            // Busy for anybody else's start while the cloud is asked.
+            beginSending(machine.id)
+            let got = await turn(sending)
+            endSending(machine.id)
+            if got == .elsewhere { return Self.notMine }
+            if got == .unchecked {
+                // A file alone too: the claim may have been taken and its reply lost, so this sendId is over.
+                phoneSends.end(sendId, RelayedSendTurn.notClaimed)
+                return (200, Self.jsonText(RelayedSendTurn.ended(sendId, RelayedSendTurn.notClaimed)))
+            }
+            if start?.stopped == true { return await calledOff() }
+            // Asked again: the claim took time, and somebody may have started the printer meanwhile.
+            if late() { return await refuse(409, "stale") }
+            if body.start, let why = phoneStartGate(machine) { return await refuse(409, "start-refused", ["why": .string(why)]) }
+        }
+        if otherCopy() { return await refuse(503, "busy", Self.otherCopyHasIt) }
         let jobId = job.id
+        handedOver = true
         Task { @MainActor [weak self] in
             guard let self else { return }
             var gate: (@MainActor () -> String?)?
-            if start { gate = { [weak self] in late() ? "stale" : self.map { $0.phoneStartGate(machine) } ?? "not-idle" } }
-            let outcome = await self.sendToPrinter(url, machineId: machine.id, startPrint: start, jobId: jobId,
-                                                   startGate: gate, byPhone: true)
-            self.phoneSends.finish(sendId, outcome)
+            if let start {
+                gate = { [weak self] in
+                    if start.stopped { return RelayedSendTurn.stopped }
+                    guard let self else { return "not-idle" }
+                    if otherCopy() { return Self.otherCopyWhy }
+                    if let why = late() ? "stale" : self.phoneStartGate(machine) { return why }
+                    // From here a Stop can no longer call it off.
+                    start.out = true
+                    self.phoneTurns.lastOut[machine.id] = start.seq
+                    return nil
+                }
+            }
+            let outcome = await self.sendToPrinter(url, machineId: machine.id, startPrint: start != nil, jobId: jobId,
+                                                   startGate: gate, byPhone: true, phoneStart: start)
+            if start?.stopped == true, case .startRefused = outcome {
+                self.phoneSends.end(sendId, RelayedSendTurn.stopped)
+            } else {
+                self.phoneSends.finish(sendId, outcome)
+            }
+            if let start { self.phoneTurns.end(start, started: outcome == .sent(started: true), at: self.phoneSendClock()) }
         }
-        return (202, Self.jsonText(["ok": .bool(true), "sendId": .string(sendId), "state": .string("sending")]))
+        return (202, sending)
+    }
+
+    /// The same send again, while whose it is is still being asked: answered as the first was.
+    private func repeatedAfter(_ first: PhoneLatch<Bool>, _ machineId: String, body: JSONValue?, who: String, relayedAt: Date?,
+                               now: Date, askTurn: SendClaim?, order: Int?, note: RelayNote?) async -> (Int, String) {
+        // lock: callers — phonePrinterSend
+        let began = phoneSendClock()
+        await first.wait(atMost: phoneTurns.turnWait)
+        return await phonePrinterSend(machineId, body: body, who: who, relayedAt: relayedAt,
+                                      now: now.addingTimeInterval(phoneSendClock().timeIntervalSince(began)),
+                                      askTurn: askTurn, order: order, note: note, again: true)
+    }
+
+    /// A relayed send's claim in the cloud: posts what is given as this Mac's answer.
+    typealias SendClaim = @MainActor (_ answer: [String: JSONValue]) async -> RelayedSendTurn.Outcome
+
+    /// Another computer has the send. The relay says nothing to it (`CloudPrinterCommands.answer`).
+    private nonisolated static let notMine = (404, #"{"ok":false,"reason":"unknown-send"}"#)
+    /// The road a phone asked by: "device" (the shop's Wi-Fi) or "account" (the relay).
+    private nonisolated static func road(_ who: String?) -> Substring { (who ?? "").prefix { $0 != ":" } }
+    private nonisolated static func object(_ text: String) -> [String: JSONValue] {
+        if case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) { return o }
+        return [:]
     }
 
     /// Whether a refused send keeps its sendId (`refuse` in `phonePrinterSend` says why).
@@ -347,7 +505,9 @@ extension Shop {
     func phonePrinterSendStatus(_ sendId: String, who: String, now: Date = Date()) -> (Int, String) {
         // lock: system — a paired phone reading how its send went; nothing is written
         keepPhoneSendsOnDisk()
-        guard PhonePrinterSend.isSendId(sendId), let held = phoneSends.entry(sendId, now: now), held.who == who else {
+        guard PhonePrinterSend.isSendId(sendId), let held = phoneSends.entry(sendId, now: now), held.who == who,
+              // A relayed send is answered for by the computer that has it, and by no other.
+              !held.unclaimed else {
             return Self.refuse(404, "unknown-send")
         }
         return (200, Self.jsonText(held.answer(sendId)))
@@ -382,10 +542,18 @@ final class PhoneSendLog {
         /// What the phone was told when a start was refused, said again to a repeat.
         var refused: Refused?
         let at: Double
+        /// It came through the relay, and whether this computer has it (`RelayedSendTurn`).
+        /// Both missing in a list written before beta.49.
+        let relayed: Bool?
+        var claimed: Bool?
+        /// Refused without a current reading of the printer: nobody was told by a claim.
+        var unsure: Bool?
+        var unclaimed: Bool { relayed == true && claimed != true }
 
         struct Refused: Codable, Equatable { let status: Int; let answer: String }
 
-        init(machineId: String, body: PhonePrinterSend.Body, who: String, state: String, at: Date) {
+        init(machineId: String, body: PhonePrinterSend.Body, who: String, state: String, at: Date,
+             relayed: Bool = false) {
             self.machineId = machineId
             self.who = who
             sendId = body.sendId
@@ -394,6 +562,7 @@ final class PhoneSendLog {
             start = body.start
             self.state = state
             self.at = at.timeIntervalSince1970
+            self.relayed = relayed ? true : nil
         }
 
         var body: PhonePrinterSend.Body {
@@ -513,13 +682,46 @@ final class PhoneSendLog {
     func keepRefused(_ sendId: String, _ claim: Entry, status: Int, answer: String, reason: String,
                      _ more: [String: JSONValue]) {
         func text(_ key: String) -> String? { if case .string(let s)? = more[key] { return s }; return nil }
-        var e = claim
+        // What is held, when it is: it says whether this computer has the send.
+        var e = entries[sendId] ?? claim
         e.state = "failed"
         e.reason = reason == "stale" ? "start-refused" : reason
         e.why = reason == "stale" ? "stale" : text("why")
         e.message = text("message")
         e.refused = .init(status: status, answer: answer)
         entries[sendId] = e
+        save()
+    }
+
+    func keepUnsure(_ sendId: String) {
+        guard entries[sendId] != nil else { return }
+        entries[sendId]?.unsure = true
+        save()
+    }
+
+    /// The `state` of a send another computer took: remembered, so no road sends it from here.
+    nonisolated static let elsewhere = "elsewhere"
+
+    /// How the claim on a relayed send went. `unchecked` stays as it is: not known to be this one's.
+    func settleTurn(_ sendId: String, _ claim: Entry, _ turn: RelayedSendTurn.Outcome) {
+        switch turn {
+        case .go:
+            guard entries[sendId] != nil else { return }
+            entries[sendId]?.claimed = true
+        case .elsewhere:
+            // Held even when it was given back already, or the disk takes nothing now.
+            var e = claim
+            e.state = Self.elsewhere
+            entries[sendId] = e
+        case .unchecked: return
+        }
+        save()
+    }
+
+    /// The send is over and nothing was sent: its claim could not be checked, or a Stop called it off.
+    func end(_ sendId: String, _ reason: String) {
+        entries[sendId]?.state = "failed"
+        entries[sendId]?.reason = reason
         save()
     }
 
