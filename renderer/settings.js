@@ -2730,6 +2730,7 @@ async function enableCloudAutoSync({ initialPull = true } = {}) {
   try {
     if (initialPull) await KhaytCloudSync.pullMerge();
     KhaytCloudSync.syncNow();
+    if (typeof runPortalTakedowns === 'function') runPortalTakedowns();   // what waited for that pull
   } catch (e) { console.error('enableCloudAutoSync:', e); }
 }
 

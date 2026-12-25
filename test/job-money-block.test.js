@@ -185,6 +185,7 @@ test('a store order refunded, cancelled or partly paid there: said on the page, 
   assert.equal('storePaymentState' in r.job, false);
   assert.deepEqual(r.ran, ['save', 'render', 'republish_portal']);
   assert.match((await settle('partly_paid')).note, /store\.check_record/);
+  assert.match((await settle('partly_refunded')).note, /store\.check_kept/, 'what the store refunded must not be asked of the customer');
   assert.match((await settle('something_new')).note, /pay\.store_state_unknown/);
   const no = await settle('cancelled', { yes: false });
   assert.equal(no.job.storePaymentState, 'cancelled', 'not without the yes');

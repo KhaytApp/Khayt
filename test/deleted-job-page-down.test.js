@@ -18,12 +18,12 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 const quote = (over) => ({ id: 'Q1', status: 'quote', trackingToken: 'tokQ1', cloudPublished: true, price: 50, ...over });
 
 /** One window. `disk` is its localStorage, which outlives it. */
-function shop({ orders, disk = {}, cloud, answer = async () => ({ ok: true }) }) {
+function shop({ orders, disk = {}, cloud, answer = async () => ({ ok: true }), pulled = true }) {
   const asked = [], said = [], undo = [];
   const w = {
     printLog: orders, inventory: [], expenses: [], wasteLog: [], timeEntries: [], loyaltyLedger: [], giftCards: [], clients: [], products: [],
     settings: { cloud: cloud || { enabled: true, url: 'https://c', shopId: 's1', token: 'tk' } },
-    KhaytRecordDelete: R, console, setTimeout, Object, Set, JSON,
+    KhaytRecordDelete: R, KhaytCloudSync: { hasPulled: () => pulled }, console, setTimeout, Object, Set, JSON,
     localStorage: { getItem: (k) => (k in disk ? disk[k] : null), setItem: (k, v) => { disk[k] = String(v); } },
     hubAPI: { cloudUnpublish: async (o) => { asked.push(plain(o)); return answer(o); } },
     saves: 0, saveAll() { w.saves += 1; }, confirmModal: async () => true, t: (k) => k,
@@ -451,4 +451,41 @@ test('sync brings a delete: this computer takes down the page it sent last itsel
   for (const self of [undefined, 'pc-C']) { const x = run(self); await tick(); assert.equal(x.s.asked.length, 0); }
   // Where a pull is applied: the jobs as they were before it, in this order.
   assert.match(read('renderer/settings.js'), /const before = printLog;\s*applyStoreFromSnapshot\(snap\);\s*if \(typeof takeDownSyncedDeletes === 'function'\) takeDownSyncedDeletes\(before\);/);
+});
+
+test('left from an earlier start: only after the first pull, so a page published again elsewhere stays up', async () => {
+  const s = shop({ orders: [quote()], pulled: false, answer: async () => ({ ok: false }) });
+  await s.w.deleteLog('Q1'); await tick();
+  assert.equal(s.asked.length, 1, 'deleted in this session: at once, pulled or not');
+  const start = shop({ orders: [], disk: s.disk, pulled: false });
+  await start.w.runPortalTakedowns();
+  assert.deepEqual([start.asked.length, left(start)], [0, ['tokQ1']]);
+  const back = shop({ orders: [quote({ id: 'Q9' })], disk: s.disk });   // the pull brought it back, with its page
+  await back.w.runPortalTakedowns();
+  assert.deepEqual([back.asked.length, left(back)], [0, []]);
+  // The real sync says so only after a merge, and forgets it when sync stops or starts anew.
+  assert.match(read('renderer/settings.js'), /await KhaytCloudSync\.pullMerge\(\);\s*KhaytCloudSync\.syncNow\(\);\s*if \(typeof runPortalTakedowns === 'function'\) runPortalTakedowns\(\);/);
+});
+test('two branches, each its own cloud shop and book: a delete at one never takes a page of the other down', async () => {
+  const P = require('../lib/portal-refresh.js');
+  // Branch B's book began as a copy of A's, so both hold job X with the same page, sent from this computer.
+  const X = quote({ id: 'X', trackingToken: 'tokX', portalPageBy: { id: 'pc-1', at: '2026-12-25T08:00:00.000Z' } });
+  const cloud = (shopId) => ({ enabled: true, url: 'https://c', shopId, token: 't-' + shopId });
+  const at = (shopId, book, dead, disk) => {
+    const s = shop({ orders: book, cloud: cloud(shopId), disk, answer: async (o) => ({ ok: o.shopId === 'A' }) });   // the page is A's
+    Object.assign(s.w, { KhaytPortalRefresh: P, knownComputer: () => 'pc-1', tombstones: dead.map((id) => ({ collection: 'printLog', id })) });
+    return s;
+  };
+  // B deletes X, and this computer, signed in to B, hears of it: it asks as B, which doesn't own the page.
+  const b = at('B', [], ['X']);
+  assert.equal(b.w.takeDownSyncedDeletes([X]), 1); await tick();
+  assert.deepEqual(b.asked.map((a) => [a.shopId, a.token]), [['B', 't-B']]);
+  // Signed in to A: B's list is not A's. A's own pull brings A's deletions only, and X is in A's book.
+  const a = at('A', [X], [], b.disk);
+  assert.equal(a.w.takeDownSyncedDeletes([X]), 0);
+  await a.w.runPortalTakedowns();
+  assert.deepEqual(a.asked, []);
+  // Changed over from A to B in one window: a job B doesn't have, and whose deletion B doesn't name, stays up.
+  const over = at('B', [], ['other']);
+  assert.equal(over.w.takeDownSyncedDeletes([X]), 0);
 });

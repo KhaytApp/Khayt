@@ -722,6 +722,7 @@ async function deleteClient(clientId) {
  */
 let _portalTakedownsRunning = false;
 let _portalTakedownsAgain = false;
+const _takenNow = new Set();   // pages of jobs deleted since this start
 async function runPortalTakedowns() {
   if (_portalTakedownsRunning) { _portalTakedownsAgain = true; return; }
   const c = settings.cloud || {};
@@ -729,7 +730,11 @@ async function runPortalTakedowns() {
   const shop = takedownShop(c);
   // The job is in the book again with its page (a restored backup): that page is wanted.
   for (const { token } of takedownList(shop)) if (printLog.some((o) => o && o.trackingToken === token && o.cloudPublished === true)) forgetTakedown(shop, token);
-  const due = takedownList(shop).map(({ token }) => ({ gone: true, token }))
+  /* LEFT FROM AN EARLIER START: ONLY ONCE THE CLOUD'S BOOK HAS BEEN SEEN. The delete may have been undone on
+   * another computer since, and the page published again. Until then this book cannot know, and the page of a
+   * job deleted here while signed out is still the page of a job every other device has. */
+  const seen = typeof KhaytCloudSync !== 'undefined' && KhaytCloudSync.hasPulled();
+  const due = takedownList(shop).filter(({ token }) => seen || _takenNow.has(token)).map(({ token }) => ({ gone: true, token }))
     .concat(printLog.filter(o => o && o.portalTakedownPending && o.trackingToken)
       .map(o => ({ id: o.id, token: o.trackingToken })));
   if (!due.length) return;
@@ -802,6 +807,7 @@ function takeDownDeletedPages(orders) {
   const shop = takedownShop(settings.cloud);
   const now = new Map(takedownList(shop).concat(pages).map((e) => [e.token, e]));
   setTakedowns(shop, [...now.values()]);
+  for (const p of pages) _takenNow.add(p.token);
   runPortalTakedowns();
   return pages.length;
 }

@@ -111,6 +111,9 @@ function committedByItem(orders, opts) {
  * whose part names no spool, or one that is gone from the shelf, can't be weighed against
  * anything: they come back apart, with the jobs, so that somebody can choose one.
  *
+ * `opts.shows(item)` leaves out spools a screen does not show (another location's), and the jobs
+ * that draw only on those.
+ *
  * @returns {{ jobs: number, spools: Array<{ id, item, needG, haveG, shortG, jobs }>,
  *   unchosen: null|{ needG, jobs: Array<{ id, project }> } }} short spools first, then by need
  */
@@ -118,6 +121,7 @@ function demandByItem(orders, inventory, opts) {
   opts = opts || {};
   const shelf = new Map((inventory || []).filter((i) => i && i.id).map((i) => [i.id, i]));
   const rows = new Map(), loose = { needG: 0, jobs: [] };
+  const shows = typeof opts.shows === 'function' ? opts.shows : () => true;
   let jobs = 0;
   for (const order of (orders || [])) {
     if (!reserves(order)) continue;
@@ -125,7 +129,7 @@ function demandByItem(orders, inventory, opts) {
     let without = 0;
     for (const p of (Array.isArray(order.parts) ? order.parts : [])) {
       for (const d of partDraws(p, opts.partGrams)) {
-        if (d.id && shelf.has(d.id)) mine.set(d.id, (mine.get(d.id) || 0) + d.grams);
+        if (d.id && shelf.has(d.id)) { if (shows(shelf.get(d.id))) mine.set(d.id, (mine.get(d.id) || 0) + d.grams); }
         else without += d.grams;
       }
     }

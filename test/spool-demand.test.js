@@ -54,3 +54,16 @@ test('over-committed asks the same rule, and leaves out the job being edited', (
   assert.deepEqual(R.overcommitWarnings(parts, [job(1)], inv, { ...opts, excludeOrderId: 1 }), []);
   assert.deepEqual(R.overcommitWarnings(parts, [job(1, { materialDeducted: true })], inv, opts), []);
 });
+
+test('at one location: its spools, and the count of the jobs behind those rows', () => {
+  const inventory = [{ id: 'A', weight: 100, locationId: 'n' }, { id: 'B', weight: 100, locationId: 's' }];
+  const job = (id, ...spools) => ({ id, status: 'pending', parts: spools.map((spoolId) => ({ spoolId, printWeight: 10, qty: 1 })) });
+  const orders = [job('1', 'A'), job('2', 'B'), job('3', 'A', 'B')];
+  const at = (where) => { const d = R.demandByItem(orders, inventory, { ...opts, ...(where ? { shows: (i) => i.locationId === where } : {}) }); return [d.jobs, d.spools.map((r) => r.id), d.unchosen]; };
+  assert.deepEqual(at('n'), [2, ['A'], null], 'a spool at the other location is not "no spool chosen"');
+  assert.deepEqual(at('s'), [2, ['B'], null]);
+  assert.deepEqual(at(''), [3, ['A', 'B'], null]);
+  // The window asks with the location it really keeps (app-state.js activeLocation), not a setting nobody writes.
+  const src = fs.readFileSync(require('node:path').join(__dirname, '../renderer/inventory.js'), 'utf8');
+  assert.equal(src.includes('settings.activeLocationId'), false);
+});

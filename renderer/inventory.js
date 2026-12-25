@@ -1271,8 +1271,8 @@ function resolveReorderPrice(item) {
  *  on boot; no-op unless settings.autoDraftPo is on. Returns the count created. */
 function maybeAutoDraftPurchaseOrders() {
   if (!settings.autoDraftPo || typeof KhaytReorder === 'undefined') return 0;
-  const items = (typeof filterInventoryByLocation === 'function')
-    ? filterInventoryByLocation(inventory, settings.activeLocationId) : inventory;
+  // The whole shop, whichever location is on screen: this runs by itself, once, at the start.
+  const items = inventory;
   const sug = KhaytReorder.reorderSuggestions(items, printLog, {
     now: Date.now(), windowDays: 30, partGrams: partGramsConsumed, isLow: isLowStock, leadDays: 14, targetDays: 45,
   });
@@ -1326,7 +1326,7 @@ function maybeAutoDraftPurchaseOrders() {
 function openReorderSuggestions() {
   if (typeof KhaytReorder === 'undefined') { toast(t('common.feature_missing'), 'error'); return; }
   const items = (typeof filterInventoryByLocation === 'function')
-    ? filterInventoryByLocation(inventory, settings.activeLocationId) : inventory;
+    ? filterInventoryByLocation(inventory, typeof activeLocation !== 'undefined' ? activeLocation : null) : inventory;
   const sug = KhaytReorder.reorderSuggestions(items, printLog, {
     now: Date.now(), windowDays: 30, partGrams: partGramsConsumed, isLow: isLowStock, leadDays: 14, targetDays: 45,
   });
@@ -1532,10 +1532,10 @@ function renderPipelineDemand() {
   const el = $('#pipelineDemand');
   if (!el) return;
   // By spool, by the reorder list's own rule (lib/reorder.js demandByItem).
-  const d = KhaytReorder.demandByItem(printLog, inventory, { partGrams: partGramsConsumed });
   const here = (typeof filterInventoryByLocation === 'function')
-    ? new Set(filterInventoryByLocation(inventory, settings.activeLocationId).map((i) => i.id)) : null;
-  const spools = d.spools.filter((r) => !here || here.has(r.id));
+    ? new Set(filterInventoryByLocation(inventory, typeof activeLocation !== 'undefined' ? activeLocation : null).map((i) => i.id)) : null;
+  const d = KhaytReorder.demandByItem(printLog, inventory, { partGrams: partGramsConsumed, shows: (i) => !here || here.has(i.id) });
+  const spools = d.spools;
   if (!spools.length && !d.unchosen) { el.innerHTML = ''; return; }
   const row = (cls, name, sub, figures) => html`<div class="pd-row ${cls}">
       <div class="pd-name">${name}${sub ? html`<span class="pd-sub">${sub}</span>` : ''}</div>
@@ -1553,7 +1553,7 @@ function renderPipelineDemand() {
       html`<bdi>${fmtCount(Math.round(d.unchosen.needG))} ${t('common.grams')}</bdi> ${t('inv.needed')}`));
   }
   el.innerHTML = html`<div class="card pd-card">
-      <h3 class="card-head"><span class="swatch"></span>${t('inv.pipeline_title')} <span class="count">${fmtCount(d.jobs)}</span></h3>
+      <h3 class="card-head"><span class="swatch"></span>${t('inv.pipeline_title')} <span class="count">${countPhrase('dash.pstat_jobs_n', d.jobs, fmtCount(d.jobs))}</span></h3>
       ${rows}</div>`;
 }
 
