@@ -10,7 +10,7 @@ struct SaveProblem: View {
     var body: some View {
         if let text, !text.isEmpty {
             Label(text, systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(Khayt.attention).lineLimit(2)
+                .font(.caption).foregroundStyle(Khayt.attention).lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

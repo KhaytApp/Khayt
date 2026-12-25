@@ -1186,7 +1186,7 @@ extension Shop {
                         Self.sealUndo(&undo, in: root)
                     }
                 } catch let refused as MachineRefused {
-                    throw MoveRefused(sentence: self.words.callIt(refused == .gone ? "mac.move_gone"
+                    throw MoveRefused(sentence: self.words.callIt(refused == .gone ? "mac.record_gone"
                                                                                     : "mach.need_name"))
                 }
             }

@@ -424,11 +424,16 @@ extension Shop {
                     // An edit, so it is stamped like any other — and undoable.
                     guard case .object(let was) = rows[at] else { return }
                     undo.append(ChangedRecord(collection: "clients", id: client.id, was: was))
+                    if let opened, let list = Self.customerListClash(saving: client, over: was, opened: opened) {
+                        throw MoveRefused(sentence: ListClash.sentence(list, self.words))
+                    }
                     record = Self.customerRecord(saving: client, over: was, opened: opened)
                     StoreWriter.stamp(&record)
                     rows[at] = .object(record)
                     Self.pinJobCurrencies(of: client.id, was: was, now: record, in: &root, undo: &undo)
                 } else {
+                    // Deleted or erased on another device while the sheet was open: never put back by a save.
+                    guard opened == nil else { throw MoveRefused(sentence: self.words.callIt("mac.record_gone")) }
                     StoreWriter.stamp(&record)
                     rows.append(.object(record))
                 }
@@ -443,6 +448,19 @@ extension Shop {
         } catch {
             moveProblem = self.said(error)
         }
+    }
+
+    /// The list of this customer's that changed here and on another device, each through the
+    /// sheet's own open and save, so a respelling isn't a change.
+    static func customerListClash(saving client: Client, over was: [String: JSONValue],
+                                  opened: Client) -> ListClash.List? {
+        guard let now = Client.decoding(was) else { return nil }
+        let base = CustomerSheet.saving(CustomerSheet.opening(opened)).record
+        let there = CustomerSheet.saving(CustomerSheet.opening(now)).record
+        let typed = client.record
+        for (key, list) in [("priceList", ListClash.List.prices), ("addresses", .addresses)]
+        where ListClash.clashes(opened: base[key], typed: typed[key], stored: there[key]) { return list }
+        return nil
     }
 
     /// The customer record a save writes over `was`.
@@ -3293,11 +3311,11 @@ extension Shop {
     /// `gate` is what the edit is to the staff lock, and it is required.
     /// Written on the write chain, never on the main thread: the window keeps
     /// drawing while the whole book is read and saved.
-    func write(as gate: LockGate, _ change: @escaping @Sendable (inout [String: JSONValue]) -> Void) async {
+    func write(as gate: LockGate, _ change: @escaping @Sendable (inout [String: JSONValue]) throws -> Void) async {
         guard permitted(gate) else { writeProblem = moveProblem; return }
         guard let build = source.build else { return }
         do {
-            try await StoreWriter.updateOffMain(build) { root in change(&root) }
+            try await StoreWriter.updateOffMain(build) { root in try change(&root) }
             writeProblem = nil
             // Read the whole book back rather than patching what is on screen.
             // The screen must show what is on disk, not what this app believes

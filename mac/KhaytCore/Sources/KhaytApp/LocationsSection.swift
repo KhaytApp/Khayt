@@ -138,7 +138,8 @@ struct LocationEditor: View {
                     saving = true
                     Task {
                         await shop.saveLocation(id: location.id.isEmpty ? nil : location.id,
-                                                name: name, address: address)
+                                                name: name, address: address,
+                                                opened: location.id.isEmpty ? nil : location)
                         saving = false
                         if shop.moveProblem == nil { dismiss() }
                     }
