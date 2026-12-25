@@ -737,18 +737,43 @@ function keptOnline(shop, d) {
   if (d.gone) {
     const e = takedownList(shop).find((x) => x.token === d.token);
     if (!e) return false;
-    setTakedowns(shop, takedownList(shop).map((x) => (x.token === d.token ? { ...x, elsewhere: true } : x)));
+    // Not asked for as this shop again; `tried` holds the other shops it was asked for as (askAsThisShop).
+    setTakedowns(shop, takedownList(shop).map((x) => (x.token === d.token ? { ...x, elsewhere: true, tried: undefined } : x)));
     sayPageElsewhere(d.token, e.id);
     return typeof logActivity === 'function';
   }
   const cur = printLog.find((o) => o && o.id === d.id);
   if (!cur || cur.trackingToken !== d.token || !cur.portalTakedownPending) return false;
   cur.portalTakedownElsewhere = shop;
+  // Under the other account this book, and the job with it, may not be here: the list is.
+  setTakedowns(shop, takedownList(shop).filter((x) => x.token !== d.token).concat({ token: d.token, elsewhere: true }));
   sayPageElsewhere(d.token, cur.id);
   return true;
 }
 /** Is this job's page one the cloud has already said that about, for the account signed in here? */
 const pageKnownElsewhere = (o) => !!(o && o.portalTakedownElsewhere && o.portalTakedownElsewhere === takedownShop(settings.cloud));
+/**
+ * PAGES ANOTHER SHOP'S LIST COULD NOT TAKE DOWN, asked for as the shop signed in to now: it may be the one they belong to.
+ * Once per shop, after its book was seen, and never a page a job of this book still shows its customer. What isn't this
+ * shop's changes nothing and says nothing.
+ */
+async function askAsThisShop(c, shop) {
+  const at = String(c.url) + '|';
+  for (const other of Object.keys(takedownsAll())) {
+    if (other === shop || !other.startsWith(at)) continue;
+    for (const e of takedownList(other)) {
+      const tried = Array.isArray(e.tried) ? e.tried : [];
+      if (e.elsewhere !== true || tried.includes(shop) || printLog.some((o) => o && o.trackingToken === e.token && o.cloudPublished === true)) continue;
+      const r = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken: e.token }).catch(() => null);
+      if (!r || !r.ok || typeof r.removed !== 'boolean') continue;
+      const now = (to) => setTakedowns(other, takedownList(other).map((x) => (x.token === e.token ? to(x) : x)));
+      if (pageOfAnotherShop(r)) { now((x) => ({ ...x, tried: tried.concat(shop) })); continue; }
+      heldAsItWentDown(e.token, r.held, e);
+      // Down. Its own shop hears that at its next sign-in, and a job there may be published again.
+      now((x) => ({ token: x.token }));
+    }
+  }
+}
 async function runPortalTakedowns() {
   if (_portalTakedownsRunning) { _portalTakedownsAgain = true; return; }
   const c = settings.cloud || {};
@@ -760,10 +785,12 @@ async function runPortalTakedowns() {
    * another computer since, and the page published again. Until then this book cannot know, and the page of a
    * job deleted here while signed out is still the page of a job every other device has. */
   const seen = typeof KhaytCloudSync !== 'undefined' && KhaytCloudSync.hasPulled();
-  const due = takedownList(shop).filter((e) => e.elsewhere !== true && (seen || _takenNow.has(e.token))).map(({ token }) => ({ gone: true, token }))
-    .concat(printLog.filter(o => o && o.portalTakedownPending && o.trackingToken && o.portalTakedownElsewhere !== shop)
-      .map(o => ({ id: o.id, token: o.trackingToken })));
-  if (!due.length) return;
+  const listed = takedownList(shop).filter((e) => e.elsewhere !== true && (seen || _takenNow.has(e.token))).map((e) => e.token);
+  const jobs = printLog.filter(o => o && o.portalTakedownPending && o.trackingToken && (o.portalTakedownElsewhere !== shop || listed.includes(o.trackingToken)))
+    .map(o => ({ id: o.id, token: o.trackingToken }));
+  const due = listed.filter((token) => !jobs.some((j) => j.token === token)).map((token) => ({ gone: true, token })).concat(jobs);
+  const others = seen && Object.keys(takedownsAll()).some((k) => k !== shop);
+  if (!due.length && !others) return;
   _portalTakedownsRunning = true;
   _portalTakedownsAgain = false;
   let cleared = 0;
@@ -779,9 +806,11 @@ async function runPortalTakedowns() {
       if (cur && cur.trackingToken === d.token && cur.portalTakedownPending) {
         delete cur.portalTakedownPending;
         delete cur.portalTakedownElsewhere;
+        forgetTakedown(shop, d.token);
         cleared += 1;
       }
     }
+    if (others) await askAsThisShop(c, shop);
     if (cleared) saveAll();
   } finally {
     _portalTakedownsRunning = false;
@@ -796,7 +825,8 @@ async function runPortalTakedowns() {
  * the job was deleted on. The job is gone, so what is still to come down is kept as a list on this
  * computer, per cloud shop, and runPortalTakedowns goes on trying until the cloud says yes. An entry is
  * { token, id, name, quote, clientId, seen } so that an answer found as the page goes can name the job;
- * `seen` holds the keys of the payments the job had.
+ * `seen` holds the keys of the payments the job had. `elsewhere: true`: the cloud said the page is another shop's;
+ * `tried`: the shops it was then asked for as.
  */
 const TAKEDOWN_KEY = 'khayt.portalTakedown.v1';
 const takedownShop = (c) => String((c && c.url) || '') + '|' + String((c && c.shopId) || '');
@@ -867,7 +897,10 @@ function forgetNameOnTakedowns(clientId) {
 /** "Reset all data": what is left is the page's own token, without a name or a job. It still comes down if this computer
  *  signs in to that shop again; nobody else knows it has to. */
 function forgetNamesOnTakedowns() {
-  for (const shop of Object.keys(takedownsAll())) setTakedowns(shop, takedownList(shop).map((e) => ({ token: e.token })));
+  for (const shop of Object.keys(takedownsAll())) setTakedowns(shop, takedownList(shop).map((e) => ({ token: e.token, elsewhere: e.elsewhere, tried: e.tried })));
+  // A delete the reset took with it may never have reached the shop: its page waits for the shop's book, like one from an
+  // earlier start. A job that is still there keeps its page.
+  _takenNow.clear();
 }
 
 /**

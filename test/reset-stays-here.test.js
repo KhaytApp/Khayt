@@ -168,7 +168,7 @@ test('beside the book: the pages still to come down keep no name, the waits go, 
   const kept = { 'khayt.portalTakedown.v1': JSON.stringify({ 'u|S': [{ token: 't1', id: 'J1', name: 'Vase for Sara', clientId: 'C', seen: ['k'] }] }) };
   const w = vm.createContext({ localStorage: { getItem: (k) => kept[k] || null, setItem: (k, v) => { kept[k] = v; } } });
   const i = clients.indexOf("const TAKEDOWN_KEY = "), j = clients.indexOf('const forgetTakedown = ', i), k = clients.indexOf('function forgetNamesOnTakedowns() {');
-  vm.runInContext(clients.slice(i, j) + clients.slice(k, clients.indexOf('\n}\n', k) + 3) + 'forgetNamesOnTakedowns();', w);
+  vm.runInContext('const _takenNow = new Set(["t1"]);' + clients.slice(i, j) + clients.slice(k, clients.indexOf('\n}\n', k) + 3) + 'forgetNamesOnTakedowns();', w);
   assert.deepEqual(JSON.parse(kept['khayt.portalTakedown.v1']), { 'u|S': [{ token: 't1' }] });
 
   const os = require('node:os');

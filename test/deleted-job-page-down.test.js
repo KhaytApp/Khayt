@@ -549,6 +549,61 @@ test('the same for a job that was deleted, and for its undo', async () => {
   assert.deepEqual([back.order.portalTakedownPending, back.order.portalTakedownElsewhere], [true, 'https://c|s1']);
 });
 
+test('a page of another account, its job deleted or its customer erased: asked for once under the other sign-in', async () => {
+  const erased = quote({ id: 'E', trackingToken: 'tokE', cloudPublished: false, portalTakedownPending: true, clientErasedAt: '2026-12-25' });
+  const s = shop({ orders: [quote(), erased], answer: async () => ELSEWHERE });
+  await s.w.deleteLog('Q1'); await tick(); await tick();
+  assert.deepEqual(entries(s).map((e) => [e.token, e.elsewhere]).sort(), [['tokE', true], ['tokQ1', true]]);
+  assert.ok(!JSON.stringify(entries(s).find((e) => e.token === 'tokE')).includes('"id"'), 'an erased customer: the page alone');
+  const as = (shopId, o) => shop({ orders: [], disk: s.disk, cloud: { enabled: true, url: 'https://c', shopId, token: 't' }, ...o });
+  // Not before that shop's book was seen; not at another server; not a page a job there shows its customer.
+  const early = as('s2', { pulled: false }); await early.w.runPortalTakedowns(); assert.equal(early.asked.length, 0);
+  const far = shop({ orders: [], disk: s.disk, cloud: { enabled: true, url: 'https://c2', shopId: 's2', token: 't' } }); await far.w.runPortalTakedowns(); assert.equal(far.asked.length, 0);
+  const shown = as('s2', { orders: [quote({ id: 'theirs' })], answer: async () => ELSEWHERE }); await shown.w.runPortalTakedowns();
+  assert.deepEqual(shown.asked.map((x) => x.pubToken), ['tokE']);
+  // tokE isn't s2's: nothing changes, nothing is said, and it isn't asked for as s2 again.
+  assert.deepEqual([shown.said, left(shown).sort()], [[], ['tokE', 'tokQ1']]);
+  await shown.w.runPortalTakedowns(); assert.equal(shown.asked.length, 1);
+  // s3 owns both.
+  const own = as('s3', { answer: async () => ({ ok: true, removed: true }) }); await own.w.runPortalTakedowns(); await own.w.runPortalTakedowns();
+  assert.deepEqual(own.asked.map((x) => [x.shopId, x.pubToken]).sort(), [['s3', 'tokE'], ['s3', 'tokQ1']]);
+  assert.deepEqual(entries(own).sort((a, b) => (a.token < b.token ? -1 : 1)), [{ token: 'tokE' }, { token: 'tokQ1' }]);
+  // Back at the first shop: the cloud has no such page any more, so the erased job is done and the list is empty.
+  const home = shop({ orders: [{ ...erased, portalTakedownElsewhere: 'https://c|s1' }], disk: s.disk, answer: async () => ({ ok: true, removed: false }) });
+  await home.w.runPortalTakedowns();
+  assert.deepEqual(home.asked.map((x) => x.pubToken).sort(), ['tokE', 'tokQ1']);
+  assert.deepEqual([entries(home), 'portalTakedownPending' in home.w.printLog[0], 'portalTakedownElsewhere' in home.w.printLog[0]], [[], false, false]);
+});
+
+test('a server that doesn\'t say whose page it was: the other list stays as it is', async () => {
+  const s = shop({ orders: [quote()], answer: async () => ELSEWHERE });
+  await s.w.deleteLog('Q1'); await tick();
+  const b = shop({ orders: [], disk: s.disk, cloud: { enabled: true, url: 'https://c', shopId: 's2', token: 't' }, answer: async () => ({ ok: true }) });
+  await b.w.runPortalTakedowns();
+  assert.deepEqual(entries(b).map((e) => [e.token, e.elsewhere]), [['tokQ1', true]]);
+});
+
+test('a reset takes a delete with it that never left this computer: the page waits for the shop\'s book', async () => {
+  const s = shop({ orders: [quote()], pulled: false, answer: async () => ({ ok: false, error: 'offline' }) });
+  await s.w.deleteLog('Q1'); await tick();
+  assert.equal(s.asked.length, 1);
+  s.w.forgetNamesOnTakedowns();
+  assert.deepEqual(entries(s), [{ token: 'tokQ1' }]);
+  // Signed in again in the same window, before the first pull: not asked for.
+  await s.w.runPortalTakedowns();
+  assert.equal(s.asked.length, 1);
+  // The book comes with the job and its page: both stay.
+  s.w.printLog = [quote()]; s.w.KhaytCloudSync.hasPulled = () => true;
+  await s.w.runPortalTakedowns();
+  assert.deepEqual([s.asked.length, entries(s)], [1, []]);
+  // Deleted on the other computers too, the page comes down.
+  const t2 = shop({ orders: [quote()], answer: async () => ({ ok: false }) });
+  await t2.w.deleteLog('Q1'); await tick(); t2.w.forgetNamesOnTakedowns();
+  t2.w.hubAPI.cloudUnpublish = async (o) => { t2.asked.push(plain(o)); return { ok: true, removed: true }; };
+  await t2.w.runPortalTakedowns();
+  assert.deepEqual([t2.asked.length, entries(t2)], [2, []]);
+});
+
 test('an answer that says no more than before means what it did; no such page is finished too', async () => {
   for (const answer of [{ ok: true }, { ok: true, removed: true }, { ok: true, removed: false }]) {
     const s = shop({ orders: [quote({ cloudPublished: false, portalTakedownPending: true })], answer: async () => answer });
