@@ -517,7 +517,7 @@
     const cur = o.operatorId && !live.some((op) => op.id === o.operatorId) ? ops.find((op) => op.id === o.operatorId) : null;
     const opts = [html`<option value="">${t('jp.no_operator')}</option>`]
       .concat(live.map((op) => html`<option value="${op.id}"${op.id === o.operatorId ? ' selected' : ''}>${op.name || op.id}</option>`))
-      .concat(o.operatorId && !live.some((op) => op.id === o.operatorId) ? [html`<option value="${o.operatorId}" selected>${(cur && cur.name) || o.operatorId}</option>`] : []);
+      .concat(o.operatorId && !live.some((op) => op.id === o.operatorId) ? [html`<option value="${o.operatorId}" selected>${(cur && cur.name) || t('op.former')}</option>`] : []);
     return html`<label class="jp-op">${t('jp.operator')} <select data-jp-op>${opts}</select></label>`;
   }
 

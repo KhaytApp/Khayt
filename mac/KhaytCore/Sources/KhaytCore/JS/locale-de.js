@@ -6199,6 +6199,8 @@
   "op.deactivate": "Deaktivieren",
   "op.deactivate_confirm": "{name} steht auf {jobs} Aufträgen und {entries} Zeiteinträgen und wird deshalb deaktiviert statt gelöscht. Der Name bleibt an dieser Arbeit.",
   "op.inactive": "Inaktiv",
+  "op.former": "Früherer Bediener",
+  "op.needs_pin": "Braucht eine neue PIN",
   "calc.bd.overhead": "Gemeinkosten",
   "set.overhead_title": "Gemeinkosten pro Druckstunde",
   "set.overhead_on": "Meine Fixkosten pro Druckstunde in Angebote einrechnen",

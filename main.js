@@ -622,6 +622,8 @@ let ownerProvenAt = 0;
 let peopleProvenAt = 0;
 /** For the people alone (printer-permission.js guardPeople): the new PIN is typed AFTER the check, so longer than a wipe's. */
 const ownerProvenLately = () => { const age = Date.now() - peopleProvenAt; return peopleProvenAt > 0 && age >= 0 && age < 10 * 60 * 1000; };
+/** That check, spent: one PIN, one restore. */
+const takeOwnerProof = () => { const ok = ownerProvenLately(); peopleProvenAt = 0; return ok; };
 /** What the pulls of this session brought about the shop's people: another device's own change is not asked for again. */
 const pulledPeople = { rights: new Map(), gone: new Set() };
 async function sayNothingWiped(win, why) {
@@ -1396,7 +1398,8 @@ function writePreRestoreCopy(book) {
   return target.filename;
 }
 
-async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
+/** `people`: the window's answer to its question, 'copy' (an owner's PIN was given) or anything else: they stay as they are. */
+async function restoreSnapshotForWindow(parsed, event, label, { why = {}, people: wanted } = {}) {
   let refused = [], peopleKept = false;
   if (typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION) {
     console.error(`${label}: the store on disk is from a newer ${FLAVOR_NAME}; not restoring over it`);
@@ -1429,7 +1432,7 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
       try { event.sender.send('hub:restore-refused', g.refused.slice()); } catch (_) { /* window gone */ }
     }
     // The people and the recovery code ask for an owner's PIN of the book being replaced; the window asked for it first.
-    const people = PrinterPermission.restorePeople(parsed, disk, { proven: ownerProvenLately() });
+    const people = PrinterPermission.restorePeople(parsed, disk, { proven: wanted === 'copy' && takeOwnerProof() });
     parsed = people.store;
     peopleKept = people.kept;
   } catch (e) { console.error(`${label}: role guard failed:`, e && e.message); return null; }
@@ -1489,19 +1492,19 @@ ipcMain.handle('hub:restore-point-summary', async (_e, filename, unsent) => {
 // write chain, exactly as a backup is: the role guard, the current book kept in Backups first, then
 // the write (#3078 review: these used to replace the book in the window and save it from there).
 // → { ok: true, json } | { ok: false, code: 'no_copy' | 'refused' }.
-ipcMain.handle('hub:restore-snapshot', async (event, snapshot) => {
+ipcMain.handle('hub:restore-snapshot', async (event, snapshot, people) => {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return { ok: false, code: 'refused' };
   const why = {};
-  const json = await restoreSnapshotForWindow(snapshot, event, 'hub:restore-snapshot', why);
+  const json = await restoreSnapshotForWindow(snapshot, event, 'hub:restore-snapshot', { why, people });
   return json ? { ok: true, json } : { ok: false, code: why.code || 'refused' };
 });
 
-ipcMain.handle('hub:restore-backup', async (event, backupPath) => {
+ipcMain.handle('hub:restore-backup', async (event, backupPath, people) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
   if (!fs.existsSync(safe)) return null;
   try {
     const parsed = safeJsonParse(await fs.promises.readFile(safe, 'utf8'));
-    return await restoreSnapshotForWindow(parsed, event, 'hub:restore-backup');
+    return await restoreSnapshotForWindow(parsed, event, 'hub:restore-backup', { people });
   } catch (e) {
     console.error('hub:restore-backup error:', e);
     return null;
@@ -1545,13 +1548,13 @@ ipcMain.handle('hub:list-restore-points', async () => {
   }));
 });
 
-ipcMain.handle('hub:read-restore-point', async (event, filename) => {
+ipcMain.handle('hub:read-restore-point', async (event, filename, people) => {
   const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
   if (!fs.existsSync(safe)) return null;
   try {
     const parsed = safeJsonParse(await fs.promises.readFile(safe, 'utf8'));
     // Only ever called to restore it (renderer/settings.js openRestorePointsModal).
-    return await restoreSnapshotForWindow(parsed, event, 'hub:read-restore-point');
+    return await restoreSnapshotForWindow(parsed, event, 'hub:read-restore-point', { people });
   } catch (e) { console.error('hub:read-restore-point error:', e); return null; }
 });
 
@@ -3199,9 +3202,9 @@ require('./lib/main/offsite-backup.js').registerOffsiteBackup({
   // Counted before it replaces the book (lib/book-summary.js): the lists' lengths, nothing else.
   summarize: (bytes, unsent) => copySummary(safeJsonParse(Buffer.from(bytes).toString('utf8')), unsent),
   // Only reached by hub:offsite-restore: restored on disk here, masked for the window.
-  decryptForWindow: async (bytes, event) => {
+  decryptForWindow: async (bytes, event, people) => {
     const parsed = safeJsonParse(Buffer.from(bytes).toString('utf8'));
-    const json = await restoreSnapshotForWindow(parsed, event, 'hub:offsite-restore');
+    const json = await restoreSnapshotForWindow(parsed, event, 'hub:offsite-restore', { people });
     if (!json) throw new Error('The off-site copy could not be restored');
     return json;
   },
@@ -6446,8 +6449,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
   if (ok && stored) {
     try {
       const disk = readStoreDecryptedFromDisk() || {};
-      if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = Date.now();
-      if (ownerProvenAt) peopleProvenAt = ownerProvenAt;
+      if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = peopleProvenAt = Date.now();
       const ops = (Array.isArray(disk.operators) ? disk.operators : []).filter((o) => o && o.active !== false);
       if (forOperatorId) {
         const o = ops.find((x) => x.id === forOperatorId);

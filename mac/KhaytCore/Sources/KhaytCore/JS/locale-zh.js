@@ -6199,6 +6199,8 @@
   "op.deactivate": "停用",
   "op.deactivate_confirm": "{name} 记录在 {jobs} 个订单和 {entries} 条工时中，因此将停用而不是删除。其姓名仍保留在这些工作上。",
   "op.inactive": "已停用",
+  "op.former": "以前的操作员",
+  "op.needs_pin": "需要设置新的 PIN",
   "calc.bd.overhead": "间接费用",
   "set.overhead_title": "每打印小时的间接费用",
   "set.overhead_on": "按打印小时把固定成本计入报价",

@@ -158,7 +158,7 @@ test('the window: commit after the save landed, discard when it did not; Restore
   const fn = st.slice(st.indexOf('async function commitOrDiscardPull('), st.indexOf('\n}\n', st.indexOf('async function commitOrDiscardPull(')));
   assert.match(fn, /const saved = await flushSave\(\);\s*if \(saved === true\) await window\.hubAPI\.cloudCommitView\?\.\(pullId\);\s*else await window\.hubAPI\.cloudDiscardPull\?\.\(pullId\);/);
   const restore = st.slice(st.indexOf("#btnCloudRestore')?.addEventListener"), st.indexOf("#btnCloudRestore')?.addEventListener") + 3200);
-  assert.match(restore, /if \(!ok\) \{ await forget\(\); return; \}/, 'a cancelled Restore forgets its pull');
+  assert.match(restore, /if \(!people\) \{ await forget\(\); return; \}/, 'a cancelled Restore forgets its pull');
   // Since #3078 main writes the restored book in its chain and answers after it is on disk, so the view
   // is kept by id once that answer is a book; never flushSave, which would write the window's copy.
   assert.match(restore, /const data = await restoreThroughMain\([^\n]*\n\s*if \(!data\) \{ await forget\(\); return; \}/, 'a restore main refused forgets its pull');

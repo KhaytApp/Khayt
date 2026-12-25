@@ -4109,12 +4109,12 @@ function renderCloudSettings() {
     if (!r.store) { await forget(); result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
     // The cloud's newest book: nothing of it is undone, and what this computer hasn't sent is lost.
     await flushSave();
-    const ok = await askReplace([replaceCountsLine(KhaytBookSummary.summarize(r.store)) || t('cloud.restore_q'), unsentLine(unsentChanges())].filter(Boolean).join('\n\n'), bookAsksOwner(r.store));
-    if (!ok) { await forget(); return; }
+    const people = await askReplace([replaceCountsLine(KhaytBookSummary.summarize(r.store)) || t('cloud.restore_q'), unsentLine(unsentChanges())].filter(Boolean).join('\n\n'), bookAsksOwner(r.store));
+    if (!people) { await forget(); return; }
     try {
       // Main writes it in its chain, after keeping the current book in Backups; this device's
       // token and login are kept (#3078 review: a cloud restore used to save from the window).
-      const data = await restoreThroughMain(withThisDevicesCloud(r.store, { lastServerRev: r.rev }));
+      const data = await restoreThroughMain(withThisDevicesCloud(r.store, { lastServerRev: r.rev }), { people });
       if (!data) { await forget(); return; }
       // Main answered only after the restored book was on disk, so the pull's view is kept now, by its
       // id. Not through a window save, which would write the window's copy (#3078 forbids that).
@@ -4536,11 +4536,11 @@ function renderOperatorLockSettings() {
          <div style="display:flex;flex-direction:column;gap:6px;">
            ${operators.map(op => html`
              <div style="display:flex;align-items:center;gap:10px;">
-               <span style="flex:1;font-size:var(--fs-body, 13px);">${op.name}</span>
+               <span style="flex:1;font-size:var(--fs-body, 13px);">${op.name}${KhaytOperators.pinLeftOut(op) ? html`<br><small style="color:var(--text-muted);">${t('op.needs_pin')}</small>` : ''}</span>
                <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${op.role || ''}</span>
                <input type="password" class="op-pin-input" data-op-id="${op.id}" aria-label="${t('ops.pin_for') || 'PIN for'} ${op.name || op.id}"
-                 value="${op.pinHash ? '****' : ''}"
-                 placeholder="${op.pinHash ? t('op.pin_set_ph') : t('op.pin_new_ph')}"
+                 value="${op.pinHash && !KhaytOperators.pinLeftOut(op) ? '****' : ''}"
+                 placeholder="${op.pinHash && !KhaytOperators.pinLeftOut(op) ? t('op.pin_set_ph') : t('op.pin_new_ph')}"
                  maxlength="8" style="width:80px;font-size:var(--fs-meta, 12px);">
                <button class="btn small op-save-pin" data-op-id="${op.id}">${t('op.save_pin')}</button>
              </div>`)}
@@ -4568,11 +4568,13 @@ function renderOperatorLockSettings() {
       if (!(await ownerAgrees(operators.map(o => (o.id === opId ? { ...o, pinHash: hash } : o))))) { renderOperatorLockSettings(); return; }
       const op = operators.find(o => o.id === opId);   // read again: a pull may have replaced the list meanwhile
       if (!op) return;
+      const wasLeftOut = KhaytOperators.pinLeftOut(op);
       op.pinHash = hash;
       saveAll();
       if (pin) toast(t('op.pin_set') || 'PIN saved', 'success', 1800);
       else toast(t('ops.pin_cleared'), 'info', 1800);
-      if (pinInput) pinInput.value = pin ? '****' : '';
+      if (wasLeftOut) renderOperatorLockSettings();
+      else if (pinInput) pinInput.value = pin ? '****' : '';
     });
   });
 }
@@ -7165,9 +7167,10 @@ async function openOffsiteRestoreModal() {
       if (restoreRefusedForRole()) return false;
       const at = await beforeReplace();
       const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value, at.unsent).catch(() => null) : null;
-      if (!(await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at), theirs && theirs.asksOwner))) return false;
+      const people = await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at), theirs && theirs.asksOwner);
+      if (!people) return false;
       await settleWindowSave();
-      const got = await window.hubAPI.offsiteRestore(chosen.value).catch((e) => ({ ok: false, error: e.message }));
+      const got = await window.hubAPI.offsiteRestore(chosen.value, people).catch((e) => ({ ok: false, error: e.message }));
       if (!got || !got.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(got && got.code, got && got.error), 'error', 9000); return false; }
       // The same steps as a local restore (openRestoreBackupModal): main wrote it, the window reads it.
       await forgetCloudServerView();
@@ -7238,12 +7241,12 @@ async function openRestoreBackupModal() {
       // What is replaced by what, in counts (desktop audit item 4).
       const at = await beforeReplace();
       const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value, at.unsent) : null;
-      const ok = await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at), theirs && theirs.asksOwner);
-      if (!ok) return false;
+      const people = await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at), theirs && theirs.asksOwner);
+      if (!people) return false;
       if (restoreRefusedForRole()) return false;
       try {
         await settleWindowSave();
-        const json = await window.hubAPI.restoreBackup(chosen.value);
+        const json = await window.hubAPI.restoreBackup(chosen.value, people);
         if (!json) { toast(t('set.restore_error'), 'error'); return false; }
         // Local is about to go backwards; the cloud backend has to stop claiming
         // the server holds what this device last pushed.
@@ -7317,9 +7320,10 @@ async function openRestorePointsModal() {
       if (restoreRefusedForRole()) return;
       const at = await beforeReplace();
       const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f, at.unsent) : null;
-      if (!(await askReplace(replaceQuestion(theirs, t('rp.restore_q'), at), theirs && theirs.asksOwner))) return;
+      const people = await askReplace(replaceQuestion(theirs, t('rp.restore_q'), at), theirs && theirs.asksOwner);
+      if (!people) return;
       await settleWindowSave();
-      const json = await window.hubAPI.readRestorePoint(b.dataset.f);
+      const json = await window.hubAPI.readRestorePoint(b.dataset.f, people);
       if (!json) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
       try {
         // Same rollback as a backup restore, from a different folder.
@@ -7346,10 +7350,10 @@ async function openRestorePointsModal() {
 /** beta.19 #7 — Cloud snapshot history. Lists the server-side versioned snapshots
  *  (kept automatically on each sync) and restores any one on this computer. The
  *  ciphertext is decrypted in the main process with the session DEK. */
-async function applyCloudSnapshotRestore(store) {
+async function applyCloudSnapshotRestore(store, people) {
   // This device's token, login and rev are kept; main writes it in its chain (#3078 review).
   await forgetCloudServerView();   // as every restore: this book just went backwards
-  const data = await restoreThroughMain(withThisDevicesCloud(store, {}));
+  const data = await restoreThroughMain(withThisDevicesCloud(store, {}), { people });
   if (!data) return false;
   sayKept(data);
   // Sync goes on, the cloud's book FIRST: what is newer or deleted there wins (replaceQuestion said so). Sent first, a whole
@@ -7396,9 +7400,10 @@ async function openCloudSnapshotsModal() {
       const q = (t('cloud.snap_restore_q') || 'Replace all data on this computer with version {rev} from Khayt Cloud?').replace('{rev}', rev);
       const at = await beforeReplace();
       const counts = bookCounts(withThisDevicesCloud(g.store, {}), at.unsent);
-      if (!(await askReplace(q + '\n\n' + replaceQuestion(counts, '', at), counts && counts.asksOwner))) { b.disabled = false; return; }
+      const people = await askReplace(q + '\n\n' + replaceQuestion(counts, '', at), counts && counts.asksOwner);
+      if (!people) { b.disabled = false; return; }
       try {
-        if (!(await applyCloudSnapshotRestore(g.store))) { b.disabled = false; return; }
+        if (!(await applyCloudSnapshotRestore(g.store, people))) { b.disabled = false; return; }
         toast(t('cloud.restored_here', { rev }), 'success');
         modal.querySelector('.modal-close')?.click();
       } catch (e) { console.error('cloud snapshot restore:', e); toast(t('cloud.restore_error') || 'Could not restore from cloud', 'error'); b.disabled = false; }
@@ -7646,10 +7651,15 @@ function kindList(n) {
   const label = { jobs: 'search.orders', customers: 'search.clients', products: 'search.products', expenses: 'search.expenses', spools: 'set.kind_spools', printers: 'search.machines', models: 'set.kind_models', other: 'conv.other' };
   return KhaytBookSummary.KINDS.filter((k) => n[k]).map((k) => `${t(label[k])}: ${fmtCount(n[k])}`).join(' · ');
 }
-/** `asksOwner`: the copy's people differ, so an owner's PIN of this book comes next. Without it the rest is restored. */
+/**
+ * `asksOwner`: the copy's people differ, so an owner's PIN of this book comes next. Without it the rest is restored.
+ * false: nothing is. 'copy': the PIN was given, the people come from the copy. 'keep': they stay. Main is told which.
+ */
 async function askReplace(words, asksOwner) {
   if (!(await confirmModal(words, { danger: true, title: t('set.replace_title'), okText: t('rp.restore') }))) return false;
-  return !asksOwner || typeof ownerBeforeRestore !== 'function' || (await ownerBeforeRestore()) !== null;
+  if (!asksOwner || typeof ownerBeforeRestore !== 'function') return 'keep';
+  const given = await ownerBeforeRestore();
+  return given === null ? false : given ? 'copy' : 'keep';
 }
 /**
  * Before the question: what other devices sent since the last pull is taken in, so the counts are what the next sync really
@@ -7686,13 +7696,13 @@ async function importData(file) {
   }
   const at = await beforeReplace();
   const theirs = bookCounts(data, at.unsent);
-  const ok = await askReplace(replaceQuestion(theirs, t('set.import_confirm'), at), theirs && theirs.asksOwner);
-  if (!ok) return;
+  const people = await askReplace(replaceQuestion(theirs, t('set.import_confirm'), at), theirs && theirs.asksOwner);
+  if (!people) return;
   try {
     // An imported file is someone else's store, or an older copy of this one —
     // either way the backend's claim about the server no longer describes it.
     await forgetCloudServerView();
-    const done = await restoreThroughMain(data, { errorKey: 'set.import_error' });
+    const done = await restoreThroughMain(data, { errorKey: 'set.import_error', people });
     if (!done) return;
     toast(t('set.imported'), 'success');
     sayKept(done);
@@ -7748,13 +7758,13 @@ function sayKept(data) {
  * current book is kept in Backups, exactly as a backup, a restore point or an off-site copy is. A
  * copy that cannot be kept stops it: nothing is replaced. → the restored book, or null (said).
  */
-async function restoreThroughMain(snapshot, { errorKey = 'set.restore_error' } = {}) {
+async function restoreThroughMain(snapshot, { errorKey = 'set.restore_error', people } = {}) {
   if (!snapshot || typeof snapshot !== 'object' || !KhaytStoreValidate.looksLikeStore(snapshot)) {
     toast(t(errorKey), 'error');
     return null;
   }
   await settleWindowSave();
-  const r = await window.hubAPI.restoreSnapshot(snapshot);
+  const r = await window.hubAPI.restoreSnapshot(snapshot, people);
   if (!r || !r.ok) { toast(t(r && r.code === 'no_copy' ? 'set.restore_no_copy' : errorKey), 'error', 12000); return null; }
   const data = await showRestoredBook(r.json);
   if (!data) toast(t(errorKey), 'error');

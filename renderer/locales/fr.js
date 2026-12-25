@@ -6199,6 +6199,8 @@
   "op.deactivate": "Désactiver",
   "op.deactivate_confirm": "{name} figure sur {jobs} commandes et {entries} saisies de temps : il sera désactivé plutôt que supprimé. Son nom reste sur ce travail.",
   "op.inactive": "Inactif",
+  "op.former": "Ancien opérateur",
+  "op.needs_pin": "Nouveau code PIN nécessaire",
   "calc.bd.overhead": "Frais généraux",
   "set.overhead_title": "Frais généraux par heure d’impression",
   "set.overhead_on": "Ajouter mes coûts fixes aux devis, par heure d’impression",

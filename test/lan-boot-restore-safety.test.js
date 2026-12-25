@@ -124,7 +124,7 @@ test('the window is told what is replaced by what, and main keeps the pre-restor
   const main = read('main.js');
   assert.match(main, /restoreSnapshotToDisk\(parsed, \{ beforeReplace: \(book\) => \{ keptAs = writePreRestoreCopy\(book\); \} \}\)/);
   assert.match(main, /safeNames\.backupFileFor\('before-restore'/);
-  assert.match(main, /ipcMain\.handle\('hub:restore-snapshot', async \(event, snapshot\) => \{/);
+  assert.match(main, /ipcMain\.handle\('hub:restore-snapshot', async \(event, snapshot, people\) => \{/);
   assert.match(main, /why\.code = 'no_copy';/);
   const st = read('renderer/settings.js');
   assert.match(st, /if \(!r \|\| !r\.ok\) \{ toast\(t\(r && r\.code === 'no_copy' \? 'set\.restore_no_copy' : errorKey\)/, 'nothing replaced without its copy, and said');
@@ -229,14 +229,14 @@ test('every restore and import: through main\'s chain, with counts, and no windo
   }
   // The cloud restore (in the cloud panel) too.
   const cloud = st.slice(st.indexOf("#btnCloudRestore')?.addEventListener"), st.indexOf("#btnCloudRestore')?.addEventListener") + 2500);
-  assert.match(cloud, /restoreThroughMain\(withThisDevicesCloud\(r\.store, \{ lastServerRev: r\.rev \}\)\)/);
+  assert.match(cloud, /restoreThroughMain\(withThisDevicesCloud\(r\.store, \{ lastServerRev: r\.rev \}\), \{ people \}\)/);
   assert.match(cloud, /askReplace\(\[replaceCountsLine\(KhaytBookSummary\.summarize\(r\.store\)\)/);
   assert.doesNotMatch(cloud.slice(0, cloud.indexOf('catch (e)')), /saveAll\(\)/);
   // Counts before every confirm.
   assert.match(st, /restorePointSummary\(b\.dataset\.f, at\.unsent\)[\s\S]{0,200}replaceQuestion\(theirs, /);
   assert.match(st, /offsiteSummary\(chosen\.value, at\.unsent\)[\s\S]{0,200}replaceQuestion\(theirs, /);
-  assert.match(st, /const counts = bookCounts\(withThisDevicesCloud\(g\.store, \{\}\), at\.unsent\);\s*if \(!\(await askReplace\(q \+ '\\n\\n' \+ replaceQuestion\(counts, '', at\)/);
-  assert.match(st, /const theirs = bookCounts\(data, at\.unsent\);\s*const ok = await askReplace\(replaceQuestion\(theirs, t\('set\.import_confirm'\), at\), theirs && theirs\.asksOwner\)/);
+  assert.match(st, /const counts = bookCounts\(withThisDevicesCloud\(g\.store, \{\}\), at\.unsent\);\s*const people = await askReplace\(q \+ '\\n\\n' \+ replaceQuestion\(counts, '', at\)/);
+  assert.match(st, /const theirs = bookCounts\(data, at\.unsent\);\s*const people = await askReplace\(replaceQuestion\(theirs, t\('set\.import_confirm'\), at\), theirs && theirs\.asksOwner\)/);
   // After main wrote it, the window READS THE DISK, never saves its copy.
   const show = st.slice(st.indexOf('async function showRestoredBook('), st.indexOf('\n}\n', st.indexOf('async function showRestoredBook(')));
   assert.match(show, /const fresh = await window\.hubAPI\.loadStore\(\);/);
@@ -245,7 +245,7 @@ test('every restore and import: through main\'s chain, with counts, and no windo
   const imp = st.slice(st.indexOf('async function importData('), st.indexOf('\n}\n', st.indexOf('async function importData(')));
   assert.match(imp, /try \{\s*data = safeJsonParse\(await file\.text\(\)\);\s*\} catch \(e\) \{/);
   const pre = read('preload.js');
-  assert.match(pre, /restoreSnapshot:\s*\(snapshot\) => ipcRenderer\.invoke\('hub:restore-snapshot', snapshot\)/);
+  assert.match(pre, /restoreSnapshot:\s*\(snapshot, people\) => ipcRenderer\.invoke\('hub:restore-snapshot', snapshot, people\)/);
   assert.match(pre, /offsiteSummary:\s*\(name, unsent\) => ipcRenderer\.invoke\('hub:offsite-summary', name, unsent\)/);
   assert.doesNotMatch(pre, /pre-restore-copy/);
 });
@@ -258,10 +258,13 @@ test('hub:restore-snapshot restores through restoreSnapshotForWindow and says a 
   const got = {};
   const handlers = {};
   const run = (impl) => new Function('ipcMain', 'restoreSnapshotForWindow', src)({ handle: (n, f) => { handlers[n] = f; } }, impl);
-  run(async (snap, _ev, label) => { got.label = label; got.snap = snap; return '{"ok":1}'; });
+  run(async (snap, _ev, label, more) => { got.label = label; got.snap = snap; got.people = more.people; return '{"ok":1}'; });
   assert.deepEqual(await handlers['hub:restore-snapshot']({}, { settings: {} }), { ok: true, json: '{"ok":1}' });
   assert.equal(got.label, 'hub:restore-snapshot');
-  run(async (_s, _e, _l, why) => { why.code = 'no_copy'; return null; });
+  assert.equal(got.people, undefined, 'no answer: the people stay');
+  await handlers['hub:restore-snapshot']({}, { settings: {} }, 'copy');
+  assert.equal(got.people, 'copy');
+  run(async (_s, _e, _l, { why }) => { why.code = 'no_copy'; return null; });
   assert.deepEqual(await handlers['hub:restore-snapshot']({}, { settings: {} }), { ok: false, code: 'no_copy' });
   assert.deepEqual(await handlers['hub:restore-snapshot']({}, null), { ok: false, code: 'refused' });
   assert.deepEqual(await handlers['hub:restore-snapshot']({}, [1]), { ok: false, code: 'refused' });

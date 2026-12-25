@@ -200,7 +200,7 @@
 
   /** Everyone whose PIN is an owner's: each active owner who has one, or the one an old book has (getAdminOperator). */
   function ownersWithPin() {
-    const usable = o => !!(o && o.active !== false && o.pinHash && !isLegacyPin?.(o.pinHash)); // very-old base64 → re-prompt
+    const usable = o => !!(o && o.active !== false && o.pinHash && !KhaytOperators.pinLeftOut(o) && !isLegacyPin?.(o.pinHash)); // very-old base64 → re-prompt
     const owners = (operators || []).filter(o => usable(o) && o.roleKey === 'owner');
     if (owners.length) return owners;
     const admin = getAdminOperator();
