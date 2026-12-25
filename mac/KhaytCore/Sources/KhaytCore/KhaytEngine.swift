@@ -16800,9 +16800,8 @@ public actor KhaytEngine {
 
     /// `inventory` and `settings` are the COST CONTEXT and are not optional in
     /// practice: `computePartBaseCost` falls back to renderer globals that do
-    /// not exist here, and the resin branch is chosen by looking a part's
-    /// filament up in the shelf. Without it a resin part is priced by the
-    /// filament formula — a different answer, not a missing one.
+    /// not exist here, and that a part is resin is read from the shelf: a bottle
+    /// whose size the part doesn't say is 1,000 mL.
     /// A product's parts as a job taken from it holds them, and its labour
     /// and packaging as job-level costs (`lib/product-pricing.js`
     /// `productJobParts`, #2581). With the product's own rates each part is

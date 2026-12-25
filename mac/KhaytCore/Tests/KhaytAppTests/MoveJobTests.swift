@@ -1641,10 +1641,9 @@ struct NewJobTests {
                 "every bucket earns its place on the screen")
     }
 
-    /// Resin is priced per kilo and filament per spool, and the difference is
-    /// read off `materialType` on the SHELF — not off anything the part carries.
-    /// Handing the cost model a re-encoded `Spool`, which has no `materialType`,
-    /// would silently cost every resin part as if it were filament.
+    /// A bottle's price is for what it holds. One whose size the part doesn't say is
+    /// 1,000 mL, and that it is resin is read off `materialType` on the SHELF, which a
+    /// re-encoded `Spool` doesn't have.
     @Test("resin is costed as resin, which needs the shelf's own rows")
     func resinNeedsTheRawShelf() async throws {
         let engine = try KhaytEngine()
@@ -1656,6 +1655,7 @@ struct NewJobTests {
         // about which side of a division the weight goes, and sixty-seven
         // riyals of assumed labour on top of it proves nothing either way.
         guard case .object(var bare) = part else { Issue.record("part"); return }
+        bare["spoolWeight"] = nil
         bare["laborRate"] = .number(0)
         bare["wearRate"] = .number(0)
         bare["powerDraw"] = .number(0)
@@ -1668,9 +1668,11 @@ struct NewJobTests {
             inventory: [.object(["id": .string("R1"), "material": .string("Resin"),
                                  "cost": .number(300), "weight": .number(1000)])],
             settings: [:])
-        #expect(abs(asResin - 30) < 0.0001, "300 per kilo, 100 grams")
-        #expect(abs(withoutTheFlag - 30) < 0.0001, "the same here only because spoolWeight is 1000")
-        #expect(asResin == withoutTheFlag)
+        #expect(abs(asResin - 30) < 0.0001, "300 for 1,000 mL, 100 mL")
+        #expect(withoutTheFlag != asResin, "the shelf's own rows say it is resin")
+        bare["spoolWeight"] = .number(500)
+        let half = try await engine.partCost(.object(bare), inventory: Self.shelf(), settings: [:])
+        #expect(abs(half - 60) < 0.0001, "300 for a 500 mL bottle")
     }
 
     @Test("the order and the counter it consumed are written together")

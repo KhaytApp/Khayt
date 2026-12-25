@@ -62,6 +62,41 @@ final class CalculatorAndReceiptTests: XCTestCase {
         XCTAssertEqual(cost(unregistered), 115)
     }
 
+    /// A bottle's price is for what the bottle holds. It was read as the price of 1,000 mL, so
+    /// resin from a 500 mL bottle was charged half and from a 5,000 mL can five times.
+    func testResinIsChargedByWhatTheBottleHolds() async throws {
+        var store = SampleShop.book()
+        guard case .array(var inventory)? = store["inventory"] else { return XCTFail("sample shape") }
+        for (id, cost, size) in [("R-500", 120.0, 500.0), ("R-1000", 120, 1000), ("R-5000", 900, 5000)] {
+            inventory.append(.object(["id": .string(id), "material": .string("Grey Resin"), "materialType": .string("resin"),
+                                      "cost": .number(cost), "spoolWeight": .number(size), "weight": .number(90)]))
+        }
+        store["inventory"] = .array(inventory)
+        try book.replace(with: store, scope: SampleShop.scope())
+        let shelf = try await reader.calculatorShelf()
+        func cost(_ id: String, _ ml: Double) async throws -> Double {
+            let bottle = try XCTUnwrap(shelf.spools.first { $0.id == id }?.costing)
+            let q = CalculatorQuestion(lines: [.init(spool: bottle, grams: ml)], purge: 0, hours: 0, qty: 1,
+                                       machineId: nil, presetId: nil,
+                                       rates: ["laborRate": 0, "prepTime": 0, "postTime": 0, "failureRate": 0,
+                                               "wearRate": 0, "powerDraw": 0, "elecRate": 0],
+                                       pieces: [], margin: 0, discount: 0, rush: false)
+            return try await reader.calculate(q).cost
+        }
+        for (id, want) in [("R-500", 20.64), ("R-1000", 10.32), ("R-5000", 15.48)] {
+            let got = try await cost(id, 86) - cost(id, 0)
+            XCTAssertEqual(got, want, accuracy: 0.001, id)
+        }
+        // A copy and a reprint are costed by the same rule, with a second material by its bottle's full size.
+        let part: JSONValue = .object(["qty": .number(1), "filamentId": .string("R-500"), "spoolCost": .number(120),
+                                       "spoolWeight": .number(500), "printWeight": .number(86), "printTime": .number(0),
+                                       "failureRate": .number(0),
+                                       "extraMaterials": .array([.object(["material": .string("Grey Resin"), "weight": .number(10)])])])
+        let copy = try await reader.sharedEngine().partTotalCost(part, inventory: inventory,
+                                                                 settings: ["defaultPackagingCost": .number(0)], consumables: [])
+        XCTAssertEqual(copy, 20.64 + 2.4, accuracy: 0.001, "86 mL and 10 mL of a 500 mL bottle at 120")
+    }
+
     func testThePriceIsTheSharedRulesAnswer() async throws {
         let calc = PhoneCalculator()
         await calc.load(reader)
