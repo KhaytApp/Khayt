@@ -151,7 +151,7 @@ struct QcFailSheet: View {
             hairline
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.tr("qcfail.reason")).font(.khayt(12.5, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
-                TextField(L10n.tr("qcfail.reason"), text: $form.reason, prompt: Text(verbatim: ""), axis: .vertical)
+                TextField(L10n.tr("qcfail.reason"), text: $form.reason, prompt: .hint(""), axis: .vertical)
                     .lineLimit(1...3)
                     .font(.khayt(15, relativeTo: .body))
             }
@@ -162,7 +162,7 @@ struct QcFailSheet: View {
                 HStack {
                     Text(L10n.tr("qcfail.wasted")).font(.khayt(15, relativeTo: .body)).foregroundStyle(KhaytDesign.ink)
                     Spacer()
-                    TextField("0", text: $grams)
+                    TextField("0", text: $grams, prompt: .hint("0"))
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .monospacedDigit()

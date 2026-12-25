@@ -166,11 +166,11 @@ struct AddMilestoneSheet: View {
                     V2FieldCard {
                         V2Field(label: L10n.tr("milestones.label")) {
                             TextField(L10n.tr("milestones.label"), text: $label,
-                                      prompt: Text(L10n.tr("milestones.label.placeholder")))
+                                      prompt: .hint(L10n.tr("milestones.label.placeholder")))
                                 .font(.khayt(16, relativeTo: .body))
                         }
                         V2Field(label: L10n.tr("milestones.percent")) {
-                            TextField(L10n.tr("milestones.percent"), text: $percent, prompt: Text(verbatim: "50"))
+                            TextField(L10n.tr("milestones.percent"), text: $percent, prompt: .hint("50"))
                                 .keyboardType(.decimalPad)
                                 .font(.khayt(16, relativeTo: .body).monospacedDigit())
                                 .onChange(of: percent) { _, _ in follow() }
@@ -178,7 +178,7 @@ struct AddMilestoneSheet: View {
                         V2Field(label: L10n.format("milestones.amount", currency ?? ""), last: true) {
                             TextField(L10n.tr("milestones.amount.plain"), text: Binding(get: { amount }, set: {
                                 amount = $0; amountTyped = true
-                            }), prompt: Text(verbatim: "0.00"))
+                            }), prompt: .hint("0.00"))
                                 .keyboardType(.decimalPad)
                                 .font(.khayt(16, relativeTo: .body).monospacedDigit())
                         }

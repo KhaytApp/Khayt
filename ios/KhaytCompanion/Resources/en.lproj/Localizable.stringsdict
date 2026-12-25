@@ -45,9 +45,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d person is waiting</string>
+			<string>%d person on the waiting list</string>
 			<key>other</key>
-			<string>%d people are waiting</string>
+			<string>%d people on the waiting list</string>
 		</dict>
 	</dict>
 	<key>spool.add.n</key>
@@ -592,6 +592,86 @@
 			<string>1 change the Mac turned down.</string>
 			<key>other</key>
 			<string>%d changes the Mac turned down.</string>
+		</dict>
+	</dict>
+	<key>job.money.days_overdue</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Payment overdue by %d day</string>
+			<key>other</key>
+			<string>Payment overdue by %d days</string>
+		</dict>
+	</dict>
+	<key>today.past_payment</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d payment overdue</string>
+			<key>other</key>
+			<string>%d payments overdue</string>
+		</dict>
+	</dict>
+	<key>care.days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d day</string>
+			<key>other</key>
+			<string>%d days</string>
+		</dict>
+	</dict>
+	<key>care.days_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d day left</string>
+			<key>other</key>
+			<string>%d days left</string>
+		</dict>
+	</dict>
+	<key>care.days_over</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d day over</string>
+			<key>other</key>
+			<string>%d days over</string>
 		</dict>
 	</dict>
 </dict>

@@ -60,18 +60,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>few</key>
-			<string>%d أشخاص ينتظرون</string>
-			<key>many</key>
-			<string>%d شخصاً ينتظرون</string>
-			<key>one</key>
-			<string>شخص واحد ينتظر</string>
-			<key>other</key>
-			<string>%d شخص ينتظرون</string>
-			<key>two</key>
-			<string>شخصان ينتظران</string>
 			<key>zero</key>
-			<string>لا أحد ينتظر</string>
+			<string>لا أحد في قائمة الانتظار</string>
+			<key>one</key>
+			<string>شخص واحد في قائمة الانتظار</string>
+			<key>two</key>
+			<string>شخصان في قائمة الانتظار</string>
+			<key>few</key>
+			<string>%d أشخاص في قائمة الانتظار</string>
+			<key>many</key>
+			<string>%d شخصًا في قائمة الانتظار</string>
+			<key>other</key>
+			<string>%d شخص في قائمة الانتظار</string>
 		</dict>
 	</dict>
 	<key>spool.add.n</key>
@@ -959,7 +959,7 @@
 	<key>orders.window.count</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$d / %2$#@n@</string>
+		<string>%1$d من %2$#@n@</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -967,9 +967,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d</string>
+			<string>طلب واحد</string>
 			<key>two</key>
-			<string>%d</string>
+			<string>طلبين</string>
 			<key>few</key>
 			<string>%d طلبات</string>
 			<key>many</key>
@@ -1333,7 +1333,7 @@
 	<key>job.money.days_overdue</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>متأخر %#@n@</string>
+		<string>%#@n@</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1341,15 +1341,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>يومًا واحدًا</string>
+			<string>الدفعة متأخرة يومًا واحدًا</string>
 			<key>two</key>
-			<string>يومين</string>
+			<string>الدفعة متأخرة يومين</string>
 			<key>few</key>
-			<string>%d أيام</string>
+			<string>الدفعة متأخرة %d أيام</string>
 			<key>many</key>
-			<string>%d يومًا</string>
+			<string>الدفعة متأخرة %d يومًا</string>
 			<key>other</key>
-			<string>%d يوم</string>
+			<string>الدفعة متأخرة %d يوم</string>
 		</dict>
 	</dict>
 	<key>care.days</key>
@@ -1605,15 +1605,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>طلب واحد تجاوز تاريخ الاستحقاق</string>
+			<string>دفعة واحدة متأخرة</string>
 			<key>two</key>
-			<string>طلبان تجاوزا تاريخ الاستحقاق</string>
+			<string>دفعتان متأخرتان</string>
 			<key>few</key>
-			<string>%d طلبات تجاوزت تاريخ الاستحقاق</string>
+			<string>%d دفعات متأخرة</string>
 			<key>many</key>
-			<string>%d طلبًا تجاوز تاريخ الاستحقاق</string>
+			<string>%d دفعة متأخرة</string>
 			<key>other</key>
-			<string>%d طلب تجاوز تاريخ الاستحقاق</string>
+			<string>%d دفعة متأخرة</string>
 		</dict>
 	</dict>
 </dict>

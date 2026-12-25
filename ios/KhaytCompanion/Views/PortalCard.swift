@@ -65,7 +65,7 @@ struct PortalCard: View {
                 }
                 if api.cloud?.canWrite == true {
                     HStack {
-                        TextField(L10n.tr("portal.reply"), text: $reply, axis: .vertical)
+                        TextField(L10n.tr("portal.reply"), text: $reply, prompt: .hint(L10n.tr("portal.reply")), axis: .vertical)
                             .lineLimit(1...4)
                             .font(.khayt(14, relativeTo: .body))
                         Button { Task { await send() } } label: {

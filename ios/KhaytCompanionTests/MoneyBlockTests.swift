@@ -64,7 +64,6 @@ final class MoneyBlockTests: XCTestCase {
                 return String(js[Range(m.range(at: 1), in: js)!])
             }
             XCTAssertEqual(t["job.money.remind"], try desk("dash.reminder_send"), dir)
-            XCTAssertEqual(t["job.money.days_overdue"], try desk("oe.due_overdue").replacingOccurrences(of: "{n}", with: "%d"), dir)
             XCTAssertTrue(try desk("pay.owed_after").hasPrefix(try XCTUnwrap(t["job.money.owed_after"])), dir)
             XCTAssertTrue(try XCTUnwrap(t["job.money.total_incl"]).hasPrefix(try desk("common.total")), dir)
         }

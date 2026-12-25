@@ -1442,6 +1442,7 @@
 "order.new.hint.client" = "Seçin ya da bir ad yazın";
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";
+"order.new.needs_project" = "Önce proje adını girin.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Yüklenemedi";
@@ -1532,7 +1533,7 @@
 "settings.group.about" = "Hakkında";
 "settings.appearance" = "Görünüm ve dil";
 "settings.shop_details" = "Atölye bilgileri";
-"settings.shop.readonly" = "Mac’te ayarlanır · burada salt okunur";
+"settings.shop.readonly" = "Burada salt okunur. Mac’te düzenlenir.";
 "settings.phones_wifi" = "Telefonlar ve Wi-Fi";
 "settings.cloud.sub" = "Eşitleme ve müşteri sayfaları";
 "settings.help" = "Yardım";
@@ -1627,7 +1628,7 @@
 "needs.calm" = "Geciken iş yok, raf dolu ve bekleyen kimse yok.";
 "needs.late.one" = "%1$@ teslimi %2$@ idi";
 "needs.late.action" = "Gecikenleri aç";
-"needs.low.title" = "Raf azalıyor";
+"needs.low.title" = "Filament azalıyor";
 "needs.low.left" = "%1$@ %2$@ kaldı";
 "needs.low.action" = "Envantere bak";
 "needs.waiting.action" = "Talepleri aç";
@@ -1775,7 +1776,7 @@
 "floor.printers.banner.viewer" = "İzleyici telefonu: atölyedeki her şeyi görür, hiçbir şey değiştirmezsiniz.";
 "floor.printers.no_controls" = "Duraklatma, durdurma veya kamera yok: izleyicinin machines:control yetkisi yok.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt internet bağlantısı yapmayacak şekilde ayarlı. Bunun için %@ gerekiyor.";
+"outbound.blocked.offline" = "Khayt internete bağlanmayacak şekilde ayarlı. Bunun için %@ gerekiyor.";
 "outbound.blocked.settings-unknown" = "Khayt başlatılıyor. Birazdan tekrar deneyin.";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "sorgular";
@@ -1813,7 +1814,7 @@
 "intake.remind.alert.hidden" = "Bir müşteri talebi yanıtınızı bekliyor.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "İnternet kullanımı";
-"internet.switch" = "İnternet bağlantısı yapma";
+"internet.switch" = "İnternete bağlanma";
 "internet.state.allowed" = "İzinli";
 "internet.state.kept" = "Korunuyor";
 "internet.state.blocked" = "Engellendi";
@@ -1824,7 +1825,7 @@
 "internet.uses" = "Bu telefonun kullandıkları";
 "internet.cloud.kept" = "Mac’te tutuluyor: fotoğraflar ve eşitleme çalışmaya devam eder.";
 "internet.cloud.allowed" = "Oturum açma, eşitleme ve iş fotoğrafları.";
-"internet.cloud.blocked" = "Fotoğraflar ve eşitleme, atölye internet çağrılarına yeniden izin verene kadar bekler.";
+"internet.cloud.blocked" = "Fotoğraflar ve eşitleme, atölye internet bağlantılarına yeniden izin verene kadar bekler.";
 "internet.lookups" = "Sorgular";
 "internet.lookups.sub" = "Bir makara tarandığında barkod sorgusu.";
 "internet.lookups.blocked" = "Anahtar açıkken barkod sorguları kapalıdır.";
@@ -1837,7 +1838,7 @@
 "internet.confirm.off.title" = "Anahtar tüm atölye için kapatılsın mı?";
 "internet.confirm.off.body" = "Güncellemeler, Khayt Cloud ve mesajlar her bilgisayarda ve telefonda normale döner. Değişikliği Mac’iniz imzalar.";
 "internet.confirm.on.title" = "Anahtar tüm atölye için açılsın mı?";
-"internet.confirm.on.body" = "Khayt, atölyenin tuttukları dışında her bilgisayarda ve telefonda internet çağrısı yapmayı bırakır. Değişikliği Mac’iniz imzalar.";
+"internet.confirm.on.body" = "Khayt, atölyenin tuttukları dışında hiçbir bilgisayarda ve telefonda internete bağlanmaz. Değişikliği Mac’iniz imzalar.";
 "internet.turn_off" = "Kapat";
 "internet.turn_on" = "Aç";
 "internet.result.changed" = "Bu arada başka biri değiştirdi, bu yüzden hiçbir şey değişmedi. Şu anki ayar bu.";
@@ -2497,6 +2498,7 @@
 "pay.store_state_refunded" = "Mağazada iade edildi";
 "pay.store_state_cancelled" = "Mağazada iptal edildi";
 "pay.store_state_unknown" = "Mağazadaki ödeme durumu bilinmiyor";
+"pay.enter_amount" = "Kaydetmek için bir tutar girin.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Başka bir Mac seç";
@@ -2536,13 +2538,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Toplam (dahil)";
-"job.money.days_overdue" = "%dg gecikti";
+"job.money.days_overdue" = "Ödeme %d gün gecikti";
 "job.money.remind" = "Hatırlatma gönder";
 "job.money.paid_so_far" = "Şimdiye kadar ödenen";
 "job.money.owed_after" = "Bundan sonra kalan";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "Ödeme tarihi geçmiş %d iş";
+"today.past_payment" = "%d ödeme gecikti";
 "today.next_up" = "Sıradaki";
 "today.all_jobs" = "Tüm işler";
 "today.on_the_floor" = "Atölyede";

@@ -125,9 +125,7 @@ struct PrintedOutsideContent: View {
                     Text(L10n.tr("outside.keep"))
                         .font(.khayt(16, .semibold, relativeTo: .headline))
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .foregroundStyle(.white)
-                        .background(chosenPrint == nil || saving ? KhaytDesign.note.opacity(0.5) : KhaytDesign.brand,
-                                    in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
+                        .primaryFill(off: chosenPrint == nil || saving)
                 }
                 .buttonStyle(.plain)
                 .disabled(chosenPrint == nil || saving)

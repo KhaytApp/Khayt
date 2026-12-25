@@ -33,6 +33,9 @@ struct TodayListCard: View {
     let title: String
     let rows: [TodayRow]
     var footer: TodayRow?
+    /// Needs you (Figma iPhone 627:41): the detail under its title at every
+    /// size, so neither is cut. A day of the week always fits beside one.
+    var detailBelow = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -59,13 +62,14 @@ struct TodayListCard: View {
                 }
                 // At the accessibility sizes the detail goes under the
                 // title: beside it, both were cut to a word.
-                let stacked = typeSize.isAccessibilitySize
+                let large = typeSize.isAccessibilitySize
+                let stacked = large || detailBelow
                 AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                                   : AnyLayout(HStackLayout(spacing: 8))) {
                     Text(row.title)
                         .font(plain ? Font.khayt(.footnote) : Font.khayt(.body).weight(.semibold))
                         .foregroundStyle(plain ? KhaytDesign.brand : KhaytDesign.ink)
-                        .lineLimit(stacked ? 3 : 1)
+                        .lineLimit(large ? 3 : stacked ? 2 : 1)
                         .layoutPriority(1)   // the detail gives way first
                     if !stacked { Spacer(minLength: 8) }
                     if !row.detail.isEmpty {
@@ -82,7 +86,7 @@ struct TodayListCard: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : detailBelow ? 9 : 0)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -191,7 +195,7 @@ struct TodayMachinesCard: View {
 }
 
 /// A figure card: eyebrow, the figure, a line that opens more, and an
-/// optional red line (Owed's "2 past payment date"; hidden at zero).
+/// optional red line (Owed's "2 payments overdue"; hidden at zero).
 struct TodayFigureCard: View {
     let title: String
     let figure: String

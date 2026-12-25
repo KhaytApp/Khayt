@@ -1442,6 +1442,7 @@
 "order.new.hint.client" = "選ぶか名前を入力";
 "order.new.hint.project" = "何を作る？例：部品名";
 "order.new.hint.material" = "例：PLA、黒";
+"order.new.needs_project" = "先にプロジェクト名を入力してください。";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "読み込めませんでした";
@@ -1532,7 +1533,7 @@
 "settings.group.about" = "情報";
 "settings.appearance" = "外観と言語";
 "settings.shop_details" = "ショップ情報";
-"settings.shop.readonly" = "Mac で設定 · ここでは読み取り専用";
+"settings.shop.readonly" = "ここでは読み取り専用です。編集は Mac で行います。";
 "settings.phones_wifi" = "iPhone と Wi-Fi";
 "settings.cloud.sub" = "同期と顧客ページ";
 "settings.help" = "ヘルプ";
@@ -1627,7 +1628,7 @@
 "needs.calm" = "遅れているジョブはなく、在庫も十分で、待っている人もいません。";
 "needs.late.one" = "%1$@ の期日は %2$@ でした";
 "needs.late.action" = "遅れているジョブを開く";
-"needs.low.title" = "在庫が少なくなっています";
+"needs.low.title" = "フィラメントが残りわずかです";
 "needs.low.left" = "%1$@ 残り %2$@";
 "needs.low.action" = "在庫を見る";
 "needs.waiting.action" = "受付を開く";
@@ -1775,7 +1776,7 @@
 "floor.printers.banner.viewer" = "閲覧者の電話：現場のすべてを見られますが、何も変更できません。";
 "floor.printers.no_controls" = "一時停止、停止、カメラの操作はありません：閲覧者には machines:control がありません。";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt はインターネット通信をしない設定です。この操作には%@が必要です。";
+"outbound.blocked.offline" = "Khayt はインターネットに接続しない設定です。この操作には%@が必要です。";
 "outbound.blocked.settings-unknown" = "Khayt を起動中です。しばらくしてからもう一度お試しください。";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "照会";
@@ -1813,7 +1814,7 @@
 "intake.remind.alert.hidden" = "顧客からの依頼が返答を待っています。";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "インターネット利用";
-"internet.switch" = "インターネット通信をしない";
+"internet.switch" = "インターネットに接続しない";
 "internet.state.allowed" = "許可";
 "internet.state.kept" = "維持";
 "internet.state.blocked" = "ブロック";
@@ -1824,7 +1825,7 @@
 "internet.uses" = "この電話が使うもの";
 "internet.cloud.kept" = "Mac で維持されています。写真と同期は引き続き使えます。";
 "internet.cloud.allowed" = "サインイン、同期、ジョブの写真。";
-"internet.cloud.blocked" = "ショップがインターネット通信を再び許可するまで、写真と同期は待機します。";
+"internet.cloud.blocked" = "工房がインターネット接続を再び許可するまで、写真と同期は待機します。";
 "internet.lookups" = "検索";
 "internet.lookups.sub" = "スプールをスキャンしたときのバーコード検索。";
 "internet.lookups.blocked" = "スイッチがオンの間、バーコード検索は使えません。";
@@ -1837,7 +1838,7 @@
 "internet.confirm.off.title" = "ショップ全体でスイッチをオフにしますか？";
 "internet.confirm.off.body" = "アップデート、Khayt Cloud、メッセージが、すべてのコンピュータと電話で通常どおりに戻ります。変更には Mac が署名します。";
 "internet.confirm.on.title" = "ショップ全体でスイッチをオンにしますか？";
-"internet.confirm.on.body" = "ショップが維持するものを除き、すべてのコンピュータと電話で Khayt はインターネット通信を停止します。変更には Mac が署名します。";
+"internet.confirm.on.body" = "工房が残すものを除き、すべてのコンピュータと電話で Khayt はインターネットに接続しなくなります。変更には Mac が署名します。";
 "internet.turn_off" = "オフにする";
 "internet.turn_on" = "オンにする";
 "internet.result.changed" = "その間に他の人が変更したため、何も変更されませんでした。これが現在の設定です。";
@@ -2497,6 +2498,7 @@
 "pay.store_state_refunded" = "ストアで返金済み";
 "pay.store_state_cancelled" = "ストアでキャンセル済み";
 "pay.store_state_unknown" = "ストアでの支払い状況は不明";
+"pay.enter_amount" = "保存するには金額を入力してください。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "別のMacを選ぶ";
@@ -2536,13 +2538,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "合計（込）";
-"job.money.days_overdue" = "%d日超過";
+"job.money.days_overdue" = "支払いが %d日遅れています";
 "job.money.remind" = "リマインダーを送る";
 "job.money.paid_so_far" = "これまでの支払い";
 "job.money.owed_after" = "この支払い後の残額";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d 件が支払期日を超過";
+"today.past_payment" = "%d件の支払いが遅れています";
 "today.next_up" = "次の予定";
 "today.all_jobs" = "すべてのジョブ";
 "today.on_the_floor" = "作業場";

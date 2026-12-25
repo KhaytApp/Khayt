@@ -243,16 +243,18 @@ final class LocalizationCompletenessTests: XCTestCase {
         defer { L10n.setLanguage(.system) }
         let texts: [(String, (Int) -> String, [String])] = [
             ("days overdue", { MoneyBlock.owedNote(owed: 5, overdue: true, days: $0) ?? "" },
-             ["متأخر يومًا واحدًا", "متأخر يومين", "متأخر 3 أيام", "متأخر 10 أيام", "متأخر 11 يومًا", "متأخر 100 يوم"]),
+             ["يومًا واحدًا", "يومين", "3 أيام", "10 أيام", "11 يومًا", "100 يوم"].map { "الدفعة متأخرة " + $0 }),
             ("days late", { L10n.format("job.days_late", $0) },
              ["متأخر يومًا واحدًا", "متأخر يومين", "متأخر 3 أيام", "متأخر 10 أيام", "متأخر 11 يومًا", "متأخر 100 يوم"]),
             ("owed", { L10n.format("owed.total", "90 SAR", $0) },
              ["90 SAR مستحقة على طلب واحد", "90 SAR مستحقة على طلبين", "90 SAR مستحقة على 3 طلبات",
               "90 SAR مستحقة على 10 طلبات", "90 SAR مستحقة على 11 طلبًا", "90 SAR مستحقة على 100 طلب"]),
             ("window", { L10n.format("orders.window.count", 1, $0) },
-             ["1 / 1", "1 / 2", "1 / 3 طلبات", "1 / 10 طلبات", "1 / 11 طلبًا", "1 / 100 طلب"]),
-            ("past payment date", { L10n.format("today.past_payment", $0) },
-             ["طلب واحد تجاوز", "طلبان تجاوزا", "3 طلبات تجاوزت", "10 طلبات تجاوزت", "11 طلبًا تجاوز", "100 طلب تجاوز"].map { $0 + " تاريخ الاستحقاق" }),
+             ["1 من طلب واحد", "1 من طلبين", "1 من 3 طلبات", "1 من 10 طلبات", "1 من 11 طلبًا", "1 من 100 طلب"]),
+            ("payments overdue", { L10n.format("today.past_payment", $0) },
+             ["دفعة واحدة متأخرة", "دفعتان متأخرتان", "3 دفعات متأخرة", "10 دفعات متأخرة", "11 دفعة متأخرة", "100 دفعة متأخرة"]),
+            ("waiting list", { L10n.count("pulse.waiting", $0) },
+             ["شخص واحد", "شخصان", "3 أشخاص", "10 أشخاص", "11 شخصًا", "100 شخص"].map { $0 + " في قائمة الانتظار" }),
             ("pieces", { L10n.format("calc.share.each", $0, "5 SAR") },
              ["لقطعة واحدة", "لقطعتين", "لعدد 3 قطع", "لعدد 10 قطع", "لعدد 11 قطعة", "لعدد 100 قطعة"].map { $0 + " — 5 SAR للقطعة" }),
             ("care", { L10n.format("care.days_left", $0) },
@@ -267,7 +269,7 @@ final class LocalizationCompletenessTests: XCTestCase {
         for (name, say, want) in texts { XCTAssertEqual([1, 2, 3, 10, 11, 100].map { bare(say($0)) }, want, name) }
         // None: the figure and its word, never a blank.
         XCTAssertEqual(bare(L10n.format("owed.total", "0 SAR", 0)), "0 SAR مستحقة على 0 طلب")
-        XCTAssertEqual(L10n.format("orders.window.count", 0, 0), "0 / 0 طلب")
+        XCTAssertEqual(L10n.format("orders.window.count", 0, 0), "0 من 0 طلب")
         for (key, word) in [("inventory.whole.count", "بكرة"), ("clients.window.count", "عميل"), ("library.found", "نتيجة"),
                             ("library.swaps", "تبديل"), ("vault.links.used", "تنزيل")] {
             XCTAssertEqual(L10n.format(key, 0), "0 " + word, key)

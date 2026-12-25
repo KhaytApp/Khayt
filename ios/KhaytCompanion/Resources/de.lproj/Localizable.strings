@@ -1442,6 +1442,7 @@
 "order.new.hint.client" = "Auswählen oder Namen eingeben";
 "order.new.hint.project" = "Was ist es? z. B. ein Teilename";
 "order.new.hint.material" = "z. B. PLA, schwarz";
+"order.new.needs_project" = "Geben Sie zuerst einen Projektnamen ein.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Laden fehlgeschlagen";
@@ -1532,7 +1533,7 @@
 "settings.group.about" = "Über";
 "settings.appearance" = "Darstellung & Sprache";
 "settings.shop_details" = "Werkstattdaten";
-"settings.shop.readonly" = "Auf dem Mac festgelegt · hier nur lesbar";
+"settings.shop.readonly" = "Hier nur lesbar. Änderungen am Mac.";
 "settings.phones_wifi" = "iPhones & WLAN";
 "settings.cloud.sub" = "Abgleich und Kundenseiten";
 "settings.help" = "Hilfe";
@@ -1627,7 +1628,7 @@
 "needs.calm" = "Keine verspäteten Aufträge, das Regal ist voll und niemand wartet.";
 "needs.late.one" = "%1$@ war am %2$@ fällig";
 "needs.late.action" = "Verspätete öffnen";
-"needs.low.title" = "Das Regal wird leer";
+"needs.low.title" = "Filament wird knapp";
 "needs.low.left" = "%1$@ noch %2$@";
 "needs.low.action" = "Lager ansehen";
 "needs.waiting.action" = "Anfragen öffnen";
@@ -1775,7 +1776,7 @@
 "floor.printers.banner.viewer" = "Ansichts-Telefon: Du siehst alles in der Werkstatt und änderst nichts.";
 "floor.printers.no_controls" = "Kein Pausieren, Stoppen und keine Kamera: Eine Ansicht hat kein machines:control.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt ist so eingestellt, dass keine Internetverbindungen hergestellt werden. Dies erfordert %@.";
+"outbound.blocked.offline" = "Khayt ist so eingestellt, dass es sich nicht mit dem Internet verbindet. Dies erfordert %@.";
 "outbound.blocked.settings-unknown" = "Khayt wird gestartet. Versuche es gleich noch einmal.";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "Abfragen";
@@ -1813,7 +1814,7 @@
 "intake.remind.alert.hidden" = "Eine Kundenanfrage wartet auf Ihre Antwort.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Internetnutzung";
-"internet.switch" = "Keine Internetverbindungen herstellen";
+"internet.switch" = "Nicht mit dem Internet verbinden";
 "internet.state.allowed" = "Erlaubt";
 "internet.state.kept" = "Beibehalten";
 "internet.state.blocked" = "Blockiert";
@@ -1824,7 +1825,7 @@
 "internet.uses" = "Was dieses Telefon nutzt";
 "internet.cloud.kept" = "Am Mac beibehalten: Fotos und Synchronisierung funktionieren weiter.";
 "internet.cloud.allowed" = "Anmeldung, Synchronisierung und Auftragsfotos.";
-"internet.cloud.blocked" = "Fotos und Synchronisierung warten, bis der Shop Internetaufrufe wieder erlaubt.";
+"internet.cloud.blocked" = "Fotos und Synchronisierung warten, bis die Werkstatt Internetverbindungen wieder erlaubt.";
 "internet.lookups" = "Abfragen";
 "internet.lookups.sub" = "Barcode-Abfrage beim Scannen einer Spule.";
 "internet.lookups.blocked" = "Barcode-Abfragen sind aus, solange der Schalter an ist.";
@@ -1837,7 +1838,7 @@
 "internet.confirm.off.title" = "Den Schalter für den ganzen Shop ausschalten?";
 "internet.confirm.off.body" = "Updates, Khayt Cloud und Nachrichten laufen auf jedem Computer und Telefon wieder normal. Ihr Mac signiert die Änderung.";
 "internet.confirm.on.title" = "Den Schalter für den ganzen Shop einschalten?";
-"internet.confirm.on.body" = "Khayt macht auf jedem Computer und Telefon keine Internetaufrufe mehr, außer was der Shop beibehält. Ihr Mac signiert die Änderung.";
+"internet.confirm.on.body" = "Khayt verbindet sich auf keinem Computer und Telefon mehr mit dem Internet, außer für das, was die Werkstatt beibehält. Ihr Mac signiert die Änderung.";
 "internet.turn_off" = "Ausschalten";
 "internet.turn_on" = "Einschalten";
 "internet.result.changed" = "Jemand hat es inzwischen geändert, daher wurde nichts geändert. Das ist jetzt die Einstellung.";
@@ -2497,6 +2498,7 @@
 "pay.store_state_refunded" = "Im Shop erstattet";
 "pay.store_state_cancelled" = "Im Shop storniert";
 "pay.store_state_unknown" = "Zahlungsstatus im Shop unbekannt";
+"pay.enter_amount" = "Geben Sie einen Betrag ein, um zu speichern.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Anderen Mac wählen";
@@ -2536,13 +2538,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Gesamt (inkl.)";
-"job.money.days_overdue" = "%d Tage überfällig";
+"job.money.days_overdue" = "Zahlung seit %d Tagen überfällig";
 "job.money.remind" = "Erinnerung senden";
 "job.money.paid_so_far" = "Bisher bezahlt";
 "job.money.owed_after" = "Danach offen";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d mit überschrittenem Zahlungsziel";
+"today.past_payment" = "%d Zahlungen überfällig";
 "today.next_up" = "Als Nächstes";
 "today.all_jobs" = "Alle Aufträge";
 "today.on_the_floor" = "In der Werkstatt";

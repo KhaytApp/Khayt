@@ -168,18 +168,18 @@ struct ReceiveGoodsSheet: View {
                                        value: PhonePurchaseOrder.say(order.receivedSoFar, unit: order.unit))
                     }
                     LabeledContent(receivedCaption) {
-                        TextField(receivedCaption, text: $amountText, prompt: Text("0"))
+                        TextField(receivedCaption, text: $amountText, prompt: .hint("0"))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()
                     }
                     if consumable == false {
                         LabeledContent(L10n.tr("po.lot")) {
-                            TextField(L10n.tr("po.lot"), text: $lot, prompt: Text("")).multilineTextAlignment(.trailing)
+                            TextField(L10n.tr("po.lot"), text: $lot, prompt: .hint("")).multilineTextAlignment(.trailing)
                         }
                     }
                     LabeledContent(L10n.tr("po.notes")) {
-                        TextField(L10n.tr("po.notes"), text: $notes, prompt: Text("")).multilineTextAlignment(.trailing)
+                        TextField(L10n.tr("po.notes"), text: $notes, prompt: .hint("")).multilineTextAlignment(.trailing)
                     }
                 } header: {
                     Text(order.itemName)
@@ -188,10 +188,10 @@ struct ReceiveGoodsSheet: View {
                 }
                 Section {
                     LabeledContent(L10n.tr("po.sup_inv_num")) {
-                        TextField(L10n.tr("po.sup_inv_num"), text: $billNumber, prompt: Text("")).multilineTextAlignment(.trailing)
+                        TextField(L10n.tr("po.sup_inv_num"), text: $billNumber, prompt: .hint("")).multilineTextAlignment(.trailing)
                     }
                     LabeledContent(L10n.tr("po.sup_inv_amount")) {
-                        TextField(L10n.tr("po.sup_inv_amount"), text: $billAmountText, prompt: Text("0"))
+                        TextField(L10n.tr("po.sup_inv_amount"), text: $billAmountText, prompt: .hint("0"))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()

@@ -14,20 +14,20 @@ final class OutboundWordsTests: XCTestCase {
     func testTheSignedOffSentences() {
         L10n.setLanguage(.en)
         XCTAssertEqual(PhoneOutbound.words(purpose: .cloud, reason: "offline"),
-                       "Khayt is set to make no internet calls. This needs Khayt Cloud.")
+                       "Khayt is set not to connect to the internet. This needs Khayt Cloud.")
         XCTAssertEqual(PhoneOutbound.words(purpose: .cloud, reason: "settings-unknown"),
                        "Khayt is starting. Try again in a moment.")
         XCTAssertEqual(L10n.tr("photos.blocked.nothing_sent"), "Nothing was sent.")
         XCTAssertEqual(L10n.tr("photos.blocked.detail"),
                        "Photos can’t be shown or added from this phone. The owner can keep Khayt Cloud in Internet use on the Mac.")
         XCTAssertEqual(PhoneOutbound.words(purpose: .lookups, reason: "offline"),
-                       "Khayt is set to make no internet calls. This needs lookups.")
+                       "Khayt is set not to connect to the internet. This needs lookups.")
         // A purpose the phone does not name, or a reason the rule adds later,
         // never says "Khayt Cloud" by mistake (review of #2654).
         XCTAssertEqual(PhoneOutbound.words(purpose: .ai, reason: "offline"),
-                       "Khayt is set to make no internet calls. This needs the internet.")
+                       "Khayt is set not to connect to the internet. This needs the internet.")
         XCTAssertEqual(PhoneOutbound.words(purpose: .cloud, reason: "some-new-reason"),
-                       "Khayt is set to make no internet calls. This needs the internet.")
+                       "Khayt is set not to connect to the internet. This needs the internet.")
     }
 
     /// Every place that shows `error.localizedDescription` says why, never
@@ -39,7 +39,7 @@ final class OutboundWordsTests: XCTestCase {
         try OutboundGate.$scoped.withValue(gate) {
             XCTAssertThrowsError(try OutboundGate.shared.require(.cloud)) { error in
                 XCTAssertEqual(error.localizedDescription,
-                               "Khayt is set to make no internet calls. This needs Khayt Cloud.")
+                               "Khayt is set not to connect to the internet. This needs Khayt Cloud.")
             }
         }
         let starting = OutboundGate()
@@ -51,16 +51,15 @@ final class OutboundWordsTests: XCTestCase {
         }
     }
 
-    /// The desktop's Arabic, with the purpose filled in, so both apps say
-    /// the same thing in the same language.
-    func testArabicIsTheDesktopsSentence() {
+    /// The Arabic sentence, with the purpose filled in.
+    func testTheArabicSentence() {
         L10n.setLanguage(.ar)
         // L10n.format isolates the inserted purpose (U+2068 … U+2069) so it
         // reads right inside Arabic; the words are compared without them.
         let isolates = CharacterSet(charactersIn: "\u{2068}\u{2069}")
         XCTAssertEqual(PhoneOutbound.words(purpose: .cloud, reason: "offline").unicodeScalars.filter { !isolates.contains($0) }
                         .map(String.init).joined(),
-                       "خيط مضبوط على عدم إجراء أي اتصال بالإنترنت. هذا الإجراء يحتاج إلى سحابة خيط.")
+                       "خيط مضبوط على عدم الاتصال بالإنترنت. هذا الإجراء يحتاج إلى سحابة خيط.")
         XCTAssertEqual(PhoneOutbound.words(purpose: .cloud, reason: "settings-unknown"),
                        "خيط قيد التشغيل. حاول مرة أخرى بعد لحظة.")
     }

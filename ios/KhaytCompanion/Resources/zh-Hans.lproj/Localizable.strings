@@ -1442,6 +1442,7 @@
 "order.new.hint.client" = "选择或输入名称";
 "order.new.hint.project" = "做什么？例如零件名称";
 "order.new.hint.material" = "例如 PLA，黑色";
+"order.new.needs_project" = "请先输入项目名称。";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "无法加载";
@@ -1532,7 +1533,7 @@
 "settings.group.about" = "关于";
 "settings.appearance" = "外观与语言";
 "settings.shop_details" = "店铺信息";
-"settings.shop.readonly" = "在 Mac 上设置 · 此处只读";
+"settings.shop.readonly" = "此处只读。请在 Mac 上编辑。";
 "settings.phones_wifi" = "手机与 Wi-Fi";
 "settings.cloud.sub" = "同步与客户页面";
 "settings.help" = "帮助";
@@ -1627,7 +1628,7 @@
 "needs.calm" = "没有逾期订单，库存充足，也没有人在等待。";
 "needs.late.one" = "%1$@ 应于 %2$@ 交付";
 "needs.late.action" = "打开逾期订单";
-"needs.low.title" = "库存不足";
+"needs.low.title" = "耗材快用完了";
 "needs.low.left" = "%1$@ 剩余 %2$@";
 "needs.low.action" = "查看库存";
 "needs.waiting.action" = "打开请求";
@@ -1775,7 +1776,7 @@
 "floor.printers.banner.viewer" = "查看者手机：你可以看到车间的一切，但不能更改任何内容。";
 "floor.printers.no_controls" = "没有暂停、停止或摄像头控制：查看者没有 machines:control。";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt 已设置为不进行任何联网请求。此操作需要%@。";
+"outbound.blocked.offline" = "Khayt 已设置为不连接互联网。此操作需要%@。";
 "outbound.blocked.settings-unknown" = "Khayt 正在启动。请稍后重试。";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "查询";
@@ -1813,7 +1814,7 @@
 "intake.remind.alert.hidden" = "有一个客户请求在等待你的答复。";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "互联网使用";
-"internet.switch" = "不进行任何联网请求";
+"internet.switch" = "不连接互联网";
 "internet.state.allowed" = "允许";
 "internet.state.kept" = "保留";
 "internet.state.blocked" = "已阻止";
@@ -1824,7 +1825,7 @@
 "internet.uses" = "这部手机使用的内容";
 "internet.cloud.kept" = "已在 Mac 上保留：照片和同步继续工作。";
 "internet.cloud.allowed" = "登录、同步和订单照片。";
-"internet.cloud.blocked" = "照片和同步将等待，直到店铺再次允许联网。";
+"internet.cloud.blocked" = "照片和同步将等待，直到店铺再次允许连接互联网。";
 "internet.lookups" = "查询";
 "internet.lookups.sub" = "扫描料盘时查询条形码。";
 "internet.lookups.blocked" = "开关打开时，条形码查询不可用。";
@@ -1837,7 +1838,7 @@
 "internet.confirm.off.title" = "为整个店铺关闭此开关？";
 "internet.confirm.off.body" = "更新、Khayt Cloud 和消息将在每台电脑和手机上恢复正常。更改由你的 Mac 签名。";
 "internet.confirm.on.title" = "为整个店铺打开此开关？";
-"internet.confirm.on.body" = "除店铺保留的项目外，Khayt 将在每台电脑和手机上停止联网。更改由你的 Mac 签名。";
+"internet.confirm.on.body" = "除店铺保留的项目外，Khayt 将在每台电脑和手机上停止连接互联网。更改由你的 Mac 签名。";
 "internet.turn_off" = "关闭";
 "internet.turn_on" = "打开";
 "internet.result.changed" = "期间有人更改了它，因此未作任何更改。这是当前的设置。";
@@ -2497,6 +2498,7 @@
 "pay.store_state_refunded" = "已在商店退款";
 "pay.store_state_cancelled" = "已在商店取消";
 "pay.store_state_unknown" = "商店付款状态未知";
+"pay.enter_amount" = "输入金额后才能保存。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "选择其他 Mac";
@@ -2536,13 +2538,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "合计（含）";
-"job.money.days_overdue" = "已逾期 %d 天";
+"job.money.days_overdue" = "付款已逾期 %d 天";
 "job.money.remind" = "发送提醒";
 "job.money.paid_so_far" = "已付金额";
 "job.money.owed_after" = "本次后待付";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d 笔已过付款日期";
+"today.past_payment" = "%d 笔付款已逾期";
 "today.next_up" = "下一个";
 "today.all_jobs" = "全部订单";
 "today.on_the_floor" = "车间里";

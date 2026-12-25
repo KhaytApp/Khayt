@@ -36,16 +36,30 @@ enum CareWords {
         return parts.isEmpty ? nil : L10n.format("care.every", parts.joined(separator: " · "))
     }
 
-    /// "120 h left" / "8 days over" — the clock that is closest.
+    /// "120 h left" / "8 days over" — the clock that is closest, or, once a
+    /// clock is past, the one that is. It agrees with the badge
+    /// (`CareRules.statusWord`): between due and overdue no line is said, whole
+    /// days are counted, and less than an hour over keeps its tenth.
     static func left(_ t: CareBook.Task) -> String? {
-        var lines: [(String, Double)] = []
+        var lines: [(words: String?, share: Double, over: Bool)] = []
         if let h = t.status.hoursRemaining, let i = t.intervalHours, i > 0 {
-            lines.append((h >= 0 ? L10n.format("care.hours_left", figure(h)) : L10n.format("care.hours_over", figure(h)), h / i))
+            let over = h <= CareRules.overHours
+            lines.append((over ? L10n.format("care.hours_over", overFigure(h))
+                               : (h >= 0 ? L10n.format("care.hours_left", figure(h)) : nil), h / i, over))
         }
         if let d = t.status.daysRemaining, let i = t.intervalDays, i > 0 {
-            lines.append((d >= 0 ? L10n.format("care.days_left", days(d)) : L10n.format("care.days_over", days(d)), d / i))
+            let over = d <= CareRules.overDays
+            lines.append((over ? L10n.format("care.days_over", days(d.rounded(.up)))
+                               : (d >= 0 ? L10n.format("care.days_left", days(d)) : nil), d / i, over))
         }
-        return lines.min { $0.1 < $1.1 }?.0
+        let past = lines.filter(\.over)
+        return (past.isEmpty ? lines : past).min { $0.share < $1.share }?.words
+    }
+
+    /// Hours over: whole ones, or a tenth while there is less than one.
+    private static func overFigure(_ h: Double) -> String {
+        guard abs(h) < 0.95 else { return figure(h) }
+        return "\u{2068}" + abs(h).formatted(.number.locale(L10n.locale).precision(.fractionLength(1))) + "\u{2069}"
     }
 
     static func part(_ id: String) -> String {
@@ -284,7 +298,7 @@ struct CareCard: View {
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text(CareWords.status(task.status.status))
+                    Text(CareWords.status(CareRules.statusWord(task.status)))
                         .font(.khayt(12, .semibold, relativeTo: .caption))
                         .foregroundStyle(task.status.status == "ok" ? KhaytDesign.ink : tone)
                         .padding(.horizontal, 9).padding(.vertical, 3)

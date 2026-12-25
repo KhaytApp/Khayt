@@ -93,7 +93,8 @@ struct EditOrderSheet: View {
                 }
                 Section {
                     TextField(currency.map { L10n.format("order.new.price_in", Money.mark($0)) } ?? L10n.tr("order.new.price"),
-                              text: $price)
+                              text: $price,
+                              prompt: .hint(currency.map { L10n.format("order.new.price_in", Money.mark($0)) } ?? L10n.tr("order.new.price")))
                         .keyboardType(.decimalPad)
                         .font(.khayt(16, relativeTo: .body).monospacedDigit())
                 } header: {
@@ -154,7 +155,7 @@ struct EditOrderSheet: View {
         Section {
             LabeledContent(L10n.tr("mac.markup")) {
                 HStack(spacing: 4) {
-                    TextField("0", text: $markup)
+                    TextField("0", text: $markup, prompt: .hint("0"))
                         .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                         .font(.khayt(16, relativeTo: .body).monospacedDigit())
                         .accessibilityLabel(L10n.tr("mac.markup"))
@@ -205,13 +206,13 @@ struct EditOrderSheet: View {
     private func reviseSections(_ quote: KhaytAPIClient.QuoteState) -> some View {
         Section {
             LabeledContent(L10n.tr("quote.revise.discount")) {
-                TextField("0", text: $discount)
+                TextField("0", text: $discount, prompt: .hint("0"))
                     .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                     .font(.khayt(16, relativeTo: .body).monospacedDigit())
             }
             LabeledContent(currency.map { L10n.format("quote.revise.shipping_in", Money.mark($0)) }
                            ?? L10n.tr("quote.revise.shipping")) {
-                TextField("0", text: $shipping)
+                TextField("0", text: $shipping, prompt: .hint("0"))
                     .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                     .font(.khayt(16, relativeTo: .body).monospacedDigit())
             }
@@ -219,7 +220,7 @@ struct EditOrderSheet: View {
             Text(L10n.tr("quote.revise.terms.note")).foregroundStyle(KhaytDesign.note)
         }
         Section {
-            TextField(L10n.tr("quote.revise.printed_notes"), text: $invoiceNotes, axis: .vertical)
+            TextField(L10n.tr("quote.revise.printed_notes"), text: $invoiceNotes, prompt: .hint(L10n.tr("quote.revise.printed_notes")), axis: .vertical)
                 .lineLimit(2...6)
         } header: {
             Text(L10n.tr("quote.revise.printed_notes"))
@@ -227,7 +228,7 @@ struct EditOrderSheet: View {
             Text(L10n.tr("quote.revise.printed_notes.sub")).foregroundStyle(KhaytDesign.note)
         }
         Section {
-            TextField(L10n.tr("quote.revise.notes"), text: $notes, axis: .vertical)
+            TextField(L10n.tr("quote.revise.notes"), text: $notes, prompt: .hint(L10n.tr("quote.revise.notes")), axis: .vertical)
                 .lineLimit(3...8)
         } header: {
             Text(L10n.tr("quote.revise.notes"))
