@@ -31,7 +31,7 @@ extension LibraryEditPerfTests {
         ]))
     }
 
-    static func page(_ token: String, action: String? = nil, paid: String? = nil, more: [String: JSONValue] = [:]) -> JSONValue {
+    nonisolated static func page(_ token: String, action: String? = nil, paid: String? = nil, more: [String: JSONValue] = [:]) -> JSONValue {
         var o: [String: JSONValue] = ["token": .string(token), "kind": .string("quote"), "action": .null]
         if let action { o["action"] = .object(["type": .string(action), "at": .string("2026-12-24T10:00:00Z")]) }
         if let paid {
@@ -79,7 +79,8 @@ extension LibraryEditPerfTests {
         for (why, look) in looks {
             try await withPerfBook(Self.lookBook([Self.publishedQuote()])) { shop, url in
                 await shop.deleteJobs(["Q1"], look: look)
-                #expect(try Self.idsOnDisk(url).isEmpty, Comment(rawValue: why))
+                let ids1 = try Self.idsOnDisk(url)
+                #expect(ids1.isEmpty, Comment(rawValue: why))
             }
         }
     }
@@ -114,7 +115,8 @@ extension LibraryEditPerfTests {
             shop.portalWatchNotBefore = Date().addingTimeInterval(60)
             await shop.deleteJobs(["Q1"]) { looks.n += 1; return .array([Self.page("tokQ1")]) }
             #expect(looks.n == 1)
-            #expect(try Self.idsOnDisk(url).isEmpty)
+            let ids2 = try Self.idsOnDisk(url)
+            #expect(ids2.isEmpty)
         }
     }
 
@@ -141,7 +143,8 @@ extension LibraryEditPerfTests {
             shop.deleteAnswersSaid = ["tokQ1|2026-12-24T10:00:00Z"]
             let kept = await shop.answersBeforeDelete(["Q1"]) { .array([Self.page("tokQ1", action: "approve")]) }
             #expect(kept.isEmpty)
-            #expect(try Self.idsOnDisk(url) == ["Q1"])
+            let ids3 = try Self.idsOnDisk(url)
+            #expect(ids3 == ["Q1"])
         }
     }
 
@@ -153,7 +156,8 @@ extension LibraryEditPerfTests {
                 await shop.recordPortalDeposit("Q1", items: items, token: "tokQ1", quiet: true)
                 return items
             }
-            #expect(try Self.idsOnDisk(url) == ["Q1"])
+            let ids4 = try Self.idsOnDisk(url)
+            #expect(ids4 == ["Q1"])
             #expect(shop.moveNotices == [shop.words.callIt("oe.just_paid")])
         }
     }
@@ -163,11 +167,13 @@ extension LibraryEditPerfTests {
         let looks = Looks()
         try await withPerfBook(Self.lookBook([Self.publishedQuote("Q1", ["cloudPublished": .bool(false)])])) { shop, url in
             await shop.deleteJobs(["Q1"]) { looks.n += 1; return .array([]) }
-            #expect(try Self.idsOnDisk(url).isEmpty)
+            let ids5 = try Self.idsOnDisk(url)
+            #expect(ids5.isEmpty)
         }
         try await withPerfBook(Self.lookBook([Self.publishedQuote()], connected: false)) { shop, url in
             await shop.deleteJobs(["Q1"]) { looks.n += 1; return .array([]) }
-            #expect(try Self.idsOnDisk(url).isEmpty)
+            let ids6 = try Self.idsOnDisk(url)
+            #expect(ids6.isEmpty)
             // The job may go; its page waits on this Mac's list, and nothing took it down unseen.
             #expect(try PagesToTakeDown.load(beside: url).map(\.token) == ["tokQ1"])
             #expect(shop.moveProblem == shop.words.callIt("mac.delete_page_later"))
@@ -343,7 +349,8 @@ extension LibraryEditPerfTests {
                 return .array([Self.page("tokA", action: "approve"), Self.page("tokB", paid: "300"), Self.page("tokC")])
             }
             #expect(looks.n == 1)
-            #expect(try Self.idsOnDisk(url).sorted() == ["A", "B"])
+            let ids7 = try Self.idsOnDisk(url)
+            #expect(ids7.sorted() == ["A", "B"])
             #expect(shop.moveNotices.last == shop.saidKept(["A": .approved, "B": .paid], ofOne: false))
         }
     }

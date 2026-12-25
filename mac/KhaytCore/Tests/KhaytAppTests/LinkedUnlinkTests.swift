@@ -360,7 +360,8 @@ extension LibraryEditPerfTests {
             let no = await shop.mergeDuplicates(keep: "PF-own", delete: ["PF-a"], confirmedOutside: true)
             #expect(no?.code == "linked_shared")
             await shop.deleteLibraryFiles(shop.files)
-            #expect(try diskIds(url) == ["PF-a"])
+            let left = try diskIds(url)
+            #expect(left == ["PF-a"])
             #expect(shop.files.isEmpty)
         }
     }
