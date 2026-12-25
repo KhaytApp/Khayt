@@ -1,0 +1,2 @@
+- **A copied job no longer gets an extra part.** Right after Khayt started, the calculator's example figures (150 g, 5.5 hours) could be counted and saved as a second part when you copied or reprinted a job, or added a product or a quote template. If you copied a job this way before, check its parts and its price.
+- A product with its own price keeps that price when it is the first thing you add after starting Khayt.

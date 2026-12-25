@@ -3211,7 +3211,7 @@ function mergeProductAgain(p, PPr, book) {
 let cartCatalogPrice = null; // { text, products, ids, taken }
 let catalogPriceEnded = false; // the cart changed, so the calculated price took over: said until a price is typed or the cart is empty
 /** The cart's parts now, a part still in the form included (it has no id, so it is never one of ours). */
-const cartBefore = () => currentBuild.slice().concat(typeof formHasPendingPart === 'function' && formHasPendingPart() ? [{}] : []);
+const cartBefore = () => currentBuild.slice().concat(typeof formHasPendingPart === 'function' && formHasPendingPart() && !formIsExample() ? [{}] : []);
 
 /** The price of these products in the job's currency, as the field holds it, or null. */
 function catalogPriceText(list) {

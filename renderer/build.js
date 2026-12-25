@@ -1076,7 +1076,20 @@ function snapshotPartFromFormRaw() {
  * being edited, which editPart takes OUT of the cart while it is in the form.
  */
 function formHasPendingPart() {
-  return clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0;
+  return (clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0)
+    && !(currentBuild.length > 0 && formIsExample());
+}
+
+/**
+ * The form still holds the page's own example (150 g, 5.5 h) and nobody has touched it. Beside parts that came
+ * from elsewhere, a copied job's or a product's, it is no part: copying a job of 16.00 right after the start
+ * saved 198.65, with a second part named after the box's hint. In an empty cart it counts, as it always did.
+ */
+function formIsExample() {
+  const own = (id) => { const el = $(id); return !el || el.value === el.defaultValue; };
+  return !!$('#printWeight')?.defaultValue && !$('#btnAddPart')?.dataset?.editing
+    && ['#printWeight', '#printTime', '#supportWeight', '#partQty', '#partName', '#partFileRef'].every(own)
+    && ![currentExtraMaterials, currentColourLines, currentConsumableLines, currentPriceTiers].some((l) => l.length > 0);
 }
 
 /**
@@ -2327,6 +2340,7 @@ function updateResinFieldsVisibility() {
 
   const api = {
     formHasPendingPart,
+    formIsExample,          // inventory.js cartBefore: an untouched example is no part of the cart
     uncostedInForm,     // order-flows.js Log: a copied part with no cost (duplicateOrder)
     uncostedInCart,
     noCostText,

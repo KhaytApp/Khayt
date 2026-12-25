@@ -25,7 +25,7 @@ test('the total counts the pending part, and says so', () => {
 
 test('a pending part is "a weight or a time in the form", which addPart clears', () => {
   const b = read('renderer/build.js');
-  assert.match(b, /function formHasPendingPart\(\) \{\n\s+return clampPositive\(\$\('#printWeight'\)\?\.value\) > 0 \|\| clampPositive\(\$\('#printTime'\)\?\.value\) > 0;/);
+  assert.match(b, /function formHasPendingPart\(\) \{\n\s+return \(clampPositive\(\$\('#printWeight'\)\?\.value\) > 0 \|\| clampPositive\(\$\('#printTime'\)\?\.value\) > 0\)/);
   // The whole function, not a fixed 1500 characters: lines added near its top
   // (the once-costs mark, #2581) pushed the clearing out of the window.
   const addAt = b.indexOf('function addPart()');
@@ -40,4 +40,28 @@ test('creating a job, a Bed Ready job or a template keeps the part in the form',
   const b = read('renderer/build.js');
   const tpl = b.slice(b.indexOf('function saveQuoteTemplate'), b.indexOf('function saveQuoteTemplate') + 300);
   assert.match(tpl, /if \(formHasPendingPart\(\) \|\| uncostedInForm\(\)\) addPart\(\);/);
+});
+
+test('the page\'s own example is no part beside parts that came from elsewhere, until somebody touches it', () => {
+  const vm = require('node:vm');
+  const src = read('renderer/build.js');
+  const fn = (name) => { const at = src.indexOf(`function ${name}(`); return src.slice(at, src.indexOf('\n}\n', at) + 3); };
+  const el = (v) => ({ value: v, defaultValue: v });
+  const run = (cart, touch = () => {}) => {
+    const els = { '#printWeight': el('150'), '#printTime': el('5.5'), '#supportWeight': el('0'), '#partQty': el('1'), '#partName': el(''), '#partFileRef': el(''), '#btnAddPart': { dataset: {} } };
+    const box = { $: (id) => els[id], clampPositive: (v) => Math.max(0, +v || 0), currentBuild: cart, currentExtraMaterials: [], currentColourLines: [], currentConsumableLines: [], currentPriceTiers: [] };
+    touch(els, box);
+    return vm.runInNewContext(`${fn('formHasPendingPart')}\n${fn('formIsExample')}\nformHasPendingPart()`, box);
+  };
+  assert.equal(run([]), true, 'an empty cart: a quote from the example alone, as always');
+  assert.equal(run([{}]), false, 'a copied job, a product, a template, a restored cart');
+  for (const [id, v] of [['#printWeight', '40'], ['#printTime', '2'], ['#supportWeight', '3'], ['#partQty', '2'], ['#partName', 'Mine'], ['#partFileRef', 'a.stl']]) {
+    assert.equal(run([{}], (els) => { els[id].value = v; }), true, id + ' was changed');
+  }
+  assert.equal(run([{}], (els, box) => { box.currentColourLines = [{}]; }), true, 'a second colour was added');
+  assert.equal(run([{}], (els) => { els['#btnAddPart'].dataset.editing = 'P1'; }), true, 'a part is being edited, whatever its figures');
+  assert.equal(run([{}], (els) => { els['#printWeight'].value = ''; els['#printTime'].value = ''; }), false, 'emptied');
+  for (const page of ['renderer/index.html', 'renderer/bedready.html']) {
+    assert.match(read(page), /id="printWeight" value="150"/, page); assert.match(read(page), /id="printTime" value="5\.5"/, page);
+  }
 });
