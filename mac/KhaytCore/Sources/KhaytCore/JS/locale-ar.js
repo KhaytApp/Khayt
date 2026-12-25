@@ -3421,7 +3421,7 @@
   "mcost.title": "السعر على الرف",
   "mcost.sub": "لكل وحدة، من أحدث بكرة لكل مادة.",
   "mcost.spools": "{n} بكرة",
-  "mcost.spools_one": "بكرة واحدة",
+  "mcost.spools_one": "{n} بكرة",
   "mcost.per": "لكل {unit}",
   "mcost.risen": "ارتفع {name} بنسبة {pct}% منذ أول شراء.",
   "mcost.one_buy": "اشتُري مرة واحدة",
