@@ -332,6 +332,62 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         XCTAssertFalse(second.html.contains("alt=\"ZATCA\""), "issued without: reprinted without")
     }
 
+    /// The invoice was given out without the code, before the Mac filled in the
+    /// switch: neither a new note on it nor an old unmarked one carries one.
+    func testANoteFollowsItsInvoiceWithoutTheCode() async throws {
+        try book.edit(.test) { root in
+            guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
+            root["settings"] = .object(Self.now.merging([ZatcaPaper.assumed: .bool(true)]) { $1 })
+            o["invoiceNumber"] = .string("INV-2025-0009")
+            o["invoiceType"] = nil
+            o["invoiceTax"] = nil
+            rows[0] = .object(o)
+            root["printLog"] = .array(rows)
+        }
+        let note = try await issue("J-1", 20)
+        guard case .object(let kept)? = note["issued"], case .string(let id)? = note["id"] else { return XCTFail("no snapshot") }
+        XCTAssertEqual(kept["zatcaQr"], .string("0"))
+        // As a note from before the mark.
+        try book.edit(.test) { root in
+            guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0],
+                  case .array(var notes)? = o["creditNotes"], case .object(var n)? = notes.last,
+                  case .object(var k)? = n["issued"] else { return }
+            k["zatcaQr"] = nil
+            n["issued"] = .object(k); notes[notes.count - 1] = .object(n)
+            o["creditNotes"] = .array(notes); rows[0] = .object(o); root["printLog"] = .array(rows)
+        }
+        guard case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: id, language: "en") else {
+            return XCTFail("refused")
+        }
+        XCTAssertFalse(doc.html.contains("alt=\"ZATCA\""))
+    }
+
+    /// No VAT charged, the switch on: a job without a number is a plain
+    /// invoice, and still is after its first credit note stamps it.
+    func testAPlainInvoiceStaysPlainAfterItsFirstCreditNote() async throws {
+        try book.edit(.test) { root in
+            guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
+            root["settings"] = .object(Self.now.merging(["enableVat": .bool(false)]) { $1 })
+            for key in ["invoiceNumber", "invoiceType", "invoiceTax"] { o[key] = nil }
+            rows[0] = .object(o)
+            root["printLog"] = .array(rows)
+        }
+        let code = "alt=\"ZATCA\""
+        guard case .paper(let first, _) = try await reader.invoice(orderId: "J-1", language: "en") else { return XCTFail("refused") }
+        XCTAssertFalse(first.html.contains(code))
+        let note = try await issue("J-1", 20)
+        guard case .object(let stamp)? = try job("J-1")["invoiceTax"], case .string(let id)? = note["id"] else {
+            return XCTFail("not stamped")
+        }
+        XCTAssertEqual(stamp["untaxed"], .bool(true))
+        guard case .paper(let again, _) = try await reader.invoice(orderId: "J-1", language: "en"),
+              case .paper(let cn, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: id, language: "en") else {
+            return XCTFail("refused")
+        }
+        XCTAssertFalse(again.html.contains(code), "the first credit note put the code on it")
+        XCTAssertFalse(cn.html.contains(code))
+    }
+
     /// A note the phone issued before snapshots, on an unlinked job, reprints
     /// the customer it printed then (the job's `client` text), not the project.
     func testANoteWithoutASnapshotReprintsItsOldCustomer() async throws {
