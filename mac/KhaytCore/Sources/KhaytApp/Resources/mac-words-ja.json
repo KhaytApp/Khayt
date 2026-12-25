@@ -2821,6 +2821,7 @@
  "mac.list_addresses": "アドレス帳",
  "mac.list_lines": "追加料金のリスト",
  "mac.list_tags": "タグのリスト",
+ "mac.list_colours": "装着中の色のリスト",
  "mac.record_gone": "保存されませんでした：編集中に、別のデバイスで削除されました。",
  "mac.reload": "ディスクから再読み込み",
  "mac.remeasured": "{n} 件のモデルを再計測しました。サイズが誤っていたためです。",

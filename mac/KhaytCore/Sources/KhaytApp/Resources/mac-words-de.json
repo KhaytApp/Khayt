@@ -2821,6 +2821,7 @@
  "mac.list_addresses": "das Adressbuch",
  "mac.list_lines": "die Liste der zusätzlichen Gebühren",
  "mac.list_tags": "die Tag-Liste",
+ "mac.list_colours": "die Liste der geladenen Farben",
  "mac.record_gone": "Nicht gespeichert: Dies wurde auf einem anderen Gerät gelöscht, während Sie es bearbeitet haben.",
  "mac.reload": "Von Festplatte neu laden",
  "mac.remeasured": "{n} Modelle wurden erneut vermessen – ihre Größen waren falsch.",

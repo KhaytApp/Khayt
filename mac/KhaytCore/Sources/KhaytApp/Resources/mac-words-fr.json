@@ -2821,6 +2821,7 @@
  "mac.list_addresses": "le carnet d’adresses",
  "mac.list_lines": "la liste des frais supplémentaires",
  "mac.list_tags": "la liste des étiquettes",
+ "mac.list_colours": "la liste des couleurs chargées",
  "mac.record_gone": "Non enregistré : ceci a été supprimé sur un autre appareil pendant que vous le modifiiez.",
  "mac.reload": "Recharger depuis le disque",
  "mac.remeasured": "{n} modèles ont été mesurés à nouveau — leurs dimensions étaient fausses.",

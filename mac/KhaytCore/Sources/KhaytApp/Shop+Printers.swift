@@ -1185,6 +1185,8 @@ extension Shop {
                         undo.append(ChangedRecord(collection: "machines", id: id, was: was))
                         Self.sealUndo(&undo, in: root)
                     }
+                } catch MachineRefused.coloursChanged {
+                    throw MoveRefused(sentence: ListClash.sentence(.colours, self.words))
                 } catch let refused as MachineRefused {
                     throw MoveRefused(sentence: self.words.callIt(refused == .gone ? "mac.record_gone"
                                                                                     : "mach.need_name"))
@@ -1206,7 +1208,7 @@ extension Shop {
     }
 
     /// Why a machine write was refused, before it has words.
-    enum MachineRefused: Error { case gone, needName }
+    enum MachineRefused: Error { case gone, needName, coloursChanged }
 
     /// Whether a machine save connects a printer that was not connected —
     /// a connection type now, where the record as opened had none. Saving an
@@ -1251,6 +1253,11 @@ extension Shop {
             record = fresh
         }
         let stored = record
+        // The colours change during the day, from the printer or another device.
+        if at != nil, let opened, let typed = input["loaded"], let there = LoadedRow.input(of: stored),
+           ListClash.clashes(opened: opened["loaded"], typed: typed, stored: there) {
+            throw MachineRefused.coloursChanged
+        }
         var wasOpened: [String: JSONValue]?
         if at != nil, let opened { wasOpened = await Self.sanitisingWebcam(opened, engine: engine) }
         if let catalogId, !catalogId.isEmpty {

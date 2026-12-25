@@ -960,6 +960,7 @@ final class Words {
         "mac.list_addresses": ["en": "the address book", "ar": "دفتر العناوين"],
         "mac.list_lines": ["en": "the list of extra charges", "ar": "قائمة الرسوم الإضافية"],
         "mac.list_tags": ["en": "the list of tags", "ar": "قائمة الوسوم"],
+        "mac.list_colours": ["en": "the list of loaded colours", "ar": "قائمة الألوان المحمّلة"],
         "mac.record_gone":   ["en": "Not saved: this was deleted on another device while you were editing it.",
                               "ar": "لم يُحفظ: حُذف هذا من جهاز آخر أثناء تعديلك له."],
         "mac.move_sample":   ["en": "The sample shop cannot be changed.",

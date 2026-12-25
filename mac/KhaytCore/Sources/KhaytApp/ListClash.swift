@@ -10,7 +10,7 @@ import KhaytCore
 enum ListClash {
 
     /// The lists a person is told about, by the name the sheet gives them (`mac.list_…`).
-    enum List: String, Sendable { case plan, parts, tiers, docs, pictures, prices, addresses, lines, tags }
+    enum List: String, Sendable { case plan, parts, tiers, docs, pictures, prices, addresses, lines, tags, colours }
 
     /// Changed here, changed in the book, and not to the same thing.
     static func clashes(opened: JSONValue?, typed: JSONValue?, stored: JSONValue?) -> Bool {

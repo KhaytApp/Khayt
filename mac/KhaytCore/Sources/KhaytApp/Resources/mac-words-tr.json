@@ -2821,6 +2821,7 @@
  "mac.list_addresses": "adres defteri",
  "mac.list_lines": "ek ücretler listesi",
  "mac.list_tags": "etiket listesi",
+ "mac.list_colours": "yüklü renkler listesi",
  "mac.record_gone": "Kaydedilmedi: siz düzenlerken bu başka bir cihazda silindi.",
  "mac.reload": "Diskten Yeniden Yükle",
  "mac.remeasured": "{n} model yeniden ölçüldü — boyutları yanlıştı.",

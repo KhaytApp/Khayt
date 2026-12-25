@@ -2821,6 +2821,7 @@
  "mac.list_addresses": "o catálogo de endereços",
  "mac.list_lines": "a lista de cobranças extras",
  "mac.list_tags": "a lista de etiquetas",
+ "mac.list_colours": "a lista de cores carregadas",
  "mac.record_gone": "Não salvo: isto foi excluído em outro dispositivo enquanto você o editava.",
  "mac.reload": "Recarregar do disco",
  "mac.remeasured": "{n} modelos foram medidos de novo — os tamanhos deles estavam errados.",

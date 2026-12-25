@@ -263,6 +263,7 @@ extension LibraryEditPerfTests {
             let theirs: JSONValue = .array([row("A", 500, "2027-01-01"), row("B", 500, "2027-02-01")])
             try await Self.changedElsewhere(shop, url, "printLog", "I") { $0["instalments"] = theirs }
             let said = ListClash.sentence(.plan, shop.words)
+            let announced = shop.paymentsAnnounced
 
             #expect(await shop.recordPlanRow("I", rows: rows, rowId: .string("A"), method: "cash",
                                              paidAt: "2026-12-25", opened: opened) == false)
@@ -279,6 +280,18 @@ extension LibraryEditPerfTests {
             now = try #require(try Self.diskRecord(url, "printLog", "I"))
             #expect(now["instalments"] == theirs)
             #expect(now["paidAmount"] == .number(0))
+            #expect(ListClash.rows(now["payments"]).isEmpty && now["invoiceNumber"] == nil,
+                    "a refused payment left something behind")
+            #expect(shop.paymentsAnnounced == announced)
+
+            // Closed and opened again: the payment is taken at once, on the row as it is now.
+            let again = try #require(await shop.planContext("I"))
+            #expect(await shop.recordPlanRow("I", rows: PlanDraftRow.rows(of: again.before), rowId: .string("A"),
+                                             method: "cash", paidAt: "2026-12-25",
+                                             opened: PaymentPlanRules.rows(again.before)),
+                    Comment(rawValue: shop.moveProblem ?? "-"))
+            now = try #require(try Self.diskRecord(url, "printLog", "I"))
+            #expect(now["paidAmount"] == .number(500))
         }
     }
 
@@ -328,6 +341,32 @@ extension LibraryEditPerfTests {
             #expect(now["nameEn"] == .string("Red dragon"))
             #expect(ListClash.rows(now["parts"]).count == 2, "a part added on another device was dropped")
         }
+    }
+
+    @Test("a printer's loaded colours changed here and elsewhere: refused; untouched here, theirs stay")
+    @MainActor func loadedColoursClash() async throws {
+        let engine = try KhaytEngine()
+        func machine(_ hex: String) -> JSONValue {
+            .object(["id": .string("M1"), "name": .string("Bench"), "type": .string("fdm"), "maxColors": .number(4),
+                     "loaded": .array([.object(["slot": .number(0), "hex": .string(hex), "material": .string("PLA")])])])
+        }
+        func loaded(_ hex: String) throws -> JSONValue { try #require(LoadedRow.input(of: machine(hex))) }
+        let red = try loaded("#FF0000"), blue = try loaded("#0000FF"), green = try loaded("#00FF00")
+        #expect(red != blue)
+        var root: [String: JSONValue] = ["machines": .array([machine("#0000FF")]), "settings": .object([:])]
+        let before = root
+        await #expect(throws: Shop.MachineRefused.coloursChanged) {
+            try await Shop.writeMachine(into: &root, input: ["name": .string("Bench"), "loaded": green], id: "M1",
+                                        catalogId: nil, opened: ["name": .string("Bench"), "loaded": red],
+                                        engine: engine, newId: "X")
+        }
+        #expect(root == before)
+        try await Shop.writeMachine(into: &root, input: ["name": .string("Bench 2"), "loaded": red], id: "M1",
+                                    catalogId: nil, opened: ["name": .string("Bench"), "loaded": red],
+                                    engine: engine, newId: "X")
+        let now = try #require(Shop.rows(root, "machines").first)
+        #expect(Shop.asObject(now)?["name"] == .string("Bench 2"))
+        #expect(LoadedRow.input(of: now) == blue, "the sheet put the old colour back")
     }
 
     @Test("a product's pictures: one added elsewhere stays when none was touched here, and both touched is refused")

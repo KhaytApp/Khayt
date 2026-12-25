@@ -1,4 +1,4 @@
 - Mac: a customer, supplier, product or message template that was deleted on another device no longer comes back when you save it from a window you still had open. The window stays open and says why.
-- Mac: when the same list (a job's parts, extra charges or tags, a payment plan, a customer's addresses or price agreements, a product's parts, pricing tiers, documents or pictures) was changed here and on another device, saving no longer drops the other device's change. Khayt tells you which list it is and keeps what you typed on screen.
+- Mac: when the same list (a job's parts, extra charges or tags, a payment plan, a customer's addresses or price agreements, a product's parts, pricing tiers, documents or pictures, a printer's loaded colours) was changed here and on another device, saving no longer drops the other device's change. Khayt tells you which list it is and keeps what you typed on screen.
 - Mac: saving a location or a request writes only the fields you changed.
 - Mac: a payment is not recorded onto a payment plan that changed on another device while you had it open.
