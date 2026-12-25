@@ -291,7 +291,7 @@ extension Shop {
         // The cloud is the owner's (lib/rbac.js `cloud`).
         guard permitted("cloud", "edit") else { return }
         // Off this Mac as well: "Lock" means the next launch asks again.
-        if let shopId = cloudShopId { Task { await CloudKeyMemory.forget(shopId: shopId) } }
+        if let shopId = cloudShopId { Task { [forgetKeptCloudKey] in await forgetKeptCloudKey(shopId) } }
         // And no restore this session: the Keychain delete runs off the main
         // actor, and a reload in between would read the old key straight back.
         cloudLockedByShop = true
@@ -994,7 +994,9 @@ extension Shop {
             let reach = cloudFetch
             let fetch: (URLRequest) async throws -> (Data, URLResponse) = { request in
                 try self.stays(build, connection, turn)
-                let answer = try await reach(request)
+                let answer: (Data, URLResponse)
+                // A lock also cancels the request on its way: that is leaving, not a failure to tell.
+                do { answer = try await reach(request) } catch { try self.stays(build, connection, turn); throw error }
                 try self.stays(build, connection, turn)
                 return answer
             }
@@ -1245,7 +1247,9 @@ extension Shop {
             let reach = cloudFetch
             let fetch: (URLRequest) async throws -> (Data, URLResponse) = { request in
                 try self.stays(build, connection, turn)
-                let answer = try await reach(request)
+                let answer: (Data, URLResponse)
+                // A lock also cancels the request on its way: that is leaving, not a failure to tell.
+                do { answer = try await reach(request) } catch { try self.stays(build, connection, turn); throw error }
                 try self.stays(build, connection, turn)
                 return answer
             }
@@ -1299,7 +1303,7 @@ extension Shop {
                 let out = try await Self.mergeFromCloud(into: &root, server: pulledDoor.book, ask: ask, engine: engine,
                                                         overridden: overridden, giftSweep: giftSweep,
                                                         today: shopToday, keepAt: keepAt)
-                try stays(build, connection, turn)
+                try await staysWithMerge(build, connection, turn, keptAt: keepAt)
                 losses = out.losses
                 giftSaid = out.giftSaid
                 pagesGone = out.pagesGone
@@ -1404,7 +1408,7 @@ extension Shop {
         ) { root in
             let out = try await Self.mergeFromCloud(into: &root, server: door.book, ask: ask, engine: engine,
                                                     giftSweep: giftSweep, today: shopToday, keepAt: keepAt)
-            try stays(build, connection, turn)
+            try await staysWithMerge(build, connection, turn, keptAt: keepAt)
             losses = out.losses
             giftSaid = out.giftSaid
             pagesGone = out.pagesGone
@@ -1836,7 +1840,9 @@ extension Shop {
         for _ in 0..<600 where syncInFlight || cloudBusy { try? await Task.sleep(for: .milliseconds(100)) }
         guard !syncInFlight, !cloudBusy else { return .away }
         let from = Date()
-        func went() -> Bool { cloudProblem == nil && (cloudTakenInAt.map { $0 >= from } ?? false) }
+        syncWasLeft = false
+        // Locked or left on the way, it took the cloud in and sent nothing: not a whole sync.
+        func went() -> Bool { cloudUnlocked && !syncWasLeft && cloudProblem == nil && (cloudTakenInAt.map { $0 >= from } ?? false) }
         let viewer = !cloudRoleCanWrite
         if !viewer {
             await sendToCloud(byPerson: false)

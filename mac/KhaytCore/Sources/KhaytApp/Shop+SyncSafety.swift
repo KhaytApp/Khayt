@@ -76,9 +76,27 @@ extension Shop {
               now.shopId == connection.shopId, now.url == connection.url else { throw LeftTheShop() }
     }
 
+    /// The same, for a merge just worked out and not yet written. `mergeFromCloud` has kept what the merge
+    /// would replace; left here, it replaces nothing, so that one file goes with it. Otherwise the banner
+    /// offers a copy that was never taken, and the merge that does take it says nothing ("said once").
+    func staysWithMerge(_ build: StoreReader.Build, _ connection: CloudReader.Connection, _ turn: Int,
+                        keptAt: URL) async throws {
+        #if DEBUG
+        await mergeWorkedOutForTests?()
+        #endif
+        do { try stays(build, connection, turn) } catch {
+            try? FileManager.default.removeItem(at: keptAt)
+            throw error
+        }
+    }
+
     /// A sync that found it had been left: nothing is said, and nothing it read stays in memory.
     func leaveSync() {
         forgetCloud()
+        // A reload between the merge's copies and their removal has shown them.
+        if let shown = syncLossNotice, shown.files.contains(where: { !FileManager.default.fileExists(atPath: $0.path) }) {
+            Task { await reloadSyncLosses(for: source.build) }
+        }
         cloudSent = nil
         cloudCheck = nil
         syncWasLeft = true

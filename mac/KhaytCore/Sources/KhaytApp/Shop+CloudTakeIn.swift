@@ -117,6 +117,7 @@ extension Shop {
         var tried = mine
         var out = try await Self.mergeFromCloud(into: &tried, server: door.book, ask: ask, engine: engine,
                                                 giftSweep: giftSweep, today: today, keepAt: keepAt)
+        try await staysWithMerge(build, connection, turn, keptAt: keepAt)
         var book = mine
         let changed = await Task.detached { [tried] in tried != mine }.value
         if changed {
@@ -132,7 +133,7 @@ extension Shop {
                 // Worked out AGAIN on the book as it is now: an edit made since the copy was read is in it.
                 out = try await Self.mergeFromCloud(into: &root, server: door.book, ask: ask, engine: engine,
                                                     giftSweep: giftSweep, today: today, keepAt: keepAt)
-                try stays(build, connection, turn)
+                try await staysWithMerge(build, connection, turn, keptAt: keepAt)
                 book = root
             }
             if giftSweep { markGiftSweepDone(settingsDict) }

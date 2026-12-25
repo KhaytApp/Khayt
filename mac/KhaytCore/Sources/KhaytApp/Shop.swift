@@ -3566,6 +3566,8 @@ final class Shop {
     @ObservationIgnored private(set) var cloudTurn = 0
     /// The last sync found it had been left (`leaveSync`).
     @ObservationIgnored var syncWasLeft = false
+    /// Takes the kept key off this Mac at a lock. The tests put their own here: theirs is not the user's Keychain.
+    @ObservationIgnored var forgetKeptCloudKey: @Sendable (String) async -> Void = { shopId in await CloudKeyMemory.forget(shopId: shopId) }
 
     /// This Mac's printers, published to the cloud for viewers away from the
     /// shop — see `LivePrinterPublisher`.
@@ -3655,6 +3657,8 @@ final class Shop {
     @ObservationIgnored var sendToCloudForTests: ((Shop) async -> Void)?
     /// TESTS ONLY: what answers `sendToCloud` and `pullFromCloud` in place of Khayt Cloud.
     @ObservationIgnored var cloudFetchForTests: ((URLRequest) async throws -> (Data, URLResponse))?
+    /// TESTS ONLY: run each time a merge has been worked out, before it is asked whether to write it.
+    @ObservationIgnored var mergeWorkedOutForTests: (@MainActor () async -> Void)?
     #endif
 
     var syncTask: Task<Void, Never>?
