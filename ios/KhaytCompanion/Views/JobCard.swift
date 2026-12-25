@@ -58,7 +58,7 @@ struct JobCard: View {
         } else if let machine = order.machine, !machine.isEmpty {
             parts.append(machine)
         }
-        return parts.joined(separator: " · ")
+        return parts.joinedLine()
     }
 
     var body: some View {

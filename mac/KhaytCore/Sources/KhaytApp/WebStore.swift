@@ -699,7 +699,7 @@ struct StorefrontDraft: Equatable {
             guard !code.isEmpty, value > 0 else { return nil }
             return .object(["code": .string(code), "type": .string(p.fixed ? "fixed" : "pct"),
                             "value": .number(value), "expires": .string(p.expires.trimmingCharacters(in: .whitespaces)),
-                            "maxUses": .number(Double(Int(Self.number(p.maxUses))))])
+                            "maxUses": .number(Self.number(p.maxUses).rounded(.towardZero))])
         })
     }
 }

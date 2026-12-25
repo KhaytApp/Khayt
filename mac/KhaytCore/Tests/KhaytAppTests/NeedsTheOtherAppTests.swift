@@ -61,6 +61,21 @@ struct NeedsTheOtherAppTests {
 
     // MARK: - The list is closed
 
+    /// "in Khayt" is the other app; "in Khayt Cloud" is the service both apps use.
+    static func pointsAtTheOtherApp(_ said: String) -> Bool {
+        said.replacingOccurrences(of: " in Khayt Cloud", with: "").contains(" in Khayt")
+            || said.contains("Windows and Linux app")
+            || said.contains("the other app")
+    }
+
+    @Test("Khayt Cloud is not the other app, and naming it hides nothing beside it")
+    func theCloudIsNotTheOtherApp() {
+        #expect(!Self.pointsAtTheOtherApp("Last synced with a different shop in Khayt Cloud, so sync is paused."))
+        #expect(Self.pointsAtTheOtherApp("Do it in Khayt so it is sent"))
+        #expect(Self.pointsAtTheOtherApp("It is in Khayt Cloud. Finish it in Khayt."))
+        #expect(Self.pointsAtTheOtherApp("Saved in Khayt Cloud by the other app"))
+    }
+
     @Test("every screen that sends a shop to the other app is on the list")
     func noUndeclaredDependency() throws {
         // Reads the SOURCE, because the thing that goes stale is a sentence.
@@ -81,10 +96,7 @@ struct NeedsTheOtherAppTests {
             let rest = text[en.upperBound...]
             guard let close = rest.firstIndex(of: "\"") else { continue }
             let said = String(rest[..<close])
-            let points = said.contains(" in Khayt")
-                || said.contains("Windows and Linux app")
-                || said.contains("the other app")
-            if points { pointers.append(said) }
+            if Self.pointsAtTheOtherApp(said) { pointers.append(said) }
         }
 
         // Each one must correspond to something on the list above. The match is

@@ -30,7 +30,7 @@ struct SpoolDetailPage: View {
     init(spool: InventorySpool, onChanged: @escaping () async -> Void = {}) {
         self.spool = spool
         self.onChanged = onChanged
-        let grams = Int((spool.remainingGrams ?? 0).rounded())
+        let grams = Int(held: (spool.remainingGrams ?? 0).rounded())
         _remaining = State(initialValue: grams)
         _written = State(initialValue: grams)
     }
@@ -102,7 +102,7 @@ struct SpoolDetailPage: View {
             WriteNFCTagSheet(draft: SpoolDraft.from(spool: spool), spoolId: spool.id)
         }
         .alert(L10n.tr("spool.detail.adjust"), isPresented: $showAdjust) {
-            TextField(L10n.tr("spool.detail.grams"), text: $adjustText)
+            TextField(L10n.tr("spool.detail.grams"), text: $adjustText, prompt: .hint(L10n.tr("spool.detail.grams")))
                 .keyboardType(.numberPad)
             Button(L10n.tr("common.save")) {
                 if let g = PhoneCalculator.wholeNumber(adjustText) {
@@ -249,7 +249,7 @@ struct SpoolDetailPage: View {
     // MARK: - Writing
 
     private func set(_ grams: Int) {
-        let upper = spool.initialWeight.map { Int($0.rounded()) } ?? Int.max
+        let upper = spool.initialWeight.map { Int(held: $0.rounded()) } ?? Int.max
         remaining = max(0, min(upper, grams))
         writeTask?.cancel()
         writeTask = Task {

@@ -256,7 +256,7 @@ struct CatalogueItemPage: View {
         if let h = row.printHours, h > 0 {
             bits.append(L10n.format("quote.file.hours", h.formatted(.number.precision(.fractionLength(0...1)).locale(L10n.locale))))
         }
-        if let g = row.weightGrams, g > 0 { bits.append(L10n.grams(Int(g.rounded()))) }
+        if let g = row.weightGrams, g > 0 { bits.append(L10n.grams(Int(held: g.rounded()))) }
         if !row.material.isEmpty { bits.append(row.material) }
         return bits.isEmpty ? nil : bits.joined(separator: " · ")
     }

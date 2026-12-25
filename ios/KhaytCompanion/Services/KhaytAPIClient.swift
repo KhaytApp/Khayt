@@ -1034,7 +1034,13 @@ final class KhaytAPIClient: ObservableObject {
         if let local = await fromBook({ try await $0.recentOrders(limit: limit, status: status) }) {
             return local
         }
-        return try await get(path, requiresPin: true, as: [OrderLogEntry].self)
+        return try await get(path, requiresPin: true, as: [OrderLogEntry].self).map {
+            // Still to be set: no 0 beside it, as from the book.
+            guard $0.priceToSet?.on == true else { return $0 }
+            var job = $0
+            job.price = nil
+            return job
+        }
     }
 
     /// The shop's currency, when this phone holds its book. A price field
@@ -3927,7 +3933,7 @@ final class KhaytAPIClient: ObservableObject {
         /// As the box shows it to be edited: "25", "12.5", "33.33".
         var typed: String {
             let r = (percent * 100).rounded() / 100
-            if r == r.rounded() { return String(Int(r)) }
+            if r == r.rounded(), abs(r) < 1e15 { return String(Int(r)) }
             return String(format: "%g", locale: Locale(identifier: "en_US_POSIX"), r)
         }
     }
@@ -4209,7 +4215,7 @@ final class KhaytAPIClient: ObservableObject {
         }
         var w: [String: JSONValue] = [:]
         if case .object(let o)? = machine["webcam"] { w = o }
-        func int(_ k: String) -> Int { if case .number(let n)? = w[k] { return Int(n) }; return 0 }
+        func int(_ k: String) -> Int { if case .number(let n)? = w[k] { return Int(held: n) }; return 0 }
         func bool(_ k: String) -> Bool { w[k] == .bool(true) }
         return .available(CameraSource(url: url, rotate: int("rotate"), flipH: bool("flipH"), flipV: bool("flipV")))
     }
@@ -5232,6 +5238,9 @@ final class KhaytAPIClient: ObservableObject {
     func createOrder(_ draft: NewOrderDraft, form: String? = nil, priceIn: String? = nil) async throws {
         let project = draft.project.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !project.isEmpty else { throw KhaytAPIError.server(L10n.tr("error.project_required")) }
+        // The computer refuses such a price; in the phone's own book it would
+        // come back refused later, away from the form.
+        if let why = PriceToSet.rangeProblem(draft.price) { throw KhaytAPIError.server(why) }
 
         // Into the phone's own book when it keeps one, and sent on — see
         // `BookWriter.addOrder`. A machine the shop does not have is refused

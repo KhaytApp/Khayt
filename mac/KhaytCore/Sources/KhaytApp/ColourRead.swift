@@ -241,7 +241,7 @@ enum ColourRead {
         var out = Read(colours: colours)
         if case .object(let p) = paint, p["unread"] == .bool(true) {
             out.paintUnread = true
-            if case .number(let b)? = p["overBudget"] { out.overBudget = Int(b) }
+            if case .number(let b)? = p["overBudget"] { out.overBudget = Int(saturating: b) }
         }
         return out
     }
@@ -272,7 +272,7 @@ enum ColourRead {
         guard !c.project.isEmpty, await slice(c, engine: engine) == nil else { return nil }
         guard case .object(let p) = await paint(url, entries: entries, engine: engine),
               case .array(let raw)? = p["slots"] else { return nil }
-        let painted = raw.compactMap { v -> Int? in if case .number(let n) = v { return Int(n) } else { return nil } }
+        let painted = raw.compactMap { v -> Int? in if case .number(let n) = v { return Int(saturating: n) } else { return nil } }
         guard let slots = try? await engine.usedSlots(modelSettings: c.model, layerRanges: c.layerRanges,
                                                       paintSlots: painted), !slots.isEmpty else { return nil }
         return slots

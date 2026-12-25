@@ -255,7 +255,7 @@ struct BookWriter {
             guard let p = percent, p.isFinite else { return "—" }
             let rounded = (p * 10).rounded() / 10
             let figure = rounded == rounded.rounded()
-                ? String(Int(rounded))
+                ? String(Int(held: rounded))
                 : String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
             return figure + "%"
         }
@@ -367,7 +367,7 @@ struct BookWriter {
                 return L10n.tr("move.refused.production_paused")
             case "wip_blocked":
                 let col: String = { if case .string(let c)? = params["col"] { return c } else { return "" } }()
-                let n: Int = { if case .number(let v)? = params["n"] { return Int(v) } else { return 0 } }()
+                let n: Int = { if case .number(let v)? = params["n"] { return Int(held: v) } else { return 0 } }()
                 let named = L10n.tr("status." + col)
                 return L10n.format("move.refused.wip_blocked", named == "status." + col ? col : named, n)
             case "assembly_not_assembled":
@@ -392,7 +392,7 @@ struct BookWriter {
     /// nothing was never delivered.
     static func sentence(for notice: Notice) -> String {
         let p = notice.params
-        func int(_ k: String) -> Int { if case .number(let v)? = p[k] { return Int(v) } else { return 0 } }
+        func int(_ k: String) -> Int { if case .number(let v)? = p[k] { return Int(held: v) } else { return 0 } }
         func text(_ k: String) -> String { if case .string(let v)? = p[k] { return v } else { return "" } }
         switch notice.code {
         case "due_extended":

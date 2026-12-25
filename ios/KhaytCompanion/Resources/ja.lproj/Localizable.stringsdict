@@ -41,7 +41,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>other</key>
-			<string>%d人が待っています</string>
+			<string>順番待ち %d人</string>
 		</dict>
 	</dict>
 	<key>spool.add.n</key>
@@ -518,6 +518,34 @@
 			<string>d</string>
 			<key>other</key>
 			<string>Macが受け付けなかった変更が%d件あります。</string>
+		</dict>
+	</dict>
+	<key>job.money.days_overdue</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>支払いが %d日遅れています</string>
+		</dict>
+	</dict>
+	<key>today.past_payment</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%d件の支払いが遅れています</string>
 		</dict>
 	</dict>
 </dict>

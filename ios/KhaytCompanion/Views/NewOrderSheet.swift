@@ -47,6 +47,11 @@ struct NewOrderSheet: View {
         }.prefix(4))
     }
 
+    /// The one thing a job cannot do without, said while the button is off.
+    private var needsProject: Bool {
+        !blocked && draft.project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var canSave: Bool {
         !draft.project.trimmingCharacters(in: .whitespaces).isEmpty && !isSaving
     }
@@ -136,6 +141,15 @@ struct NewOrderSheet: View {
                         .padding(.horizontal, 2)
                         .padding(.top, 12)
 
+                    if needsProject {
+                        Text(L10n.tr("order.new.needs_project"))
+                            .font(.khayt(13, .semibold, relativeTo: .footnote))
+                            .foregroundStyle(KhaytDesign.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 2)
+                            .padding(.top, 10)
+                    }
+
                     Button { Task { await save() } } label: {
                         Group {
                             if isSaving {
@@ -145,10 +159,8 @@ struct NewOrderSheet: View {
                             }
                         }
                         .font(.khayt(17, .semibold, relativeTo: .headline))
-                        .foregroundStyle(KhaytDesign.onBrand)
                         .frame(maxWidth: .infinity, minHeight: 58)
-                        .background(KhaytDesign.brand.opacity(canSave && !blocked ? 1 : 0.45),
-                                    in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                        .primaryFill(off: (!canSave || blocked) && !isSaving)
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSave || blocked)
@@ -220,7 +232,7 @@ struct NewOrderSheet: View {
     /// type, in the app's language. A made-up customer ("Acme Robotics") read
     /// as a filled value and stayed English on an Arabic phone (review W6).
     private func prompt(_ example: String) -> Text {
-        Text(verbatim: example).foregroundStyle(KhaytDesign.note.opacity(0.6))
+        .hint(example)
     }
 
     private var dueRow: some View {

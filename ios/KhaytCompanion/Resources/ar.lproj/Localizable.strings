@@ -453,7 +453,6 @@
 "pulse.title" = "نبض الورشة";
 "pulse.money" = "المال";
 "pulse.tap_to_filter" = "اضغط للتصفية";
-"pulse.jobs" = "%d طلبات";
 "pulse.swipe_hint" = "اسحب الطلب للأمام لتقديمه. اضغط لفتحه.";
 "pulse.printing" = "قيد الطباعة";
 "pulse.done_today" = "أُنجز اليوم";
@@ -466,7 +465,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "السجل";
-"orders.window.count" = "%1$@ / %2$@ طلب";
+"orders.window.count" = "%1$d من %2$d طلب";
 "orders.window.body" = "كل غير المنتهية، وأحدث %@ منتهية. باقي السجل يبقى على الماك.";
 "order.field.filament" = "الخيط";
 "order.field.quantity" = "الكمية";
@@ -506,7 +505,7 @@
 "spool.detail.g_remaining" = "غ متبقٍ";
 "spool.detail.low_warn" = "مخزون منخفض — يُستحسن طلب بديل";
 "inventory.search.v2" = "ابحث بالعلامة أو المادة أو اللون…";
-"inventory.whole.count" = "%@ بكرات";
+"inventory.whole.count" = "%d بكرات";
 "inventory.whole.body" = "الهاتف يحتفظ بكل بكرات الورشة.";
 "po.amount" = "المبلغ";
 "po.ap_matched" = "متطابق";
@@ -577,7 +576,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ مفتوحة";
 "clients.orders" = "طلبات";
-"clients.window.count" = "%@ عملاء";
+"clients.window.count" = "%d عملاء";
 "clients.window.body" = "كل العملاء يُنقلون. أما مجاميع طلباتهم فلا — تحتاج سجلاً لا يحمله الهاتف.";
 "clients.call" = "اتصال";
 "clients.whatsapp" = "واتساب";
@@ -1194,12 +1193,12 @@
 "care.not_needed.help" = "فُحصت وهي سليمة الآن: يؤجّل المهمة نصف فترتها دون تعليمها كمنجزة.";
 "care.deferred" = "فُحصت، غير لازمة بعد";
 "care.hours" = "%@ س";
-"care.days" = "%@ يوم";
+"care.days" = "%d يوم";
 "care.every" = "كل %@";
 "care.hours_left" = "باقٍ %@ س";
 "care.hours_over" = "متأخرة %@ س";
-"care.days_left" = "باقٍ %@ يوم";
-"care.days_over" = "متأخرة %@ يوم";
+"care.days_left" = "باقٍ %d يوم";
+"care.days_over" = "متأخرة %d يوم";
 "care.hours_unknown" = "يحمل هذا الهاتف أحدث الأعمال فقط، فلا يستطيع عدّ ساعات هذه الطابعة. حدّث تطبيق خيط على الماك لتظهر هنا؛ أما المهام المحسوبة بالأيام فتظهر كما هي.";
 "care.needs" = "تحتاج عناية · %d";
 "care.unnamed" = "مهمة بلا اسم";
@@ -1253,6 +1252,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "لا يحمل هذا الجوال إلا الأعمال الحديثة، لذلك قد تنقص هذا الكشف أعمال ودفعات أقدم. والكشف نفسه يذكر ذلك. لكشف كامل، أنشئه على الماك أو الكمبيوتر.";
 "paper.statement.partial.printed" = "قد تنقص هذا الكشف بعض الأعمال والدفعات الأقدم، لأنه أُنشئ على جوال لا يحمل إلا الأعمال الحديثة.";
+"paper.statement.store" = "تفاصيل الدفع لهذه الطلبات لدى المتجر.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "الخصم (%)";
@@ -1438,9 +1438,12 @@
 "store.paid_not" = "لم يُدفع";
 "store.paid_not_q" = "هل تؤكد أن هذا الطلب لم يُدفع؟";
 "store.paid_not_body" = "سيعامل خيط هذا الطلب على أنه غير مدفوع، ويتيح التذكير ورابط الدفع والفاتورة من جديد.";
+"store.ask_owner" = "اطلب من المالك أن يجيب عن هذا.";
+"store.on_computer" = "دفتر الورشة غير موجود على هذا الهاتف. نفّذ ذلك على كمبيوتر الورشة.";
 "order.new.hint.client" = "اختر عميلًا أو اكتب اسمًا";
 "order.new.hint.project" = "ما هو؟ مثلًا اسم القطعة";
 "order.new.hint.material" = "مثلًا PLA، أسود";
+"order.new.needs_project" = "أدخل اسم المشروع أولًا.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "تعذّر التحميل";
@@ -1531,7 +1534,7 @@
 "settings.group.about" = "حول";
 "settings.appearance" = "المظهر واللغة";
 "settings.shop_details" = "بيانات الورشة";
-"settings.shop.readonly" = "يُضبط على الماك · للقراءة فقط هنا";
+"settings.shop.readonly" = "للقراءة فقط هنا. عدّلها على الماك.";
 "settings.phones_wifi" = "الهواتف وWi-Fi";
 "settings.cloud.sub" = "المزامنة وصفحات العملاء";
 "settings.help" = "المساعدة";
@@ -1596,7 +1599,7 @@
 "state.signed_in" = "مسجّل الدخول";
 "state.needs_sign_in" = "يلزم تسجيل الدخول";
 "state.on" = "مفعّل";
-"state.off" = "متوقف";
+"state.off" = "غير مفعّل";
 /* S4: Simple mode */
 "mode.simple" = "بسيط";
 "mode.professional" = "احترافي";
@@ -1626,7 +1629,7 @@
 "needs.calm" = "لا طلبات متأخرة، والرف ممتلئ، ولا أحد ينتظر.";
 "needs.late.one" = "%1$@ كان موعده %2$@";
 "needs.late.action" = "فتح الطلبات المتأخرة";
-"needs.low.title" = "الرف شبه فارغ";
+"needs.low.title" = "الخيط على وشك النفاد";
 "needs.low.left" = "%1$@ متبقٍّ %2$@";
 "needs.low.action" = "عرض المخزون";
 "needs.waiting.action" = "فتح الطلبات الواردة";
@@ -1774,7 +1777,7 @@
 "floor.printers.banner.viewer" = "هاتف مشاهد: ترى كل ما في الورشة ولا تغيّر شيئًا.";
 "floor.printers.no_controls" = "لا أزرار إيقاف مؤقت أو إيقاف أو كاميرا: المشاهد لا يملك صلاحية التحكم بالطابعات.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "خيط مضبوط على عدم إجراء أي اتصال بالإنترنت. هذا الإجراء يحتاج إلى %@.";
+"outbound.blocked.offline" = "خيط مضبوط على عدم الاتصال بالإنترنت. هذا الإجراء يحتاج إلى %@.";
 "outbound.blocked.settings-unknown" = "خيط قيد التشغيل. حاول مرة أخرى بعد لحظة.";
 "outbound.purpose.cloud" = "سحابة خيط";
 "outbound.purpose.lookups" = "عمليات البحث";
@@ -1812,7 +1815,7 @@
 "intake.remind.alert.hidden" = "طلب عميل ينتظر ردّك.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "استخدام الإنترنت";
-"internet.switch" = "عدم إجراء أي اتصال بالإنترنت";
+"internet.switch" = "عدم الاتصال بالإنترنت";
 "internet.state.allowed" = "مسموح";
 "internet.state.kept" = "مُبقى";
 "internet.state.blocked" = "محظور";
@@ -1823,7 +1826,7 @@
 "internet.uses" = "ما يستخدمه هذا الهاتف";
 "internet.cloud.kept" = "مُبقى على الماك: الصور والمزامنة تستمر في العمل.";
 "internet.cloud.allowed" = "تسجيل الدخول والمزامنة وصور الطلبات.";
-"internet.cloud.blocked" = "الصور والمزامنة تنتظر حتى تسمح الورشة باتصالات الإنترنت مجددًا.";
+"internet.cloud.blocked" = "الصور والمزامنة تنتظر حتى تسمح الورشة بالاتصال بالإنترنت مجددًا.";
 "internet.lookups" = "عمليات البحث";
 "internet.lookups.sub" = "البحث عن الباركود عند مسح بكرة.";
 "internet.lookups.blocked" = "البحث عن الباركود متوقف ما دام المفتاح مفعّلًا.";
@@ -1831,12 +1834,12 @@
 "internet.install" = "عدّ التثبيت";
 "internet.install.sub" = "إعداد خاص بهذا الهاتف. يمكن لأي شخص إيقافه، والمالك وحده يستطيع تشغيله.";
 "internet.state.on" = "مفعّل";
-"internet.state.off" = "متوقف";
+"internet.state.off" = "غير مفعّل";
 "internet.confirm.eyebrow" = "قبل أن يتغيّر";
 "internet.confirm.off.title" = "إيقاف المفتاح للورشة كلها؟";
 "internet.confirm.off.body" = "تعود التحديثات وسحابة خيط والرسائل إلى وضعها المعتاد على كل حاسوب وهاتف. يوقّع الماك هذا التغيير.";
 "internet.confirm.on.title" = "تشغيل المفتاح للورشة كلها؟";
-"internet.confirm.on.body" = "يتوقف خيط عن اتصالات الإنترنت على كل حاسوب وهاتف، عدا ما تُبقيه الورشة. يوقّع الماك هذا التغيير.";
+"internet.confirm.on.body" = "يتوقف خيط عن الاتصال بالإنترنت على كل كمبيوتر وهاتف، عدا ما تُبقيه الورشة. يوقّع الماك هذا التغيير.";
 "internet.turn_off" = "إيقاف";
 "internet.turn_on" = "تشغيل";
 "internet.result.changed" = "غيّره شخص آخر في الأثناء، فلم يتغيّر شيء. هذا هو الإعداد الآن.";
@@ -2496,6 +2499,7 @@
 "pay.store_state_refunded" = "استُرد المبلغ في المتجر";
 "pay.store_state_cancelled" = "أُلغي في المتجر";
 "pay.store_state_unknown" = "حالة الدفع في المتجر غير معروفة";
+"pay.enter_amount" = "أدخل مبلغًا للحفظ.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "اختر ماك آخر";
@@ -2535,13 +2539,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "الإجمالي (شامل)";
-"job.money.days_overdue" = "متأخر %@ يومًا";
+"job.money.days_overdue" = "الدفعة متأخرة %d يوم";
 "job.money.remind" = "إرسال تذكير";
 "job.money.paid_so_far" = "المدفوع حتى الآن";
 "job.money.owed_after" = "المتبقي بعد هذه الدفعة";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d تجاوزت تاريخ الاستحقاق";
+"today.past_payment" = "%d دفعة متأخرة";
 "today.next_up" = "التالي";
 "today.all_jobs" = "كل الطلبات";
 "today.on_the_floor" = "في الورشة";
@@ -2554,6 +2558,7 @@
 "job.price_to_set" = "لم يُحدَّد سعر %1$@: لا توجد تكلفة لـ %2$@. اكتب السعر، أو اكتب 0 إذا كان مجانياً.";
 "job.price_to_set_bare" = "لم يُحدَّد سعر %@. اكتب السعر، أو اكتب 0 إذا كان مجانياً.";
 "job.price_not_set" = "لم يُحدَّد سعر هذا الطلب بعد. عدّل الطلب واكتب السعر، أو اكتب 0 إذا كان مجانياً.";
+"job.price_range" = "اكتب سعرًا من 0 إلى %@.";
 "job.blocked.price_to_set" = "لم يُحدَّد سعر لهذا العرض بعد.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

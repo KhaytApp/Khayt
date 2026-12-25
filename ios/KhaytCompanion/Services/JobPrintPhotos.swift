@@ -106,7 +106,7 @@ enum JobPhotoUpload: Equatable, Sendable {
             return [:]
         }()
         if (200...299).contains(status), o["ok"] == .bool(true) {
-            if case .number(let n)? = o["index"] { return .added(index: Int(n)) }
+            if case .number(let n)? = o["index"] { return .added(index: Int(held: n)) }
             return .added(index: -1)
         }
         if case .string(let r)? = o["reason"], !r.isEmpty { return .refused(r) }

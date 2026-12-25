@@ -74,7 +74,7 @@ struct Supplier: Identifiable, Hashable, Sendable {
             if !materialType.isEmpty { parts.append(materialType) }
             if quantity > 0, !unit.isEmpty {
                 let n = quantity == quantity.rounded()
-                    ? String(Int(quantity)) : String(format: "%.2f", quantity)
+                    ? JSSemantics.string(quantity) : String(format: "%.2f", quantity)
                 parts.append("\(n) \(unit)")
             }
             if !notes.isEmpty { parts.append(notes) }

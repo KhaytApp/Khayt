@@ -453,7 +453,6 @@
 "pulse.title" = "ショップパルス";
 "pulse.money" = "お金";
 "pulse.tap_to_filter" = "タップで絞り込み";
-"pulse.jobs" = "%d件のジョブ";
 "pulse.swipe_hint" = "ジョブを横にスワイプすると次の工程へ進みます。タップで開きます。";
 "pulse.printing" = "印刷中";
 "pulse.done_today" = "本日完了";
@@ -466,7 +465,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "履歴";
-"orders.window.count" = "%1$@ / %2$@件のジョブ";
+"orders.window.count" = "%1$d / %2$d件のジョブ";
 "orders.window.body" = "未完了のすべてと、完了済みの最新%@件を表示しています。それ以前の履歴はMacにあります。";
 "order.field.filament" = "フィラメント";
 "order.field.quantity" = "数量";
@@ -506,7 +505,7 @@
 "spool.detail.g_remaining" = "g 残り";
 "spool.detail.low_warn" = "在庫僅少 — 交換品の発注をおすすめします";
 "inventory.search.v2" = "ブランド、材料、色を検索…";
-"inventory.whole.count" = "%@個のスプール";
+"inventory.whole.count" = "%d個のスプール";
 "inventory.whole.body" = "お店のスプールはすべてiPhoneに保存されています。";
 "po.amount" = "金額";
 "po.ap_matched" = "AP照合済み";
@@ -577,7 +576,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "進行中%@件";
 "clients.orders" = "ジョブ";
-"clients.window.count" = "%@件の顧客";
+"clients.window.count" = "%d件の顧客";
 "clients.window.body" = "顧客はすべて同期されますが、ジョブの合計額は履歴がないため表示されません。";
 "clients.call" = "電話";
 "clients.whatsapp" = "WhatsApp";
@@ -1194,12 +1193,12 @@
 "care.not_needed.help" = "点検して問題なし: 完了扱いにせず、作業を間隔の半分だけ先送りします。";
 "care.deferred" = "点検済み・まだ不要";
 "care.hours" = "%@ 時間";
-"care.days" = "%@ 日";
+"care.days" = "%d 日";
 "care.every" = "%@ ごと";
 "care.hours_left" = "残り %@ 時間";
 "care.hours_over" = "%@ 時間超過";
-"care.days_left" = "残り %@ 日";
-"care.days_over" = "%@ 日超過";
+"care.days_left" = "残り %d 日";
+"care.days_over" = "%d 日超過";
 "care.hours_unknown" = "この iPhone には最新のジョブしかないため、このプリンターの稼働時間を数えられません。ここに表示するには Mac の Khayt をアップデートしてください。日数で管理する作業は引き続き表示されます。";
 "care.needs" = "要メンテナンス · %d";
 "care.unnamed" = "名前のない作業";
@@ -1253,6 +1252,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "このiPhoneには最近の作業しか入っていないため、この取引明細書には古い作業や入金が含まれていない場合があります。明細書にもその旨が記載されます。完全なものはMacまたはPCで作成してください。";
 "paper.statement.partial.printed" = "この取引明細書には古い作業や入金が含まれていない場合があります。最近の作業のみを保存しているスマートフォンで作成されました。";
+"paper.statement.store" = "これらの注文の支払い情報はストアにあります。";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "割引（%）";
@@ -1438,9 +1438,12 @@
 "store.paid_not" = "支払われていません";
 "store.paid_not_q" = "この注文を未払いにしますか？";
 "store.paid_not_body" = "Khaytはこのジョブを未払いとして扱い、リマインダー、支払いリンク、請求書を再び使えるようにします。";
+"store.ask_owner" = "オーナーに回答を依頼してください。";
+"store.on_computer" = "この iPhone には工房の帳簿がありません。コンピュータで行ってください。";
 "order.new.hint.client" = "選ぶか名前を入力";
 "order.new.hint.project" = "何を作る？例：部品名";
 "order.new.hint.material" = "例：PLA、黒";
+"order.new.needs_project" = "先にプロジェクト名を入力してください。";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "読み込めませんでした";
@@ -1531,7 +1534,7 @@
 "settings.group.about" = "情報";
 "settings.appearance" = "外観と言語";
 "settings.shop_details" = "ショップ情報";
-"settings.shop.readonly" = "Mac で設定 · ここでは読み取り専用";
+"settings.shop.readonly" = "ここでは読み取り専用です。編集は Mac で行います。";
 "settings.phones_wifi" = "iPhone と Wi-Fi";
 "settings.cloud.sub" = "同期と顧客ページ";
 "settings.help" = "ヘルプ";
@@ -1626,7 +1629,7 @@
 "needs.calm" = "遅れているジョブはなく、在庫も十分で、待っている人もいません。";
 "needs.late.one" = "%1$@ の期日は %2$@ でした";
 "needs.late.action" = "遅れているジョブを開く";
-"needs.low.title" = "在庫が少なくなっています";
+"needs.low.title" = "フィラメントが残りわずかです";
 "needs.low.left" = "%1$@ 残り %2$@";
 "needs.low.action" = "在庫を見る";
 "needs.waiting.action" = "受付を開く";
@@ -1774,7 +1777,7 @@
 "floor.printers.banner.viewer" = "閲覧者の電話：現場のすべてを見られますが、何も変更できません。";
 "floor.printers.no_controls" = "一時停止、停止、カメラの操作はありません：閲覧者には machines:control がありません。";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt はインターネット通信をしない設定です。この操作には%@が必要です。";
+"outbound.blocked.offline" = "Khayt はインターネットに接続しない設定です。この操作には%@が必要です。";
 "outbound.blocked.settings-unknown" = "Khayt を起動中です。しばらくしてからもう一度お試しください。";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "照会";
@@ -1812,7 +1815,7 @@
 "intake.remind.alert.hidden" = "顧客からの依頼が返答を待っています。";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "インターネット利用";
-"internet.switch" = "インターネット通信をしない";
+"internet.switch" = "インターネットに接続しない";
 "internet.state.allowed" = "許可";
 "internet.state.kept" = "維持";
 "internet.state.blocked" = "ブロック";
@@ -1823,7 +1826,7 @@
 "internet.uses" = "この電話が使うもの";
 "internet.cloud.kept" = "Mac で維持されています。写真と同期は引き続き使えます。";
 "internet.cloud.allowed" = "サインイン、同期、ジョブの写真。";
-"internet.cloud.blocked" = "ショップがインターネット通信を再び許可するまで、写真と同期は待機します。";
+"internet.cloud.blocked" = "工房がインターネット接続を再び許可するまで、写真と同期は待機します。";
 "internet.lookups" = "検索";
 "internet.lookups.sub" = "スプールをスキャンしたときのバーコード検索。";
 "internet.lookups.blocked" = "スイッチがオンの間、バーコード検索は使えません。";
@@ -1836,7 +1839,7 @@
 "internet.confirm.off.title" = "ショップ全体でスイッチをオフにしますか？";
 "internet.confirm.off.body" = "アップデート、Khayt Cloud、メッセージが、すべてのコンピュータと電話で通常どおりに戻ります。変更には Mac が署名します。";
 "internet.confirm.on.title" = "ショップ全体でスイッチをオンにしますか？";
-"internet.confirm.on.body" = "ショップが維持するものを除き、すべてのコンピュータと電話で Khayt はインターネット通信を停止します。変更には Mac が署名します。";
+"internet.confirm.on.body" = "工房が残すものを除き、すべてのコンピュータと電話で Khayt はインターネットに接続しなくなります。変更には Mac が署名します。";
 "internet.turn_off" = "オフにする";
 "internet.turn_on" = "オンにする";
 "internet.result.changed" = "その間に他の人が変更したため、何も変更されませんでした。これが現在の設定です。";
@@ -2496,6 +2499,7 @@
 "pay.store_state_refunded" = "ストアで返金済み";
 "pay.store_state_cancelled" = "ストアでキャンセル済み";
 "pay.store_state_unknown" = "ストアでの支払い状況は不明";
+"pay.enter_amount" = "保存するには金額を入力してください。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "別のMacを選ぶ";
@@ -2535,13 +2539,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "合計（込）";
-"job.money.days_overdue" = "%@日超過";
+"job.money.days_overdue" = "支払いが %d日遅れています";
 "job.money.remind" = "リマインダーを送る";
 "job.money.paid_so_far" = "これまでの支払い";
 "job.money.owed_after" = "この支払い後の残額";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d 件が支払期日を超過";
+"today.past_payment" = "%d件の支払いが遅れています";
 "today.next_up" = "次の予定";
 "today.all_jobs" = "すべてのジョブ";
 "today.on_the_floor" = "作業場";
@@ -2554,6 +2558,7 @@
 "job.price_to_set" = "%1$@の価格が未設定です。%2$@の原価がありません。価格を入力してください。無料の場合は0と入力します。";
 "job.price_to_set_bare" = "%@の価格が未設定です。価格を入力してください。無料の場合は0と入力します。";
 "job.price_not_set" = "この仕事にはまだ価格が設定されていません。編集して価格を入力してください。無料の場合は0と入力します。";
+"job.price_range" = "0から%@までの価格を入力してください。";
 "job.blocked.price_to_set" = "この見積もりにはまだ価格が設定されていません。";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

@@ -107,7 +107,7 @@ extension PhonePurchaseOrder {
     /// unit a shop typed itself as typed (the Mac's `Quantity.ordered`).
     static func say(_ amount: Double, unit: String) -> String {
         let named = unit.trimmingCharacters(in: .whitespaces)
-        if named.isEmpty || named == "g" { return L10n.grams(Int(amount.rounded())) }
+        if named.isEmpty || named == "g" { return L10n.grams(Int(held: amount.rounded())) }
         let places = ["ml": 0, "sheet": 1][named]
         let figure = amount.formatted(.number.locale(L10n.locale).precision(.fractionLength(0...(places ?? 2))))
         return figure + " " + (places != nil ? L10n.tr("unit." + named) : named)
@@ -168,18 +168,18 @@ struct ReceiveGoodsSheet: View {
                                        value: PhonePurchaseOrder.say(order.receivedSoFar, unit: order.unit))
                     }
                     LabeledContent(receivedCaption) {
-                        TextField(receivedCaption, text: $amountText, prompt: Text("0"))
+                        TextField(receivedCaption, text: $amountText, prompt: .hint("0"))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()
                     }
                     if consumable == false {
                         LabeledContent(L10n.tr("po.lot")) {
-                            TextField(L10n.tr("po.lot"), text: $lot, prompt: Text("")).multilineTextAlignment(.trailing)
+                            TextField(L10n.tr("po.lot"), text: $lot, prompt: .hint("")).multilineTextAlignment(.trailing)
                         }
                     }
                     LabeledContent(L10n.tr("po.notes")) {
-                        TextField(L10n.tr("po.notes"), text: $notes, prompt: Text("")).multilineTextAlignment(.trailing)
+                        TextField(L10n.tr("po.notes"), text: $notes, prompt: .hint("")).multilineTextAlignment(.trailing)
                     }
                 } header: {
                     Text(order.itemName)
@@ -188,10 +188,10 @@ struct ReceiveGoodsSheet: View {
                 }
                 Section {
                     LabeledContent(L10n.tr("po.sup_inv_num")) {
-                        TextField(L10n.tr("po.sup_inv_num"), text: $billNumber, prompt: Text("")).multilineTextAlignment(.trailing)
+                        TextField(L10n.tr("po.sup_inv_num"), text: $billNumber, prompt: .hint("")).multilineTextAlignment(.trailing)
                     }
                     LabeledContent(L10n.tr("po.sup_inv_amount")) {
-                        TextField(L10n.tr("po.sup_inv_amount"), text: $billAmountText, prompt: Text("0"))
+                        TextField(L10n.tr("po.sup_inv_amount"), text: $billAmountText, prompt: .hint("0"))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()

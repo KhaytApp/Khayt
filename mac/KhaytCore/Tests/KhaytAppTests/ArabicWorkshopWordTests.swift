@@ -8,9 +8,11 @@ import Testing
 struct ArabicWorkshopWordTests {
 
     /// محل / مطبعة as the business: any prefix (ال، لل، ل، و، ب), never المحلية "local", and never the
-    /// idiom «يحل محل» "replaces" (محل = place there, as in mac.cloud_pull_why).
+    /// idiom «يحل محل», «حلّت محلها» "replaces" (محل = place there, as in mac.cloud_pull_why): the bare word
+    /// right after the verb, or after the copies that did it («حلّت النسخة الأحدث … محل تغيير»). So
+    /// «حلّت المحل» and «حلّت نسخ أحدث في محلك» are still caught.
     static let notTheWord = try! NSRegularExpression(
-        pattern: "(?<![\\u0621-\\u064A])(?<!حل )(ال|لل|ل|و|ب|وال|بال)?(محل(?!ي)|مطبع[ةت])")
+        pattern: "(?<![\\u0621-\\u064A])(?!(?<!في )(?<=حل\\u0651?ت? (?:(?:النسخة|النسخ|نسخ) [^.،:]{0,40} )?)محل)(ال|لل|ل|و|ب|وال|بال)?(محل(?!ي)|مطبع[ةت])")
 
     /// متجر where the English names a store; anything else is the business wearing the wrong word.
     /// `mac.ws_page` is the web store's own page ("Shop page" in English, a page OF the online store).
@@ -45,6 +47,18 @@ struct ArabicWorkshopWordTests {
         #expect(!Self.hits("الطلب المحلي"))
         #expect(!Self.hits("السجل الأحدث في السحابة يحل محل النسخة هنا"))
         #expect(!Self.hits("تحل محل القديمة"))
+        #expect(!Self.hits("حلّ محل القديمة"))
+        #expect(!Self.hits("حلّت محلها نسخ أحدث"))
+        #expect(!Self.hits("حلت محله نسخة أحدث"))
+        #expect(!Self.hits("حلّت النسخة الأحدث على هذا الكمبيوتر محل تغيير من جهاز آخر"))
+        #expect(!Self.hits("حلّت نسخ هذا الكمبيوتر محل دفعات من أجهزة أخرى"))
+        #expect(Self.hits("حلّت المحل"))
+        #expect(Self.hits("حلّت النسخة الأحدث في المحل محل القديمة"))
+        #expect(Self.hits("حلّت نسخ أحدث في محلك"))
+        #expect(Self.hits("حلّت النسخة الأحدث. أغلق محلك"))
+        #expect(Self.hits("حلّت مشكلة في محلك"))
+        #expect(Self.hits("وصلت محله"))
+        #expect(Self.hits("حلّت محلها في مطبعتك"))
         #expect(Self.hits("ليست محلاً حقيقياً"))
         #expect(Self.hits("يبقى للمحل"))
         #expect(Self.hits("مالك المطبعة"))

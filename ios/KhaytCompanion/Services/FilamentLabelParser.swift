@@ -195,8 +195,8 @@ enum FilamentLabelParser {
 
     private static func extractWeightGrams(from text: String) -> Int? {
         if let g = firstCapture(#"(?i)(\d{3,4})\s*(?:g|gram|grams|غرام|جرام|г)\b"#, in: text), let n = Int(g) { return n }
-        if let kg = firstCapture(#"(?i)([\d.]+)\s*kg\b"#, in: text), let d = Double(kg) { return Int(d * 1000) }
-        if let net = firstCapture(#"(?i)net\s*wt\.?\s*([\d.]+)\s*kg"#, in: text), let d = Double(net) { return Int(d * 1000) }
+        if let kg = firstCapture(#"(?i)([\d.]+)\s*kg\b"#, in: text), let d = Double(kg) { return Int(held: d * 1000) }
+        if let net = firstCapture(#"(?i)net\s*wt\.?\s*([\d.]+)\s*kg"#, in: text), let d = Double(net) { return Int(held: d * 1000) }
         return nil
     }
 
