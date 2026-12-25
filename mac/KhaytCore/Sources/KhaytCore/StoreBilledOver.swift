@@ -112,6 +112,7 @@ public enum StoreBilledOver {
             let up = ((size * 100).rounded(.down) + 1) / 100
             return x < 0 ? -up : up
         }
-        return Double(String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), x)) ?? x
+        // No locale: with one, Foundation rounds the shortest spelling (117.175 → 117.18, JavaScript 117.17).
+        return Double(String(format: "%.2f", x)) ?? x
     }
 }

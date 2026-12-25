@@ -37,8 +37,22 @@ extension SendMergesFirstTests {
             _ = try await Restore.restore(backup: backup, for: .shipped, engine: b.engine)
             await b.shop.load(b.shop.source)
             b.cloud.state = chain
-            let said = await b.sync()
+            var said = await b.sync()
             #expect(said == nil)
+            if !seenHere {
+                // Restored before this Mac had heard of the changes: the backup put nothing back, so they arrive now.
+                let jobs = Self.rows(await b.book), notes = Self.job(await b.book)["notes"]
+                #expect(jobs.contains { $0["id"] == .string("NEW-1") })
+                #expect(!jobs.contains { $0["project"] == old })
+                #expect(notes == .string("changed since"))
+                // Put back once more, now that they are here: it holds.
+                b.cloud.state = .open
+                _ = try await Restore.restore(backup: backup, for: .shipped, engine: b.engine)
+                await b.shop.load(b.shop.source)
+                b.cloud.state = chain
+                said = await b.sync()
+                #expect(said == nil)
+            }
 
             func check(_ where_: Comment, _ book: Book, notes: String = "") {
                 let jobs = Self.rows(book)
@@ -96,8 +110,20 @@ extension SendMergesFirstTests {
             _ = try await Restore.restore(backup: backup, for: .shipped, engine: b.engine)
             await b.shop.load(b.shop.source)
             b.cloud.state = chain
-            let said = await b.sync()
+            var said = await b.sync()
             #expect(said == nil)
+            if !seenHere {
+                // Restored before the clear had reached this Mac: it still arrives, and the jobs go.
+                let left = Self.rows(await b.book).count
+                #expect(left == 0)
+                // The same backup once more brings them all back.
+                b.cloud.state = .open
+                _ = try await Restore.restore(backup: backup, for: .shipped, engine: b.engine)
+                await b.shop.load(b.shop.source)
+                b.cloud.state = chain
+                said = await b.sync()
+                #expect(said == nil)
+            }
 
             func check(_ where_: Comment, _ book: Book) {
                 let now = Self.rows(book)
