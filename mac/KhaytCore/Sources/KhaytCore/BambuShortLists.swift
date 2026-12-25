@@ -6,7 +6,7 @@ import Foundation
 /// come out wrong. Its window fills the lists in and saves them; the command line doesn't.
 /// `test/fixtures/studio-lists-vectors.json` holds both.
 public enum BambuShortLists: String, Sendable, Equatable {
-    /// A list is missing, or holds fewer values than the project has filaments.
+    /// A list is missing, or holds fewer values than the project has filaments, or an old name would go over it.
     case short
     /// The settings are there and Khayt can't read them (cut off, or very large), so nobody can say what the
     /// lists hold. Bambu Studio may read them all the same.
@@ -17,6 +17,9 @@ public enum BambuShortLists: String, Sendable, Equatable {
 
     static let lists = ["filament_prime_volume", "filament_prime_volume_nc", "filament_change_length",
                         "filament_change_length_nc", "filament_adhesiveness_category"]
+    /// Old names it reads as filament_prime_volume: their one value goes over the whole list, complete or not. There
+    /// at all is enough, whatever the value.
+    static let oldNames = ["prime_volume", "wiping_volume"]
     /// Read the same way when the printer has two nozzles or more.
     static let withNozzles = "filament_printable"
     /// What says how many filaments a project has: the longest.
@@ -33,7 +36,7 @@ public enum BambuShortLists: String, Sendable, Equatable {
         func count(_ key: String) -> Int { if case .array(let a)? = o[key] { return a.count }; return 0 }
         let filaments = counted.map(count).max() ?? 0
         let needed = count("nozzle_diameter") > 1 ? lists + [withNozzles] : lists
-        return filaments > 1 && needed.contains { count($0) < filaments }
+        return filaments > 1 && (oldNames.contains { o[$0] != nil } || needed.contains { count($0) < filaments })
     }
 
     /// Why Bambu Studio is not started with this file, or nil. `members`: the names inside a 3MF, empty when it

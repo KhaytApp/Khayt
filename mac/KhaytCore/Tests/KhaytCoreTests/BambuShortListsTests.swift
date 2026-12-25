@@ -10,7 +10,7 @@ struct BambuShortListsTests {
         guard case .object(let root) = try JSONValue.decode(JSONValue.self, from: data), case .array(let cases)? = root["cases"] else {
             Issue.record("no cases"); return
         }
-        #expect(cases.count >= 31)
+        #expect(cases.count >= 44)
         for item in cases {
             guard let row = SendRuleVectorTests.object(item), case .bool(let refused)? = row["refused"] else {
                 Issue.record("a case without its answer"); continue

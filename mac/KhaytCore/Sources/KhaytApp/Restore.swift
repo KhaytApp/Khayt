@@ -165,6 +165,31 @@ enum Restore {
                                  engine: engine, owner: owner, people: people)
     }
 
+    /// The backup in `source`, or the refusal it deserves. Asked before the shop is asked anything about it, too:
+    /// a file nobody can read would otherwise be asked about as an empty book.
+    static func opened(_ source: URL, engine: KhaytEngine?) async throws -> [String: JSONValue] {
+        let data: Data
+        do { data = try await BookWork.run { try Data(contentsOf: source) } } catch {
+            throw Refusal.unreadable(error.localizedDescription)
+        }
+        return try await opened(data, named: source.lastPathComponent, engine: engine)
+    }
+
+    static func opened(_ data: Data, named name: String, engine: KhaytEngine?) async throws -> [String: JSONValue] {
+        guard let book = await BookWork.run({ try? JSONValue.decode([String: JSONValue].self, from: data) }) else {
+            throw Refusal.unreadable("\(name) is not JSON")
+        }
+        // ASKED OF THE SHARED MODULE, not answered here. See the note above.
+        // No engine is not permission to skip the check — it is a reason to
+        // refuse. A restore is the one thing in this app that cannot be
+        // done on a best-effort basis.
+        guard let engine else { throw Refusal.unreadable("the shared validator is not loaded") }
+        let verdict = try await engine.storeIsRestorable(book)
+        guard verdict.ours else { throw Refusal.notAKhaytStore(name) }
+        guard verdict.ok else { throw Refusal.damaged(name, verdict.errors) }
+        return book
+    }
+
     /// The same, addressed by path — the seam the tests use, so that no test of
     /// this ever runs against a shop's live book.
     @discardableResult
@@ -177,26 +202,7 @@ enum Restore {
                         people: (Bool) -> Void = { _ in }) async throws -> URL? {
         guard owns() else { throw Refusal.notOurs(whoHasIt() ?? "Another app owns this book") }
 
-        let name = source.lastPathComponent
-        let data: Data
-        do { data = try Data(contentsOf: source) } catch {
-            throw Refusal.unreadable(error.localizedDescription)
-        }
-        guard var snapshot = try? JSONValue.decode([String: JSONValue].self, from: data) else {
-            throw Refusal.unreadable("\(name) is not JSON")
-        }
-
-        // ASKED OF THE SHARED MODULE, not answered here. See the note above.
-        if let engine {
-            let verdict = try await engine.storeIsRestorable(snapshot)
-            guard verdict.ours else { throw Refusal.notAKhaytStore(name) }
-            guard verdict.ok else { throw Refusal.damaged(name, verdict.errors) }
-        } else {
-            // No engine is not permission to skip the check — it is a reason to
-            // refuse. A restore is the one thing in this app that cannot be
-            // done on a best-effort basis.
-            throw Refusal.unreadable("the shared validator is not loaded")
-        }
+        var snapshot = try await opened(source, engine: engine)
 
         // The book as it stands, for the fields a backup does not carry. Read
         // here rather than passed in, and read INSIDE the restore, for the same

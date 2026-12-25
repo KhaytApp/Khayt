@@ -1709,7 +1709,13 @@ extension Shop {
         }
         if !goOn {
             let file = Restore.backupURL(named: candidate.filename, in: Backups.directory(for: build))
-            let ask = await beforeRestore(await Shop.readBookOffMain(file), build: build)
+            // A file that is gone, or is no book, is refused here, before a question or a sync.
+            let holds: [String: JSONValue]
+            do { holds = try await Restore.opened(file, engine: engine) } catch {
+                spendProblem = words.callIt("mac.restore_failed") + " " + self.said(error)
+                return .none
+            }
+            let ask = await beforeRestore(holds, build: build)
             if !ask.isEmpty { return ask }
         }
         guard await pauseSyncForRestore() else {

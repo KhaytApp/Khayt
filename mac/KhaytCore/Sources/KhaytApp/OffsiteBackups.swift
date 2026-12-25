@@ -290,7 +290,12 @@ extension Shop {
             return false
         }
         if !goOn {
-            let holds = await BookWork.run { (try? JSONValue.decode([String: JSONValue].self, from: book)) ?? [:] }
+            // A file that is no book is refused here, before a question or a sync.
+            let holds: [String: JSONValue]
+            do { holds = try await Restore.opened(book, named: entry.name, engine: engine) } catch {
+                offsite.problem = words.callIt("mac.restore_failed") + " " + offsiteSay(error)
+                return false
+            }
             asked = await beforeRestore(holds, build: build)
             if !asked.isEmpty { return false }
         }

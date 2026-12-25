@@ -692,6 +692,37 @@ extension SendMergesFirstTests {
         }
     }
 
+    @Test("a file that is no backup is refused before anything is asked, from this Mac's shelf and from off-site")
+    func noBookIsRefusedFirst() async throws {
+        try await Self.bench({ Self.withPeople(&$0) }) { b in
+            // Asked about as an empty book, it would have said that the cloud is away.
+            b.shop.cloudFetchForTests = { _ in throw URLError(.notConnectedToInternet) }
+            let held = await b.book
+            let shelf = Backups.directory(for: .shipped)
+            try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
+            let folder = FileManager.default.temporaryDirectory.appending(path: "khayt-no-book-\(UUID().uuidString)")
+            let offsite = b.shop.offsite, was = offsite.settings
+            defer { offsite.settings = was; try? FileManager.default.removeItem(at: folder) }
+            offsite.settings = .init(enabled: false, destination: .folder, folderPath: folder.path)
+            let failed = b.shop.words.callIt("mac.restore_failed")
+            for text in ["{\"printLog\": [", "[]", "{\"name\": \"khayt\"}"] {
+                try Data(text.utf8).write(to: shelf.appending(path: "2026-12-01.json"))
+                let old = Restore.Candidate(filename: "2026-12-01.json", written: Date(), bytes: 1, insurance: nil)
+                #expect(await b.shop.restore(old).isEmpty, "\(text)")
+                #expect(b.shop.spendProblem?.hasPrefix(failed) == true, "\(text)")
+                #expect(b.shop.spendNote == nil)
+
+                let sent = try await OffsiteBackup.run(book: Data(text.utf8), dek: b.shop.cloudDek, day: "2026-12-01",
+                                                       createdAt: "2026-12-01T01:00:00Z", to: FolderDestination(root: folder))
+                var asked = RestoreQuestion.none
+                let done = await b.shop.restoreOffsite(.init(name: sent.name, bytes: 1, modified: nil), asked: &asked)
+                #expect(!done && asked.isEmpty, "\(text)")
+                #expect(offsite.problem?.hasPrefix(failed) == true, "\(text)")
+            }
+            #expect(await b.book == held)
+        }
+    }
+
     // MARK: - The people of a backup
 
     /// Noura owns the shop (PIN 1111), Reem works in it (3333). The lock is off: the PIN is asked all the same.
