@@ -246,11 +246,39 @@
     if (!c) return null;
     const model = String(c.printer_model || '').trim();
     if (nozzleListsWrong(c)) return 'lists';
-    const missing = c.machine_start_gcode == null && (!!model || String(c.printer_settings_id || '').trim() !== '') ? 'missing' : null;
+    // For a Bambu a blank one is missing too: Bambu Studio sliced such a project, named it for the printer,
+    // and nothing asked (Dec 24 2026). Another maker's may be empty on purpose.
+    const bambu = /^\s*Bambu ?Lab\b/i.test(model || String(c.printer_settings_id || ''));
+    const none = c.machine_start_gcode == null || (bambu && ![].concat(c.machine_start_gcode).some((v) => String(v == null ? '' : v).replace(/\\n/g, '').trim()));
+    const missing = none && (!!model || String(c.printer_settings_id || '').trim() !== '') ? 'missing' : null;
     if (!model) return missing; // a preset's name alone may be the shop's own word
     const code = Object.keys(c).filter((k) => /_gcode$/i.test(k) && c[k] != null).map((k) => [].concat(c[k]).join('\n')).join('\n').replace(/\\n/g, '\n');
     const named = [c.print_settings_id, c.default_print_profile, c.print_compatible_printers].map((v) => [].concat(v == null ? [] : v).join(' ')).join(' ');
     return foreignCode(code, model, named) ? 'foreign' : missing;
+  }
+
+  /**
+   * Why Khayt must not have this sliced for a Bambu Lab printer: null, 'model' or 'project' (Dec 24 2026).
+   *  - model: it has no settings of its own that count, so they would have to come from Khayt. Bambu
+   *    Studio 2.9 keeps a printer's start code in templates Khayt doesn't read, and drops the settings of
+   *    a file it didn't sign, both without a word: the G-code came out with a bare "G28", or with one
+   *    start code for every Bambu. Who signed the file changes nothing here.
+   *  - project: another program saved it, so Bambu Studio would drop its settings.
+   * A shop's own arguments that load settings are its own choice.
+   *
+   * @param {{slicerPath: string, args?: string, needsSettings: boolean, printers?: string[], application?: string}} q
+   *        `printers`: every name known for the printer it would be sliced for; `application`: the
+   *        project's own signature.
+   * Vectors: test/fixtures/bambu-slice-stop-vectors.json.
+   */
+  function bambuSliceStop(q) {
+    const o = q && typeof q === 'object' ? q : {};
+    const file = String(o.slicerPath || '').replace(/\\/g, '/').split('/').pop();
+    const studio = /bambu[\s_-]*studio/i.test(file);
+    if (o.needsSettings !== true) return studio && !/^BambuStudio-/.test(String(o.application || '').trim()) ? 'project' : null;
+    if (/--load-settings(?![A-Za-z0-9_-])/.test(String(o.args || ''))) return null;
+    const bambu = (Array.isArray(o.printers) ? o.printers : []).some((n) => /^\s*Bambu ?Lab\b/i.test(String(n || '')));
+    return studio || bambu ? 'model' : null;
   }
 
   /**
@@ -474,7 +502,7 @@
     return { text: stripped.length ? out : raw, stripped };
   }
 
-  const api = { plan, startCodeProblem, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  const api = { plan, bambuSliceStop, startCodeProblem, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

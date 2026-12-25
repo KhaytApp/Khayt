@@ -136,7 +136,7 @@ test('(d) losses past 500 are counted, kept in the file, and said', async () => 
     const back = SL.parse(fs.readFileSync(path.join(dir, r.file), 'utf8'), null);
     assert.equal(back.more, 3);
     const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'cloud-sync.js'), 'utf8');
-    assert.match(src, /if \(kept && kept\.more > 0 && typeof deps\.onLossesOverflow === 'function'\) deps\.onLossesOverflow\(kept\.more\);/);
+    assert.match(src, /if \(answer && answer\.more > 0 && typeof deps\.onLossesOverflow === 'function'\) \{ try \{ deps\.onLossesOverflow\(answer\.more\); \}/);
     for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
       assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', `${lang}.js`), 'utf8'), /"sync\.losses_more": "[^"]*\{n\}/, lang);
     }
