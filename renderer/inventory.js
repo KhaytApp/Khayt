@@ -1727,7 +1727,7 @@ function renderInventory() {
       const lowCount = scopedInventory.filter(isLowStock).length;
       valEl.innerHTML = html`
         <span>${t('inv.total_value')}: <strong style="color:var(--success);">${fmtPrice(totalValue)}</strong></span>
-        <span style="margin-inline-start:16px;">${t('inv.total_stock')}: <strong>${fmtCount(Math.round(totalGrams))}g</strong></span>
+        <span style="margin-inline-start:16px;">${t('inv.total_stock')}: <strong>${t('ca.grams', { n: fmtCount(Math.round(totalGrams)) })}</strong></span>
         ${lowCount > 0 ? html`<span style="margin-inline-start:16px; color:var(--low-stock);">${_iIcoL('alert', '⚠')}${t(lowCount === 1 ? 'inv.low_stock_count_one' : 'inv.low_stock_count_many', { n: lowCount })}</span>` : ''}
       `;
       valEl.style.display = 'flex';

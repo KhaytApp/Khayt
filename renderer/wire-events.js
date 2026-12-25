@@ -692,7 +692,7 @@ function wireEvents() {
     const keep = sel.value;
     // One already chosen stays in the list, also when this computer hides it.
     const files = shownModels(sel.value);
-    sel.innerHTML = `<option value="">${escapeHtml(t('link.none'))}</option>`
+    sel.innerHTML = `<option value="" data-i18n="link.none">${escapeHtml(t('link.none'))}</option>`
       + files.map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name || f.originalName || f.id)}</option>`).join('');
     sel.value = keep;
   }
@@ -708,7 +708,7 @@ function wireEvents() {
     const PSlib = (typeof KhaytPrintSetups !== 'undefined') ? KhaytPrintSetups : null;
 
     setupSel.disabled = !rec || !setups.length;
-    setupSel.innerHTML = `<option value="">${escapeHtml(t('link.no_setup'))}</option>`
+    setupSel.innerHTML = `<option value="" data-i18n="link.no_setup">${escapeHtml(t('link.no_setup'))}</option>`
       + setups.map((su) => {
         const label = (PSlib && PSlib.describeSetup(su)) || su.name || su.id;
         const st = PSlib ? PSlib.statusOf(su) : '';
