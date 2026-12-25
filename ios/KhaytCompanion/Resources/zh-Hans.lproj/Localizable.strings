@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@（经由 Mac）";
 "cloud.footer.off" = "当 Mac 不在同一 Wi-Fi 下时，保持此 iPhone 的数据同步。只要 Mac 有响应，更改仍会直接发送到 Mac。";
 "cloud.footer.on" = "iPhone 从 Khayt Cloud 读取店铺数据；Mac 有响应时将更改发送到 Mac，否则通过云端发送。";
-"cloud.needs_mac" = "Khayt Cloud 目前不逐条接收更改。更改会保留在此 iPhone 上；请在 Mac 上打开 Khayt 以进行同步。";
+"cloud.needs_mac" = "Khayt Cloud 目前无法接收这些更改。请在电脑上打开 Khayt 并让它同步，之后此 iPhone 会自动发送。";
+"cloud.needs_mac.title" = "你的更改正在此 iPhone 上等待";
 "cloud.signin.email" = "邮箱";
 "cloud.signin.password" = "密码";
 "cloud.signin.account_footer" = "店铺用于 Khayt Cloud 的账户。此 iPhone 会获得独立的登录，可单独退出。";
@@ -451,7 +452,6 @@
 "pulse.title" = "店铺动态";
 "pulse.money" = "资金";
 "pulse.tap_to_filter" = "轻点筛选";
-"pulse.jobs" = "%d 个作业";
 "pulse.swipe_hint" = "向前滑动作业可推进一步。轻点可打开。";
 "pulse.printing" = "打印中";
 "pulse.done_today" = "今日完成";
@@ -464,7 +464,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "历史";
-"orders.window.count" = "%1$@ / %2$@ 个订单";
+"orders.window.count" = "%1$d / %2$d 个订单";
 "orders.window.body" = "所有未完成的订单，以及最新的 %@ 个已完成订单。更早的历史保留在 Mac 上。";
 "order.field.filament" = "耗材";
 "order.field.quantity" = "数量";
@@ -504,7 +504,7 @@
 "spool.detail.g_remaining" = "克 剩余";
 "spool.detail.low_warn" = "库存不足——建议订购补货";
 "inventory.search.v2" = "搜索品牌、材料、颜色…";
-"inventory.whole.count" = "%@ 卷线轴";
+"inventory.whole.count" = "%d 卷线轴";
 "inventory.whole.body" = "iPhone 保存了店铺的所有线轴。";
 "po.amount" = "金额";
 "po.ap_matched" = "应付账款已匹配";
@@ -575,7 +575,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ 个进行中";
 "clients.orders" = "订单";
-"clients.window.count" = "%@ 位客户";
+"clients.window.count" = "%d 位客户";
 "clients.window.body" = "所有客户都会同步，但其订单总额不会——那需要手机上没有的历史数据。";
 "clients.call" = "致电";
 "clients.whatsapp" = "WhatsApp";
@@ -1192,12 +1192,12 @@
 "care.not_needed.help" = "已检查，暂无问题：将任务推迟半个间隔，不标记为已完成。";
 "care.deferred" = "已检查，暂不需要";
 "care.hours" = "%@ 小时";
-"care.days" = "%@ 天";
+"care.days" = "%d 天";
 "care.every" = "每 %@";
 "care.hours_left" = "剩余 %@ 小时";
 "care.hours_over" = "超出 %@ 小时";
-"care.days_left" = "剩余 %@ 天";
-"care.days_over" = "超出 %@ 天";
+"care.days_left" = "剩余 %d 天";
+"care.days_over" = "超出 %d 天";
 "care.hours_unknown" = "这部手机只保存了最新的作业，无法统计这台打印机的时长。在 Mac 上更新 Khayt 后即可在此查看；按天计算的任务仍会显示。";
 "care.needs" = "需要保养 · %d";
 "care.unnamed" = "未命名任务";
@@ -1251,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "这部手机只保存近期的工作，因此此对账单可能缺少较早的订单和付款。对账单上也会注明这一点。如需完整的对账单，请在 Mac 或电脑上生成。";
 "paper.statement.partial.printed" = "此对账单可能缺少部分较早的订单和付款：它是在只保存近期工作的手机上生成的。";
+"paper.statement.store" = "这些订单的付款信息在商店中。";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "折扣（%）";
@@ -1436,6 +1437,8 @@
 "store.paid_not" = "未付款";
 "store.paid_not_q" = "确认此订单未付款？";
 "store.paid_not_body" = "Khayt 会将此订单视为未付款，并重新提供提醒、付款链接和发票。";
+"store.ask_owner" = "请让店主来回答此问题。";
+"store.on_computer" = "此手机上没有工坊账本。请在电脑上操作。";
 "order.new.hint.client" = "选择或输入名称";
 "order.new.hint.project" = "做什么？例如零件名称";
 "order.new.hint.material" = "例如 PLA，黑色";
@@ -2533,7 +2536,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "合计（含）";
-"job.money.days_overdue" = "已逾期 %@ 天";
+"job.money.days_overdue" = "已逾期 %d 天";
 "job.money.remind" = "发送提醒";
 "job.money.paid_so_far" = "已付金额";
 "job.money.owed_after" = "本次后待付";
@@ -2552,6 +2555,7 @@
 "job.price_to_set" = "%1$@ 尚未定价：%2$@ 没有成本。请输入价格；如果免费，请输入 0。";
 "job.price_to_set_bare" = "%@ 尚未定价。请输入价格；如果免费，请输入 0。";
 "job.price_not_set" = "此工作尚未定价。请编辑并输入价格；如果免费，请输入 0。";
+"job.price_range" = "请输入 0 到 %@ 之间的价格。";
 "job.blocked.price_to_set" = "此报价尚未设定价格。";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

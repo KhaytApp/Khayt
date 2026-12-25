@@ -70,8 +70,22 @@ enum JSRead {
     static func numberText(_ n: Double) -> String {
         if n.isNaN { return "NaN" }
         if n.isInfinite { return n > 0 ? "Infinity" : "-Infinity" }
-        if n == n.rounded(), abs(n) < 1e21 { return String(Int64(n)) }
+        if n == n.rounded(), abs(n) < 1e21 { return wholeText(n) }
         return String(n)
+    }
+
+    /// A whole number under 1e21 as JavaScript writes it: the shortest digits
+    /// that mean this number, then zeros. `Int64` ends at about 9.2e18.
+    static func wholeText(_ n: Double) -> String {
+        if abs(n) < 9_007_199_254_740_992 { return String(Int64(n)) }
+        // "1.2345e+19", or "9007199254740992.0" just past the limit.
+        let parts = "\(abs(n))".split(separator: "e")
+        let digits = parts[0].split(separator: ".")
+        var text = String(digits[0])
+        if digits.count > 1, digits[1] != "0" { text += digits[1] }
+        let length = parts.count > 1 ? (Int(parts[1]) ?? 0) + 1 : text.count
+        text += String(repeating: "0", count: max(0, length - text.count))
+        return (n < 0 ? "-" : "") + text
     }
 
     static func truthy(_ v: JSONValue?) -> Bool {

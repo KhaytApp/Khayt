@@ -52,6 +52,19 @@ final class SyncChipTests: XCTestCase {
         XCTAssertEqual(s?.refusals, 1)
     }
 
+    /// Khayt Cloud takes nothing until a computer has synced: the first thing
+    /// the chip says, away from the shop too, and only while something waits
+    /// that has no line of its own.
+    func testChangesOnlyAComputerCanGetHomeAreSaidFirst() {
+        let s = SyncSummary.make(SyncItem.list(SyncInputs(macInReach: false, pendingCount: 3, cloudNeedsComputer: true)))
+        XCTAssertEqual(s?.tone, .warn)
+        XCTAssertEqual(s?.line, L10n.tr("cloud.needs_mac.title"))
+        XCTAssertEqual(s?.waiting, 3)
+        XCTAssertFalse(SyncInputs(pendingCount: 0, cloudNeedsComputer: true).saysOpenAComputer, "nothing waits")
+        XCTAssertFalse(SyncInputs(pendingCount: 2, waitingForTheMac: 2, cloudNeedsComputer: true).saysOpenAComputer, "said already")
+        XCTAssertTrue(SyncInputs(pendingCount: 3, waitingForTheMac: 2, cloudNeedsComputer: true).saysOpenAComputer)
+    }
+
     /// The urgent strips stand alone in the banner; so in the chip.
     func testAnUrgentStripStandsAlone() {
         let items = SyncItem.list(SyncInputs(needsPairAgain: true, macInReach: false, pendingCount: 4))

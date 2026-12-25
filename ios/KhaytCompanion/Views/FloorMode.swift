@@ -214,7 +214,7 @@ struct FloorTodayView: View {
         if let due = DueDateParser.parse(o.dueDate ?? "") {
             parts.append(L10n.format("floor.today.due", due.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale).gregorian())))
         }
-        return parts.joined(separator: " · ")
+        return parts.joinedLine()
     }
 
     private func job(on machineId: String) -> QueueOrder? {

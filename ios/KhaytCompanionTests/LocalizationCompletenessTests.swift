@@ -235,6 +235,58 @@ final class LocalizationCompletenessTests: XCTestCase {
         XCTAssertEqual(L10n.count("spool.add.n", 3), "Add 3 spools")
     }
 
+    /// "متأخر 3 يومًا" (Dev Hub, Dec 24): each counted text at 1, 2, 3, 10, 11 and
+    /// 100, where Arabic changes the word.
+    @MainActor
+    func testEveryCountedArabicTextChangesItsWord() {
+        L10n.setLanguage(.ar)
+        defer { L10n.setLanguage(.system) }
+        let texts: [(String, (Int) -> String, [String])] = [
+            ("days overdue", { MoneyBlock.owedNote(owed: 5, overdue: true, days: $0) ?? "" },
+             ["متأخر يومًا واحدًا", "متأخر يومين", "متأخر 3 أيام", "متأخر 10 أيام", "متأخر 11 يومًا", "متأخر 100 يوم"]),
+            ("days late", { L10n.format("job.days_late", $0) },
+             ["متأخر يومًا واحدًا", "متأخر يومين", "متأخر 3 أيام", "متأخر 10 أيام", "متأخر 11 يومًا", "متأخر 100 يوم"]),
+            ("owed", { L10n.format("owed.total", "90 SAR", $0) },
+             ["90 SAR مستحقة على طلب واحد", "90 SAR مستحقة على طلبين", "90 SAR مستحقة على 3 طلبات",
+              "90 SAR مستحقة على 10 طلبات", "90 SAR مستحقة على 11 طلبًا", "90 SAR مستحقة على 100 طلب"]),
+            ("window", { L10n.format("orders.window.count", 1, $0) },
+             ["1 / 1", "1 / 2", "1 / 3 طلبات", "1 / 10 طلبات", "1 / 11 طلبًا", "1 / 100 طلب"]),
+            ("past payment date", { L10n.format("today.past_payment", $0) },
+             ["طلب واحد تجاوز", "طلبان تجاوزا", "3 طلبات تجاوزت", "10 طلبات تجاوزت", "11 طلبًا تجاوز", "100 طلب تجاوز"].map { $0 + " تاريخ الاستحقاق" }),
+            ("pieces", { L10n.format("calc.share.each", $0, "5 SAR") },
+             ["لقطعة واحدة", "لقطعتين", "لعدد 3 قطع", "لعدد 10 قطع", "لعدد 11 قطعة", "لعدد 100 قطعة"].map { $0 + " — 5 SAR للقطعة" }),
+            ("care", { L10n.format("care.days_left", $0) },
+             ["باقٍ يوم واحد", "باقٍ يومان", "باقٍ 3 أيام", "باقٍ 10 أيام", "باقٍ 11 يومًا", "باقٍ 100 يوم"]),
+            ("held", { L10n.format("move.note.due_extended", $0, "X") },
+             ["يومًا واحدًا", "يومين", "3 أيام", "10 أيام", "11 يومًا", "100 يوم"].map { "تم تمديد تاريخ التسليم \($0) بسبب الإيقاف: الآن X." }),
+            ("vault", { L10n.format("vault.usage", "a", "b", $0) },
+             ["ملف واحد", "ملفان", "3 ملفات", "10 ملفات", "11 ملفًا", "100 ملف"].map { "a من b · \($0)" }),
+        ]
+        // Foundation isolates a ready-made part ("90 SAR") by itself: not looked at.
+        let bare = { (s: String) in s.filter { !"\u{2068}\u{2069}".contains($0) } }
+        for (name, say, want) in texts { XCTAssertEqual([1, 2, 3, 10, 11, 100].map { bare(say($0)) }, want, name) }
+        // None: the figure and its word, never a blank.
+        XCTAssertEqual(bare(L10n.format("owed.total", "0 SAR", 0)), "0 SAR مستحقة على 0 طلب")
+        XCTAssertEqual(L10n.format("orders.window.count", 0, 0), "0 / 0 طلب")
+        for (key, word) in [("inventory.whole.count", "بكرة"), ("clients.window.count", "عميل"), ("library.found", "نتيجة"),
+                            ("library.swaps", "تبديل"), ("vault.links.used", "تنزيل")] {
+            XCTAssertEqual(L10n.format(key, 0), "0 " + word, key)
+        }
+        XCTAssertEqual(bare(L10n.format("vault.usage", "a", "b", 0)), "a من b · 0 ملف")
+    }
+
+    /// No Arabic text with a counted word is left with one fixed form. A text
+    /// here either has its forms or puts the number after a colon.
+    func testNoArabicTextCountsWithOneFixedWord() throws {
+        let ar = try table("ar")
+        let forms = try XCTUnwrap(NSDictionary(contentsOf: Self.appDir.appending(path: "Resources/ar.lproj/Localizable.stringsdict")) as? [String: Any])
+        let counted = try NSRegularExpression(pattern: "%(?:[0-9]\\$)?l*d (?:يوم|أيام|طلب|بكر|قطع|ملف|صور|مر[ةا]|منتج|عمل?اء|عميل|دقي?ق|إصدار|تنزيل|مشكل|أحرف|حرف|نتيج|نتائج|تبديل|شهر|أشهر|أسبوع|أسابيع|شخص|أشخاص)")
+        for (key, text) in ar where forms[key] == nil {
+            let hit = counted.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
+            XCTAssertNil(hit, "\(key): \(text)")
+        }
+    }
+
     func testTheModelsFileStaysCompilableOnItsOwn() throws {
         // `scripts/ios-contract-decode.swift` compiles KhaytModels.swift ALONE
         // against live server responses. Translating an error in place once

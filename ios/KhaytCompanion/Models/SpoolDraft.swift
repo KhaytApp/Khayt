@@ -49,7 +49,7 @@ struct SpoolDraft: Sendable, Hashable {
         var d = SpoolDraft()
         d.material = parsed.suggestedMaterial
         d.brand = parsed.brand ?? ""
-        if let w = parsed.weightGrams { d.weightGrams = w }
+        if let w = parsed.weightGrams { d.weightGrams = min(w, 50_000) }
         if let p = parsed.printTemp { d.printTemp = String(p) }
         if let b = parsed.bedTemp { d.bedTemp = String(b) }
         d.sku = parsed.sku ?? ""
@@ -87,7 +87,7 @@ struct SpoolDraft: Sendable, Hashable {
         d.brand = InputLimits.clamp(spool.brand ?? "")
         if let hex = spool.color, !hex.isEmpty { d.colorHex = InputLimits.clamp(hex, max: 32) }
         if let full = spool.initialWeight ?? spool.weight {
-            d.weightGrams = min(max(Int(full.rounded()), 1), 50_000)
+            d.weightGrams = min(max(Int(held: full.rounded()), 1), 50_000)
         }
         if let p = spool.printTemp { d.printTemp = String(p) }
         if let b = spool.bedTemp { d.bedTemp = String(b) }
@@ -101,7 +101,7 @@ struct SpoolDraft: Sendable, Hashable {
         var d = SpoolDraft()
         d.material = InputLimits.clamp(spool.material ?? spool.materialType ?? "")
         d.brand = InputLimits.clamp(spool.brand ?? "")
-        if let w = spool.weight { d.weightGrams = min(max(Int(w.rounded()), 1), 50_000) }
+        if let w = spool.weight { d.weightGrams = min(max(Int(held: w.rounded()), 1), 50_000) }
         if let hex = spool.color, !hex.isEmpty { d.colorHex = InputLimits.clamp(hex, max: 32) }
         if let p = spool.printTemp { d.printTemp = String(p) }
         if let b = spool.bedTemp { d.bedTemp = String(b) }

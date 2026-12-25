@@ -493,6 +493,7 @@ extension Shop {
                 // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
                 let out = CreditNotes.ensure(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                              year: year, book: orders)
+                if out.refused == "counter" { throw CreditCounterUnreadable() }
                 guard out.ok, out.counter != nil, case .object(let job) = out.order else { return nil }
                 StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
@@ -500,7 +501,7 @@ extension Shop {
             }
             await load(source)
         } catch {
-            moveProblem = self.said(error)
+            moveProblem = error is CreditCounterUnreadable ? words.callIt("mac.cn_counter_unreadable") : self.said(error)
             return nil
         }
         return numbered
@@ -523,6 +524,7 @@ extension Shop {
                 // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
                 let out = CreditNotes.renumber(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                                book: orders, thisYear: thisYear)
+                if out.refused == "counter" { throw CreditCounterUnreadable() }
                 guard out.ok, let number = out.number, case .object(let job) = out.order else { return nil }
                 StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
@@ -530,7 +532,7 @@ extension Shop {
             }
             await load(source)
         } catch {
-            moveProblem = self.said(error)
+            moveProblem = error is CreditCounterUnreadable ? words.callIt("mac.cn_counter_unreadable") : self.said(error)
             return nil
         }
         return given
@@ -953,3 +955,6 @@ extension Shop {
         return undo
     }
 }
+
+/// The shop's credit note counter is no figure to count on from, so the note got no number.
+struct CreditCounterUnreadable: Error {}

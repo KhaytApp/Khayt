@@ -104,6 +104,7 @@ struct SyncChip: View {
             heldForOwnerCount: api.heldForOwnerCount,
             offerPairByNumber: settings.offerPairByNumber,
             waitingForTheMac: api.waitingForTheMac,
+            cloudNeedsComputer: api.cloudNeedsComputer,
             moneyNotKept: api.moneyNotKept,
             notSavedOnMac: api.notSavedOnMac,
             waitingForMacCheck: api.waitingForMacCheck,
@@ -179,6 +180,10 @@ struct SyncInputs {
     var heldForOwnerCount = 0
     var offerPairByNumber = false
     var waitingForTheMac = 0
+    var cloudNeedsComputer = false
+    /// Changes nothing but a computer can get home: said, with what to do.
+    /// Not when all that waits has its own line already (`waitingForTheMac`).
+    var saysOpenAComputer: Bool { cloudNeedsComputer && pendingCount > waitingForTheMac }
     var moneyNotKept: String? = nil
     var notSavedOnMac: String? = nil
     var waitingForMacCheck = 0
@@ -257,6 +262,7 @@ struct SyncItem: Equatable {
             out.append(SyncItem(tone: .quiet, title: L10n.count("import.waiting", s.heldForOwnerCount)))
         }
         if s.offerPairByNumber { out.append(SyncItem(tone: .quiet, title: L10n.tr("pair.by_number.title"))) }
+        if s.saysOpenAComputer { out.append(SyncItem(tone: .warn, title: L10n.tr("cloud.needs_mac.title"))) }
         if s.waitingForTheMac > 0 {
             out.append(SyncItem(tone: .quiet, title: L10n.count("cloud.waiting_for_mac", s.waitingForTheMac)))
         }

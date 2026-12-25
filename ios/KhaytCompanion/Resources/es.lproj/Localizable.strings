@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@ mediante el Mac";
 "cloud.footer.off" = "Mantiene este iPhone al día cuando el Mac no está en la misma red Wi‑Fi. Los cambios siguen yendo directamente al Mac siempre que responda.";
 "cloud.footer.on" = "El iPhone lee el taller desde Khayt Cloud y envía los cambios al Mac cuando responde, o a través de la nube si no.";
-"cloud.needs_mac" = "Khayt Cloud no acepta cambios de uno en uno ahora mismo. Se guardan en este iPhone; abre Khayt en el Mac para que se sincronicen.";
+"cloud.needs_mac" = "Khayt Cloud no puede recibirlos ahora. Abre Khayt en un ordenador y deja que se sincronice. Después, este iPhone los envía solo.";
+"cloud.needs_mac.title" = "Tus cambios esperan en este iPhone";
 "cloud.signin.email" = "Correo";
 "cloud.signin.password" = "Contraseña";
 "cloud.signin.account_footer" = "La cuenta que el taller usa para Khayt Cloud. Este iPhone recibe un inicio de sesión propio que se puede cerrar por separado.";
@@ -451,7 +452,6 @@
 "pulse.title" = "Pulso del taller";
 "pulse.money" = "Dinero";
 "pulse.tap_to_filter" = "toca para filtrar";
-"pulse.jobs" = "%d trabajos";
 "pulse.swipe_hint" = "Desliza un trabajo hacia delante para avanzarlo. Toca para abrirlo.";
 "pulse.printing" = "Imprimiendo";
 "pulse.done_today" = "Hechos hoy";
@@ -464,7 +464,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Historial";
-"orders.window.count" = "%1$@ / %2$@ trabajos";
+"orders.window.count" = "%1$d / %2$d trabajos";
 "orders.window.body" = "Todos los pendientes y los %@ terminados más recientes. El historial anterior se queda en el Mac.";
 "order.field.filament" = "Filamento";
 "order.field.quantity" = "Cantidad";
@@ -504,7 +504,7 @@
 "spool.detail.g_remaining" = "g restantes";
 "spool.detail.low_warn" = "Poco stock: conviene pedir una bobina de repuesto";
 "inventory.search.v2" = "Buscar marca, material, color…";
-"inventory.whole.count" = "%@ bobinas";
+"inventory.whole.count" = "%d bobinas";
 "inventory.whole.body" = "El iPhone guarda todas las bobinas del taller.";
 "po.amount" = "Importe";
 "po.ap_matched" = "AP conciliado";
@@ -575,7 +575,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ abiertos";
 "clients.orders" = "trabajos";
-"clients.window.count" = "%@ clientes";
+"clients.window.count" = "%d clientes";
 "clients.window.body" = "Todos los clientes se transfieren. Sus totales de trabajos no: requieren un historial que el iPhone no guarda.";
 "clients.call" = "Llamar";
 "clients.whatsapp" = "WhatsApp";
@@ -1192,12 +1192,12 @@
 "care.not_needed.help" = "Revisado y bien por ahora: aplaza la tarea medio intervalo sin marcarla como hecha.";
 "care.deferred" = "Revisado, aún no necesario";
 "care.hours" = "%@ h";
-"care.days" = "%@ días";
+"care.days" = "%d días";
 "care.every" = "Cada %@";
 "care.hours_left" = "quedan %@ h";
 "care.hours_over" = "%@ h de retraso";
-"care.days_left" = "quedan %@ días";
-"care.days_over" = "%@ días de retraso";
+"care.days_left" = "quedan %d días";
+"care.days_over" = "%d días de retraso";
 "care.hours_unknown" = "Este teléfono solo tiene los trabajos más recientes, así que no puede contar las horas de esta impresora. Actualiza Khayt en el Mac para verlas aquí; las tareas por días se siguen mostrando.";
 "care.needs" = "Necesita cuidado · %d";
 "care.unnamed" = "Tarea sin nombre";
@@ -1251,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "Este teléfono solo guarda el trabajo reciente, así que pueden faltar trabajos y pagos más antiguos en este estado de cuenta. El propio estado de cuenta lo indica. Para uno completo, hazlo en el Mac o el PC.";
 "paper.statement.partial.printed" = "Pueden faltar trabajos y pagos más antiguos en este estado de cuenta: se hizo en un teléfono que solo guarda el trabajo reciente.";
+"paper.statement.store" = "La tienda tiene los datos de pago de estos pedidos.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "Descuento (%)";
@@ -1436,6 +1437,8 @@
 "store.paid_not" = "No se pagó";
 "store.paid_not_q" = "¿Indicar que este pedido no se pagó?";
 "store.paid_not_body" = "Khayt tratará el trabajo como no pagado y volverá a ofrecer los recordatorios, el enlace de pago y la factura.";
+"store.ask_owner" = "Pide al propietario que responda a esto.";
+"store.on_computer" = "Este teléfono no tiene el libro del taller. Hazlo en el ordenador.";
 "order.new.hint.client" = "Elige o escribe un nombre";
 "order.new.hint.project" = "¿Qué es? p. ej., el nombre de la pieza";
 "order.new.hint.material" = "p. ej., PLA, negro";
@@ -2533,7 +2536,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Total (incl.)";
-"job.money.days_overdue" = "%@ días de retraso";
+"job.money.days_overdue" = "%d días de retraso";
 "job.money.remind" = "Enviar recordatorio";
 "job.money.paid_so_far" = "Pagado hasta ahora";
 "job.money.owed_after" = "Pendiente después";
@@ -2552,6 +2555,7 @@
 "job.price_to_set" = "%1$@ no tiene precio: no hay coste para %2$@. Escribe un precio, o 0 si es gratis.";
 "job.price_to_set_bare" = "%@ no tiene precio. Escribe uno, o 0 si es gratis.";
 "job.price_not_set" = "Este trabajo aún no tiene precio. Edítalo y escribe uno, o 0 si es gratis.";
+"job.price_range" = "Escribe un precio de 0 a %@.";
 "job.blocked.price_to_set" = "Este presupuesto aún no tiene precio.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

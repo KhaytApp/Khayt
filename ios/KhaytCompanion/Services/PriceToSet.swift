@@ -19,17 +19,40 @@ enum PriceToSet {
     static func isNeeded(_ order: [String: JSONValue]) -> Bool { parts(order) != nil }
 
     /// What the job page says, naming the parts when there are any.
+    /// Each name stands by itself: in an Arabic sentence the "#1" of a part
+    /// otherwise moves away from its name.
     static func sentence(project: String, parts: [String]) -> String {
-        guard !parts.isEmpty else { return L10n.format("job.price_to_set_bare", project) }
+        let job = PrintedOutside.isolated(project)
+        guard !parts.isEmpty else { return L10n.format("job.price_to_set_bare", job) }
         let list = ListFormatter()
         list.locale = L10n.locale
-        return L10n.format("job.price_to_set", project, list.string(from: parts) ?? parts.joined(separator: ", "))
+        let names = parts.map(PrintedOutside.isolated)
+        return L10n.format("job.price_to_set", job, list.string(from: names) ?? names.joined(separator: ", "))
     }
 
     /// A job's price as typed: 0 is a price ("free"), an empty box is none.
     static func typed(_ text: String) -> Double? {
         guard let v = PhoneCalculator.parse(text), v.isFinite, v >= 0 else { return nil }
         return v
+    }
+
+    /// The largest price the shop's computer takes (`lib/part-from-print-file.js
+    /// PRICE_MAX`): it refuses one past it, or below 0, as `bad_price`.
+    static let largest = 1e10
+
+    /// What to say of a typed figure no price can be. Nil for a price and an
+    /// empty box; a figure below 0 must not pass for an empty one.
+    static func rangeProblem(_ text: String) -> String? {
+        guard let v = signed(text), v < 0 || v > largest else { return nil }
+        return L10n.format("job.price_range", largest.formatted(.number.locale(L10n.locale)))
+    }
+
+    /// A figure with its sign: the keypad's reader knows none, and "-5" is
+    /// nothing to it.
+    static func signed(_ text: String) -> Double? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let sign = t.first, "-−".contains(sign) else { return PhoneCalculator.parse(t) }
+        return PhoneCalculator.parse(String(t.dropFirst())).map { -$0 }
     }
 
     /// Whether a connector sends or shows the job's amount. The whole

@@ -2887,7 +2887,7 @@ final class Shop {
     /// instead, so a test never arms a real wake that calls the real senders.
     @ObservationIgnored var owedWakeScheduler: (Double, @escaping @MainActor () async -> Void) -> Void = { ms, run in
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(Int(ms)))
+            try? await Task.sleep(for: .milliseconds(Int(saturating: ms)))
             await run()
         }
     }

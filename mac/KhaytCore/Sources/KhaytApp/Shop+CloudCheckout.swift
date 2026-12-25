@@ -80,7 +80,7 @@ extension Shop {
     func quoteText(_ q: CloudCheckout.Quote) -> String {
         func money(_ v: Double) -> String { "\u{2068}" + Money.text(v, q.currency) + "\u{2069}" }
         if q.vatAdded {
-            let rate = q.ratePercent == q.ratePercent.rounded() ? String(Int(q.ratePercent)) : String(q.ratePercent)
+            let rate = JSSemantics.string(q.ratePercent)
             return words.callIt("mac.pay_total_vat", ["total": .string(money(q.totalSar)), "vat": .string(money(q.vatSar)),
                                                        "rate": .string(rate)])
         }

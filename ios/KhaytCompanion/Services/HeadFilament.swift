@@ -33,7 +33,7 @@ extension KhaytAPIClient {
             let heads: [HeadFilament.Head] = list.compactMap { item in
                 guard case .object(let h) = item, case .number(let n)? = h["head"], n >= 0, n < 64, n == n.rounded(),
                       case .number(let g)? = h["grams"], g.isFinite, g >= 0 else { return nil }
-                return HeadFilament.Head(head: Int(n), grams: g)
+                return HeadFilament.Head(head: Int(held: n), grams: g)
             }
             // One row per head (review of #2657): a duplicate keeps the first,
             // so ids stay unique and the list is at most 64 rows.

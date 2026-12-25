@@ -59,8 +59,8 @@ extension KhaytAPIClient {
         if case .string(let s)? = o["notes"] { notes = s }
         var invoiceNotes = ""
         if case .string(let s)? = o["invoiceNotes"] { invoiceNotes = s }
-        return QuoteState(version: max(1, Int(number(o["quoteVersion"]))),
-                          followUpCount: max(0, Int(number(o["followUpCount"]))),
+        return QuoteState(version: max(1, Int(held: number(o["quoteVersion"]))),
+                          followUpCount: max(0, Int(held: number(o["followUpCount"]))),
                           followUpSentAt: sentAt, price: number(o["price"]), notes: notes,
                           revisions: (try? await engine.quoteRevisions(order: row)) ?? [],
                           invoiceNotes: invoiceNotes, discountPct: number(o["discountPct"]),

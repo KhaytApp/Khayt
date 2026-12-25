@@ -121,7 +121,7 @@ struct QcFailSheet: View {
         if let c = order.client?.trimmingCharacters(in: .whitespaces), !c.isEmpty { parts.append(c) }
         parts.append(order.reference)
         if let p = state.price { parts.append(Money.text(p, state.priceCurrency, places: state.pricePlaces)) }
-        return parts.joined(separator: " · ")
+        return parts.joinedLine()
     }
 
     private var whatWentWrong: some View {

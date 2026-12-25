@@ -24,11 +24,15 @@ enum CareWords {
         "\u{2068}" + abs(v).rounded().formatted(.number.locale(L10n.locale).grouping(.never)) + "\u{2069}"
     }
 
+    /// Whole days, as a number: Arabic picks the word by it. Held to what an
+    /// Int can carry: an absurd interval in the shop's book must not close the app.
+    static func days(_ v: Double) -> Int { v.isFinite ? Int(min(abs(v).rounded(), 9_999_999)) : 0 }
+
     /// "Every 500 h · 90 days".
     static func every(_ t: CareBook.Task) -> String? {
         var parts: [String] = []
         if let h = t.intervalHours { parts.append(L10n.format("care.hours", figure(h))) }
-        if let d = t.intervalDays { parts.append(L10n.format("care.days", figure(d))) }
+        if let d = t.intervalDays { parts.append(L10n.format("care.days", days(d))) }
         return parts.isEmpty ? nil : L10n.format("care.every", parts.joined(separator: " · "))
     }
 
@@ -39,7 +43,7 @@ enum CareWords {
             lines.append((h >= 0 ? L10n.format("care.hours_left", figure(h)) : L10n.format("care.hours_over", figure(h)), h / i))
         }
         if let d = t.status.daysRemaining, let i = t.intervalDays, i > 0 {
-            lines.append((d >= 0 ? L10n.format("care.days_left", figure(d)) : L10n.format("care.days_over", figure(d)), d / i))
+            lines.append((d >= 0 ? L10n.format("care.days_left", days(d)) : L10n.format("care.days_over", days(d)), d / i))
         }
         return lines.min { $0.1 < $1.1 }?.0
     }

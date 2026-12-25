@@ -201,7 +201,7 @@ struct PairAPhone: View {
 
     /// "1:45", rounded up, in the digits this Mac asked for (`Digits`).
     static func clock(_ seconds: TimeInterval, locale: Locale) -> String {
-        Duration.seconds(max(0, Int(seconds.rounded(.up))))
+        Duration.seconds(max(0, Int(saturating: seconds.rounded(.up))))
             .formatted(Duration.TimeFormatStyle(pattern: .minuteSecond).locale(locale))
     }
 
