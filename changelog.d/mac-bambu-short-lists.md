@@ -1,0 +1,1 @@
+- Mac: Khayt no longer has Bambu Studio slice a project with several filaments that lacks filament settings Studio needs, or whose settings Khayt can't read. The purge tower could come out the wrong size. Khayt now says so: open the project once in Bambu Studio, save it and slice it again.

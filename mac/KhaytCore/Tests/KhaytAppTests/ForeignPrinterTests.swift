@@ -167,7 +167,7 @@ struct ForeignPrinterTests {
             try? FileManager.default.removeItem(at: out)
             let slicer = KhaytEngine.Slicer(id: "b", name: "Bambu Studio", path: path, args: "")
             do { try SlicerRun.slice(try Self.project(b.dir, config), with: slicer, argv: [out.path], allowed: true, figuresOnly: true) }
-            catch SlicerRun.Failure.shortLists {}
+            catch SlicerRun.Failure.studioLists(.short) {}
             return FileManager.default.fileExists(atPath: out.path)
         }
         let none: [Int?] = [nil, nil, nil, nil, nil], full: [Int?] = [2, 2, 2, 2, 2]
@@ -182,6 +182,30 @@ struct ForeignPrinterTests {
         #expect(try started(studio.path, config(2, full)))
         #expect(try started(studio.path, config(1, none)), "one filament has no prime tower")
         #expect(try started(own.path, config(2, none)), "another slicer")
+
+        // Settings nobody here can read: not started either, whatever the shop's own arguments load.
+        let load = "--load-settings \"/x/machine.json;/x/process.json\" --slice 0 --outputdir {outdir} {model}"
+        let whole = config(2, full), none3MF = b.dir.appending(path: "none.3mf")
+        try Data("not a 3MF".utf8).write(to: none3MF)
+        let files = [try Self.project(b.dir, String(whole.dropLast(20))), try Self.project(b.dir, "[1]"),
+                     try Self.project(b.dir, whole + String(repeating: " ", count: 8 << 20)), none3MF]
+        let engine = try #require(b.shop.engine)
+        for file in files {
+            let slicer = KhaytEngine.Slicer(id: "b", name: "Bambu Studio", path: studio.path, args: load)
+            try? FileManager.default.removeItem(at: out)
+            #expect(throws: SlicerRun.Failure.studioLists(.unread)) {
+                try SlicerRun.slice(file, with: slicer, argv: [out.path], allowed: true, figuresOnly: true)
+            }
+            #expect(!FileManager.default.fileExists(atPath: out.path))
+            let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: file, outDir: b.dir)
+            #expect(input.stops && input.key == "slicer.bambu_model")
+        }
+        // The lists are named before anything else is asked; a project without settings, with the shop's own, as before.
+        let slicer = KhaytEngine.Slicer(id: "b", name: "Bambu Studio", path: studio.path, args: load)
+        let short = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: try Self.project(b.dir, config(2, none)), outDir: b.dir)
+        #expect(short.stops && short.key == "slicer.bambu_lists")
+        let bare = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: load, model: try Self.project(b.dir, nil), outDir: b.dir)
+        #expect(!bare.stops)
     }
 
     @Test("a customer's quote is still sliced: its settings are gone, and only its figures are kept")

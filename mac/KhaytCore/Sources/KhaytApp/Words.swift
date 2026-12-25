@@ -7800,7 +7800,7 @@ final class Words {
         "pay.store_state_partly_paid", "pay.store_state_partly_refunded", "pay.store_state_refunded",
         "pay.store_state_cancelled", "pay.store_state_unknown",
         // Why nothing was sliced (Dec 25), in the desktop's words.
-        "slicer.bambu_model", "slicer.bambu_project", "slicer.bed_cold", "slicer.no_printer_profile",
+        "slicer.bambu_model", "slicer.bambu_project", "slicer.bambu_lists", "slicer.bed_cold", "slicer.no_printer_profile",
         "slicer.no_process_profile", "slicer.no_filament_profile", "slicer.no_printer_chosen", "slicer.no_profiles", "slicer.no_material_profile",
         // What the store says of an order's payment (Dec 25), in the desktop's words.
         "store.partly_paid", "store.refunded", "store.cancelled", "store.unpaid", "store.unknown",

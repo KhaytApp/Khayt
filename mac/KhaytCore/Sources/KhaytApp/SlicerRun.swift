@@ -64,8 +64,8 @@ enum SlicerRun {
         case objectsLeftOut(Int, [String])
         /// PrusaSlicer (its name, here) would slice with its bare defaults (`StartCode.bareDefaults`).
         case noSettings(String)
-        /// Bambu Studio would slice it with a prime tower of any size (`BambuShortLists`).
-        case shortLists
+        /// Bambu Studio's command line can't be trusted with this project (`BambuShortLists`).
+        case studioLists(BambuShortLists)
 
         var description: String {
             switch self {
@@ -82,7 +82,8 @@ enum SlicerRun {
             case .objectsLeftOut(let n, let names): "The slicer left out \(n) object(s): \(names.joined(separator: ", "))"
             case .unreadSlice: "The finished slice could not be read."
             case .noSettings(let name): "\(name) has no printer settings to slice with."
-            case .shortLists: "The project lacks filament settings Bambu Studio needs."
+            case .studioLists(.short): "The project lacks filament settings Bambu Studio needs."
+            case .studioLists(.unread): "The project's settings can't be read."
             }
         }
 
@@ -106,7 +107,7 @@ enum SlicerRun {
                 ([words.callIt("slicer.objects_left_out", ["n": .string(words.numeral(n))])] + Self.few(names)).joined(separator: " ")
             case .unreadSlice: words.callIt("mac.sf_unread_slice")
             case .noSettings(let name): words.callIt("mac.sf_no_settings", ["slicer": .string(name)])
-            case .shortLists: words.callIt("slicer.short_lists")   // PLACEHOLDER: the desktop's key
+            case .studioLists(let why): words.callIt(why.key)
             }
         }
 
@@ -164,7 +165,9 @@ enum SlicerRun {
         let entries = project ? try? Zip.entries(of: model) : nil
         let config = project ? projectConfig(model, entries: entries) : nil
         // A quote too: the weight is what comes out wrong.
-        if !BambuShortLists.missing(config, slicer: slicer.path).isEmpty { throw Failure.shortLists }
+        if let why = BambuShortLists.reason(config, members: project ? entries?.map(\.name) ?? [] : nil, slicer: slicer.path) {
+            throw Failure.studioLists(why)
+        }
         if !figuresOnly {
             let prusa = entries?.contains { $0.name.wholeMatch(of: /(?i)(?:.*\/)?Metadata\/Slic3r_PE\.config/) != nil } == true
             if let problem = StartCode.problem(config, slicer: slicer.path, args: slicer.args, prusa: prusa) {
@@ -245,6 +248,11 @@ enum SlicerRun {
                 .map { SlicerProject.Prepared(model: model, problem: nil, stops: true, key: $0.key) }
         }
         if let stop = bambu([]) { return stop }
+        // Before any question about material or heads; `slice` asks once more.
+        let members = model.pathExtension.lowercased() == "3mf" ? entries ?? [] : nil
+        if let why = BambuShortLists.reason(config, members: members, slicer: slicer.path) {
+            return SlicerProject.Prepared(model: model, problem: nil, stops: true, key: why.key)
+        }
         let family = (try? await engine.slicerFamily(path: slicer.path)) ?? ""
         let own = (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) != true
         guard family == "orca", !own else {
