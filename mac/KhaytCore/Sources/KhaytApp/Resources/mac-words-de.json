@@ -2852,7 +2852,7 @@
  "mac.restore_title": "Diese Sicherung wiederherstellen?",
  "mac.restore_wait_sync": "Eine Cloud-Synchronisierung läuft noch. Es wurde nichts wiederhergestellt – versuchen Sie es gleich noch einmal.",
  "mac.restore_what": "Alles im Geschäftsbuch wird durch den Inhalt dieser Sicherung ersetzt.",
- "mac.restore_what_synced": "Damit kommt zurück, was seit {date} gelöscht oder geändert wurde, auf allen Ihren Geräten. Was seitdem dazugekommen ist, bleibt.",
+ "mac.restore_what_synced": "Damit kommt zurück, was seit dem {date} gelöscht oder geändert wurde, auf allen Ihren Geräten. Was seitdem dazugekommen ist, bleibt.",
  "mac.restore_no_cloud": "Khayt Cloud war nicht erreichbar. Wenn Sie fortfahren, können Änderungen von anderen Geräten diese Sicherung später überschreiben.",
  "mac.restore_deleted_customers": "{n} seit dieser Sicherung gelöschte Kunden kommen zurück. Hat jemand davon um Löschung der Daten gebeten, löschen Sie sie danach erneut.",
  "mac.restore_deleted_customers_one": "Ein seit dieser Sicherung gelöschter Kunde kommt zurück. Wurde um Löschung der Daten gebeten, löschen Sie sie danach erneut.",
