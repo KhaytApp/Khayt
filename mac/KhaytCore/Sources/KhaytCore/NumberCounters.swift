@@ -34,7 +34,7 @@ public enum NumberCounters {
             highest(jobs, ["jobNumber", "id"]) { seq($0, series: quotes, year: y) }
         }
         let all = jobs.map(JSONValue.object)
-        catchUp(&s, "cnNumNext", "cnNumYear", year: year, yearly: true) { OrderRecords.highestSeq(all, year: $0) }
+        catchUp(&s, "cnNumNext", "cnNumYear", year: year, yearly: true) { CreditNotes.highestSeq(all, year: $0) }
 
         // The count ZATCA is sent with each invoice only ever goes up, and the last invoice's hash belongs to it:
         // both from one book, or the next invoice names the wrong one as the one before it.
