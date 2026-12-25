@@ -46,9 +46,28 @@ const CASES = [
   ['the owner signed in: the PIN is asked all the same', shop, but('O', { pinHash: 'x' }), 'O'],
   ['no people', [], [{ id: 'N', roleKey: 'owner', pinHash: 'x' }]],
   ['no list', null, null],
+  ['one id on two rows: nobody can say which counts', shop, [{ ...own, pinHash: 'mine' }, sam, ali, own]],
+  ['a new id on two rows', shop, [...shop, { id: 'N', name: 'N', roleKey: 'viewer' }, { id: 'N', name: 'N', roleKey: 'viewer' }]],
+  ['two rows that were there before', [...shop, sam], [...shop, sam]],
 ];
+// Whole books (ownerOnlyInBook), what each must answer written by hand.
+const at = (operators, settings) => ({ settings: settings || {}, operators });
+const CODE = { id: '', what: 'code' };
+const books = [
+  ['the same people and code', at(shop, { recoveryCodeHash: 'c1' }), at(shop, { recoveryCodeHash: 'c1' }), []],
+  ['another recovery code', at(shop, { recoveryCodeHash: 'c1' }), at(shop, { recoveryCodeHash: 'c2' }), [CODE]],
+  ['a first recovery code', at(shop), at(shop, { recoveryCodeHash: 'c2' }), [CODE]],
+  ['the recovery code gone', at(shop, { recoveryCodeHash: 'c1' }), at(shop, { recoveryCodeHash: '' }), [CODE]],
+  ['no code and an empty one are the same', at(shop), at(shop, { recoveryCodeHash: '' }), []],
+  ['the old admin PIN beside the people', at(shop), at(shop, { adminPinHash: 'x' }), [CODE]],
+  ['an older copy: a level and a PIN from then, and another code', at(shop, { recoveryCodeHash: 'c1' }), at(but('S', { roleKey: 'owner', pinHash: 'old' }), { recoveryCodeHash: 'c0' }), [{ id: 'S', what: 'pin' }, { id: 'S', what: 'level' }, CODE]],
+  ['a copy from before a person', at(shop), at([own, ali]), [{ id: 'S', what: 'person' }]],
+  ['other names and settings are free', at(shop, { bizEn: 'A' }), at(but('O', { name: 'N' }), { bizEn: 'B' }), []],
+  ['no owner with a PIN here: nobody to ask', at(but('O', { pinHash: '' }), { recoveryCodeHash: 'c1' }), at(shop, { recoveryCodeHash: 'c2' }), []],
+  ['a computer with no book yet', {}, at(shop, { recoveryCodeHash: 'c1' }), []],
+].map(([name, before, after, expect]) => ({ name, before, after, expect }));
 const cases = CASES.map(([name, before, after, self]) => ({ name, before, after, ...(self ? { self } : {}), expect: ownerOnly(before, after, { levelOf, self }) }));
-const text = JSON.stringify({ about: 'Changes to the people that need an owner\'s PIN or the recovery code, with the PIN lock on or off: lib/operators.js ownerOnly().', cases }, null, 1) + '\n';
+const text = JSON.stringify({ about: 'Changes to the people that need an owner\'s PIN or the recovery code, with the PIN lock on or off: lib/operators.js ownerOnly(). `books`: the same of whole books, before a save, a restore or an import; `before` is the book this computer holds: ownerOnlyInBook().', cases, books }, null, 1) + '\n';
 const file = path.join(__dirname, '..', 'test', 'fixtures', 'people-owner-vectors.json');
 if (require.main === module) { fs.writeFileSync(file, text); console.log(`${cases.length} cases`); }
 module.exports = { text, file, levelOf };

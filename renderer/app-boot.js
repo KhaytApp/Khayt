@@ -281,7 +281,6 @@ function initWizard() {
       if (admin && bizName) admin.name = bizName;
     } else {
       settings.securityEnabled = false;
-      settings.recoveryCodeHash = '';
       settings.operatorLockEnabled = false;   // the lock only: people in the book stay, here and on the shop's other devices
       settings.activeOperatorId = null;
     }

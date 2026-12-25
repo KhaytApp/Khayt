@@ -1,0 +1,3 @@
+- A restore or an import that would change your operators, their PINs, access levels or the recovery code now asks for an owner's PIN first. Without it, everything else is restored and the operators stay as they are. A computer that has no owner with a PIN yet restores without this question.
+- A backup without PINs in it keeps the PINs of this computer.
+- Credit notes issued by the versions from 21 December for a customer with a currency of their own print again with that currency's decimals, as they were issued.

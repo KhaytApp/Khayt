@@ -4109,7 +4109,7 @@ function renderCloudSettings() {
     if (!r.store) { await forget(); result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
     // The cloud's newest book: nothing of it is undone, and what this computer hasn't sent is lost.
     await flushSave();
-    const ok = await askReplace([replaceCountsLine(KhaytBookSummary.summarize(r.store)) || t('cloud.restore_q'), unsentLine(unsentChanges())].filter(Boolean).join('\n\n'));
+    const ok = await askReplace([replaceCountsLine(KhaytBookSummary.summarize(r.store)) || t('cloud.restore_q'), unsentLine(unsentChanges())].filter(Boolean).join('\n\n'), bookAsksOwner(r.store));
     if (!ok) { await forget(); return; }
     try {
       // Main writes it in its chain, after keeping the current book in Backups; this device's
@@ -7165,7 +7165,7 @@ async function openOffsiteRestoreModal() {
       if (restoreRefusedForRole()) return false;
       const at = await beforeReplace();
       const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value, at.unsent).catch(() => null) : null;
-      if (!(await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at)))) return false;
+      if (!(await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at), theirs && theirs.asksOwner))) return false;
       await settleWindowSave();
       const got = await window.hubAPI.offsiteRestore(chosen.value).catch((e) => ({ ok: false, error: e.message }));
       if (!got || !got.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(got && got.code, got && got.error), 'error', 9000); return false; }
@@ -7238,7 +7238,7 @@ async function openRestoreBackupModal() {
       // What is replaced by what, in counts (desktop audit item 4).
       const at = await beforeReplace();
       const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value, at.unsent) : null;
-      const ok = await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at));
+      const ok = await askReplace(replaceQuestion(theirs, t('set.restore_confirm'), at), theirs && theirs.asksOwner);
       if (!ok) return false;
       if (restoreRefusedForRole()) return false;
       try {
@@ -7317,7 +7317,7 @@ async function openRestorePointsModal() {
       if (restoreRefusedForRole()) return;
       const at = await beforeReplace();
       const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f, at.unsent) : null;
-      if (!(await askReplace(replaceQuestion(theirs, t('rp.restore_q'), at)))) return;
+      if (!(await askReplace(replaceQuestion(theirs, t('rp.restore_q'), at), theirs && theirs.asksOwner))) return;
       await settleWindowSave();
       const json = await window.hubAPI.readRestorePoint(b.dataset.f);
       if (!json) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
@@ -7396,7 +7396,7 @@ async function openCloudSnapshotsModal() {
       const q = (t('cloud.snap_restore_q') || 'Replace all data on this computer with version {rev} from Khayt Cloud?').replace('{rev}', rev);
       const at = await beforeReplace();
       const counts = bookCounts(withThisDevicesCloud(g.store, {}), at.unsent);
-      if (!(await askReplace(q + '\n\n' + replaceQuestion(counts, '', at)))) { b.disabled = false; return; }
+      if (!(await askReplace(q + '\n\n' + replaceQuestion(counts, '', at), counts && counts.asksOwner))) { b.disabled = false; return; }
       try {
         if (!(await applyCloudSnapshotRestore(g.store))) { b.disabled = false; return; }
         toast(t('cloud.restored_here', { rev }), 'success');
@@ -7646,7 +7646,11 @@ function kindList(n) {
   const label = { jobs: 'search.orders', customers: 'search.clients', products: 'search.products', expenses: 'search.expenses', spools: 'set.kind_spools', printers: 'search.machines', models: 'set.kind_models', other: 'conv.other' };
   return KhaytBookSummary.KINDS.filter((k) => n[k]).map((k) => `${t(label[k])}: ${fmtCount(n[k])}`).join(' · ');
 }
-const askReplace = (words) => confirmModal(words, { danger: true, title: t('set.replace_title'), okText: t('rp.restore') });
+/** `asksOwner`: the copy's people differ, so an owner's PIN of this book comes next. Without it the rest is restored. */
+async function askReplace(words, asksOwner) {
+  if (!(await confirmModal(words, { danger: true, title: t('set.replace_title'), okText: t('rp.restore') }))) return false;
+  return !asksOwner || typeof ownerBeforeRestore !== 'function' || (await ownerBeforeRestore()) !== null;
+}
 /**
  * Before the question: what other devices sent since the last pull is taken in, so the counts are what the next sync really
  * does. `sure: false`: the cloud could not be asked, so there may be more. `unsent`: what this computer hasn't sent ("list:id").
@@ -7681,7 +7685,8 @@ async function importData(file) {
     return;
   }
   const at = await beforeReplace();
-  const ok = await askReplace(replaceQuestion(bookCounts(data, at.unsent), t('set.import_confirm'), at));
+  const theirs = bookCounts(data, at.unsent);
+  const ok = await askReplace(replaceQuestion(theirs, t('set.import_confirm'), at), theirs && theirs.asksOwner);
   if (!ok) return;
   try {
     // An imported file is someone else's store, or an older copy of this one —
@@ -7700,7 +7705,7 @@ async function importData(file) {
 /** What a book holds, counted, whose cloud shop it is, and what the next sync undoes of it (as main's copySummary), or null. */
 function bookCounts(book, unsent) {
   if (!book || typeof KhaytBookSummary === 'undefined') return null;
-  return KhaytBookSummary.forRestore(book, buildStoreSnapshot(), unsent);
+  return { ...KhaytBookSummary.forRestore(book, buildStoreSnapshot(), unsent), asksOwner: typeof bookAsksOwner === 'function' && bookAsksOwner(book) };
 }
 
 /**
@@ -7731,6 +7736,7 @@ function withThisDevicesCloud(store, extra) {
 
 /** Names the copy of the replaced book main kept in Backups. */
 function sayKept(data) {
+  if (data && data.__peopleKept) toast(t('set.restore_people_kept'), 'warning', 0, { sticky: true });
   if (data && data.__keptAs) toast(t('set.restore_kept', { name: data.__keptAs }), 'info', 12000);
   // An older book has the shop's older name, address and links, and its customer pages are sent again with them (portal-watch.js).
   if (settings.cloud && settings.cloud.enabled && (printLog || []).some((o) => o && o.cloudPublished === true)) toast(t('set.restore_pages'), 'info', 12000);

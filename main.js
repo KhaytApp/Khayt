@@ -623,7 +623,7 @@ let peopleProvenAt = 0;
 /** For the people alone (printer-permission.js guardPeople): the new PIN is typed AFTER the check, so longer than a wipe's. */
 const ownerProvenLately = () => { const age = Date.now() - peopleProvenAt; return peopleProvenAt > 0 && age >= 0 && age < 10 * 60 * 1000; };
 /** What the pulls of this session brought about the shop's people: another device's own change is not asked for again. */
-const pulledPeople = { rights: new Set(), gone: new Set() };
+const pulledPeople = { rights: new Map(), gone: new Set() };
 async function sayNothingWiped(win, why) {
   await dialog.showMessageBox(win || undefined, {
     type: 'error', buttons: ['OK'], title: 'Full wipe',
@@ -1397,7 +1397,7 @@ function writePreRestoreCopy(book) {
 }
 
 async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
-  let refused = [];
+  let refused = [], peopleKept = false;
   if (typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION) {
     console.error(`${label}: the store on disk is from a newer ${FLAVOR_NAME}; not restoring over it`);
     return null;
@@ -1428,6 +1428,10 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
       refused = g.refused.slice();
       try { event.sender.send('hub:restore-refused', g.refused.slice()); } catch (_) { /* window gone */ }
     }
+    // The people and the recovery code ask for an owner's PIN of the book being replaced; the window asked for it first.
+    const people = PrinterPermission.restorePeople(parsed, disk, { proven: ownerProvenLately() });
+    parsed = people.store;
+    peopleKept = people.kept;
   } catch (e) { console.error(`${label}: role guard failed:`, e && e.message); return null; }
   // Decrypting the backup and sealing it again are both keychain work. Explain once first.
   await maybeShowKeychainExplanation(BrowserWindow.fromWebContents(event.sender));
@@ -1440,6 +1444,7 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
   } catch (e) { why.code = 'no_copy'; console.error(`${label}: no copy of the current book could be kept, so nothing was restored:`, e && e.message); return null; }
   if (!r.ok) { console.error(`${label}:`, r.error); return null; }
   machineSecrets.forget();          // a printer's key may have changed with it
+  peopleProvenAt = 0;               // that PIN was the replaced book's
   _diskStoreVersion = typeof r.masked.version === 'number' ? r.masked.version : _diskStoreVersion;
   // `__refused` travels with the book (normalizeStoreSnapshot drops keys it
   // does not know), so the window can skip "Restore successful" over a
@@ -1451,6 +1456,7 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
   if (refused.length) extra.__refused = refused;
   if (Array.isArray(r.reenter) && r.reenter.length) extra.__reenter = r.reenter;
   if (keptAs) extra.__keptAs = keptAs;
+  if (peopleKept) extra.__peopleKept = true;
   return JSON.stringify(Object.keys(extra).length ? Object.assign({}, r.masked, extra) : r.masked);
 }
 
@@ -1461,7 +1467,7 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
 function copySummary(copy, unsent) {
   let now = null;
   try { now = readStoreDecryptedFromDisk(); } catch (e) { now = null; }
-  return require('./lib/book-summary.js').forRestore(copy, now, unsent);
+  return Object.assign(require('./lib/book-summary.js').forRestore(copy, now, unsent), { asksOwner: PrinterPermission.restorePeople(copy, now).asks });
 }
 
 ipcMain.handle('hub:backup-summary', async (_e, backupPath, unsent) => {

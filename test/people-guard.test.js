@@ -43,7 +43,7 @@ test('only what is the owner\'s goes back: the name, the rate and the rest of th
 
 test('what another device changed and a pull brought is not asked for; the same change made here is', () => {
   const theirs = book([{ ...own, pinHash: 'new-pin' }, ali, { id: 'N', name: 'Lina', roleKey: 'owner', active: true, pinHash: 'h-lina' }], { tombstones: [{ collection: 'operators', id: 'S' }] });
-  const pulled = P.notePulled({ rights: new Set(), gone: new Set() }, theirs);
+  const pulled = P.notePulled({ rights: new Map(), gone: new Set() }, theirs);
   const change = (s) => { s.operators = clone(theirs.operators); s.tombstones = clone(theirs.tombstones); };
   assert.deepEqual(save(change, { proven: false, pulled }).refused, []);
   assert.deepEqual(save(change).refused.sort(), ['operators.N', 'operators.O', 'operators.S']);
@@ -69,7 +69,92 @@ test('main asks it of the window\'s saves, with its own proof, and notes every p
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert.match(main, /guardSave\(merged, guardDisk, \{ verified: operatorVerified, consume: consumeVerified, people: \{ proven: ownerProvenLately\(\), pulled: pulledPeople \} \}\)/);
   assert.match(main, /cloudBackend\.pull\(\)\);\s*if \(got && got\.store\) PrinterPermission\.notePulled\(pulledPeople, got\.store\);/);
-  assert.equal(main.split('peopleProvenAt = ').length, 3, 'set in one place, beside the wipe\'s proof');
-  // A backup or a restore is a whole book: no `people`, as before.
+  assert.equal(main.split('peopleProvenAt = ').length, 4, 'set in one place, beside the wipe\'s proof, and spent by a restore');
+  // A backup is a whole book: no `people`. A restore has its own (restorePeople).
   assert.equal(main.split('people: {').length, 2);
+});
+
+test('the recovery code stands for the PIN: the same question, put back without it', () => {
+  const disk = book(undefined, { settings: { cloud: { shopId: 'S1' }, recoveryCodeHash: 'c1' } });
+  const g = save((s) => { s.settings.recoveryCodeHash = 'mine'; s.settings.adminPinHash = 'mine'; s.settings.bizEn = 'New'; }, undefined, disk);
+  assert.deepEqual(g.refused, ['settings.recoveryCodeHash']);
+  assert.deepEqual(g.store.settings, { cloud: { shopId: 'S1' }, recoveryCodeHash: 'c1', bizEn: 'New' });
+  assert.deepEqual(save((s) => { s.settings.recoveryCodeHash = 'mine'; }, { proven: true }, disk).refused, []);
+  assert.deepEqual(save((s) => { s.settings.recoveryCodeHash = 'mine'; }, undefined, book([sam, ali])).refused, [], 'nobody to ask');
+});
+
+test('one id on two rows goes back as on disk, also when one of them is what a pull brought', () => {
+  const pulled = P.notePulled({ rights: new Map(), gone: new Set() }, book());
+  for (const rows of [[{ ...own, pinHash: 'mine' }, sam, ali, own], [own, sam, ali, { ...own, pinHash: 'mine' }]]) {
+    const g = save((s) => { s.operators = clone(rows); }, { proven: false, pulled });
+    assert.deepEqual(g.refused, ['operators.O']);
+    assert.deepEqual(g.store.operators.filter((o) => o.id === 'O'), [own]);
+    assert.equal(g.store.operators.length, 3);
+  }
+  // A person with no id is nobody's to add.
+  const g = save((s) => { s.operators.push({ name: 'X', roleKey: 'owner', pinHash: 'mine' }); });
+  assert.deepEqual(g.store.operators.map((o) => o.id), ['O', 'S', 'A']);
+});
+
+test('only what the LAST pull brought is taken: an earlier version of a person is asked for again', () => {
+  const pulled = { rights: new Map(), gone: new Set() };
+  P.notePulled(pulled, book([{ ...own, pinHash: 'older' }, sam, ali]));
+  P.notePulled(pulled, book([own], { tombstones: [{ collection: 'operators', id: 'S' }] }));
+  P.notePulled(pulled, book([own, { ...sam, pinHash: 'back' }, ali]));
+  assert.deepEqual(save((s) => { s.operators[0].pinHash = 'older'; }, { proven: false, pulled }).refused, ['operators.O']);
+  assert.deepEqual(save((s) => { s.operators[1].pinHash = 'back'; }, { proven: false, pulled }).refused, []);
+  assert.deepEqual(save((s) => { s.operators.splice(1, 1); }, { proven: false, pulled }).refused, ['operators.S'], 'there again, so not gone');
+});
+
+test('switching the lock on signs nobody in whose PIN was not given', () => {
+  const on = (id, people) => save((s) => { s.settings.operatorLockEnabled = true; s.settings.activeOperatorId = id; }, people);
+  const g = on('O'); assert.deepEqual([g.refused, g.store.settings.activeOperatorId, g.store.settings.operatorLockEnabled], [['activeOperatorId'], null, true]);
+  assert.equal(on('S').store.settings.activeOperatorId, null);
+  assert.equal(on('O', { proven: true }).store.settings.activeOperatorId, 'O');
+  assert.equal(on('A').store.settings.activeOperatorId, 'A', 'nobody asks for a PIN they do not have');
+});
+
+test('an old book that says its owner was read before still has that owner', () => {
+  const old = book([{ id: 'O', name: 'Noor', role: 'مدير', pinHash: 'h' }], { settings: { cloud: { shopId: 'S1' }, ownerMigratedAt: '2026-11-20' } });
+  assert.deepEqual(save((s) => { s.operators[0].pinHash = 'x'; }, undefined, old).refused, ['operators.O']);
+});
+
+test('a restore: the people and the code of the book here stay without an owner\'s PIN, all the rest is the copy\'s', () => {
+  const disk = book(undefined, { settings: { recoveryCodeHash: 'c1' }, tombstones: [{ collection: 'operators', id: 'Z' }] });
+  const copy = book([{ ...own, pinHash: 'old' }, { ...sam, name: 'Then', roleKey: 'owner' }], { settings: { recoveryCodeHash: 'c0', bizEn: 'Then', operatorLockEnabled: true, activeOperatorId: 'O' },
+    printLog: [{ id: 'J9' }], tombstones: [{ collection: 'operators', id: 'A' }, { collection: 'clients', id: 'C' }] });
+  const kept = P.restorePeople(clone(copy), disk, { proven: false });
+  assert.deepEqual([kept.kept, kept.asks], [true, true]);
+  assert.deepEqual(kept.store.operators, disk.operators);
+  assert.deepEqual(kept.store.settings, { recoveryCodeHash: 'c1', bizEn: 'Then', operatorLockEnabled: true, activeOperatorId: null });
+  assert.deepEqual(kept.store.tombstones, [{ collection: 'clients', id: 'C' }, { collection: 'operators', id: 'Z' }]);
+  assert.deepEqual(kept.store.printLog, [{ id: 'J9' }]);
+  const given = P.restorePeople(clone(copy), disk, { proven: true });
+  assert.deepEqual([given.kept, given.store], [false, copy]);
+  // The same people: nothing to ask, and the copy's own names. But its lock signs nobody in.
+  const same = P.restorePeople(book([own, { ...sam, name: 'Then' }, ali], { settings: { operatorLockEnabled: true, activeOperatorId: 'O' } }), book(), {});
+  assert.deepEqual([same.asks, same.kept, same.store.operators[1].name, same.store.settings.activeOperatorId], [false, false, 'Then', null]);
+  // No book here yet, or no owner with a PIN: the copy as it is.
+  for (const d of [null, {}, { settings: {} }, book([ali])]) assert.deepEqual(P.restorePeople(copy, d, {}).store, copy);
+});
+
+test('a copy with the PINs left out takes them from the book here, and asks nothing for that', () => {
+  const M = '__KHAYT_MASKED__';
+  const copy = book([{ ...own, pinHash: M }, { ...sam, pinHash: M }, ali], { settings: { recoveryCodeHash: M } });
+  const r = P.restorePeople(copy, book(undefined, { settings: { recoveryCodeHash: 'c1' } }), {});
+  assert.deepEqual([r.asks, r.store.operators.map((o) => o.pinHash), r.store.settings.recoveryCodeHash], [false, ['h-own', 'h-sam', undefined], 'c1']);
+  const far = P.restorePeople(copy, { settings: {} }, {});
+  assert.ok(!JSON.stringify(far.store).includes(M), 'and never the mask itself');
+});
+
+test('every road back asks: main for all of them in one place, the window before each', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const main = read('main.js'), set = read('renderer/settings.js');
+  const fn = main.slice(main.indexOf('async function restoreSnapshotForWindow('), main.indexOf('function copySummary('));
+  const order = ['PrinterPermission.guardSave(parsed, disk', 'PrinterPermission.restorePeople(parsed, disk, { proven: ownerProvenLately() })', 'restoreSnapshotToDisk(parsed', 'peopleProvenAt = 0;'].map((x) => fn.indexOf(x));
+  assert.ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), String(order));
+  assert.equal(main.split('restoreSnapshotToDisk(').length, 2, 'no other way to write a restored book');
+  const calls = set.match(/await askReplace\(.*\)/g);
+  assert.equal(calls.length, 6);
+  for (const c of calls) assert.match(c, /asksOwner\)|bookAsksOwner\(r\.store\)\)/, c);
 });

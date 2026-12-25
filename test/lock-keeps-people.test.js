@@ -87,9 +87,11 @@ test('the setup wizard never empties the people, and does not run on a book that
 test('the shared cases, and the file is the one the script writes', () => {
   const W = require('../scripts/write-people-owner-vectors.js'), O = require('../lib/operators.js');
   assert.equal(fs.readFileSync(W.file, 'utf8'), W.text, 'run node scripts/write-people-owner-vectors.js');
-  const { cases } = JSON.parse(W.text);
+  const { cases, books } = JSON.parse(W.text);
   assert.ok(cases.length >= 32);
   for (const c of cases) assert.deepEqual(O.ownerOnly(c.before, c.after, { levelOf: W.levelOf, self: c.self }), c.expect, c.name);
+  assert.ok(books.length >= 11);
+  for (const c of books) assert.deepEqual(O.ownerOnlyInBook(c.before, c.after, { levelOf: W.levelOf }), c.expect, c.name);
   assert.deepEqual(new Set(cases.flatMap((c) => c.expect.map((x) => x.what))), new Set(['pin', 'level', 'owner', 'person']));
   assert.ok(cases.filter((c) => !c.expect.length).length >= 12, 'and what stays free');
 });
@@ -100,8 +102,8 @@ test('lock off: an owner\'s PIN is asked before a PIN, a level or a person chang
   let answer = false;
   w.pinOrRecoveryModal = async (o) => { asked.push(o.message); return answer; };
   // The module's own call goes to its own function: take the rule with the modal of this page.
-  const src = read('renderer/app-security.js'), i = src.indexOf('  async function ownerAgrees(');
-  vm.runInContext(src.slice(i, src.indexOf('\n  }\n', i) + 5), w);
+  const src = read('renderer/app-security.js'), i = src.indexOf('  async function ownerAgrees('), rule = src.slice(i, src.indexOf('\n  }\n', src.indexOf('  function ownerLevels(')) + 5);
+  vm.runInContext(rule, w);
   const but = (o) => people.map((x) => (x.id === 'O2' ? { ...x, ...o } : x));
   assert.equal(await w.ownerAgrees(but({ name: 'Sami', hourlyRate: 9 })), true);
   assert.deepEqual(asked, []);
@@ -112,9 +114,20 @@ test('lock off: an owner\'s PIN is asked before a PIN, a level or a person chang
   // An old book: the owner the lock would find by title.
   const old = page([{ id: 'A', name: 'A', role: 'مدير', pinHash: await hashPin('4826') }, { id: 'B', name: 'B', role: 'Technician' }]);
   old.pinOrRecoveryModal = async () => { asked.push('old'); return false; };
-  vm.runInContext(src.slice(i, src.indexOf('\n  }\n', i) + 5), old);
+  vm.runInContext(rule, old);
   assert.equal(await old.ownerAgrees([]), false);
   assert.equal(asked.at(-1), 'old');
+  // A whole book before it replaces this one: the same rule, and three ways on.
+  assert.equal(w.bookAsksOwner({ settings: { ...w.settings }, operators: but({ name: 'Then' }) }), false);
+  assert.equal(w.bookAsksOwner({ settings: { ...w.settings, recoveryCodeHash: 'other' }, operators: people }), true);
+  assert.equal(w.bookAsksOwner({ settings: { ...w.settings }, operators: but({ pinHash: 'then' }) }), true);
+  for (const [said, want] of [['O1', true], [true, true], [false, false], [null, null]]) {
+    let q; w.pinOrRecoveryModal = async (o) => { q = o; return said; };
+    w.settings.recoveryCodeHash = said ? 'c' : '';
+    assert.equal(await w.ownerBeforeRestore(), want);
+    assert.equal(q.message, 'sec.restore_people' + (said ? '\n\nsec.restore_forgot' : ''), 'where the recovery code goes, when there is one');
+    assert.equal(q.skip, 'sec.restore_skip');
+  }
 });
 
 test('two owners: either one\'s PIN, one try each, and it says whose', async () => {

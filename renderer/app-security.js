@@ -232,13 +232,28 @@
    * the recovery code first, with the lock off too: the list goes to every device of the shop. True: go on.
    */
   async function ownerAgrees(after) {
+    const self = settings.operatorLockEnabled ? settings.activeOperatorId : '';
+    if (!KhaytOperators.ownerOnly(operators, after, { levelOf: ownerLevels(), self }).length) return true;
+    return !!(await pinOrRecoveryModal({ title: t('sec.verify_title'), message: t('sec.people_owner') }));
+  }
+
+  /** Would this book, put in place of the one here, change what only an owner may (lib/operators.js ownerOnlyInBook)? */
+  function bookAsksOwner(book) {
+    if (typeof KhaytOperators === 'undefined') return false;   // main asks the same again
+    return KhaytOperators.ownerOnlyInBook({ operators, settings }, book, { levelOf: ownerLevels() }).length > 0;
+  }
+
+  /** Before that book replaces this one: true or false, the PIN given or the people left as they are; null, nothing is restored. */
+  function ownerBeforeRestore() {
+    return pinOrRecoveryModal({ title: t('sec.verify_title'), skip: t('sec.restore_skip'),
+      message: [t('sec.restore_people'), settings.recoveryCodeHash ? t('sec.restore_forgot') : ''].filter(Boolean).join('\n\n') }).then((r) => (r === null ? null : !!r));
+  }
+
+  function ownerLevels() {
     const admin = getAdminOperator();
     // The old book's owner by title is the owner here too, as getAdminOperator reads it.
-    const levelOf = o => (admin && o.id === admin.id && !o.roleKey && o.role === admin.role) ? 'owner'
+    return o => (admin && o.id === admin.id && !o.roleKey && o.role === admin.role) ? 'owner'
       : (o.roleKey || KhaytRbac.roleFromLegacy(o.role, { hasLock: true }));
-    const self = settings.operatorLockEnabled ? settings.activeOperatorId : '';
-    if (!KhaytOperators.ownerOnly(operators, after, { levelOf, self }).length) return true;
-    return !!(await pinOrRecoveryModal({ title: t('sec.verify_title'), message: t('sec.people_owner') }));
   }
 
   function promptTypeConfirmModal(message, confirmPhrase, { title, danger = true, extraHtml = '' } = {}) {
@@ -269,8 +284,9 @@
     });
   }
 
-  /** An owner's PIN, or this computer's recovery code when it has one. → the id of the owner whose PIN it was, true for the code, or false. */
-  function pinOrRecoveryModal({ title, message } = {}) {
+  /** An owner's PIN, or this computer's recovery code when it has one. → the id of the owner whose PIN it was, true for the code, or false.
+   *  `skip`: a third way on, without either (→ false); leaving the question is then null. */
+  function pinOrRecoveryModal({ title, message, skip } = {}) {
     return new Promise(resolve => {
       let mode = 'pin';
       const overlay = (typeof appendStackedModal === 'function' ? appendStackedModal : null)?.('');
@@ -279,7 +295,7 @@
         overlay.innerHTML = `
             <div class="modal" role="dialog" aria-modal="true" style="max-width:380px;">
               <h3>${escapeHtml(title || t('sec.verify_title'))}</h3>
-              <p style="font-size:13px;color:var(--text-muted);">${escapeHtml(message || t('sec.verify_body'))}</p>
+              <p style="font-size:13px;color:var(--text-muted);white-space:pre-line;">${escapeHtml(message || t('sec.verify_body'))}</p>
               <div class="seg" style="margin-bottom:12px;${settings.recoveryCodeHash ? '' : 'display:none;'}">
                 <button type="button" class="${mode === 'pin' ? 'on' : ''}" data-mode="pin">${escapeHtml(t('sec.use_pin'))}</button>
                 <button type="button" class="${mode === 'recovery' ? 'on' : ''}" data-mode="recovery">${escapeHtml(t('sec.use_recovery'))}</button>
@@ -288,8 +304,9 @@
                 placeholder="${escapeHtml(mode === 'pin' ? t('sec.pin_ph') : t('sec.recovery_ph'))}"
                 autocomplete="off" inputmode="${mode === 'pin' ? 'numeric' : 'text'}">
               <div id="secVerifyError" style="color:var(--danger);font-size:12px;min-height:18px;margin-top:6px;"></div>
-              <div class="btn-row" style="margin-top:10px;">
+              <div class="btn-row" style="margin-top:10px;flex-wrap:wrap;">
                 <button class="btn ghost" data-act="cancel">${escapeHtml(t('common.cancel'))}</button>
+                ${skip ? `<button class="btn" data-act="skip">${escapeHtml(skip)}</button>` : ''}
                 <button class="btn primary" data-act="ok">${escapeHtml(t('common.confirm'))}</button>
               </div>
             </div>`;
@@ -298,8 +315,10 @@
         });
         const input = overlay.querySelector('#secVerifyInput');
         focusUnlessMoved(input && (input.closest('.modal-backdrop, [role="dialog"]') || document.body), input, 30);
-        overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => { overlay.remove(); resolve(false); });
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) { overlay.remove(); resolve(false); } });
+        const leave = (v) => { overlay.remove(); resolve(v); };
+        overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => leave(skip ? null : false));
+        overlay.querySelector('[data-act="skip"]')?.addEventListener('click', () => leave(false));
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) leave(skip ? null : false); });
         overlay.querySelector('[data-act="ok"]').addEventListener('click', async () => {
           const val = input.value.trim();
           const err = overlay.querySelector('#secVerifyError');
@@ -403,7 +422,7 @@
     downloadRecoveryCode,
     verifyAdminPin,
     ownersWithPin,
-    ownerAgrees,
+    ownerAgrees, bookAsksOwner, ownerBeforeRestore,
     promptTypeConfirmModal,
     pinOrRecoveryModal,
     verifyDestructiveGate,
