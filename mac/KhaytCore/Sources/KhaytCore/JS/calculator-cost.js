@@ -144,6 +144,18 @@
     || (typeof require === 'function' ? require('./print-rates.js') : null)).gramPrice(spool, settings);
 
   /**
+   * What the spool or bottle held when new: its price is for that much. A bottle's price was read as the price of
+   * 1,000 mL whatever it held, so resin from a 500 mL bottle was charged half (Fable, Dec 26). Without a size, a
+   * bottle of resin is still read as 1,000 mL.
+   */
+  function spoolSizeOf(part, inventory) {
+    const size = +part.spoolWeight || 0;
+    if (size > 0) return Math.max(1, size);
+    const item = part.filamentId && !(part.colours && part.colours.length) ? inventory.find((i) => i.id === part.filamentId) : null;
+    return item && item.materialType === 'resin' ? 1000 : 1;
+  }
+
+  /**
    * `opts.labour === false`: the part WITHOUT its labour, and
    * `opts.packaging === false` without the shop's packaging: a product with
    * its own rates charges both ONCE (lib/product-pricing.js productOnceCost).
@@ -159,23 +171,10 @@
     const settings = (ctx && ctx.settings) || global.settings || {};
 
     const spoolCost = Math.max(0, +part.spoolCost || 0);
-    const spoolWeight = Math.max(1, +part.spoolWeight || 1);
+    const spoolWeight = spoolSizeOf(part, inventory);
     const printWeight = Math.max(0, +part.printWeight || 0);
-    const isResin = (() => {
-      // A blended multicolour part carries a pre-summed spoolCost/spoolWeight
-      // (both in grams), so its material cost is the FDM ratio by construction —
-      // never the resin per-kg branch, even if its fallback filamentId is resin.
-      if (part.colours && part.colours.length) return false;
-      if (part.filamentId) {
-        const invItem = inventory.find((i) => i.id === part.filamentId);
-        if (invItem) return invItem.materialType === 'resin';
-      }
-      return false;
-    })();
     const supportWeight = Math.max(0, +part.supportWeight || 0);
-    const materialCost = isResin
-      ? (spoolCost / 1000) * (printWeight + supportWeight)
-      : (spoolCost / spoolWeight) * (printWeight + supportWeight);
+    const materialCost = (spoolCost / spoolWeight) * (printWeight + supportWeight);
 
     const printTime = Math.max(0, +part.printTime || 0);
     const wearCost = printTime * Math.max(0, +part.wearRate || 0);
@@ -216,17 +215,10 @@
     const inventory = (ctx && ctx.inventory) || global.inventory || [];
     const settings = (ctx && ctx.settings) || global.settings || {};
     const spoolCost = Math.max(0, +part.spoolCost || 0);
-    const spoolWeight = Math.max(1, +part.spoolWeight || 1);
+    const spoolWeight = spoolSizeOf(part, inventory);
     const printWeight = Math.max(0, +part.printWeight || 0);
-    const isResin = (part.colours && part.colours.length)
-      ? false
-      : (part.filamentId
-        ? inventory.find((i) => i.id === part.filamentId)?.materialType === 'resin'
-        : false);
     const supportWt = Math.max(0, +part.supportWeight || 0);
-    let material = isResin
-      ? (spoolCost / 1000) * (printWeight + supportWt)
-      : (spoolCost / spoolWeight) * (printWeight + supportWt);
+    let material = (spoolCost / spoolWeight) * (printWeight + supportWt);
     const printTime = Math.max(0, +part.printTime || 0);
     const machine =
       printTime * Math.max(0, +part.wearRate || 0) +

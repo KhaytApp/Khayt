@@ -202,6 +202,33 @@ struct JobCurrencyAppTests {
         }
     }
 
+    /// Fable, Dec 25: three notes with no decimals kept, each printed as it was given (lib/invoice-reversal.js
+    /// noteFromBeforePlaces). `customer`: the job's customer is in dinars, in a riyal shop.
+    @Test("an old credit note prints the decimals it was given with, by the day it was issued", arguments: [
+        (shop: "KWD", customer: false, day: "2026-12-01T09:00:00Z", symbol: "KWD", want: "25.00"),
+        (shop: "SAR", customer: true, day: "2026-11-02T09:00:00Z", symbol: "", want: "25.00"),
+        (shop: "SAR", customer: true, day: "2026-12-22T09:00:00Z", symbol: "KWD", want: "25.000"),
+    ])
+    func oldCreditNoteDecimals(shop currency: String, customer: Bool, day: String, symbol: String, want: String) async throws {
+        var root = PerfBook.synthesize(models: 1)
+        root["settings"] = .object(["bizEn": .string("Athar"), "currency": .string(currency)])
+        root["clients"] = .array([.object(["id": .string("KW"), "nameEn": .string("Ann"), "currency": .string("KWD")])])
+        var job: [String: JSONValue] = ["id": .string("a1b2c3"), "project": .string("Hook"), "price": .number(60),
+                                        "status": .string("completed"), "date": .string("2026-11-01")]
+        if customer { job["clientId"] = .string("KW") }
+        root["printLog"] = .array([.object(job)])
+        try await withPerfBook(root) { shop, _ in
+            let row = try #require(shop.orderRow("a1b2c3"))
+            let c = try #require(await shop.creditNoteContext("a1b2c3"))
+            let engine = try #require(shop.engine)
+            var note: [String: JSONValue] = ["id": .string("n1"), "amount": .number(25), "issuedAt": .string(day)]
+            if !symbol.isEmpty { note["issued"] = .object(["currencySymbol": .string(symbol), "clientName": .string("Ann")]) }
+            let doc = try #require(await shop.creditNoteDocument(row: row, note: .object(note), context: c, engine: engine, reprint: true))
+            #expect(doc.html.contains("25.000") == (want == "25.000"))
+            #expect(doc.html.contains("25.00"))
+        }
+    }
+
     @Test("a dinar customer's note on a job that names no currency prints all its decimals; an old one prints as given")
     func creditNoteOfACustomersCurrency() async throws {
         var root = PerfBook.synthesize(models: 1)
@@ -228,8 +255,9 @@ struct JobCurrencyAppTests {
             coded["currencySymbol"] = .string("OTHERMARK")
             let byCode = try #require(await shop.creditNoteDocument(row: row, note: note(coded), context: c, engine: engine, reprint: true))
             #expect(byCode.html.contains("2.345") && byCode.html.contains("OTHERMARK"))
-            let old = try #require(await shop.creditNoteDocument(row: row, note: note(kept), context: c, engine: engine, reprint: true))
-            #expect(!old.html.contains("2.345"))
+            // None kept, issued after the customer's currency began to count: given with three.
+            let late = try #require(await shop.creditNoteDocument(row: row, note: note(kept), context: c, engine: engine, reprint: true))
+            #expect(late.html.contains("2.345"))
         }
     }
 

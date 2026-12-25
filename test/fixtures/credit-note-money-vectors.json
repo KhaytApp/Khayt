@@ -133,6 +133,97 @@
    "digits": "x",
    "today": 2,
    "want": 2
+  },
+  {
+   "why": "before 21 Dec 2026 every version printed two",
+   "digits": null,
+   "today": 3,
+   "issuedAt": "2026-12-20T09:00:00Z",
+   "amount": 25,
+   "want": 2
+  },
+  {
+   "why": "from that day on, the app's own rule",
+   "digits": null,
+   "today": 3,
+   "issuedAt": "2026-12-21T09:00:00Z",
+   "amount": 25,
+   "want": 3
+  },
+  {
+   "why": "an older one whose amount needs the third decimal",
+   "digits": null,
+   "today": 3,
+   "issuedAt": "2026-12-01T09:00:00Z",
+   "amount": 1.234,
+   "want": 3
+  },
+  {
+   "why": "an older one in yen",
+   "digits": null,
+   "today": 0,
+   "issuedAt": "2026-12-01T09:00:00Z",
+   "amount": 1500,
+   "want": 0
+  },
+  {
+   "why": "what was kept wins over the day",
+   "digits": "3",
+   "today": 2,
+   "issuedAt": "2026-12-01T09:00:00Z",
+   "amount": 25,
+   "want": 3
+  }
+ ],
+ "paper": [
+  {
+   "why": "before 21 Dec 2026: the customer's dinars don't count, 25.00 as issued",
+   "issuedAt": "2026-12-20T10:00:00Z",
+   "amount": 25,
+   "shop": "SAR",
+   "customer": "KWD",
+   "want": 2
+  },
+  {
+   "why": "from that day until the decimals were kept, they did: 25.000 as issued",
+   "issuedAt": "2026-12-21T10:00:00Z",
+   "amount": 25,
+   "shop": "SAR",
+   "customer": "KWD",
+   "want": 3
+  },
+  {
+   "why": "the last version before they were kept",
+   "issuedAt": "2026-12-23T10:00:00Z",
+   "amount": 1.234,
+   "shop": "SAR",
+   "customer": "KWD",
+   "want": 3
+  },
+  {
+   "why": "the job's own currency comes before the customer's",
+   "issuedAt": "2026-12-23T10:00:00Z",
+   "amount": 25,
+   "shop": "KWD",
+   "job": "SAR",
+   "customer": "KWD",
+   "want": 2
+  },
+  {
+   "why": "kept decimals win over the customer",
+   "issuedAt": "2026-12-24T10:00:00Z",
+   "amount": 25,
+   "shop": "SAR",
+   "customer": "KWD",
+   "digits": "2",
+   "want": 2
+  },
+  {
+   "why": "a note that says no day is an old one",
+   "amount": 25,
+   "shop": "SAR",
+   "customer": "KWD",
+   "want": 2
   }
  ]
 }

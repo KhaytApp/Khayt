@@ -356,6 +356,38 @@ struct FieldUndoTests {
         #expect(Shop.settings(root)["cnNumNext"] == .number(3))
     }
 
+    /// Dev Hub, Dec 25: the job and its card stand or fall together.
+    @Test("no number for the note made again: nothing of that action is redone, the gift card's money included")
+    func noNumberRedoesNothing() throws {
+        let year = Calendar.book.component(.year, from: Date())
+        let was: [String: JSONValue] = ["id": .string("J1"), "status": .string("delivered"), "currency": .string("SAR"),
+                                        "price": .number(100), "paidAmount": .number(0), "rev": .number(1)]
+        var now = was
+        now["creditNotes"] = .array([.object(["id": .string("CN-a"), "number": .string("CN-\(year)-0001"), "amount": .number(100),
+                                              "issuedAt": .string("\(year)-01-02T08:00:00.000Z")])])
+        now["rev"] = .number(2)
+        let card: [String: JSONValue] = ["id": .string("G1"), "balance": .number(0), "redeemedOrders": .array([]), "rev": .number(1)]
+        var paidBack = card
+        paidBack["balance"] = .number(100); paidBack["rev"] = .number(2)
+        var root: [String: JSONValue] = ["printLog": .array([.object(now)]), "giftCards": .array([.object(paidBack)]),
+                                         "settings": .object(["cnNumYear": .number(Double(year)), "cnNumNext": .number(2)])]
+        // The card first: it was already put back when the job was refused.
+        let action = [Shop.ChangedRecord(collection: "giftCards", id: "G1", was: card, now: paidBack),
+                      Shop.ChangedRecord(collection: "printLog", id: "J1", was: was, now: now)]
+        let undone = Shop.undoing(action, in: &root)
+        #expect(undone.refusedNotes.isEmpty && undone.redo.count == 2)
+        #expect(MoveJobTests.row(root, "giftCards", "G1")?["balance"] == .number(0))
+
+        var settings = Shop.settings(root)
+        settings["cnNumNext"] = .number(1e17)
+        root["settings"] = .object(settings)
+        let before = root
+        let redone = Shop.undoing(undone.redo, in: &root)
+        #expect(redone.refusedNotes == ["J1"])
+        #expect(redone.redo.isEmpty && redone.notUndone.isEmpty)
+        #expect(root == before)
+    }
+
     @Test("a refund recorded since the credit stays: the invoice owes it again")
     func refundedSinceTheCredit() {
         let was: [String: JSONValue] = ["id": .string("J1"), "status": .string("delivered"), "currency": .string("SAR"),

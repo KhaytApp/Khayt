@@ -136,14 +136,14 @@ test('store settings reach the maths — packaging is not silently dropped', asy
     'a configured packaging cost must raise the quoted cost');
 });
 
-test('inventory reaches the maths — a resin spool is costed per kg, not per spool', async () => {
-  // The resin branch reads materialType off the store's inventory. It is the
+test('inventory reaches the maths — a bottle of resin without a size is 1,000 mL', async () => {
+  // That it is resin only the store's inventory says (materialType). It is the
   // clearest proof the live inventory is being consulted and not an empty array.
-  const base = { spoolCost: 200, spoolWeight: 500, printWeight: 100, qty: 1 };
+  const base = { spoolCost: 200, printWeight: 100, qty: 1 };
   const asResin = await (await quote({ ...base, filamentId: 'f-resin' })).json();
   const asFilament = await (await quote({ ...base, filamentId: 'f-pla' })).json();
   assert.notEqual(asResin.unitCost, asFilament.unitCost,
-    'resin costs per kg and filament per spool — identical numbers mean inventory was not read');
+    'identical numbers mean inventory was not read');
 });
 
 test('a price tier is reported when the quantity reaches it, and not before', async () => {

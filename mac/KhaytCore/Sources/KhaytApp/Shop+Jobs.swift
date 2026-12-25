@@ -3222,11 +3222,14 @@ extension Shop {
             // who is signed in — see `lockSessionId`).
             guard self.permittedRestoring(snapshot.map(\.collection)) else { return nil }
             let cardMoved = self.words.callIt("mac.undo_gift_moved")
+            let noNumber = self.words.callIt("mac.cn_counter_unreadable")
             do {
                 let outcome = try await StoreWriter.updateOffMain(build) { root in
                     let outcome = Self.undoing(snapshot, in: &root)
                     // A gift card moved since (spent, restored): refused whole, nothing written.
                     if !outcome.refusedCards.isEmpty { throw MoveRefused(sentence: cardMoved) }
+                    // A credit note made again needs a number, and none can be given: the same.
+                    if !outcome.refusedNotes.isEmpty { throw MoveRefused(sentence: noNumber) }
                     return outcome
                 }
                 self.moveProblem = nil
