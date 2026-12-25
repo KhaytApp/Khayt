@@ -46,6 +46,44 @@ extension LibraryEditPerfTests {
         return Shop.rows(root, "printLog").compactMap { Shop.recordId($0) }
     }
 
+    @Test("more than 20 jobs in a shop that syncs: a backup that holds them first, and none deleted without it")
+    @MainActor func many_backupFirst() async throws {
+        let ids = (1...21).map { "J\($0)" }
+        let jobs = ids.map { id in Self.publishedQuote(id, ["cloudPublished": .bool(false)]) }
+        func files(_ dir: URL) throws -> [URL] {
+            guard FileManager.default.fileExists(atPath: dir.path) else { return [] }
+            return try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        }
+        try await withPerfBook(Self.lookBook(jobs)) { shop, url in
+            let dir = url.deletingLastPathComponent().appending(path: "backups")
+            let before = Set(try files(dir))
+            #expect(!shop.deletesEverywhere(20) && shop.deletesEverywhere(21))
+            shop.askToDeleteJobs(ids)
+            #expect(shop.pendingJobDelete?.message.contains(shop.words.callIt("mac.delete_jobs_everywhere")) == true)
+            shop.askToDeleteJobs(Array(ids.prefix(20)))
+            #expect(shop.pendingJobDelete?.message.contains(shop.words.callIt("mac.delete_jobs_everywhere")) == false)
+            shop.pendingJobDelete = nil
+            await shop.deleteJobs(ids) { .array([]) }
+            let left = try Self.idsOnDisk(url)
+            #expect(left.isEmpty)
+            let new = try files(dir).filter { !before.contains($0) }
+            #expect(new.count == 1)
+            let copy = try #require(new.first)
+            let held = try Self.idsOnDisk(copy)
+            #expect(Set(held) == Set(ids), "the copy holds what went")
+        }
+        // No backup possible: a file stands where the folder should be.
+        try await withPerfBook(Self.lookBook(jobs)) { shop, url in
+            let dir = url.deletingLastPathComponent().appending(path: "backups")
+            if FileManager.default.fileExists(atPath: dir.path) { try FileManager.default.removeItem(at: dir) }
+            try Data("x".utf8).write(to: dir)
+            await shop.deleteJobs(ids) { .array([]) }
+            let left = try Self.idsOnDisk(url)
+            #expect(left.count == 21)
+            #expect(shop.moveProblem != nil)
+        }
+    }
+
     @Test("the customer has just approved: the quote stays, moves on, and the shop is told")
     @MainActor func look_approved() async throws {
         try await withPerfBook(Self.lookBook([Self.publishedQuote()])) { shop, url in
@@ -54,6 +92,70 @@ extension LibraryEditPerfTests {
             #expect(job["status"] == .string("pending"))
             #expect(job["cloudPublished"] == .bool(true), "its page is still up")
             #expect(shop.moveNotices == [shop.words.callIt("oe.just_approved")])
+        }
+    }
+
+    @Test("approved at a lower price than the job asks now: it stays a quote, and Today and the job say why")
+    @MainActor func look_approvedAtAnEarlierPrice() async throws {
+        func seen(_ amount: String, _ code: String = "SAR") -> JSONValue {
+            .array([Self.page("tokQ1", more: ["actionStale": .bool(false), "action": .object([
+                "type": .string("approve"), "at": .string("2026-12-24T10:00:00Z"),
+                "priceSeen": .object(["amount": .string(amount), "currency": .string(code), "code": .string(code)])])])])
+        }
+        try await withPerfBook(Self.lookBook([Self.publishedQuote("Q1", ["price": .number(900)])])) { shop, url in
+            let engine = try #require(shop.engine)
+            func look(_ items: JSONValue) async throws -> KhaytEngine.PortalResponse {
+                try #require(await shop.takeInAnswer("Q1", token: "tokQ1", items: items, engine: engine, quiet: true)).said
+            }
+            for items in [seen("1.00"), seen("1000000.00", "USD")] {
+                let said = try await look(items)
+                #expect(said.held == "behind" && !said.advance)
+                #expect(try DepositsAndRemindersTests.onDisk(url, "Q1")["status"] == .string("quote"))
+                #expect(shop.heldApprovalLine("Q1") == shop.words.callIt("cloud.portal_approved_behind"))
+            }
+            // The last answer asked in dollars; one at a price they saw moves it, and the line is gone.
+            let said = try await look(seen("1000000.00"))
+            #expect(said.advance)
+            #expect(try DepositsAndRemindersTests.onDisk(url, "Q1")["status"] == .string("pending"))
+            #expect(shop.heldApprovals.isEmpty && shop.heldApprovalLine("Q1") == nil)
+        }
+    }
+
+    @Test("a quote whose approval waits is a line on Today, and goes with the quote")
+    @MainActor func look_waitingApprovalOnToday() async throws {
+        try await withPerfBook(Self.lookBook([Self.publishedQuote()])) { shop, _ in
+            _ = try #require(shop.attention, "Today's list was not worked out")
+            #expect(shop.attention?.items.contains { $0.kind == "approval_held" } == false)
+            shop.heldApprovals = ["Q1": "cloud.portal_approved_unpriced", "GONE": "cloud.portal_approved_behind"]
+            let lines = shop.attention?.items.filter { $0.kind == "approval_held" } ?? []
+            #expect(lines.map(\.id) == ["Q1"])
+            #expect(lines.first?.variant == shop.words.callIt("cloud.portal_approved_unpriced"))
+            await shop.moveJob("Q1", to: .pending)
+            #expect(shop.attention?.items.contains { $0.kind == "approval_held" } == false)
+        }
+    }
+
+    @Test("a Salla order that may have the tax twice is said on Today, until the shop has checked it")
+    @MainActor func storeOver_todayAndChecked() async throws {
+        var order = Self.publishedQuote("S1", ["source": .string("salla"), "status": .string("pending"), "price": .number(115)])
+        order["cloudPublished"] = nil
+        var book = Self.lookBook([order])
+        var settings = Shop.settings(book)
+        settings["tax"] = .object(["name": .string("Tax"), "mode": .string("exclusive"), "rates": .array([
+            .object(["id": .string("t"), "label": .string("Tax"), "percent": .number(15)])])])
+        book["settings"] = .object(settings)
+        try await withPerfBook(book) { shop, url in
+            let over = try #require(shop.storeOver["S1"])
+            #expect(over.reported == 115 && over.billed == 132.25)
+            let line = try #require(shop.attention?.items.first { $0.kind == "store_over" })
+            #expect(line.id == "S1")
+            #expect(line.variant?.contains("132.25") == true && line.variant?.contains("{") == false)
+            await shop.storeTotalChecked("S1")
+            #expect(shop.storeOver.isEmpty)
+            #expect(shop.attention?.items.contains { $0.kind == "store_over" } == false)
+            let saved = try DepositsAndRemindersTests.onDisk(url, "S1")
+            #expect(saved["price"] == .number(115), "nothing but the mark changed")
+            #expect(saved[StoreBilledOver.checkedKey] != nil)
         }
     }
 

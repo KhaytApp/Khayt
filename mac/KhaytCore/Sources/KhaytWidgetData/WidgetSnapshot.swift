@@ -54,7 +54,7 @@ public struct ShopWidgetSnapshot: Codable, Sendable, Equatable {
     public var lowSpools: [LowSpool]?
     /// How many spools are low in all, which may be more than are listed.
     public var lowSpoolCount: Int?
-    /// The jobs waiting for a printer, in the board's own order (urgent, then
+    /// The jobs waiting for a printer, in the board's own order (late, today, next; urgent, then
     /// due date, then longest waiting), at most `listLimit`. No customer.
     public var upNext: [QueuedJob]?
     /// How many jobs are waiting in all.

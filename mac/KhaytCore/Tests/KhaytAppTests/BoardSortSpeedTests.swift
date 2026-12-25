@@ -32,20 +32,39 @@ struct BoardSortSpeedTests {
         #expect(Order.day("2026-11-02T22:30:00Z") != nil)
     }
 
-    @Test("the board's order is the comparison's order")
-    func boardSortedMatchesBoardOrder() {
-        func job(_ id: String, priority: Bool = false, due: String = "", date: String) -> Order {
-            let row: JSONValue = .object(["id": .string(id), "date": .string(date), "status": .string("pending"),
-                                          "project": .string(id), "priority": .bool(priority),
-                                          "dueDate": .string(due)])
-            return try! JSONDecoder().decode(Order.self, from: JSONEncoder().encode(row))
-        }
-        let jobs = [job("A", due: "2026-11-09", date: "2026-11-01"),
-                    job("B", priority: true, date: "2026-10-01"),
-                    job("C", due: "2026-11-03", date: "2026-10-20"),
-                    job("D", date: "2026-09-01"),
-                    job("E", due: "2026-11-03", date: "2026-10-01")]
-        #expect(Shop.boardSorted(jobs).map(\.id) == jobs.sorted(by: Shop.boardOrder).map(\.id))
-        #expect(Shop.boardSorted(jobs).map(\.id) == ["B", "E", "C", "A", "D"])
+    static func job(_ id: String, status: String = "pending", level: String? = nil, due: String = "", date: String) -> Order {
+        var row: [String: JSONValue] = ["id": .string(id), "date": .string(date), "status": .string(status),
+                                        "project": .string(id), "dueDate": .string(due)]
+        if let level { row["priorityLevel"] = .string(level); row["priority"] = .bool(level != "normal") }
+        return try! JSONDecoder().decode(Order.self, from: JSONEncoder().encode(JSONValue.object(row)))
+    }
+
+    @Test("board, widget and menu bar use the one job order")
+    func oneOrderEverywhere() throws {
+        let now = try #require(Order.day("2026-11-05")).addingTimeInterval(12 * 3600)
+        let jobs = [Self.job("NODATE", date: "2026-09-01"),
+                    Self.job("NEXT-URGENT", level: "urgent", due: "2026-11-09", date: "2026-11-01"),
+                    Self.job("TODAY", status: "queued", due: "2026-11-05", date: "2026-11-01"),
+                    Self.job("URGENT", level: "urgent", date: "2026-11-02"),
+                    Self.job("LATE", due: "2026-11-03", date: "2026-10-20"),
+                    Self.job("LATE-HIGH", level: "high", due: "2026-11-04", date: "2026-10-01")]
+        let want = ["LATE-HIGH", "LATE", "URGENT", "TODAY", "NEXT-URGENT", "NODATE"]
+        #expect(Shop.boardSorted(jobs, now: now).map(\.id) == want)
+        let widget = WidgetFeed.upNext(jobs, now: now)
+        #expect(widget.map(\.id) == want, "a queued job waits as well")
+        #expect(widget.filter(\.urgent).map(\.id) == ["URGENT", "NEXT-URGENT"], "high is not urgent")
+        #expect(FloorRead.nextUp(jobs, proposed: [], today: now)?.id == "LATE-HIGH")
+        #expect(Shop.boardStage(jobs[2]) == .pending, "queued stands with the waiting ones")
+    }
+
+    @Test("a job on hold or in QC is never next; one id twice loses neither job")
+    func waitingAndDoubles() throws {
+        let now = try #require(Order.day("2026-11-05"))
+        let held = Self.job("HELD", status: "on_hold", level: "urgent", date: "2026-11-01")
+        let qc = Self.job("QC", status: "qc", due: "2026-11-01", date: "2026-11-01")
+        #expect(WidgetFeed.upNext([held, qc], now: now).isEmpty)
+        #expect(FloorRead.nextUp([held, qc], proposed: ["HELD"], today: now) == nil)
+        let twice = [Self.job("A", date: "2026-11-01"), Self.job("A", date: "2026-11-02")]
+        #expect(Shop.boardSorted(twice, now: now).count == 2)
     }
 }

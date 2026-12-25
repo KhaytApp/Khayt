@@ -553,6 +553,8 @@
  "mac.delete_job_invoiced": "Facturée : annulez plutôt",
  "mac.delete_job_paid": "A des paiements : annulez plutôt",
  "mac.delete_jobs_action": "Supprimer les commandes",
+ "mac.delete_jobs_everywhere": "Elles seront supprimées de tous vos appareils. Khayt écrit d’abord une sauvegarde.",
+ "mac.delete_no_backup": "Rien n’a été supprimé, car aucune sauvegarde n’a pu être écrite avant : {why}",
  "mac.delete_jobs_goes": "Seule la commande elle-même disparaît, avec ses impressions et ses photos.",
  "mac.delete_jobs_none": "Aucune des commandes choisies ne peut être supprimée : elles sont facturées ou payées. Annulez-les plutôt.",
  "mac.delete_jobs_skipped": "Laissées de côté, car facturées ou payées : {n}. Annulez-les plutôt.",

@@ -65,6 +65,14 @@ extension Shop {
             return OneOrderEdit(order: .object(StorePaymentAnswer.notPaid(o)), republish: true)
         }
     }
+
+    /// "I've checked it": this store order isn't listed again. Its price, bill and page stay as they are.
+    func storeTotalChecked(_ id: Order.ID, now: Date = Date()) async {
+        await writeToOneOrder(id, named: words.callIt("bnpl.checked"), as: .person("invoicing", "edit")) { order, _, _ in
+            guard case .object(let o) = order else { return OneOrderEdit(order: order) }
+            return OneOrderEdit(order: .object(StoreBilledOver.checked(o, nowIso: StoreWriter.iso(now))))
+        }
+    }
 }
 
 /// On the job, while the store's word is unanswered: what it said, why nothing is asked for, and the way out.
@@ -92,6 +100,31 @@ struct StorePaidBlock: View {
                 Button(shop.words.callIt("common.cancel"), role: .cancel) {}
             } message: {
                 Text(shop.words.callIt("store.paid_not_body"))
+            }
+        }
+    }
+}
+
+/// On a Salla or Zid order that may be billed with the tax twice: both figures, what to do, and the way to
+/// say it's right.
+struct StoreOverBlock: View {
+    let shop: Shop
+    let job: Order
+
+    var body: some View {
+        if let over = shop.storeOver[job.id] {
+            let params = shop.storeOverParams(job, over)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(shop.words.callIt("store.over_line", params))
+                    .font(TypeScale.body(weight: .semibold)).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(shop.words.callIt(over.invoiced ? "store.over_invoiced" : "store.over_check", params))
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if shop.canMoveJobs {
+                    Button(shop.words.callIt("bnpl.checked")) { Task { await shop.storeTotalChecked(job.id) } }
+                        .buttonStyle(.link).font(TypeScale.body())
+                }
             }
         }
     }

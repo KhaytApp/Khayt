@@ -191,7 +191,9 @@ struct PortalOwnerTests {
             let words = Words()
             await words.load(lang, engine: engine)
             for key in ["cloud.portal_approved", "cloud.portal_approved_advanced", "cloud.portal_declined",
-                        "cloud.portal_declined_earlier", "cloud.portal_deposit_paid", "cloud.portal_no_response"] {
+                        "cloud.portal_declined_earlier", "cloud.portal_deposit_paid", "cloud.portal_no_response",
+                        "cloud.portal_approved_earlier", "cloud.portal_approved_behind", "cloud.portal_approved_gave_up",
+                        "cloud.portal_approved_unpriced", "cloud.portal_declined_new"] {
                 #expect(words.callIt(key) != key, "\(lang): \(key)")
             }
         }

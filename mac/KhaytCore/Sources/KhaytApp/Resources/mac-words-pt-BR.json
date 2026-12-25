@@ -553,6 +553,8 @@
  "mac.delete_job_invoiced": "Faturado: cancele em vez disso",
  "mac.delete_job_paid": "Tem pagamentos: cancele em vez disso",
  "mac.delete_jobs_action": "Excluir trabalhos",
+ "mac.delete_jobs_everywhere": "Eles saem de todos os seus dispositivos. O Khayt grava um backup antes.",
+ "mac.delete_no_backup": "Nada foi excluído, porque não foi possível gravar um backup antes: {why}",
  "mac.delete_jobs_goes": "Só o próprio trabalho é excluído, com suas execuções de impressão e fotos.",
  "mac.delete_jobs_none": "Nenhum dos trabalhos escolhidos pode ser excluído: estão faturados ou pagos. Cancele-os em vez disso.",
  "mac.delete_jobs_skipped": "Mantidos, porque estão faturados ou pagos: {n}. Cancele-os em vez disso.",

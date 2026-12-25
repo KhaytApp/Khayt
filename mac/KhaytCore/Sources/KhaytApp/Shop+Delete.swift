@@ -211,14 +211,22 @@ extension Shop {
                                          skipped: chosen.count - free.count,
                                          inventory: inventoryRows, expenses: expenseRows,
                                          unlinked: [wasteRows, timeEntryRows, loyaltyRows],
+                                         everywhere: deletesEverywhere(free.count),
                                          words: words).joined(separator: "\n"))
     }
+
+    /// More jobs than this at once, in a shop that syncs, and the delete is no slip of one row: they go
+    /// from every device. The question says so, and a checked backup is written first (Dev Hub, Dec 25).
+    nonisolated static let manyJobs = 20
+
+    func deletesEverywhere(_ count: Int) -> Bool { count > Self.manyJobs && cloudShopId != nil }
 
     /// What the job question says under its title: which jobs, what goes with
     /// them, what stays, what was left out, and that Undo brings it back.
     static func jobDeleteLines(ids: [String], names: [String], skipped: Int,
                                inventory: [JSONValue], expenses: [JSONValue],
-                               unlinked: [[JSONValue]], words: Words) -> [String] {
+                               unlinked: [[JSONValue]], everywhere: Bool = false,
+                               words: Words) -> [String] {
         let wanted = Set(ids)
         func pointsAt(_ row: JSONValue) -> Bool {
             guard let o = asObject(row), let id = plainString(o["orderId"]) else { return false }
@@ -238,6 +246,10 @@ extension Shop {
                 lines.append(words.callIt("mac.delete_and_more",
                                           ["n": .number(Double(names.count - deleteNamesShown))]))
             }
+            lines.append("")
+        }
+        if everywhere {
+            lines.append(words.callIt("mac.delete_jobs_everywhere"))
             lines.append("")
         }
         lines.append(words.callIt("mac.delete_jobs_goes"))
@@ -308,6 +320,16 @@ extension Shop {
         let ids = asked.filter { kept[$0] == nil }
         let stayed = saidKept(kept, ofOne: asked.count == 1)
         guard !ids.isEmpty else { moveNotices = stayed.map { [$0] } ?? []; return }
+        if deletesEverywhere(ids.count) {
+            do {
+                try await Backups.writeChecked(for: build, engine: engine, holding: Set(ids))
+                lastBackup = Backups.lastBackupDay(in: Backups.directory(for: build))
+            } catch {
+                moveNotices = stayed.map { [$0] } ?? []
+                moveProblem = words.callIt("mac.delete_no_backup", ["why": .string(self.said(error))])
+                return
+            }
+        }
         // The links that are up, read BEFORE the records go.
         let published = ids.compactMap { pageToTakeDown($0) }
         var outcome: KhaytEngine.Deleted?

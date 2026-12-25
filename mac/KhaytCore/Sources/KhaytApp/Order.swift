@@ -995,6 +995,15 @@ enum Stage: String, CaseIterable, Identifiable, Sendable {
 }
 
 extension Order {
+    /// Urgent, high or normal, by the shared rule.
+    var level: JobOrder.Level { JobOrder.Level(word: priorityLevel, flag: priority) }
+
+    /// What the shared job order reads of a job.
+    var forOrder: JobOrder.Job {
+        JobOrder.Job(id: id, status: status.isEmpty ? nil : status, level: level, due: dueDate,
+                     made: date, machineId: machineId, machineName: nil, voided: voided)
+    }
+
     /// The job's place in the pipeline (`Stage.rank`); a status this app does
     /// not know sorts after every one it does.
     var stageRank: Int { Stage.of(self)?.rank ?? Stage.allCases.count }

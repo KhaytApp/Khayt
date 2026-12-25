@@ -6947,6 +6947,10 @@ final class Words {
         "mac.delete_jobs_title_one": ["en": "Delete {n} job?", "ar": "حذف طلب واحد؟"],
         "mac.delete_jobs_title_two": ["en": "Delete {n} jobs?", "ar": "حذف عملين؟"],
         "mac.delete_jobs_title_few": ["en": "Delete {n} jobs?", "ar": "حذف {n} أعمال؟"],
+        "mac.delete_jobs_everywhere": ["en": "They go from all your devices. Khayt writes a backup first.",
+                                       "ar": "ستُحذف من جميع أجهزتك. ينشئ خيط نسخة احتياطية أولًا."],
+        "mac.delete_no_backup": ["en": "Nothing was deleted, because no backup could be written first: {why}",
+                                 "ar": "لم يُحذف شيء، لأنه تعذّر إنشاء نسخة احتياطية أولًا: {why}"],
         "mac.delete_jobs_goes": ["en": "Nothing goes but the job itself, with its print runs and photos.",
                                  "ar": "لا يُحذف إلا الطلب نفسه، مع سجلات طباعته وصوره."],
         "mac.delete_jobs_unlinked": ["en": "Its expenses, filament use, waste and time entries stay in the books, unlinked ({n}).",
@@ -7730,6 +7734,9 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // A Salla or Zid order that may be billed with the tax twice (Dec 25), in the desktop's words.
+        "store.over_line", "store.over_check", "store.over_invoiced", "dash.attn_store_over", "dash.attn_store_over_inv",
+        "secret.area.salla", "secret.area.zid", "bnpl.checked",
         // Why nothing was sliced (Dec 25), in the desktop's words.
         "slicer.bambu_model", "slicer.bambu_project", "slicer.bed_cold", "slicer.no_printer_profile",
         "slicer.no_process_profile", "slicer.no_filament_profile", "slicer.no_printer_chosen", "slicer.no_profiles", "slicer.no_material_profile",

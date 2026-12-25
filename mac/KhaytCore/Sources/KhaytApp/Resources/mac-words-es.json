@@ -553,6 +553,8 @@
  "mac.delete_job_invoiced": "Facturado: mejor cancélalo",
  "mac.delete_job_paid": "Tiene pagos: mejor cancélalo",
  "mac.delete_jobs_action": "Eliminar trabajos",
+ "mac.delete_jobs_everywhere": "Se eliminan de todos tus dispositivos. Khayt guarda antes una copia de seguridad.",
+ "mac.delete_no_backup": "No se eliminó nada, porque antes no se pudo guardar una copia de seguridad: {why}",
  "mac.delete_jobs_goes": "Solo se va el trabajo, con sus tiradas de impresión y fotos.",
  "mac.delete_jobs_none": "Ninguno de los trabajos elegidos se puede eliminar: están facturados o pagados. Cancélalos en su lugar.",
  "mac.delete_jobs_skipped": "Se dejan como están, porque están facturados o pagados: {n}. Cancélalos en su lugar.",

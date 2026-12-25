@@ -1,0 +1,1 @@
+- Mac: a Salla or Zid order that may be billed with the tax twice is now said on Today and on the job, with both figures. This can be so for orders from before December 2026 in a shop that adds tax on top of its prices. Khayt changes nothing. Press "I've checked it" once you have looked.

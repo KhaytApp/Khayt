@@ -553,6 +553,8 @@
  "mac.delete_job_invoiced": "已开票：请改为取消",
  "mac.delete_job_paid": "有付款记录：请改为取消",
  "mac.delete_jobs_action": "删除订单",
+ "mac.delete_jobs_everywhere": "它们会从你的所有设备上删除。Khayt 会先写入一份备份。",
+ "mac.delete_no_backup": "未删除任何内容，因为无法先写入备份：{why}",
  "mac.delete_jobs_goes": "只会删除订单本身，连同其打印记录和照片。",
  "mac.delete_jobs_none": "所选订单均无法删除：它们已开票或已付款。请改为取消。",
  "mac.delete_jobs_skipped": "已跳过，因为已开票或已付款：{n}。请改为取消这些订单。",

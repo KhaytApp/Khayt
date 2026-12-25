@@ -553,6 +553,8 @@
  "mac.delete_job_invoiced": "Faturalandı: bunun yerine iptal edin",
  "mac.delete_job_paid": "Ödemesi var: bunun yerine iptal edin",
  "mac.delete_jobs_action": "İşleri Sil",
+ "mac.delete_jobs_everywhere": "Tüm cihazlarınızdan silinirler. Khayt önce bir yedek yazar.",
+ "mac.delete_no_backup": "Önce yedek yazılamadığı için hiçbir şey silinmedi: {why}",
  "mac.delete_jobs_goes": "Yalnızca işin kendisi silinir; baskı çalışmaları ve fotoğrafları da onunla gider.",
  "mac.delete_jobs_none": "Seçilen işlerin hiçbiri silinemez: faturalandılar veya ödendiler. Bunun yerine iptal edin.",
  "mac.delete_jobs_skipped": "Faturalandıkları veya ödendikleri için dokunulmayanlar: {n}. Bunları iptal edin.",

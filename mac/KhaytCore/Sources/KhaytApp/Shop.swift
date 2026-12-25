@@ -262,6 +262,8 @@ final class Shop {
     /// Not `invoicesToChase`, which is who is due a reminder MESSAGE (its grace days, cooldown, count
     /// and switch), and not the toolbar's "{n} late", which is unfinished work past its delivery date.
     private(set) var pastPaymentDateIds: Set<Order.ID> = []
+    /// Store orders that may have the tax twice (`resolveStoreOver`).
+    private(set) var storeOver: [Order.ID: StoreBilledOver.Found] = [:]
     private(set) var quotesToChase: [Chase] = []
     /// This month's revenue, whatever period the tiles are showing.
     ///
@@ -318,11 +320,27 @@ final class Shop {
                 return item
             }
         }
-        guard !portal.isEmpty || !held.isEmpty else { return attn }
+        // Quotes a customer approved that wait on the shop: the rule's `approval_held`, before `portal`.
+        let approved = heldApprovals.keys.sorted().compactMap { id -> DashboardFacts.Item? in
+            guard let line = heldApprovalLine(id), let job = orders.first(where: { $0.id == id }) else { return nil }
+            var item = DashboardFacts.Item(severity: "warn", kind: "approval_held", id: id, name: job.project)
+            item.variant = line
+            return item
+        }
+        // Store orders that may be billed with the tax twice: the rule's `store_over`, before `approval_held`.
+        let taxed = storeOver.isEmpty ? [] : orders.compactMap { job -> DashboardFacts.Item? in
+            guard let over = storeOver[job.id] else { return nil }
+            var item = DashboardFacts.Item(severity: "warn", kind: "store_over", id: job.id, name: job.project)
+            item.variant = words.callIt(over.invoiced ? "dash.attn_store_over_inv" : "dash.attn_store_over",
+                                        storeOverParams(job, over))
+            return item
+        }
+        guard !portal.isEmpty || !held.isEmpty || !approved.isEmpty || !taxed.isEmpty else { return attn }
         var items = attn.items
         let at = items.firstIndex { $0.kind == "order" } ?? items.count
-        items.insert(contentsOf: held + portal, at: at)
-        return DashboardFacts.Attention(count: attn.count + held.count + portal.count, items: items)
+        let added = held + taxed + approved + portal
+        items.insert(contentsOf: added, at: at)
+        return DashboardFacts.Attention(count: attn.count + added.count, items: items)
     }
 
     /// Has the cloud refused this job's customer page for good?
@@ -935,7 +953,7 @@ final class Shop {
         // did nothing.
         // And the site, when the shop is looking at one (SiteFilter.swift).
         for order in matching(orders) where inSite(order) {
-            guard let stage = simple ? simpleColumn(order) : Stage.of(order) else { continue }
+            guard let stage = simple ? simpleColumn(order) : Self.boardStage(order) else { continue }
             out[stage, default: []].append(order)
         }
         for (stage, jobs) in out {
@@ -945,46 +963,33 @@ final class Shop {
                 out[stage] = jobs.sorted { ($0.completedAt ?? "") > ($1.completedAt ?? "") }
                 continue
             }
-            // Urgent first, then by due date, then by what has been waiting
-            // longest — the order someone would work through them in. Each
-            // job's two days are read once, not once per comparison (Nov 2026:
-            // parsing them inside the sort was most of the Board's draw).
+            // The one order every Khayt app works in (`JobOrder`). Each job's
+            // days are read once, not once per comparison (Nov 2026: parsing
+            // them inside the sort was most of the Board's draw).
             out[stage] = Self.boardSorted(jobs)
         }
         return out
     }
 
-    /// The order a column is worked through: urgent first, then by due date,
-    /// then by what has been waiting longest. The desktop widget's "Up next"
-    /// is the waiting column in this same order (`WidgetFeed.upNext`).
-    nonisolated static func boardOrder(_ a: Order, _ b: Order) -> Bool {
-        boardOrder(BoardKey(a), BoardKey(b))
+    /// The column a job stands in: a queued job waits like a pending one, so
+    /// it stands with them. nil: no column (`unplaced`).
+    nonisolated static func boardStage(_ order: Order) -> Stage? {
+        order.status == "queued" ? .pending : Stage.of(order)
     }
 
-    /// What `boardOrder` compares, read off a job once.
-    struct BoardKey: Sendable {
-        let priority: Bool
-        let due: Date?
-        let day: Date
-        init(_ o: Order) {
-            priority = o.priority
-            due = Order.day(o.dueDate)
-            day = o.day ?? .distantPast
-        }
-    }
-
-    nonisolated static func boardOrder(_ a: BoardKey, _ b: BoardKey) -> Bool {
-        if a.priority != b.priority { return a.priority }
-        if let da = a.due, let db = b.due, da != db { return da < db }
-        if (a.due == nil) != (b.due == nil) { return a.due != nil }
-        return a.day < b.day
-    }
-
-    /// `jobs` in `boardOrder`, each job's days read once.
-    nonisolated static func boardSorted(_ jobs: [Order]) -> [Order] {
-        jobs.map { ($0, BoardKey($0)) }
-            .sorted { boardOrder($0.1, $1.1) }
-            .map(\.0)
+    /// `jobs` in the one order every Khayt app works in (`JobOrder`): late,
+    /// today, next, no date; urgent, high, then normal inside each. Every job
+    /// given comes back, finished ones and quotes too. The board, the list of
+    /// jobs, the widget's "Up next" and the menu bar read this and nothing else.
+    nonisolated static func boardSorted(_ jobs: [Order], now: Date = Date()) -> [Order] {
+        // By place, not by id: a damaged book can hold one id twice.
+        var places = Dictionary(grouping: jobs.indices, by: { jobs[$0].id })
+        return JobOrder.arranged(jobs.map(\.forOrder), now: now, zone: Calendar.book.timeZone, openOnly: false)
+            .compactMap { row in
+                guard let at = places[row.job.id]?.first else { return nil }
+                places[row.job.id]?.removeFirst()
+                return jobs[at]
+            }
     }
 
     /// The jobs that match what is typed in the search box, or all of them.
@@ -1021,7 +1026,7 @@ final class Shop {
     /// are counted rather than dropped: the board's job is to show where the
     /// work is, and quietly leaving some of it out is the one thing it must not
     /// do.
-    var unplaced: [Order] { matching(orders).filter { Stage.of($0) == nil } }
+    var unplaced: [Order] { matching(orders).filter { Self.boardStage($0) == nil } }
 
     /// The sources that can actually be opened on this Mac. A menu offering a
     /// store that is not there is a dead end dressed up as a choice.
@@ -2165,6 +2170,33 @@ final class Shop {
         }
         // Set only on a change: an Observable setter redraws whatever reads it.
         if ids != pastPaymentDateIds { pastPaymentDateIds = ids }
+        resolveStoreOver()
+    }
+
+    /// The Salla and Zid orders that may be billed with the tax twice
+    /// (`StoreBilledOver`), worked out with each load: a pass over the book
+    /// that stops at once on every job that didn't come from those stores.
+    /// None in a book that doesn't sell.
+    private func resolveStoreOver() {
+        var found: [Order.ID: StoreBilledOver.Found] = [:]
+        if keepsPrices {
+            let settings = settingsDict
+            for row in orderRows {
+                guard case .object(let order) = row, StoreBilledOver.mayBe(order), let id = Self.rowId(order["id"]),
+                      let over = StoreBilledOver.found(order, settings: settings, orders: orderRows) else { continue }
+                found[id] = over
+            }
+        }
+        if found != storeOver { storeOver = found }
+    }
+
+    /// The words' figures for one of them, in the job's own currency.
+    func storeOverParams(_ job: Order, _ over: StoreBilledOver.Found) -> [String: JSONValue] {
+        let code = PortalPaymentQuestion.jobCurrency(orderRow(job.id) ?? .null, settings: settingsDict, clients: clientRows)
+        func money(_ amount: Double) -> JSONValue { .string(Self.bnplPaidText(amount, code)) }
+        return ["name": .string(job.project.isEmpty ? job.reference : job.project),
+                "service": .string(words.callIt("secret.area." + over.platform)),
+                "billed": money(over.billed), "total": money(over.reported), "over": money(over.over)]
     }
 
     /// A row's id as `Order.id` holds it: hex strings, and a number in an old book.
@@ -2926,6 +2958,9 @@ final class Shop {
     @ObservationIgnored var cloudTakenInAt: Date?
     /// Pages behind a phone's change that this Mac can't send (`pagesLeftBehind`).
     var pagesLeft: Set<Order.ID> = []
+    /// Quotes a customer approved that wait on the shop, with the key of the
+    /// sentence that says why (`noteHeldApproval`).
+    var heldApprovals: [Order.ID: String] = [:]
     /// Owed customer messages being sent right now (`drainOwedMessages`), so
     /// two drains never send one twice.
     @ObservationIgnored var owedInFlight: Set<String> = []
