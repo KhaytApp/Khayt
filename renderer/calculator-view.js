@@ -72,7 +72,7 @@
     const priced = val('spoolCost') !== '';
     group('calcGMaterial', !priced ? '' : t('calc.h_material', {
       amount: iso(`${times}${fmtCount(Math.round(grams * 10) / 10)} ${unit()}`), price: iso(fmtMoney(n(val('spoolCost')))),
-      size: iso(`${fmtCount(isResin() ? 1000 : Math.max(1, n(val('spoolWeight'))))} ${unit()}`) })
+      size: iso(`${fmtCount(Math.max(1, n(val('spoolWeight'))))} ${unit()}`) })
       + (packaging >= CENT ? ', ' + t('calc.h_packaging', { amount: iso(fmtMoney(packaging)) }) : ''), bare.material * q, counted);
     // The hours it charges: preparation is once for the line on some parts, on each piece on others.
     const rate = n(val('laborRate')), hrs = rate > 0 ? f.bd.labor * q / rate : (n(val('prepTime')) + n(val('postTime'))) * q;

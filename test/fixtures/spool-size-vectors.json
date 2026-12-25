@@ -1,0 +1,165 @@
+{
+ "inventory": [
+  {
+   "id": "R",
+   "material": "Grey Resin",
+   "materialType": "resin",
+   "cost": 120,
+   "spoolWeight": 500,
+   "weight": 90
+  },
+  {
+   "id": "F",
+   "material": "PLA",
+   "cost": 60,
+   "spoolWeight": 750,
+   "weight": 750
+  }
+ ],
+ "cases": [
+  {
+   "why": "a 500 mL bottle at 120",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "R",
+    "spoolCost": 120,
+    "spoolWeight": 500,
+    "printWeight": 86
+   },
+   "cost": 20.64,
+   "material": 20.64
+  },
+  {
+   "why": "a 1,000 mL bottle",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "R",
+    "spoolCost": 120,
+    "spoolWeight": 1000,
+    "printWeight": 86
+   },
+   "cost": 10.32,
+   "material": 10.32
+  },
+  {
+   "why": "a 5,000 mL can",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "R",
+    "spoolCost": 900,
+    "spoolWeight": 5000,
+    "printWeight": 80,
+    "supportWeight": 6
+   },
+   "cost": 15.48,
+   "material": 15.48
+  },
+  {
+   "why": "resin whose size nobody gave: 1,000 mL",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "R",
+    "spoolCost": 120,
+    "printWeight": 86
+   },
+   "cost": 10.32,
+   "material": 10.32
+  },
+  {
+   "why": "a 500 g spool",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "F",
+    "spoolCost": 60,
+    "spoolWeight": 500,
+    "printWeight": 86
+   },
+   "cost": 10.32,
+   "material": 10.32
+  },
+  {
+   "why": "a 750 g spool",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "F",
+    "spoolCost": 60,
+    "spoolWeight": 750,
+    "printWeight": 86
+   },
+   "cost": 6.88,
+   "material": 6.88
+  },
+  {
+   "why": "a 2 kg spool",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "F",
+    "spoolCost": 160,
+    "spoolWeight": 2000,
+    "printWeight": 86
+   },
+   "cost": 6.88,
+   "material": 6.88
+  },
+  {
+   "why": "several colours, the largest from the bottle: their sum over their own weight",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "R",
+    "colours": [
+     {
+      "filamentId": "R",
+      "grams": 80,
+      "cost": 6
+     },
+     {
+      "filamentId": "F",
+      "grams": 20,
+      "cost": 2
+     }
+    ],
+    "spoolCost": 8,
+    "spoolWeight": 100,
+    "printWeight": 100
+   },
+   "cost": 8,
+   "material": 8
+  },
+  {
+   "why": "resin as an extra material, from a bottle with little left",
+   "part": {
+    "qty": 1,
+    "failureRate": 0,
+    "printTime": 0,
+    "filamentId": "F",
+    "spoolCost": 60,
+    "spoolWeight": 750,
+    "printWeight": 10,
+    "extraMaterials": [
+     {
+      "material": "Grey Resin",
+      "weight": 12
+     }
+    ]
+   },
+   "cost": 3.68,
+   "material": 3.68
+  }
+ ]
+}
