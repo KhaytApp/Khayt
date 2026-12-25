@@ -27,12 +27,15 @@ struct SpoolDetailPage: View {
     /// Tapped or typed and not written yet; leaving the page writes it.
     @State private var unwritten = SpoolWeightEdit()
     @State private var isWriting = false
+    /// The most this page has shown on the spool (`SpoolWeightEdit.clamped`).
+    @State private var held: Int
 
     init(spool: InventorySpool, onChanged: @escaping () async -> Void = {}) {
         self.spool = spool
         self.onChanged = onChanged
         let grams = Int(held: (spool.remainingGrams ?? 0).rounded())
         _remaining = State(initialValue: grams)
+        _held = State(initialValue: grams)
     }
 
     private var low: Bool { remaining > 0 && remaining <= 200 }
@@ -249,7 +252,13 @@ struct SpoolDetailPage: View {
     // MARK: - Writing
 
     private func onSpool(_ grams: Int) -> Int {
-        max(0, min(spool.initialWeight.map { Int(held: $0.rounded()) } ?? Int.max, grams))
+        SpoolWeightEdit.clamped(grams, on: spool, held: held)
+    }
+
+    /// The figure as the book or the computer has it.
+    private func show(_ grams: Int) {
+        held = max(held, grams)
+        remaining = grams
     }
 
     /// A typed figure: a weighing, and the total itself.
@@ -296,23 +305,37 @@ struct SpoolDetailPage: View {
             unwritten = SpoolWeightEdit()
             do {
                 let now: Int
-                if edit.total == nil, let left = try await api.adjustSpool(id: spool.id, by: edit.delta) {
+                if edit.total == nil, let left = try await api.adjustSpool(id: spool.id, by: edit.delta, held: held) {
                     now = left
                 } else {
                     if edit.total == nil {
                         // By the computer's route the total is sent. Worked out
                         // once: an answer that was lost is tried again as the
                         // same total, never as the same change twice.
-                        edit.type(try await api.spoolWeightNow(id: spool.id, by: edit.delta))
+                        edit.type(try await api.spoolWeightNow(id: spool.id, by: edit.delta, held: held))
                     }
                     now = edit.total ?? remaining
                     try await api.updateSpoolRemaining(id: spool.id, grams: now)
                 }
-                if unwritten.total == nil { remaining = onSpool(now + unwritten.delta) }
+                if unwritten.total == nil {
+                    show(now)
+                    remaining = onSpool(now + unwritten.delta)
+                }
                 CompanionHaptics.success()
                 await onChanged()
             } catch {
-                unwritten.putBack(edit)
+                if error is CompanionBook.RecordGone {
+                    unwritten = SpoolWeightEdit()
+                } else {
+                    unwritten.putBack(edit)
+                    // The next ± goes on from the total that wasn't sent, not
+                    // from the figure this page was opened with.
+                    if let total = unwritten.total {
+                        held = max(held, edit.total ?? 0)
+                        remaining = onSpool(total)
+                        unwritten.type(remaining)
+                    }
+                }
                 errorMessage = ErrorWords.say(error)
                 CompanionHaptics.warning()
                 return

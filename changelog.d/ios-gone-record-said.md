@@ -1,4 +1,4 @@
-- **iPhone: + and − on a spool count from what is on it now.** If a finished job had taken filament while the spool's page was open, the next tap put that filament back in stock.
+- **iPhone: + and − on a spool count from what is on it now.** If a finished job had taken filament while the spool's page was open, the next tap put that filament back in stock. A roll that holds more than its printed size, after a delivery into it, loses only what you tap.
 - **iPhone: a spool booked in or corrected on a phone shows what later prints took from it.** The phone kept showing the figure from before.
 - iPhone: a spool's weight, a milestone or a request's reminder is no longer shown as saved when the spool, the job or the request was removed on another device in the meantime. It says so instead.
 - iPhone: a payment plan that was also changed on another device while it was open is not saved over that change. The phone says so, and what was typed stays on the screen.

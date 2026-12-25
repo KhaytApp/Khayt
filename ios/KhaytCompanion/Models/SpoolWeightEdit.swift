@@ -26,18 +26,27 @@ struct SpoolWeightEdit: Equatable {
         if let was = unwritten.total { total = was + delta; delta = 0 } else { delta += unwritten.delta }
     }
 
-    /// The spool's weight now with `delta` on it: never below nothing, never
-    /// above the full spool.
-    static func adjusted(_ spool: InventorySpool, by delta: Int) -> Int {
+    /// Never below nothing, never above the full spool, or above what it
+    /// already `held`: a delivery into a roll that wasn't empty leaves 1,400 g
+    /// on a spool recorded as 1,000, and capped at 1,000 one tap on − 50 took
+    /// 400 off.
+    static func clamped(_ grams: Int, on spool: InventorySpool, held: Int) -> Int {
         let full = spool.initialWeight.map { Int(held: $0.rounded()) } ?? 50_000
-        return max(0, min(full, 50_000, Int(held: (spool.remainingGrams ?? 0).rounded()) + delta))
+        return max(0, min(max(full, held), 50_000, grams))
+    }
+
+    /// The spool's weight now with `delta` on it. `held`: the most the page
+    /// has shown on it, so + 50 takes back a − 50.
+    static func adjusted(_ spool: InventorySpool, by delta: Int, held: Int = 0) -> Int {
+        let now = Int(held: (spool.remainingGrams ?? 0).rounded())
+        return clamped(now + delta, on: spool, held: max(held, now))
     }
 
     /// The same of a record in the book, read as every screen reads it. Nil
     /// for one that can't be read: its weight is not known, so none is written.
-    static func adjusted(_ record: [String: JSONValue], by delta: Int) -> Int? {
+    static func adjusted(_ record: [String: JSONValue], by delta: Int, held: Int = 0) -> Int? {
         guard let data = try? JSONEncoder().encode(JSONValue.object(record)),
               let spool = try? JSONDecoder().decode(InventorySpool.self, from: data) else { return nil }
-        return adjusted(spool, by: delta)
+        return adjusted(spool, by: delta, held: held)
     }
 }

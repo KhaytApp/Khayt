@@ -3297,21 +3297,21 @@ final class KhaytAPIClient: ObservableObject {
     /// The ± buttons on a spool, in this phone's book (`BookWriter.adjustSpool`).
     /// Returns what the spool holds after, or nil on a phone that doesn't write
     /// the book: there `spoolWeightNow` is asked and the total sent.
-    func adjustSpool(id: String, by delta: Int) async throws -> Int? {
+    func adjustSpool(id: String, by delta: Int, held: Int = 0) async throws -> Int? {
         guard let book = writableBook, book.exists else { return nil }
-        let left = try await OffMain.run { try BookWriter(book: book).adjustSpool(spoolId: id, by: delta) }
+        let left = try await OffMain.run { try BookWriter(book: book).adjustSpool(spoolId: id, by: delta, held: held) }
         await refreshPendingCount()
         await deliverPending()
         return left
     }
 
     /// What the shop's computer says the spool holds now, `delta` added.
-    func spoolWeightNow(id: String, by delta: Int) async throws -> Int {
+    func spoolWeightNow(id: String, by delta: Int, held: Int = 0) async throws -> Int {
         let shelf = try await get("/api/inventory", requiresPin: true, as: [InventorySpool].self)
         guard let spool = shelf.first(where: { $0.id == id }) else {
             throw CompanionBook.RecordGone(collection: "inventory")
         }
-        return SpoolWeightEdit.adjusted(spool, by: delta)
+        return SpoolWeightEdit.adjusted(spool, by: delta, held: held)
     }
 
     /// File an expense, with an optional photographed receipt.

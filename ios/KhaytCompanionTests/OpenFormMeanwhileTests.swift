@@ -166,6 +166,35 @@ final class OpenFormMeanwhileTests: XCTestCase {
         XCTAssertEqual(try writer.adjustSpool(spoolId: "S-1", by: 5000), 1000, "never more than the full spool")
     }
 
+    /// 400 g left of 1,000, and 1,000 g delivered into the same roll.
+    func testARollThatHoldsMoreThanItsSizeLosesOnlyWhatIsTapped() throws {
+        try elsewhere { root in
+            guard case .array(var rows)? = root["inventory"], case .object(var s) = rows[0] else { return }
+            s["weight"] = .number(1400)
+            rows[0] = .object(s); root["inventory"] = .array(rows)
+        }
+        XCTAssertEqual(try writer.adjustSpool(spoolId: "S-1", by: -50), 1350)
+        XCTAssertEqual(try record("inventory", "S-1")?["weight"], .number(1350))
+        XCTAssertEqual(try writer.adjustSpool(spoolId: "S-1", by: 50, held: 1400), 1400, "+ takes back a −")
+
+        // The page's own limit is the same.
+        let spool = try XCTUnwrap(JSONDecoder().decode(InventorySpool.self, from: Data(#"{"id":"S-1","weight":1400,"spoolWeight":1000}"#.utf8)))
+        XCTAssertEqual(SpoolWeightEdit.clamped(1350, on: spool, held: 1400), 1350)
+        XCTAssertEqual(SpoolWeightEdit.clamped(1450, on: spool, held: 1400), 1400)
+        XCTAssertEqual(SpoolWeightEdit.clamped(1050, on: spool, held: 380), 1000)
+    }
+
+    /// Opened at 500 with 380 on the computer: − 50 is 330, and isn't sent.
+    func testAfterAFailedSendTheNextTapGoesOnFromTheTotal() {
+        var sent = SpoolWeightEdit()
+        sent.type(330)
+        var unwritten = SpoolWeightEdit()
+        unwritten.putBack(sent)
+        let shown = unwritten.total ?? 450      // as the page does
+        unwritten.nudge(from: shown, to: shown - 50)
+        XCTAssertEqual(unwritten.total, 280)
+    }
+
     func testASpoolWhoseWeightCannotBeReadIsNotWritten() throws {
         try elsewhere { $0["inventory"] = .array([.object(["id": .string("S-1"), "weight": .string("about half")])]) }
         XCTAssertThrowsError(try writer.adjustSpool(spoolId: "S-1", by: 50))

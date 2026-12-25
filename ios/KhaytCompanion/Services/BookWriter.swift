@@ -690,12 +690,12 @@ struct BookWriter {
     /// The ± buttons: `delta` on what the spool holds in the book NOW, never
     /// on the figure the page was opened with. A finished job may have taken
     /// filament since, and a total worked out from the old figure put it back.
-    /// Between nothing and the full spool, as the page shows it. Returns what
-    /// the spool holds after.
-    func adjustSpool(spoolId: String, by delta: Int) throws -> Int {
+    /// Kept on the spool as the page shows it (`SpoolWeightEdit.clamped`).
+    /// Returns what the spool holds after.
+    func adjustSpool(spoolId: String, by delta: Int, held: Int = 0) throws -> Int {
         var left: Int?
         try book.updateRecord(BookEdit(.spoolRemaining, spoolId), collection: "inventory", id: spoolId) { record in
-            left = SpoolWeightEdit.adjusted(record, by: delta)
+            left = SpoolWeightEdit.adjusted(record, by: delta, held: held)
             guard let left else { return }
             let grams = JSONValue.number(Double(left))
             record["weight"] = grams
