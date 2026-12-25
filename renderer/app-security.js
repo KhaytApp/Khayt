@@ -68,7 +68,7 @@
    * many wrong ones in a row (lib/main/pin-lockout.js, the Mac's limit).
    */
   async function verifySecret(plain, hash, onUpgraded, forOperatorId) {
-    if (typeof hash !== 'string' || !hash) return { ok: false };
+    if (Array.isArray(hash) ? !hash.length : (typeof hash !== 'string' || !hash)) return { ok: false };
     if (window.hubAPI?.verifyPin) {
       try {
         const answer = await window.hubAPI.verifyPin(String(plain), hash, forOperatorId || undefined);
@@ -83,9 +83,9 @@
             // Never fail the unlock over the upgrade. The PIN was right; if the
             // book cannot be written this moment, the next correct PIN tries
             // again.
-            try { onUpgraded(answer.upgraded); } catch (e) { console.warn('pin upgrade:', e); }
+            try { onUpgraded(answer.upgraded, answer.by); } catch (e) { console.warn('pin upgrade:', e); }
           }
-          return { ok: answer.ok };
+          return answer.by ? { ok: answer.ok, by: answer.by } : { ok: answer.ok };
         }
       } catch (_) { /* fall through to legacy */ }
     }
@@ -198,14 +198,47 @@
     return (await verifyAdminPinDetailed(pin)).ok;
   }
 
-  async function verifyAdminPinDetailed(pin) {
+  /** Everyone whose PIN is an owner's: each active owner who has one, or the one an old book has (getAdminOperator). */
+  function ownersWithPin() {
+    const usable = o => !!(o && o.active !== false && o.pinHash && !isLegacyPin?.(o.pinHash)); // very-old base64 → re-prompt
+    const owners = (operators || []).filter(o => usable(o) && o.roleKey === 'owner');
+    if (owners.length) return owners;
     const admin = getAdminOperator();
-    if (!admin?.pinHash) return { ok: false };
-    if (isLegacyPin?.(admin.pinHash)) return { ok: false }; // very-old base64 → re-prompt
-    return verifySecret(String(pin || ''), admin.pinHash, (upgraded) => {
-      admin.pinHash = upgraded;
-      if (typeof saveAll === 'function') saveAll();
-    }, admin.id);
+    return usable(admin) ? [admin] : [];
+  }
+
+  /** Any owner's PIN: `{ ok, until?, by }`, `by` the id of whose it was. One question to main, so one wrong try. */
+  async function verifyAdminPinDetailed(pin) {
+    const owners = ownersWithPin();
+    if (!owners.length) return { ok: false };
+    if (owners.length === 1) {
+      const id = owners[0].id;
+      const r = await verifySecret(String(pin || ''), owners[0].pinHash, (upgraded) => takeUpgraded(id, upgraded), id);
+      return r.ok ? { ...r, by: id } : r;
+    }
+    return verifySecret(String(pin || ''), owners.map(o => ({ id: o.id, hash: o.pinHash })), (upgraded, id) => takeUpgraded(id, upgraded));
+  }
+
+  /** The hash main re-made of a right PIN, onto the record as it is now. */
+  function takeUpgraded(id, upgraded) {
+    const o = (operators || []).find(x => x && x.id === id);
+    if (!o) return;
+    o.pinHash = upgraded;
+    if (typeof saveAll === 'function') saveAll();
+  }
+
+  /**
+   * May the people become `after`? What only an owner may change (lib/operators.js ownerOnly) asks for an owner's PIN or
+   * the recovery code first, with the lock off too: the list goes to every device of the shop. True: go on.
+   */
+  async function ownerAgrees(after) {
+    const admin = getAdminOperator();
+    // The old book's owner by title is the owner here too, as getAdminOperator reads it.
+    const levelOf = o => (admin && o.id === admin.id && !o.roleKey && o.role === admin.role) ? 'owner'
+      : (o.roleKey || KhaytRbac.roleFromLegacy(o.role, { hasLock: true }));
+    const self = settings.operatorLockEnabled ? settings.activeOperatorId : '';
+    if (!KhaytOperators.ownerOnly(operators, after, { levelOf, self }).length) return true;
+    return !!(await pinOrRecoveryModal({ title: t('sec.verify_title'), message: t('sec.people_owner') }));
   }
 
   function promptTypeConfirmModal(message, confirmPhrase, { title, danger = true, extraHtml = '' } = {}) {
@@ -236,6 +269,7 @@
     });
   }
 
+  /** An owner's PIN, or this computer's recovery code when it has one. → the id of the owner whose PIN it was, true for the code, or false. */
   function pinOrRecoveryModal({ title, message } = {}) {
     return new Promise(resolve => {
       let mode = 'pin';
@@ -246,7 +280,7 @@
             <div class="modal" role="dialog" aria-modal="true" style="max-width:380px;">
               <h3>${escapeHtml(title || t('sec.verify_title'))}</h3>
               <p style="font-size:13px;color:var(--text-muted);">${escapeHtml(message || t('sec.verify_body'))}</p>
-              <div class="seg" style="margin-bottom:12px;">
+              <div class="seg" style="margin-bottom:12px;${settings.recoveryCodeHash ? '' : 'display:none;'}">
                 <button type="button" class="${mode === 'pin' ? 'on' : ''}" data-mode="pin">${escapeHtml(t('sec.use_pin'))}</button>
                 <button type="button" class="${mode === 'recovery' ? 'on' : ''}" data-mode="recovery">${escapeHtml(t('sec.use_recovery'))}</button>
               </div>
@@ -275,7 +309,7 @@
             settings.recoveryCodeHash = upgraded;
             if (typeof saveAll === 'function') saveAll();
           });
-          if (r.ok) { overlay.remove(); resolve(true); return; }
+          if (r.ok) { overlay.remove(); resolve(r.by || true); return; }
           if (err) err.textContent = r.until ? t('pin.cooldown', { time: cooldownLeft(r.until) })
             : (mode === 'pin' ? t('sec.pin_invalid') : t('sec.recovery_invalid'));
         });
@@ -313,7 +347,12 @@
   async function setupAdminSecurity({ pin, recoveryCodePlain, usedCode }) {
     let owner = getAdminOperator();
     const has = !!(owner && owner.pinHash), recovers = has && usedCode !== undefined;
-    if (recovers ? !(await verifyRecoveryCodeDetailed(usedCode, settings.recoveryCodeHash)).ok : has && !(await verifyAdminPin(pin))) return false;
+    if (recovers) { if (!(await verifyRecoveryCodeDetailed(usedCode, settings.recoveryCodeHash)).ok) return false; }
+    else if (has) {
+      const r = await verifyAdminPinDetailed(pin);
+      if (!r.ok) return false;
+      owner = (operators || []).find(o => o && o.id === r.by) || owner;   // of two owners, the one whose PIN it is
+    }
     const pinHash = has && !recovers ? owner.pinHash : await hashSecret(pin);
     const recoveryHash = await hashSecret(normalizeRecoveryCode(recoveryCodePlain));
     // Read again: a pull may have replaced the list while the PIN was hashed.
@@ -363,6 +402,8 @@
     copyRecoveryCode,
     downloadRecoveryCode,
     verifyAdminPin,
+    ownersWithPin,
+    ownerAgrees,
     promptTypeConfirmModal,
     pinOrRecoveryModal,
     verifyDestructiveGate,

@@ -297,10 +297,14 @@
   }
 
   /** The decimals a note's own amount prints with: as issued (`issued.digits`), else the host's own rule for a
-   *  note from before they were kept (`today`). */
+   *  note from before they were kept (`today`). Until 21 Dec 2026 (#3513) every version kept and printed two: such a
+   *  note stays at two, unless its amount needs the third. */
   function notePlaces(note, today) {
     const d = note && note.issued && note.issued.digits;
-    return typeof d === 'string' && /^[0-4]$/.test(d) ? +d : today;
+    if (typeof d === 'string' && /^[0-4]$/.test(d)) return +d;
+    const day = String((note && note.issuedAt) || '').slice(0, 10), a = num(note && note.amount);
+    if (today > 2 && /^\d{4}-\d\d-\d\d$/.test(day) && day < '2026-12-21' && Math.abs(roundAt(a, 2) - a) < 1e-9) return 2;
+    return today;
   }
 
   function creditNote(order, opts) {
@@ -805,7 +809,9 @@
     // places, the line (and, tax inside the price, the Total) is the note's amount at the job's places;
     // the net and VAT lines stay at the invoice's. Two places, and whole units (a yen is exact at two,
     // as its invoice prints it), print as they always did.
-    const ap = notePlaces(n, amountPlaces(o, { settings, clients: c.clients }));
+    // Without the customers: the versions that kept no decimals printed without them, so a customer in dinars never
+    // turns an issued 25.00 into 25.000.
+    const ap = notePlaces(n, amountPlaces(o, { settings }));
     const amountMoney = (x) => String(roundAt(num(x), ap).toFixed(ap)).replace(/\d+/, (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
     let lineMoney = money, totalMoney = money;
     if (ap > 2 && Number.isFinite(num(n.amount))) {

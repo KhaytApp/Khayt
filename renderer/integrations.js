@@ -1621,7 +1621,11 @@ async function publishOrderToCloudPortal(orderId) {
   const pubToken = order.trackingToken;
   if (!pubToken) { toast(t('cloud.portal_no_token') || 'This order has no tracking token yet', 'error'); return; }
   // Its customer was fully erased and the page is still coming down: never put it back up.
-  if (order.portalTakedownPending) { toast(t('cloud.portal_takedown_pending'), 'error'); return; }
+  if (order.portalTakedownPending) {
+    if (pageKnownElsewhere(order)) sayPageElsewhere(pubToken, order.id);
+    else toast(t('cloud.portal_takedown_pending'), 'error');
+    return;
+  }
   if (!portalTrialAllows()) return;
 
   // For a quote, first let the owner attach an optional deposit + their own pay link.
@@ -1726,7 +1730,8 @@ async function publishOrderToCloudPortal(orderId) {
       });
       modal.querySelector('#cpUnpub')?.addEventListener('click', async () => {
         const u = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken });
-        if (u.ok) { order.cloudPublished = false; saveAll(); heldAsItWentDown(pubToken, u.held); toast(t('cloud.portal_unpublished') || 'Link unpublished', 'success'); }
+        if (pageOfAnotherShop(u)) sayPageElsewhere(pubToken, order.id);   // still online: the job keeps its mark
+        else if (u.ok) { order.cloudPublished = false; saveAll(); heldAsItWentDown(pubToken, u.held); toast(t('cloud.portal_unpublished') || 'Link unpublished', 'success'); }
         else toast(t('cloud.unpublish_failed', { error: u.error || '—' }), 'error', 8000);
       });
     },
@@ -2029,6 +2034,11 @@ async function clearAllLogs() {
   const stays = (o) => !!o && saved.get(o.id) !== JSON.stringify(o);
   const gone = printLog.filter((o) => !stays(o));
   printLog = printLog.filter(stays);
+  /* NOT WRITTEN DOWN AS DELETED (review of Dec 25). This book has no shop to tell. Kept, the deletions would wait in it: a copy
+   * of a shop's book used for a trial, or a backup from before the link, signed in later, would delete the jobs everywhere. */
+  const ids = new Set(gone.map((o) => String(o.id)));
+  if (window.KhaytSync && KhaytSync.markKnown) KhaytSync.markKnown('printLog', [], undefined, [...ids]);
+  tombstones = tombstones.filter((x) => !(x && x.collection === 'printLog' && ids.has(String(x.id))));
   saveAll();
   takeDownDeletedPages(gone);
   renderLogs(); renderKanban(); renderAnalytics();

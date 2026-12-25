@@ -23,7 +23,7 @@ function shop({ orders, disk = {}, cloud, answer = async () => ({ ok: true }), p
   const w = {
     printLog: orders, inventory: [], expenses: [], wasteLog: [], timeEntries: [], loyaltyLedger: [], giftCards: [], clients: [], products: [],
     settings: { cloud: cloud || { enabled: true, url: 'https://c', shopId: 's1', token: 'tk' } },
-    KhaytRecordDelete: R, KhaytCloudSync: { hasPulled: () => pulled }, console, setTimeout, Object, Set, JSON,
+    KhaytRecordDelete: R, KhaytPortalOwner: { portalUrl: (u, k) => u + '/p/' + k }, KhaytCloudSync: { hasPulled: () => pulled }, console, setTimeout, Object, Set, JSON,
     localStorage: { getItem: (k) => (k in disk ? disk[k] : null), setItem: (k, v) => { disk[k] = String(v); } },
     hubAPI: { cloudUnpublish: async (o) => { asked.push(plain(o)); return answer(o); } },
     saves: 0, saveAll() { w.saves += 1; }, confirmModal: async () => true, t: (k) => k,
@@ -174,7 +174,7 @@ function asking(o, items, over = {}) {
       if (pay) order.portalPayments = [{ key: PO.portalPaymentQuestion(list, token, { ...order, portalPayments: [] }, {}) && 'k', amount: pay.amount }];
     },
   }, over);
-  Object.assign(w, { payStatus: () => 'unpaid', orderOwedBase: () => 10, fmtPrice: (n) => `${n} SAR`, fmtCount: String, buildExportPayload: () => ({ printLog: w.printLog }) });
+  Object.assign(w, { tombstones: [], payStatus: () => 'unpaid', orderOwedBase: () => 10, fmtPrice: (n) => `${n} SAR`, fmtCount: String, buildExportPayload: () => ({ printLog: w.printLog }) });
   s.backups = [];
   s.counters = [];
   w.numbersFromMain = async (req) => { s.counters.push([req.op, req.orders.length]); return { ok: true }; };
@@ -329,6 +329,31 @@ test('"Delete all jobs": linked to the cloud while the backup was written: nothi
   await s.w.clearAllLogs();
   assert.deepEqual([s.w.printLog.length, s.w.saves, s.said.at(-1)], [1, 0, 'log.clear_linked']);
 });
+test('"Delete all jobs" on a trial copy, or in a backup from before the link, then signing in: the shop keeps its 40 jobs', async () => {
+  const S = require('../lib/sync.js');
+  require('../lib/cloud-inbox.js');
+  const at = '2026-12-01T10:00:00.000Z', jobs = () => Array.from({ length: 40 }, (_, i) => ({ id: 'J' + i, status: 'completed', price: 5, rev: 3, updatedAt: at }));
+  for (const how of ['trial copy', 'restored backup']) {
+    const s = asking({ orders: jobs(), cloud: {} }, [], { KhaytSync: S });
+    const w = s.w, book = () => ({ printLog: w.printLog, clients: w.clients, tombstones: w.tombstones });
+    w.clients = [{ id: 'C1', name: 'Noor', rev: 1, updatedAt: at }];
+    w.saveAll = () => S.stampChanges(book());
+    S.setScope(null); S.seedIndex(book(), undefined, { fresh: how !== 'trial copy' });
+    w.clients = []; w.saveAll();
+    assert.equal(w.tombstones.length, 1, 'an ordinary delete is still written down');
+    w.clients = [{ id: 'C2', name: 'Sami' }];   // typed, and not saved yet
+    await w.clearAllLogs();
+    assert.deepEqual([w.printLog.length, w.tombstones.map((x) => x.id), w.clients[0].rev], [0, ['C1'], 1], how + ': and the unsaved customer is still seen as new');
+    // Signed in to the shop: its own list of what is known, the cloud's book first, then the send.
+    if (!S.setScope('shop-' + how).seeded) S.seedIndex(book());
+    const local = book();
+    globalThis.KhaytCloudInbox.merge(local, { printLog: jobs(), clients: [], tombstones: [] }, {});
+    S.stampChanges(local);
+    assert.equal(local.printLog.length, 40, how);
+    assert.deepEqual(local.tombstones.filter((x) => x.collection === 'printLog'), [], how + ': nothing goes out as deleted');
+  }
+  S.setScope(null);
+});
 test('"Delete all jobs": the counters go past the book first; if that fails nothing is deleted', async () => {
   const s = asking({ orders: [quote(), quote({ id: 'Q2' })], cloud: {} }, []);
   await s.w.clearAllLogs();
@@ -427,7 +452,8 @@ test('a job still in the book takes the answer in: undone, unpublished by hand; 
 test('the client hands `held` on, and only an object', async () => {
   const http = require('node:http');
   const C = require('../lib/cloud-client.js');
-  for (const [body, want] of [[{ ok: true, held: held({ payment: PAID }) }, { ok: true, held: held({ payment: PAID }) }], [{ ok: true }, { ok: true }], [{ ok: true, held: 'x' }, { ok: true }], [{ ok: true, held: [1] }, { ok: true }]]) {
+  for (const [body, want] of [[{ ok: true, held: held({ payment: PAID }) }, { ok: true, held: held({ payment: PAID }) }], [{ ok: true }, { ok: true }], [{ ok: true, held: 'x' }, { ok: true }], [{ ok: true, held: [1] }, { ok: true }],
+    [{ ok: true, removed: true }, { ok: true, removed: true }], [{ ok: true, removed: false }, { ok: true, removed: false }], [{ ok: true, removed: false, reason: 'other-shop' }, { ok: true, removed: false, reason: 'other-shop' }], [{ ok: true, removed: 'no', reason: 1 }, { ok: true }]]) {
     const server = http.createServer((q, r) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(body)); });
     await new Promise((done) => server.listen(0, '127.0.0.1', done));
     try { assert.deepEqual(await C.unpublishPortal(`http://127.0.0.1:${server.address().port}`, 's1', 'tk', 'tok'), want); } finally { server.close(); }
@@ -472,7 +498,7 @@ test('two branches, each its own cloud shop and book: a delete at one never take
   const X = quote({ id: 'X', trackingToken: 'tokX', portalPageBy: { id: 'pc-1', at: '2026-12-25T08:00:00.000Z' } });
   const cloud = (shopId) => ({ enabled: true, url: 'https://c', shopId, token: 't-' + shopId });
   const at = (shopId, book, dead, disk) => {
-    const s = shop({ orders: book, cloud: cloud(shopId), disk, answer: async (o) => ({ ok: o.shopId === 'A' }) });   // the page is A's
+    const s = shop({ orders: book, cloud: cloud(shopId), disk, answer: async (o) => (o.shopId === 'A' ? { ok: true, removed: true } : { ok: true, removed: false, reason: 'other-shop' }) });   // the page is A's
     Object.assign(s.w, { KhaytPortalRefresh: P, knownComputer: () => 'pc-1', tombstones: dead.map((id) => ({ collection: 'printLog', id })) });
     return s;
   };
@@ -480,6 +506,7 @@ test('two branches, each its own cloud shop and book: a delete at one never take
   const b = at('B', [], ['X']);
   assert.equal(b.w.takeDownSyncedDeletes([X]), 1); await tick();
   assert.deepEqual(b.asked.map((a) => [a.shopId, a.token]), [['B', 't-B']]);
+  assert.ok(b.said.includes('cloud.portal_other_shop'), 'and the owner hears that it is still online');
   // Signed in to A: B's list is not A's. A's own pull brings A's deletions only, and X is in A's book.
   const a = at('A', [X], [], b.disk);
   assert.equal(a.w.takeDownSyncedDeletes([X]), 0);
@@ -488,4 +515,49 @@ test('two branches, each its own cloud shop and book: a delete at one never take
   // Changed over from A to B in one window: a job B doesn't have, and whose deletion B doesn't name, stays up.
   const over = at('B', [], ['other']);
   assert.equal(over.w.takeDownSyncedDeletes([X]), 0);
+});
+
+const ELSEWHERE = { ok: true, removed: false, reason: 'other-shop' };
+test('a page of another account: said once with its address, the mark stays, and it is not asked for again', async () => {
+  const jobs = () => [quote({ cloudPublished: false, portalTakedownPending: true, clientErasedAt: '2026-12-25' })];
+  const s = shop({ orders: jobs(), answer: async () => ELSEWHERE });
+  const log = [], says = [];
+  s.w.logActivity = (kind, text, id) => log.push([kind, id]); s.w.t = (k, v) => { if (k === 'cloud.portal_other_shop') says.push(v.page.replace(/[\u2068\u2069]/g, '')); return k; };
+  await s.w.runPortalTakedowns(); await s.w.runPortalTakedowns();
+  assert.equal(s.asked.length, 1);
+  assert.deepEqual(says, ['https://c/p/tokQ1'], 'an erased customer: the page is named by its address');
+  assert.deepEqual(log, [['portal', 'Q1']]);
+  assert.equal(s.w.printLog[0].portalTakedownPending, true);
+  assert.equal(s.w.saves, 1);
+  // Signed in to the account it belongs to: asked again, and taken down there.
+  s.w.settings.cloud = { ...s.w.settings.cloud, shopId: 's2' };
+  s.w.hubAPI.cloudUnpublish = async (o) => { s.asked.push(plain(o)); return { ok: true, removed: true }; };
+  await s.w.runPortalTakedowns();
+  assert.equal(s.asked[1].shopId, 's2');
+  assert.deepEqual(['portalTakedownPending' in s.w.printLog[0], 'portalTakedownElsewhere' in s.w.printLog[0]], [false, false]);
+});
+
+test('the same for a job that was deleted, and for its undo', async () => {
+  const s = shop({ orders: [quote()], answer: async () => ELSEWHERE });
+  await s.w.deleteLog('Q1'); await tick();
+  await s.w.runPortalTakedowns();
+  assert.equal(s.asked.length, 1);
+  assert.deepEqual(entries(s).map((e) => e.elsewhere), [true]);
+  assert.ok(s.said.includes('cloud.portal_other_shop'));
+  const back = { order: quote() };
+  s.w.unpublishRestored([back]);
+  assert.deepEqual([back.order.portalTakedownPending, back.order.portalTakedownElsewhere], [true, 'https://c|s1']);
+});
+
+test('an answer that says no more than before means what it did; no such page is finished too', async () => {
+  for (const answer of [{ ok: true }, { ok: true, removed: true }, { ok: true, removed: false }]) {
+    const s = shop({ orders: [quote({ cloudPublished: false, portalTakedownPending: true })], answer: async () => answer });
+    await s.w.runPortalTakedowns();
+    assert.equal('portalTakedownPending' in s.w.printLog[0], false, JSON.stringify(answer));
+    assert.deepEqual(s.said, []);
+  }
+});
+
+test('"Unpublish" on such a page: the job stays published, and says why', () => {
+  assert.match(read('renderer/integrations.js'), /if \(pageOfAnotherShop\(u\)\) sayPageElsewhere\(pubToken, order\.id\);[^\n]*\n\s*else if \(u\.ok\) \{ order\.cloudPublished = false;/);
 });

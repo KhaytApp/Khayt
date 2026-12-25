@@ -132,6 +132,10 @@ test('refused: not begun again, until a restart or a change in Settings', async 
   s.restart();
   for (let i = 0; i < 3; i++) { await s.look(); await s.pass(20 * MIN); }
   assert.deepEqual(s.ids(), ['A', 'B']);
+  // A sync writes the cloud's revision and its time there every few minutes: that is no change in Settings.
+  settings.cloud = { ...settings.cloud, lastServerRev: 41, lastSyncAt: '2026-12-25T10:00:00.000Z' };
+  await s.look(); await s.pass(20 * MIN);
+  assert.deepEqual(s.ids(), ['A', 'B'], 'a sync doesn\'t lift the stop');
   no = false;
   settings.cloud = { ...settings.cloud, token: 'a new sign-in' };
   await s.look(); await s.pass(20 * MIN);

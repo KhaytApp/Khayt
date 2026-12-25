@@ -626,6 +626,46 @@ function giveReplacedBookAnId() {
   }).catch(() => failed());
 }
 
+/** EVERY list of the book and its settings, as in a new book: before a restore takes its place, and for "Reset all data". The
+ *  one place that names them all; a list left out here stays in a book that is said to be empty. */
+function emptyBook() {
+  printLog = [];
+  inventory = [];
+  templates = [];
+  products = [];
+  clients = [];
+  printers = [];
+  expenses = [];
+  machines = [];
+  waTemplates = defaultWaTemplates();
+  wasteLog = [];
+  machMaintLog = [];
+  consumables = [];
+  suppliers = [];
+  purchaseOrders = [];
+  testPrints = [];
+  locations = [];
+  operators = [];
+  waitingList = [];
+  waitingListHistory = [];
+  timeEntries = [];
+  shiftLogs = [];
+  giftCards = [];
+  slicerProfiles = [];
+  envLogs = [];
+  tombstones = [];
+  machMaintTasks = [];
+  loyaltyLedger = [];
+  subscriptions = [];
+  auditLog = [];
+  printFiles = [];
+  filamentDryLog = [];
+  stockMoves = [];
+  stockSuperseded = [];
+  otherLists = {};
+  settings = defaultSettings();
+}
+
 function replaceStoreFromSnapshot(store) {
   if (!store || store.__corrupt) {
     console.error('replaceStoreFromSnapshot: refusing an empty or corrupt snapshot');
@@ -662,41 +702,7 @@ function replaceStoreFromSnapshot(store) {
       (typeof KhaytStore !== 'undefined' && KhaytStore.SECRET_MASK) || '__KHAYT_MASKED__',
     );
   }
-  printLog = [];
-  inventory = [];
-  templates = [];
-  products = [];
-  clients = [];
-  printers = [];
-  expenses = [];
-  machines = [];
-  waTemplates = defaultWaTemplates();
-  wasteLog = [];
-  machMaintLog = [];
-  consumables = [];
-  suppliers = [];
-  purchaseOrders = [];
-  testPrints = [];
-  locations = [];
-  operators = [];
-  waitingList = [];
-  waitingListHistory = [];
-  timeEntries = [];
-  shiftLogs = [];
-  giftCards = [];
-  slicerProfiles = [];
-  envLogs = [];
-  tombstones = [];
-  machMaintTasks = [];
-  loyaltyLedger = [];
-  subscriptions = [];
-  auditLog = [];
-  printFiles = [];
-  filamentDryLog = [];
-  stockMoves = [];
-  stockSuperseded = [];
-  otherLists = {};
-  settings = defaultSettings();
+  emptyBook();
   applyStoreFromSnapshot(store);
   /* RESEED THE CHANGE INDEX, or the restore deletes the difference everywhere.
    *
@@ -1238,6 +1244,7 @@ function pruneExpiredNotifs() {
     applyStoreFromSnapshot,
     replaceStoreFromSnapshot,
     giveReplacedBookAnId,
+    emptyBook,
     ensureOrderTrackingTokens,
     saveAll,
     flushSave,

@@ -692,7 +692,7 @@ function wireEvents() {
     const keep = sel.value;
     // One already chosen stays in the list, also when this computer hides it.
     const files = shownModels(sel.value);
-    sel.innerHTML = `<option value="">${escapeHtml(t('link.none'))}</option>`
+    sel.innerHTML = `<option value="" data-i18n="link.none">${escapeHtml(t('link.none'))}</option>`
       + files.map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name || f.originalName || f.id)}</option>`).join('');
     sel.value = keep;
   }
@@ -708,7 +708,7 @@ function wireEvents() {
     const PSlib = (typeof KhaytPrintSetups !== 'undefined') ? KhaytPrintSetups : null;
 
     setupSel.disabled = !rec || !setups.length;
-    setupSel.innerHTML = `<option value="">${escapeHtml(t('link.no_setup'))}</option>`
+    setupSel.innerHTML = `<option value="" data-i18n="link.no_setup">${escapeHtml(t('link.no_setup'))}</option>`
       + setups.map((su) => {
         const label = (PSlib && PSlib.describeSetup(su)) || su.name || su.id;
         const st = PSlib ? PSlib.statusOf(su) : '';
@@ -1921,9 +1921,10 @@ function wireEvents() {
           ? t('op.deactivate_confirm', { name: op?.name || '', jobs: refs.jobs, entries: refs.timeEntries })
           : t('op.delete_confirm', { name: op?.name || '' }),
         { danger: true, okText: keeps ? t('op.deactivate') : t('common.delete') },
-      ).then((ok) => {
-        if (!ok) return;
-        operators = KhaytOperators.remove({ operators, printLog, timeEntries }, btn.dataset.id).operators;
+      ).then(async (ok) => {
+        const without = () => KhaytOperators.remove({ operators, printLog, timeEntries }, btn.dataset.id).operators;
+        if (!ok || !(await ownerAgrees(without()))) return;
+        operators = without();
         saveAll();
         renderOperatorsList();
       });

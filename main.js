@@ -619,6 +619,11 @@ ipcMain.handle('hub:export-csv-bundle', async (_e, files) => {
 
 // When main last checked the owner's PIN or the recovery code itself. One check, one wipe.
 let ownerProvenAt = 0;
+let peopleProvenAt = 0;
+/** For the people alone (printer-permission.js guardPeople): the new PIN is typed AFTER the check, so longer than a wipe's. */
+const ownerProvenLately = () => { const age = Date.now() - peopleProvenAt; return peopleProvenAt > 0 && age >= 0 && age < 10 * 60 * 1000; };
+/** What the pulls of this session brought about the shop's people: another device's own change is not asked for again. */
+const pulledPeople = { rights: new Set(), gone: new Set() };
 async function sayNothingWiped(win, why) {
   await dialog.showMessageBox(win || undefined, {
     type: 'error', buttons: ['OK'], title: 'Full wipe',
@@ -1451,27 +1456,26 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
 
 // What a backup holds, counted before it replaces the book (lib/book-summary.js): the lists'
 // lengths only, so nothing is decrypted.
-/** What a copy holds, counted, and in a shop linked to Khayt Cloud what the next sync undoes of it (lib/book-summary.js). */
-function copySummary(copy) {
-  const Book = require('./lib/book-summary.js'), counts = Book.summarize(copy);
+/** What a copy holds, counted, whose cloud shop it is, and in the same shop what the next sync undoes (lib/book-summary.js).
+ *  `unsent`: the window's list of what this computer hasn't sent. */
+function copySummary(copy, unsent) {
   let now = null;
   try { now = readStoreDecryptedFromDisk(); } catch (e) { now = null; }
-  if (now && now.settings && now.settings.cloud && now.settings.cloud.shopId) counts.undone = Book.undone(copy, now);
-  return counts;
+  return require('./lib/book-summary.js').forRestore(copy, now, unsent);
 }
 
-ipcMain.handle('hub:backup-summary', async (_e, backupPath) => {
+ipcMain.handle('hub:backup-summary', async (_e, backupPath, unsent) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
   if (!fs.existsSync(safe)) return null;
-  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8')), unsent); }
   catch (e) { return null; }
 });
 
 // A restore point, counted the same way before it replaces the book.
-ipcMain.handle('hub:restore-point-summary', async (_e, filename) => {
+ipcMain.handle('hub:restore-point-summary', async (_e, filename, unsent) => {
   const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
   if (!fs.existsSync(safe)) return null;
-  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8')), unsent); }
   catch (e) { return null; }
 });
 
@@ -3187,7 +3191,7 @@ require('./lib/main/offsite-backup.js').registerOffsiteBackup({
   getDek: () => (cloudBackend ? cloudDek : null),
   readBookBytes: () => { try { return fs.readFileSync(dataFilePath()); } catch (_) { return null; } },
   // Counted before it replaces the book (lib/book-summary.js): the lists' lengths, nothing else.
-  summarize: (bytes) => copySummary(safeJsonParse(Buffer.from(bytes).toString('utf8'))),
+  summarize: (bytes, unsent) => copySummary(safeJsonParse(Buffer.from(bytes).toString('utf8')), unsent),
   // Only reached by hub:offsite-restore: restored on disk here, masked for the window.
   decryptForWindow: async (bytes, event) => {
     const parsed = safeJsonParse(Buffer.from(bytes).toString('utf8'));
@@ -3623,7 +3627,7 @@ function guardWindowStore(normalized) {
     return { error: 'token_guard_failed' };
   }
   try {
-    const g = PrinterPermission.guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified });
+    const g = PrinterPermission.guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified, people: { proven: ownerProvenLately(), pulled: pulledPeople } });
     if (!g.store) return { error: 'settings_missing' };
     if (g.refused.length) { console.warn('store guard: refused for this role:', g.refused.join(', ')); refused.push(...g.refused); }
     merged = g.store;
@@ -4969,6 +4973,7 @@ ipcMain.handle('hub:linked-pick', async (event) => {
   return pick;
 });
 // Unlinked: forgotten here (it only ever removes, so it may take a path from the renderer).
+ipcMain.handle('hub:linked-forget-all', () => linkedFolders.forgetAll());
 ipcMain.handle('hub:linked-forget', (_e, folder) => linkedFolders.forget(typeof folder === 'string' ? folder : ''));
 let linkedScanStop = null;
 ipcMain.handle('hub:linked-scan', async (event, opts = {}) => {
@@ -6419,8 +6424,11 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
   // The same lock as the pad: the admin PIN and the recovery code count with it.
   const cooling = pinLockout().coolingUntil();
   if (cooling) return { ok: false, error: 'cooling_down', until: cooling };
-  const ok = verifyPin(String(plain ?? ''), stored);
-  if (ok) pinLockout().right();
+  // Several owners: `stored` is `[{ id, hash }]`, one try whoever's it is. `by` says whose it was.
+  const hit = (Array.isArray(stored) ? stored.slice(0, 50) : [{ id: forOperatorId, hash: stored }])
+    .find((o) => o && verifyPin(String(plain ?? ''), o.hash));
+  const ok = !!hit;
+  if (ok) { stored = hit.hash; forOperatorId = hit.id; pinLockout().right(); }
   else {
     const until = pinLockout().wrong();
     if (until) return { ok: false, error: 'cooling_down', until };
@@ -6433,6 +6441,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
     try {
       const disk = readStoreDecryptedFromDisk() || {};
       if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = Date.now();
+      if (ownerProvenAt) peopleProvenAt = ownerProvenAt;
       const ops = (Array.isArray(disk.operators) ? disk.operators : []).filter((o) => o && o.active !== false);
       if (forOperatorId) {
         const o = ops.find((x) => x.id === forOperatorId);
@@ -6444,7 +6453,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
       }
     } catch (_) { /* nothing noted: a later sign-in save is refused, not allowed */ }
   }
-  return { ok, upgraded: ok && needsUpgrade(stored) ? hashPinSalted(String(plain ?? '')) : null };
+  return { ok, by: hit && hit.id, upgraded: ok && needsUpgrade(stored) ? hashPinSalted(String(plain ?? '')) : null };
 });
 
 ipcMain.handle('hub:write-status-page', async (_event, { html, orderId }) => {
@@ -9709,8 +9718,11 @@ ipcMain.handle('hub:cloud-discard-pull', (_e, pullId) => {
 
 ipcMain.handle('hub:cloud-pull', async () => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
-  try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }
-  catch (e) {
+  try {
+    const got = await outboundGate.lastPull(() => cloudBackend.pull());
+    if (got && got.store) PrinterPermission.notePulled(pulledPeople, got.store);
+    return { ok: true, ...got };
+  } catch (e) {
     return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null,
       code: (e && e.code) || null, seen: (e && e.seen) ?? null, got: (e && e.got) ?? null,
       reason: (e && e.reason) || null, deleteAfter: (e && e.deleteAfter) || null };

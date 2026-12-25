@@ -1,0 +1,1763 @@
+{
+ "about": "Changes to the people that need an owner's PIN or the recovery code, with the PIN lock on or off: lib/operators.js ownerOnly().",
+ "cases": [
+  {
+   "name": "nothing changed",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "a name, a title and a rate are free",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sami",
+     "role": "Senior",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 25,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "the owner's name too",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor A.",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "adding staff is free",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    },
+    {
+     "id": "N",
+     "name": "New",
+     "role": "",
+     "roleKey": "operator",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "the owner's PIN changed",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "other"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "O",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "the owner's PIN removed",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": ""
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "O",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "anyone's PIN changed",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "other"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "S",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "a first PIN",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true,
+     "pinHash": "new"
+    }
+   ],
+   "expect": [
+    {
+     "id": "A",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "an empty PIN is no PIN",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true,
+     "pinHash": ""
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "someone made an owner",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "S",
+     "what": "level"
+    }
+   ]
+  },
+  {
+   "name": "any other level",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "manager",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "A",
+     "what": "level"
+    }
+   ]
+  },
+  {
+   "name": "the owner made staff",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "O",
+     "what": "level"
+    }
+   ]
+  },
+  {
+   "name": "a new owner",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    },
+    {
+     "id": "N",
+     "name": "New",
+     "roleKey": "owner",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "N",
+     "what": "owner"
+    }
+   ]
+  },
+  {
+   "name": "a new owner by title alone",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    },
+    {
+     "id": "N",
+     "name": "New",
+     "role": "Admin",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "N",
+     "what": "owner"
+    }
+   ]
+  },
+  {
+   "name": "a new person who comes with a PIN",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    },
+    {
+     "id": "N",
+     "name": "New",
+     "roleKey": "operator",
+     "pinHash": "x"
+    }
+   ],
+   "expect": [
+    {
+     "id": "N",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "a person with a PIN deleted",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "S",
+     "what": "person"
+    }
+   ]
+  },
+  {
+   "name": "a person without one deleted is free",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "switched off, with a PIN",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": false,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "S",
+     "what": "person"
+    }
+   ]
+  },
+  {
+   "name": "switched off, without",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "switched on again, with a PIN",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": false,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": [
+    {
+     "id": "S",
+     "what": "person"
+    }
+   ]
+  },
+  {
+   "name": "no `active` is on",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "everybody gone",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [],
+   "expect": [
+    {
+     "id": "O",
+     "what": "person"
+    },
+    {
+     "id": "S",
+     "what": "person"
+    }
+   ]
+  },
+  {
+   "name": "no owner has a PIN: nobody to ask",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": ""
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "first"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "the only owner with a PIN is switched off: nobody to ask",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": false,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": ""
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "an old book: the owner by title",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Admin",
+     "pinHash": "h"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician"
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Admin",
+     "pinHash": "other"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician"
+    }
+   ],
+   "expect": [
+    {
+     "id": "O",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "an old book: the same level written down is no change",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Admin",
+     "pinHash": "h"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician"
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Admin",
+     "roleKey": "owner",
+     "pinHash": "h"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator"
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "an old book: a title that makes an owner",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Admin",
+     "pinHash": "h"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician"
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Admin",
+     "pinHash": "h"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Shop admin"
+    }
+   ],
+   "expect": [
+    {
+     "id": "S",
+     "what": "level"
+    }
+   ]
+  },
+  {
+   "name": "signed in under the lock: one's own PIN",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "mine"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "self": "S",
+   "expect": []
+  },
+  {
+   "name": "and not another's",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true,
+     "pinHash": "x"
+    }
+   ],
+   "self": "S",
+   "expect": [
+    {
+     "id": "A",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "the owner signed in: the PIN is asked all the same",
+   "before": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "h-own"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "after": [
+    {
+     "id": "O",
+     "name": "Noor",
+     "role": "Owner",
+     "roleKey": "owner",
+     "active": true,
+     "hourlyRate": 0,
+     "pinHash": "x"
+    },
+    {
+     "id": "S",
+     "name": "Sam",
+     "role": "Technician",
+     "roleKey": "operator",
+     "active": true,
+     "hourlyRate": 20,
+     "pinHash": "h-sam"
+    },
+    {
+     "id": "A",
+     "name": "Ali",
+     "role": "",
+     "roleKey": "viewer",
+     "active": true
+    }
+   ],
+   "self": "O",
+   "expect": [
+    {
+     "id": "O",
+     "what": "pin"
+    }
+   ]
+  },
+  {
+   "name": "no people",
+   "before": [],
+   "after": [
+    {
+     "id": "N",
+     "roleKey": "owner",
+     "pinHash": "x"
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "no list",
+   "before": null,
+   "after": null,
+   "expect": []
+  }
+ ]
+}

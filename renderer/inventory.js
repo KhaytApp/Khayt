@@ -1577,13 +1577,13 @@ function renderReorderAlerts() {
   const itemRows = lowItems.map(item => {
     const daysLeft = estimateDaysRemaining(item);
     const daysHtml = daysLeft !== null
-      ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:${daysLeft <= 3 ? 'var(--danger)' : 'var(--warning)'};margin-inline-start:6px;" title="${t('inv.usage_prediction') || 'Usage prediction'}">${_iIcoL('clock', '⏱', 12)}${t('inv.est_days_remaining') || 'Est.'} ${daysLeft}d</span>`
+      ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:${daysLeft <= 3 ? 'var(--danger)' : 'var(--warning)'};margin-inline-start:6px;" title="${t('inv.usage_prediction') || 'Usage prediction'}">${_iIcoL('clock', '⏱', 12)}${t('inv.est_days_remaining') || 'Est.'} ${t('maint.days_n', { n: daysLeft })}</span>`
       : '';
     const threshold = item.reorderPoint ?? settings.lowStockThreshold ?? 200;
     return html`<div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:rgba(245,166,35,0.08);border-radius:var(--radius-sm);margin-bottom:4px;flex-wrap:wrap;">
       ${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(item.color, 10))}
       <span style="flex:1;font-size:var(--fs-meta, 12.5px);font-weight:600;">${item.material}${spoolColourWord(item) ? ` — ${spoolColourWord(item)}` : ''}</span>
-      <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${Math.round(item.weight)}g / ${Math.round(threshold)}g</span>
+      <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${t('ca.grams', { n: Math.round(item.weight) })} / ${t('ca.grams', { n: Math.round(threshold) })}</span>
       ${daysHtml}
       <button class="btn small primary" data-act="reorder-alert-item" data-simple-pro="inventory" data-id="${item.id}" style="font-size:var(--fs-eyebrow, 11px);padding:2px 8px;">${t('inv.draft_po') || 'Draft PO'}</button>
     </div>`;
@@ -1661,7 +1661,7 @@ function renderInventory() {
       const lowCount = scopedInventory.filter(isLowStock).length;
       valEl.innerHTML = html`
         <span>${t('inv.total_value')}: <strong style="color:var(--success);">${fmtPrice(totalValue)}</strong></span>
-        <span style="margin-inline-start:16px;">${t('inv.total_stock')}: <strong>${fmtCount(Math.round(totalGrams))}g</strong></span>
+        <span style="margin-inline-start:16px;">${t('inv.total_stock')}: <strong>${t('ca.grams', { n: fmtCount(Math.round(totalGrams)) })}</strong></span>
         ${lowCount > 0 ? html`<span style="margin-inline-start:16px; color:var(--low-stock);">${_iIcoL('alert', '⚠')}${t(lowCount === 1 ? 'inv.low_stock_count_one' : 'inv.low_stock_count_many', { n: lowCount })}</span>` : ''}
       `;
       valEl.style.display = 'flex';
@@ -1735,7 +1735,7 @@ function renderInventory() {
       const runoutBadge = fc
         ? fc.available < 0
           ? html` <span style="font-size:var(--fs-eyebrow, 10px);background:var(--danger);color:#fff;padding:1px 5px;border-radius:3px;font-weight:600;">${_iIcoL('alert', '⚠', 12)}${t('inv.overcommit_warn')}</span>`
-          : html` <span style="font-size:var(--fs-eyebrow, 10px);color:${fc.urgent ? 'var(--danger)' : 'var(--warning)'};font-weight:600;" title="${t('inv.runout_in') || 'Run-out in'} ${fc.daysRemaining} ${t('common.days') || 'days'}">${_iIcoL('trend', '📉', 12)}${fc.daysRemaining}d</span>`
+          : html` <span style="font-size:var(--fs-eyebrow, 10px);color:${fc.urgent ? 'var(--danger)' : 'var(--warning)'};font-weight:600;" title="${t('inv.runout_in') || 'Run-out in'} ${fc.daysRemaining} ${t('common.days') || 'days'}">${_iIcoL('trend', '📉', 12)}${t('maint.days_n', { n: fc.daysRemaining })}</span>`
         : '';
       const isResin = item.materialType === 'resin';
       const weightUnit = isResin ? 'mL' : t('common.grams');

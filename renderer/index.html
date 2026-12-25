@@ -1268,12 +1268,12 @@
         </div>
 
         <div class="card">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-            <h3 class="card-head" style="margin:0;flex:1;"><span class="swatch"></span><span data-i18n="inv.stock">Stock list</span></h3>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+            <h3 class="card-head" style="margin:0;flex:1 0 auto;"><span class="swatch"></span><span data-i18n="inv.stock">Stock list</span></h3>
             <button type="button" class="btn small ghost" id="btnLotRecall" data-i18n="inv.lot_recall_open">Lot recall</button>
             <input type="search" id="invSearch" aria-label="Search inventory" data-i18n-aria="a11y.search_inventory" class="toolbar-search" style="max-width:280px;" data-i18n-placeholder="inv.search_ph">
             <span id="invSearchCount" class="inv-search-count" aria-live="polite"></span>
-            <select id="invSort" class="toolbar-select" aria-label="Sort" data-i18n-aria="inv.sort_label"></select>
+            <select id="invSort" class="toolbar-select" style="flex:none;" aria-label="Sort" data-i18n-aria="inv.sort_label"></select>
           </div>
           <!-- Bulk actions while any spool is ticked (renderer/inventory-list-ui.js; Figma 213:151). -->
           <div id="invBulkBar" class="inv-bulk" hidden></div>
@@ -2764,7 +2764,7 @@
         </div>
 
         <div style="margin-top:18px; padding:14px 16px; background:rgba(43,182,115,0.06); border:1px solid rgba(43,182,115,0.2); border-radius:var(--radius);">
-          <div style="font-size:13px; font-weight:600; margin-bottom:10px;">Data Storage</div>
+          <div style="font-size:13px; font-weight:600; margin-bottom:10px;" data-i18n="set.storage_title">Data Storage</div>
           <div id="storageUsageDisplay" style="font-size:13px;"></div>
         </div>
 

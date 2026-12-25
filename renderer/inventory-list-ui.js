@@ -66,7 +66,9 @@
     const sortSel = document.getElementById('invSort');
     if (sortSel && LIST()) {
       const k = sortKey();
-      if (!sortSel.options.length) sortSel.innerHTML = LIST().SORTS.map((s) => `<option value="${s}">${esc(tr('inv.sort_' + s))}</option>`).join('');
+      const lang = typeof i18n !== 'undefined' ? String(i18n.current) : '';
+      if (sortSel.dataset.lang !== lang) sortSel.innerHTML = LIST().SORTS.map((s) => `<option value="${s}">${esc(tr('inv.sort_' + s))}</option>`).join('');
+      sortSel.dataset.lang = lang;   // drawn again after a language switch
       sortSel.value = k;
     }
     const all = document.getElementById('invSelectAll');

@@ -393,7 +393,7 @@ test('main passes the HTTP status through both cloud IPC handlers', () => {
   const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const h of ['hub:cloud-push', 'hub:cloud-pull']) {
     const at = mainJs.indexOf(`ipcMain.handle('${h}'`);
-    assert.match(mainJs.slice(at, at + 400), /status: \(e && e\.status\) \|\| null/, `${h} drops the status`);
+    assert.match(mainJs.slice(at, at + 600), /status: \(e && e\.status\) \|\| null/, `${h} drops the status`);
   }
 });
 
@@ -512,7 +512,7 @@ test('main hands the whole pull result to the renderer (tieStamp must reach pull
   const fs = require('node:fs'); const path = require('node:path');
   const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   const at = mainJs.indexOf("ipcMain.handle('hub:cloud-pull'");
-  assert.match(mainJs.slice(at, at + 300), /return \{ ok: true, \.\.\.\(await outboundGate\.lastPull\(\(\) => cloudBackend\.pull\(\)\)\) \}/,
+  assert.match(mainJs.slice(at, at + 400), /const got = await outboundGate\.lastPull\(\(\) => cloudBackend\.pull\(\)\);[^}]*return \{ ok: true, \.\.\.got \};/,
     'the pull result is spread whole; picking fields would drop tieStamp and leave the gate off for good');
 });
 

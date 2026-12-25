@@ -12,7 +12,9 @@ function page(operators, settings = {}) {
   let n = 0;
   const w = vm.createContext({ console, setTimeout, operators, settings, t: (k) => k, uid: (p) => p + '-NEW' + (++n), localDateStr: () => '2026-12-25', saveAll() {}, escapeHtml: String, isLegacyPin: () => false,
     hashPin: async (p) => hashPin(p), renderSecuritySettings() {}, renderOperatorsList() {}, renderOperatorLockSettings() {}, applyOperatorPermissions() {}, toast() {}, pinOrRecoveryModal: async () => true,
-    hubAPI: { hashPin: async (p) => hashPin(p), verifyPin: async (p, stored) => { const r = await verifyPin(p, stored); return typeof r === 'object' ? r : { ok: !!r }; } } });
+    KhaytOperators: require('../lib/operators.js'), KhaytRbac: require('../lib/rbac.js'), printLog: [], timeEntries: [],
+    // As main answers (hub:verify-pin): one owner's hash, or `[{ id, hash }]` for several.
+    hubAPI: { hashPin: async (p) => hashPin(p), verifyPin: async (p, stored) => { w.tries = (w.tries || 0) + 1; const hit = (Array.isArray(stored) ? stored : [{ hash: stored }]).find((o) => verifyPin(p, o.hash)); return { ok: !!hit, by: hit && hit.id }; } } });
   w.window = w;
   vm.runInContext(read('renderer/app-security.js'), w);
   const s = read('renderer/settings.js'), i = s.indexOf('async function disableSecurity() {');
@@ -80,4 +82,58 @@ test('the setup wizard never empties the people, and does not run on a book that
   const w = vm.createContext({ settings: { firstRun: true }, printLog: [], clients: [], machines: [], operators: [{ id: 'O' }], saveAll() {} });
   vm.runInContext(boot.slice(i, boot.indexOf('\n}\n', i) + 3) + 'normalizeWizardFlagsAfterLoad();', w);
   assert.equal(w.settings.firstRunDone, true);
+});
+
+test('the shared cases, and the file is the one the script writes', () => {
+  const W = require('../scripts/write-people-owner-vectors.js'), O = require('../lib/operators.js');
+  assert.equal(fs.readFileSync(W.file, 'utf8'), W.text, 'run node scripts/write-people-owner-vectors.js');
+  const { cases } = JSON.parse(W.text);
+  assert.ok(cases.length >= 32);
+  for (const c of cases) assert.deepEqual(O.ownerOnly(c.before, c.after, { levelOf: W.levelOf, self: c.self }), c.expect, c.name);
+  assert.deepEqual(new Set(cases.flatMap((c) => c.expect.map((x) => x.what))), new Set(['pin', 'level', 'owner', 'person']));
+  assert.ok(cases.filter((c) => !c.expect.length).length >= 12, 'and what stays free');
+});
+
+test('lock off: an owner\'s PIN is asked before a PIN, a level or a person changes, and not for a name', async () => {
+  const people = await shop(), w = page(people);
+  const asked = [];
+  let answer = false;
+  w.pinOrRecoveryModal = async (o) => { asked.push(o.message); return answer; };
+  // The module's own call goes to its own function: take the rule with the modal of this page.
+  const src = read('renderer/app-security.js'), i = src.indexOf('  async function ownerAgrees(');
+  vm.runInContext(src.slice(i, src.indexOf('\n  }\n', i) + 5), w);
+  const but = (o) => people.map((x) => (x.id === 'O2' ? { ...x, ...o } : x));
+  assert.equal(await w.ownerAgrees(but({ name: 'Sami', hourlyRate: 9 })), true);
+  assert.deepEqual(asked, []);
+  for (const after of [but({ pinHash: 'x' }), but({ roleKey: 'owner' }), [people[0]], [...people, { id: 'N', name: 'N', roleKey: 'owner' }]]) assert.equal(await w.ownerAgrees(after), false);
+  assert.deepEqual(asked, Array(4).fill('sec.people_owner'));
+  answer = 'O1';
+  assert.equal(await w.ownerAgrees(but({ pinHash: 'x' })), true);
+  // An old book: the owner the lock would find by title.
+  const old = page([{ id: 'A', name: 'A', role: 'مدير', pinHash: await hashPin('4826') }, { id: 'B', name: 'B', role: 'Technician' }]);
+  old.pinOrRecoveryModal = async () => { asked.push('old'); return false; };
+  vm.runInContext(src.slice(i, src.indexOf('\n  }\n', i) + 5), old);
+  assert.equal(await old.ownerAgrees([]), false);
+  assert.equal(asked.at(-1), 'old');
+});
+
+test('two owners: either one\'s PIN, one try each, and it says whose', async () => {
+  const people = [...(await shop()), { id: 'O3', name: 'Lina', roleKey: 'owner', active: true, pinHash: await hashPin('6158') }];
+  const w = page(people);
+  assert.deepEqual(clone(w.ownersWithPin().map((o) => o.id)), ['O1', 'O3']);
+  assert.equal(await w.verifyAdminPin('6158'), true);
+  assert.equal(await w.verifyAdminPin('4826'), true);
+  assert.equal(await w.verifyAdminPin('7391'), false, 'staff are not owners');
+  assert.equal(w.tries, 3);
+  assert.equal(await w.setupAdminSecurity({ pin: '6158', recoveryCodePlain: 'ABCD-EFGH' }), true);
+  assert.equal(w.settings.activeOperatorId, 'O3', 'signed in: the one whose PIN it is');
+  assert.deepEqual(clone(w.operators), people);
+  const main = read('main.js'), body = main.slice(main.indexOf("ipcMain.handle('hub:verify-pin'"), main.indexOf("ipcMain.handle('hub:write-status-page'"));
+  assert.equal(body.split('pinLockout().wrong()').length, 2, 'several owners are one wrong try');
+});
+
+test('every screen that changes the people asks first and writes onto the list as it is then', () => {
+  assert.match(read('renderer/wire-events.js'), /if \(!ok \|\| !\(await ownerAgrees\(without\(\)\)\)\) return;\s*operators = without\(\);/);
+  assert.match(read('renderer/ops-locations.js'), /await ownerAgrees\([\s\S]{0,140}\[\.\.\.operators, draft\]\)\)\) return false;\s*const idx = operators\.findIndex/);
+  assert.match(read('renderer/settings.js'), /if \(!\(await ownerAgrees\([\s\S]{0,120}\)\)\) \{ renderOperatorLockSettings\(\); return; \}\s*const op = operators\.find/);
 });

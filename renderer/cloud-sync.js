@@ -278,13 +278,16 @@
     // Everything in the book at this moment is in what is pushed below; told to the host on success
     // (deps.onSynced), so it can tell a deletion made since from one the cloud already has.
     const startedAt = new Date().toISOString();
+    const d = deps, over = () => deps !== d;   // see pullAndMerge
     try {
       await keepHeldBack();
       if (unwritten.length) await writeOwed();
+      if (over()) return { ok: false, error: 'off' };
       // A newer copy waits for ours to be written down: only a pull brings it again.
       let r = needsPull || [...heldBack.values()].some((h) => h.own) ? { conflict: true } : await deps.push(snapshotToSend());
       if (r && r.conflict) {
-        const merged = await pullMerge();
+        const merged = over() ? null : await pullMerge();
+        if (over()) return { ok: false, error: 'off' };
         if (!merged.ok) {
           // A cloud that went backwards is a refusal too: retrying would only
           // be refused again until the shop decides (lib/cloud-revision-memory.js).
@@ -295,6 +298,7 @@
         }
         r = await deps.push(snapshotToSend()); // re-push the merged result
       }
+      if (over()) return { ok: false, error: 'off' };
       if (r && r.ok && !r.conflict) {
         // The server now has this version of every record. Noting it per record is
         // what lets a later merge tell an edit the server never saw from one it
@@ -320,6 +324,7 @@
       setStatus('error', { error: (r && r.error) || 'push failed', refused, code: why });
       return { ok: false, error: (r && r.error) || 'push failed' };
     } catch (e) {
+      if (over()) return { ok: false, error: 'off' };
       // Thrown = transport/offline failure: keep the local change and auto-retry
       // with backoff (also flushed immediately if the 'online' event fires).
       setStatus('offline', { error: String(e && e.message || e) });
@@ -546,7 +551,9 @@
   }
   async function pullAndMerge(at) {
     if (!deps) return { ok: false, error: 'off' };
-    const r = await deps.pull();
+    const d = deps;   // stopped, or begun anew for another book, while an answer was out: this round is over
+    const r = await d.pull();
+    if (deps !== d) return { ok: false, error: 'off' };
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
     try { noteAccepted(); } catch (e) { /* a read the cloud answered: no deletion stands */ }
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
@@ -609,6 +616,7 @@
     if (losses.length) {
       const lossOf = new Map(losses.map((l) => [l.record, l]));
       const { on, left } = await writeMerged(losses, new Set(merged.conflicts.filter((c) => !isEdit(c)).map((c) => lossOf.get(c.discarded))));
+      if (deps !== d) return { ok: false, error: 'off' };
       for (const c of merged.conflicts) {
         if (!isEdit(c)) {
           if (left.has(lossOf.get(c.discarded))) c.notKept = true;

@@ -128,11 +128,11 @@ test('the window is told what is replaced by what, and main keeps the pre-restor
   assert.match(main, /why\.code = 'no_copy';/);
   const st = read('renderer/settings.js');
   assert.match(st, /if \(!r \|\| !r\.ok\) \{ toast\(t\(r && r\.code === 'no_copy' \? 'set\.restore_no_copy' : errorKey\)/, 'nothing replaced without its copy, and said');
-  assert.match(st, /confirmModal\(replaceQuestion\(theirs, t\('set\.restore_confirm'\)\)/);
+  assert.match(st, /askReplace\(replaceQuestion\(theirs, t\('set\.restore_confirm'\), at\)\)/);
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const L = read(`renderer/locales/${lang}.js`);
-    const counts = (L.match(/"set\.replace_counts": "([^"]*)"/) || [])[1] || '';
-    for (const ph of ['{jobs}', '{customers}', '{products}', '{expenses}', '{njobs}', '{ncustomers}', '{nproducts}', '{nexpenses}']) assert.ok(counts.includes(ph), `${lang} ${ph}`);
+    const counts = (L.match(/"set\.replace_lists": "([^"]*)"/) || [])[1] || '';
+    for (const ph of ['{mine}', '{theirs}']) assert.ok(counts.includes(ph), `${lang} ${ph}`);
     assert.match(L, /"set\.restore_kept": "[^"]*\{name\}[^"]*"/, lang);
     assert.match(L, /"set\.restore_no_copy": "/, lang);
   }
@@ -230,13 +230,13 @@ test('every restore and import: through main\'s chain, with counts, and no windo
   // The cloud restore (in the cloud panel) too.
   const cloud = st.slice(st.indexOf("#btnCloudRestore')?.addEventListener"), st.indexOf("#btnCloudRestore')?.addEventListener") + 2500);
   assert.match(cloud, /restoreThroughMain\(withThisDevicesCloud\(r\.store, \{ lastServerRev: r\.rev \}\)\)/);
-  assert.match(cloud, /confirmModal\(replaceCountsLine\(KhaytBookSummary\.summarize\(r\.store\)\)/);
+  assert.match(cloud, /askReplace\(\[replaceCountsLine\(KhaytBookSummary\.summarize\(r\.store\)\)/);
   assert.doesNotMatch(cloud.slice(0, cloud.indexOf('catch (e)')), /saveAll\(\)/);
   // Counts before every confirm.
-  assert.match(st, /restorePointSummary\(b\.dataset\.f\)[\s\S]{0,200}replaceQuestion\(theirs, /);
-  assert.match(st, /offsiteSummary\(chosen\.value\)[\s\S]{0,200}replaceQuestion\(theirs, /);
-  assert.match(st, /const counts = bookCounts\(g\.store\);\s*if \(!\(await confirmModal\(q \+ '\\n\\n' \+ replaceQuestion\(counts, ''\)/);
-  assert.match(st, /replaceQuestion\(bookCounts\(data\), t\('set\.import_confirm'\)\)/);
+  assert.match(st, /restorePointSummary\(b\.dataset\.f, at\.unsent\)[\s\S]{0,200}replaceQuestion\(theirs, /);
+  assert.match(st, /offsiteSummary\(chosen\.value, at\.unsent\)[\s\S]{0,200}replaceQuestion\(theirs, /);
+  assert.match(st, /const counts = bookCounts\(withThisDevicesCloud\(g\.store, \{\}\), at\.unsent\);\s*if \(!\(await askReplace\(q \+ '\\n\\n' \+ replaceQuestion\(counts, '', at\)/);
+  assert.match(st, /askReplace\(replaceQuestion\(bookCounts\(data, at\.unsent\), t\('set\.import_confirm'\), at\)\)/);
   // After main wrote it, the window READS THE DISK, never saves its copy.
   const show = st.slice(st.indexOf('async function showRestoredBook('), st.indexOf('\n}\n', st.indexOf('async function showRestoredBook(')));
   assert.match(show, /const fresh = await window\.hubAPI\.loadStore\(\);/);
@@ -246,7 +246,7 @@ test('every restore and import: through main\'s chain, with counts, and no windo
   assert.match(imp, /try \{\s*data = safeJsonParse\(await file\.text\(\)\);\s*\} catch \(e\) \{/);
   const pre = read('preload.js');
   assert.match(pre, /restoreSnapshot:\s*\(snapshot\) => ipcRenderer\.invoke\('hub:restore-snapshot', snapshot\)/);
-  assert.match(pre, /offsiteSummary:\s*\(name\) => ipcRenderer\.invoke\('hub:offsite-summary', name\)/);
+  assert.match(pre, /offsiteSummary:\s*\(name, unsent\) => ipcRenderer\.invoke\('hub:offsite-summary', name, unsent\)/);
   assert.doesNotMatch(pre, /pre-restore-copy/);
 });
 
