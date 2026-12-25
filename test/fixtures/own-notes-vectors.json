@@ -1268,6 +1268,83 @@
    "only": false
   },
   {
+   "why": "a job, and only one copy has the code of its customer link",
+   "collection": "printLog",
+   "a": {
+    "id": "J1",
+    "rev": 3,
+    "updatedAt": "x",
+    "trackingToken": "aa"
+   },
+   "b": {
+    "id": "J1",
+    "rev": 4,
+    "updatedAt": "x"
+   },
+   "only": true
+  },
+  {
+   "why": "the code empty on one copy",
+   "collection": "printLog",
+   "a": {
+    "id": "J1",
+    "rev": 3,
+    "trackingToken": "aa"
+   },
+   "b": {
+    "id": "J1",
+    "rev": 4,
+    "trackingToken": ""
+   },
+   "only": true
+  },
+  {
+   "why": "two different codes",
+   "collection": "printLog",
+   "a": {
+    "id": "J1",
+    "rev": 3,
+    "trackingToken": "aa"
+   },
+   "b": {
+    "id": "J1",
+    "rev": 4,
+    "trackingToken": "bb"
+   },
+   "only": false
+  },
+  {
+   "why": "a code and a price",
+   "collection": "printLog",
+   "a": {
+    "id": "J1",
+    "rev": 3,
+    "trackingToken": "aa",
+    "price": 5
+   },
+   "b": {
+    "id": "J1",
+    "rev": 4,
+    "price": 6
+   },
+   "only": false
+  },
+  {
+   "why": "a code and a published page",
+   "collection": "printLog",
+   "a": {
+    "id": "J1",
+    "rev": 3,
+    "trackingToken": "aa",
+    "cloudPublished": true
+   },
+   "b": {
+    "id": "J1",
+    "rev": 4
+   },
+   "only": false
+  },
+  {
    "why": "a spool",
    "collection": "inventory",
    "a": {

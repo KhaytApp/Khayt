@@ -259,10 +259,19 @@
     for (const k of keysOf(a, b)) if (!alike(a[k], b[k]) && !(k === 'commLog' && alike(bare(a[k]), bare(b[k])))) return false;
     return true;
   }
+  /**
+   * One job, twice, and only one of the two copies has the code of its customer link (`trackingToken`). Apps up to
+   * 4.17.2 gave such a job a code at every start: nobody's edit, so whichever copy stands, nothing was lost.
+   */
+  function onlyCoded(a, b) {
+    if (!a.trackingToken === !b.trackingToken) return false;
+    for (const k of keysOf(a, b)) if (k !== 'trackingToken' && !alike(a[k], b[k])) return false;
+    return true;
+  }
   /** Do two copies of a record differ in nothing but its version and what Khayt or Meta noted on it? */
   function onlyNoted(coll, a, b) {
     if (!isRec(a) || !isRec(b)) return false;
-    return coll === 'printFiles' ? onlyRead(a, b) : coll === 'clients' ? onlyReported(a, b) : false;
+    return coll === 'printFiles' ? onlyRead(a, b) : coll === 'clients' ? onlyReported(a, b) : coll === 'printLog' && onlyCoded(a, b);
   }
 
   /** Array collections in a snapshot, excluding meta collections (e.g. tombstones). */

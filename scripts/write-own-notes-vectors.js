@@ -54,6 +54,11 @@ const cases = [
   c('a report and a phone number', 'clients', client('read', {}, { phone: '+966500000000' }), client('sent'), false),
   c('a line more in the log', 'clients', client('read', {}, { commLog: [] }), client('sent'), false),
   c('a job, whatever differs', 'printLog', { id: 'J1', rev: 3, name: 'x' }, { id: 'J1', rev: 4, name: 'x' }, false),
+  c('a job, and only one copy has the code of its customer link', 'printLog', { id: 'J1', rev: 3, updatedAt: 'x', trackingToken: 'aa' }, { id: 'J1', rev: 4, updatedAt: 'x' }, true),
+  c('the code empty on one copy', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa' }, { id: 'J1', rev: 4, trackingToken: '' }, true),
+  c('two different codes', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa' }, { id: 'J1', rev: 4, trackingToken: 'bb' }, false),
+  c('a code and a price', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa', price: 5 }, { id: 'J1', rev: 4, price: 6 }, false),
+  c('a code and a published page', 'printLog', { id: 'J1', rev: 3, trackingToken: 'aa', cloudPublished: true }, { id: 'J1', rev: 4 }, false),
   c('a spool', 'inventory', { id: 'S1', rev: 3 }, { id: 'S1', rev: 4 }, false),
 ].map((x) => JSON.parse(JSON.stringify(x)));
 

@@ -31,7 +31,7 @@ async function round(agreed, mine, theirs, more) {
 }
 
 test('a cloud merge: what the shared cases call nobody\'s work is neither kept nor told, whichever copy wins', async () => {
-  for (const c of V.cases.filter((x) => x.collection !== 'printLog')) for (const [mine, theirs] of [[3, 3], [3, 4], [5, 4]]) {
+  for (const c of V.cases) for (const [mine, theirs] of [[3, 3], [3, 4], [5, 4]]) {
     const book = (r, rev, n) => ({ [c.collection]: [Object.assign(clone(r), { rev, updatedAt: at(n) })], tombstones: [] });
     const agreed = book(c.a, 2, 1);
     const seen = await round(agreed, book(c.a, mine, 2), book(c.b, theirs, 3));
