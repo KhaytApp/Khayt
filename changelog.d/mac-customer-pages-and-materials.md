@@ -1,0 +1,2 @@
+- Invoices, quotes, packing slips and customer pages no longer show the low-stock sign (⚠) that older versions saved with a part's material. On the Mac, order labels and the web store's material lose it too.
+- Mac: when a job is deleted on another device, the customer page this Mac had put online for it is taken down too.

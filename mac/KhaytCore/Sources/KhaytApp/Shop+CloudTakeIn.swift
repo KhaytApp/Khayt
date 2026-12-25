@@ -48,6 +48,8 @@ extension Shop {
         let merged: KhaytEngine.Merged
         let losses: [SyncLoss]
         let giftSaid: [GiftCardHostRestore.Said]
+        /// Jobs deleted elsewhere whose page this Mac sent (`pagesGone`).
+        var pagesGone: [[String: JSONValue]] = []
     }
 
     func replacedAsk(build: StoreReader.Build, shopId: String) async -> ReplacedAsk {
@@ -92,7 +94,8 @@ extension Shop {
         let said = restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                               now: Date(), today: today)
         root = store
-        return CloudMergeOut(merged: merged, losses: losses, giftSaid: said)
+        return CloudMergeOut(merged: merged, losses: losses, giftSaid: said,
+                             pagesGone: pagesGone(before: original, after: store, me: linkedComputerId()))
     }
 
     /// Bring the cloud's copy into the book, before this round chooses what to send. Writes, backs up and
@@ -143,6 +146,7 @@ extension Shop {
         announceSyncLosses(out.losses, file: keepAt)
         noteLedgerSkipped(door.refused, idRefused: out.merged.idRefused, shop: connection.shopId)
         if changed {
+            keepPagesGone(out.pagesGone)
             await load(source)
             sayGiftHostRestores(out.giftSaid, book: book)
             announceVoidedNumbers(out.merged.settledNumberIds)

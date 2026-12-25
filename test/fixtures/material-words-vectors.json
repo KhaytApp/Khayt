@@ -1,0 +1,101 @@
+{
+ "shown": [
+  {
+   "why": "as the calculator saved it",
+   "material": "PLA Black  ⚠",
+   "want": "PLA Black"
+  },
+  {
+   "why": "one space",
+   "material": "PLA Black ⚠",
+   "want": "PLA Black"
+  },
+  {
+   "why": "the sign as a picture",
+   "material": "PLA Black ⚠️",
+   "want": "PLA Black"
+  },
+  {
+   "why": "a line break after it, as a list writes it",
+   "material": "PLA Black  ⚠\n    ",
+   "want": "PLA Black"
+  },
+  {
+   "why": "no space",
+   "material": "PLA⚠",
+   "want": "PLA"
+  },
+  {
+   "why": "a job's own text joins its parts'",
+   "material": "PLA Black  ⚠, PETG",
+   "want": "PLA Black, PETG"
+  },
+  {
+   "why": "both parts low",
+   "material": "PLA  ⚠, PETG  ⚠",
+   "want": "PLA, PETG"
+  },
+  {
+   "why": "without the sign: as it is",
+   "material": "PLA Black",
+   "want": "PLA Black"
+  },
+  {
+   "why": "spaces of its own stay",
+   "material": " PLA ",
+   "want": " PLA "
+  },
+  {
+   "why": "Arabic",
+   "material": "خامة سوداء  ⚠",
+   "want": "خامة سوداء"
+  },
+  {
+   "why": "the sign inside a name is the shop's own",
+   "material": "PLA ⚠ fragile",
+   "want": "PLA ⚠ fragile"
+  },
+  {
+   "why": "and at its beginning",
+   "material": "⚠ ABS",
+   "want": "⚠ ABS"
+  },
+  {
+   "why": "another sign stays",
+   "material": "PLA ★",
+   "want": "PLA ★"
+  },
+  {
+   "why": "nothing but the sign",
+   "material": "⚠",
+   "want": ""
+  },
+  {
+   "why": "empty",
+   "material": "",
+   "want": ""
+  },
+  {
+   "why": "none",
+   "material": null,
+   "want": null
+  }
+ ],
+ "job": {
+  "id": "J1",
+  "project": "Vase",
+  "status": "pending",
+  "date": "2026-12-24",
+  "material": "PLA Black  ⚠, PETG",
+  "parts": [
+   {
+    "name": "Body",
+    "material": "PLA Black  ⚠"
+   },
+   {
+    "name": "Lid",
+    "material": "PETG"
+   }
+  ]
+ }
+}

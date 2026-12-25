@@ -25,6 +25,15 @@
 (function (global) {
 
   /**
+   * A PART'S MATERIAL, AS IT IS SHOWN (material words). Up to 4.17.2 the calculator saved the text of its spool list
+   * as the part's material, and that list marks a low spool with a warning sign: jobs hold "PLA Black ⚠", and
+   * invoices printed it (Dev Hub, Dec 24 2026). The saved record is never changed; whatever shows, prints, sends or
+   * groups by a material asks here. Only that sign, at the end of a material: a job's own text joins its parts'
+   * with commas. Cases: test/fixtures/material-words-vectors.json, shared with the Mac and the iPhone.
+   */
+  const shownMaterial = (m) => (typeof m === 'string' ? m.replace(/\s*\u26a0\ufe0f?\s*(?=,|$)/g, '') : m);
+
+  /**
    * The date formatter, however this file happens to be loaded. Both hosts
    * assign `KhaytPrintDate` onto the global before this module runs; `require`
    * is the Node path, and there is no `require` under JavaScriptCore.
@@ -1143,7 +1152,7 @@ function invoiceHtml(order, ctx) {
   const orderExtraTotal = orderExtraLines.reduce((s, l) => s + (+l.amount || 0), 0);
   const lines = (order.parts && order.parts.length > 0)
     ? order.parts
-    : [{ name: t('inv.services_default'), material: order.material, printTime: order.printTime, baseCost: order.price }];
+    : [{ name: t('inv.services_default'), material: shownMaterial(order.material), printTime: order.printTime, baseCost: order.price }];
   // Pool for parts = total price minus shipping minus extra lines (fixed fees)
   // PLUS the discount: the rows are at LIST price, as the Subtotal under them
   // is (`invoiceSummary`), and the Discount row then takes it off. Shared out
@@ -1191,7 +1200,7 @@ function invoiceHtml(order, ctx) {
     const share = isAgreed(p) ? agreedLine(p)
       : totalBase > 0 ? (p.baseCost / totalBase) * costedPool : costedPool / costedLines.length;
     const meta = [
-      p.material,
+      shownMaterial(p.material),
       p.printTime ? `${hoursForPrint(p.printTime)} hrs` : '',
       p.printWeight ? `${Math.round(p.printWeight)} g` : '',
       p.layerHeight ? `${p.layerHeight}mm` : '',
@@ -1580,7 +1589,7 @@ function invoiceHtml(order, ctx) {
            selector: NUMERAL_SELECTOR };
 }
 const api = { invoiceTaxOf, stampInvoiceTax, taxWordsOf, ownTaxLine, ownTaxLineHtml, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, invoicePaidRows, payQrAmount, groupDigits, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
-  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, sayZatca, chargesNoTax };
+  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, shownMaterial, sayZatca, chargesNoTax };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

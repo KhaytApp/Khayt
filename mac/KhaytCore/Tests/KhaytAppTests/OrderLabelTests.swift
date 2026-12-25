@@ -68,6 +68,19 @@ struct OrderLabelTests {
         #expect(entry["qr"] != nil)
     }
 
+    @Test("a customer's label never prints the low-stock sign an older version saved with the material")
+    func noLowStockSign() async throws {
+        let shop = Shop()
+        await shop.load(.sample)
+        func lines(_ material: String) -> JSONValue? {
+            guard case .object(let entry) = ShelfLabels.entry(
+                forOrder: .object(["id": .string("A-8"), "material": .string(material)]), shop: shop) else { return nil }
+            return entry["lines"]
+        }
+        #expect(lines("PLA Black  \u{26A0}, PETG") == .array([.string("PLA Black, PETG")]))
+        #expect(lines("\u{26A0}") == .array([]), "nothing but the sign is no line")
+    }
+
     @Test("a job with nothing filled in still gets a label with its own id on it")
     func degenerateRows() async throws {
         let shop = Shop()

@@ -5061,7 +5061,10 @@ extension Shop {
         }
         announceSyncLosses(losses, file: keepAt)
         await load(source)
-        if let books { republishMovedPages(before: books.before, after: books.after) }
+        if let books {
+            keepPagesGone(Self.pagesGone(before: books.before, after: books.after, me: Self.linkedComputerId()))
+            republishMovedPages(before: books.before, after: books.after)
+        }
         announceVoidedNumbers(settledHere)
         guard let result else { throw CocoaError(.fileWriteUnknown) }
         return result

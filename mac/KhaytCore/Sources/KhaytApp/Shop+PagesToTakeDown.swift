@@ -174,6 +174,37 @@ extension Shop {
     /// A published job's page, as it is before the job goes.
     func pageToTakeDown(_ id: Order.ID) -> PagesToTakeDown.Entry? {
         guard isPortalPublished(id), let token = portalToken(id), let row = portalRecord(id) else { return nil }
+        return pageEntry(row, id: id, token: token)
+    }
+
+    /// The jobs whose delete just came in from another device, with a page THIS computer sent last (or still
+    /// had to take down): the desktop's `takeDownSyncedDeletes`. Read from the book before and after the write.
+    /// Not a job that is only missing (no delete says so), nor a page a job in the book holds now, as one
+    /// back from a backup under a new id does.
+    nonisolated static func pagesGone(before: [String: JSONValue], after: [String: JSONValue],
+                                      me: String) -> [[String: JSONValue]] {
+        let left = rows(after, "printLog").compactMap { asObject($0) }
+        let ids = Set(left.compactMap { plainString($0["id"]) })
+        let tokens = Set(left.compactMap { plainString($0["trackingToken"]) })
+        let dead = SyncLosses.tombstoneRevs(after)
+        return rows(before, "printLog").compactMap { asObject($0) }.filter { job in
+            guard let id = plainString(job["id"]), !ids.contains(id), dead["printLog:" + id] != nil,
+                  let token = plainString(job["trackingToken"]), !token.isEmpty, !tokens.contains(token),
+                  job["cloudPublished"] == .bool(true) || job[takedownPendingKey] == .bool(true) else { return false }
+            return PagePublisher.mark(job)?.id == me
+        }
+    }
+
+    /// Their pages go on the list, looked at and taken down with the others. Nobody here pressed Delete, so
+    /// nothing is said unless the list can't be kept.
+    func keepPagesGone(_ jobs: [[String: JSONValue]]) {
+        keepPagesToTakeDown(jobs.compactMap { job in
+            guard let id = Self.plainString(job["id"]), let token = Self.plainString(job["trackingToken"]) else { return nil }
+            return pageEntry(job, id: id, token: token)
+        }, quiet: true)
+    }
+
+    private func pageEntry(_ row: [String: JSONValue], id: String, token: String) -> PagesToTakeDown.Entry {
         let paid: Bool = { if case .array(let log)? = row["portalPayments"] { return !log.isEmpty }; return false }()
         let project = Self.plainString(row["project"]) ?? ""
         return .init(shop: pagesShop, token: token, jobId: id, name: project.isEmpty ? id : project,
@@ -182,13 +213,13 @@ extension Shop {
     }
 
     /// Kept for `takeDownDeletedPages`. Said once: the page stays up until the cloud can be asked.
-    func keepPagesToTakeDown(_ pages: [PagesToTakeDown.Entry]) {
+    func keepPagesToTakeDown(_ pages: [PagesToTakeDown.Entry], quiet: Bool = false) {
         guard !pages.isEmpty, let build = source.build else { return }
         guard let had = pagesOnList(build) else { moveProblem = words.callIt("mac.delete_portal_kept"); return }
         let new = pages.filter { p in !had.contains { $0.shop == p.shop && $0.token == p.token } }
         do {
             try PagesToTakeDown.save(had + new, beside: build.storeURL)
-            moveProblem = words.callIt("mac.delete_page_later")
+            if !quiet { moveProblem = words.callIt("mac.delete_page_later") }
         } catch {
             moveProblem = words.callIt("mac.delete_portal_kept")
         }

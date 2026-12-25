@@ -1250,6 +1250,7 @@ extension Shop {
             let giftSweep = !giftSweepDone(settingsDict)
             let shopToday = Self.localDay()
             var giftSaid: [GiftCardHostRestore.Said] = []
+            var pagesGone: [[String: JSONValue]] = []
             var giftBook: [String: JSONValue] = [:]
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -1272,6 +1273,7 @@ extension Shop {
                                                         today: shopToday, keepAt: keepAt)
                 losses = out.losses
                 giftSaid = out.giftSaid
+                pagesGone = out.pagesGone
                 giftBook = root
                 report = out.merged
             }
@@ -1291,6 +1293,7 @@ extension Shop {
             noteCloudReadAccepted()
             announceSyncLosses(losses, file: keepAt)
             noteLedgerSkipped(pulledDoor.refused, idRefused: report?.idRefused, shop: connection.shopId)
+            keepPagesGone(pagesGone)
             await load(source)
             sayGiftHostRestores(giftSaid, book: giftBook)
             announceVoidedNumbers(report?.settledNumberIds ?? [])
@@ -1358,6 +1361,7 @@ extension Shop {
         let giftSweep = !giftSweepDone(settingsDict)
         let shopToday = Self.localDay()
         var giftSaid: [GiftCardHostRestore.Said] = []
+        var pagesGone: [[String: JSONValue]] = []
         // lock: system — cloud sync, after a merge the person (or auto-sync) started; the push sends what is already in the book.
         try await StoreWriter.update(
             storeURL: build.storeURL,
@@ -1369,6 +1373,7 @@ extension Shop {
                                                     giftSweep: giftSweep, today: shopToday, keepAt: keepAt)
             losses = out.losses
             giftSaid = out.giftSaid
+            pagesGone = out.pagesGone
             merged = out.merged
             book = root
         }
@@ -1379,6 +1384,7 @@ extension Shop {
         cloudPulled = report
         announceSyncLosses(losses, file: keepAt)
         noteLedgerSkipped(door.refused, idRefused: report.idRefused, shop: connection.shopId)
+        keepPagesGone(pagesGone)
         await load(source)
         sayGiftHostRestores(giftSaid, book: book)
         announceVoidedNumbers(report.settledNumberIds)

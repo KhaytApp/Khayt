@@ -65,7 +65,7 @@ public enum CatalogueSpecs {
         var materials: [String] = []
         for part in parts {
             guard case .object(let row) = part else { continue }
-            let name = JSSemantics.text(row["material"])
+            let name = MaterialWords.shown(JSSemantics.text(row["material"]))
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty, seen.insert(name).inserted else { continue }
             materials.append(name)
