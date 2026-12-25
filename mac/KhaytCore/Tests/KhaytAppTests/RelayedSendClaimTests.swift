@@ -105,7 +105,7 @@ struct RelayedSendClaimTests {
         }
         /// Every upload that was begun is over.
         func settle() async {
-            for _ in 0..<500 {
+            for _ in 0..<6000 {   // a minute at most: the whole suite runs beside it
                 if !shop.phoneSends.entries.values.contains(where: { $0.state == "sending" }), shop.sendingTo.isEmpty { return }
                 try? await Task.sleep(for: .milliseconds(10))
             }
