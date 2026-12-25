@@ -28,6 +28,7 @@ body.khayt-workbench .khayt-top .khayt-bdot {
 
 /* In every theme the controls stand at the far end, however few there are. */
 .khayt-top .topbar-actions { margin-inline-start: auto; }
+body.khayt-workbench .khayt-top .topbar-actions { margin-inline-start: 0; }
 
 /* The foot of the help window: feedback, and every language by its own name. */
 .help-foot {
