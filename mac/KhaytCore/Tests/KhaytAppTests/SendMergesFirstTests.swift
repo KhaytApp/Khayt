@@ -110,7 +110,7 @@ import KhaytCore
         guard case .array(let a)? = b["printLog"] else { return [] }
         return a.compactMap { if case .object(let o) = $0 { return o }; return nil }
     }
-    static func job(_ b: Book, _ id: String = "INV-2026-0042") -> Book { rows(b).first { $0["id"] == .string(id) } ?? [:] }
+    nonisolated static func job(_ b: Book, _ id: String = "INV-2026-0042") -> Book { rows(b).first { $0["id"] == .string(id) } ?? [:] }
     nonisolated static func pay(_ r: inout Book) {
         r["paidAmount"] = .number(100); r["paymentStatus"] = .string("paid"); r["paidAt"] = .string("2026-12-24")
         r["paymentLog"] = .array([.object(["amount": .number(100), "at": .string("2026-12-24"), "method": .string("cash")])])

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import KhaytCore
+@testable import KhaytCore
 @testable import KhaytApp
 
 /// Sending what is only on this Mac.
