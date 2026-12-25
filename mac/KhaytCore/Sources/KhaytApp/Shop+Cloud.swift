@@ -1627,7 +1627,6 @@ extension Shop {
         // Locked and unlocked again meanwhile: this one ended early, and a new one starts.
         if syncWasLeft {
             syncAgainAfter = false
-            syncStatus = .idle
             scheduleSync(after: AutoSync.debounce)
             return
         }

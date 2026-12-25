@@ -81,6 +81,7 @@ extension Shop {
     /// offers a copy that was never taken, and the merge that does take it says nothing ("said once").
     func staysWithMerge(_ build: StoreReader.Build, _ connection: CloudReader.Connection, _ turn: Int,
                         keptAt: URL) async throws {
+        // lock: system — takes away only the copies this same merge kept a moment ago and never used.
         #if DEBUG
         await mergeWorkedOutForTests?()
         #endif

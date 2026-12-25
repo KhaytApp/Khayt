@@ -77,7 +77,7 @@ extension SendMergesFirstTests {
             #expect(b.shop.cloudProblem == nil)
             if left == .locked { #expect(b.shop.syncStatus == .locked) }
             if left == .lockedAndUnlocked {
-                #expect(b.shop.syncStatus == .idle, "not \"synced\"")
+                #expect(b.shop.syncStatus == .waiting, "not \"synced\"")
                 #expect(b.shop.syncTask != nil, "a new sync is on its way")
             }
             b.shop.syncTask?.cancel()
