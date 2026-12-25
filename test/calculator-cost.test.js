@@ -53,20 +53,24 @@ test('computePartBreakdown splits cost buckets', () => {
   assert.ok(b.buffer > 0);
 });
 
-test('resin material uses per-kg formula', () => {
+test('the price is the bottle\'s or the spool\'s, whatever it holds (shared cases)', () => {
+  const V = require('./fixtures/spool-size-vectors.json'), { run } = require('../scripts/write-spool-size-vectors.js');
+  for (const x of V.cases) assert.deepEqual(run(x), { cost: x.cost, material: x.material }, x.why);
+});
+
+test('resin from a bottle of 1,000', () => {
   global.inventory = [{ id: 'R1', materialType: 'resin' }];
   global.settings = { defaultPackagingCost: 0 };
-  // spoolCost here is price-per-kg for resin: 150/kg × 20 g = 3.00
   const cost = computePartBaseCost({
     filamentId: 'R1', spoolCost: 150, spoolWeight: 1000, printWeight: 20, failureRate: 0,
   });
   assert.equal(cost, 3);
 });
 
-test('blended multicolour part never uses the resin per-kg branch', () => {
+test('blended multicolour part is its own sum, a bottle of resin first or not', () => {
   // Regression: the planner sets spoolCost=Σmoney, spoolWeight=Σgrams and a
   // fallback filamentId that may point at a resin spool. The blended part must
-  // still cost as the FDM ratio (spoolCost), not (spoolCost/1000)*grams.
+  // still cost its own sum (spoolCost), not (spoolCost/1000)*grams.
   global.inventory = [{ id: 'R1', materialType: 'resin' }];
   global.settings = { defaultPackagingCost: 0 };
   const part = {
