@@ -349,6 +349,8 @@ extension Shop {
     func signInToCloud(url: String, email: String, password: String,
                        passphrase: String) async {
         guard permitted("cloud", "edit") else { return }
+        // Not while a sync for the shop before is still on its way.
+        guard !cloudBusy else { return }
         cloudProblem = nil
         cloudBusy = true
         defer { cloudBusy = false }
@@ -987,7 +989,13 @@ extension Shop {
             // means the shop is told the truth without a request at all.
             guard cloudRoleCanWrite else { throw CloudWriter.Failure.readOnly }
 
-            let fetch = cloudFetch
+            let reach = cloudFetch
+            let fetch: (URLRequest) async throws -> (Data, URLResponse) = { request in
+                try self.stays(build, connection, dek)
+                let answer = try await reach(request)
+                try self.stays(build, connection, dek)
+                return answer
+            }
             // A 409 GOES ROUND AGAIN FROM THE TOP, merge included. It used to be the backoff's: a fresh
             // read, then the same copies sent over whatever had just arrived.
             for round in 1...Self.sendRounds {
@@ -997,6 +1005,7 @@ extension Shop {
                 connection, token: token, dek: dek, engine: engine) { request in
                 try await fetch(request)
             }
+            try stays(build, connection, dek)
             // A restore wins before anything is measured. See `RestoreGuard`.
             let restorePending = try await holdRestore(build: build, cloud: folded.store, engine: engine)
             if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev,
@@ -1008,8 +1017,9 @@ extension Shop {
             }
             // THE CLOUD COMES IN FIRST (Shop+CloudTakeIn.swift). What is sent below is every record newer
             // here, so it must be a book that already holds what the other devices wrote.
-            try await takeInCloud(build: build, connection: connection, engine: engine,
+            try await takeInCloud(build: build, connection: connection, dek: dek, engine: engine,
                                   server: folded.store, rev: reply.rev, restored: restorePending)
+            try stays(build, connection, dek)
             // From disk, for the same reason the comparison reads from disk:
             // the screens hold two collections out of thirty-three, and a
             // payload built from those would claim the other thirty-one are
@@ -1031,6 +1041,7 @@ extension Shop {
                 noteCloudReadAccepted()
                 noteBookFits()
                 let cloudBook = await LedgerDoor.quarantined(folded.store).book
+                try stays(build, connection, dek)
                 // The merge above noted what both hold; a restore the cloud already carries is done.
                 await cloudAgrees(build: build, shopId: connection.shopId, engine: engine,
                                   book: mine, cloud: cloudBook, restored: restorePending)
@@ -1039,6 +1050,7 @@ extension Shop {
                 cloudCheck = CloudCompare.compare(here: mine, there: cloudBook,
                                                   collections: collections, cloudRev: reply.rev,
                                                   chain: folded.chain, applied: folded.applied)
+                try stays(build, connection, dek)
                 await numbersSynced(startedAt: startedAt, cloud: cloudBook)
                 return
             }
@@ -1051,6 +1063,7 @@ extension Shop {
             }
             sending = outbox
             sendingOn = reply.rev
+            try stays(build, connection, dek)
             await noteSending(outbox, build: build, shopId: connection.shopId)
             do {
             do {
@@ -1122,6 +1135,7 @@ extension Shop {
             // Compared as the pull compares (#3237 review LOW): the cloud's book through the door, so
             // a skipped row reads the same after a send as after a pull. The memory keeps it whole.
             let afterBook = await LedgerDoor.quarantined(after.store).book
+            try stays(build, connection, dek)
             if let sent = cloudSent, !sent.wholeStore {
                 rememberCloud(shopId: connection.shopId, rev: sent.rev, store: after.store)
                 cloudMerged = CloudMerged(shopId: connection.shopId, rev: sent.rev, store: after.store)
@@ -1137,9 +1151,12 @@ extension Shop {
                                               cloudRev: cloudSent?.rev ?? reply.rev,
                                               chain: folded.chain + 1,
                                               applied: folded.applied + after.applied)
+            try stays(build, connection, dek)
             if cloudSent != nil { await numbersSynced(startedAt: startedAt, cloud: afterBook) }
             return
             }
+        } catch is LeftTheShop {
+            leaveSync()
         } catch let failure as CloudWriter.Failure {
             if case .shopDeleting(let deleteAfter) = failure {
                 await noteShopDeleting(deleteAfter: deleteAfter)
@@ -1222,12 +1239,19 @@ extension Shop {
             let token = try await Secrets.open(connection.storedToken, for: build)
             guard !token.isEmpty else { throw CloudReader.Failure.unauthorised }
 
-            let fetch = cloudFetch
+            let reach = cloudFetch
+            let fetch: (URLRequest) async throws -> (Data, URLResponse) = { request in
+                try self.stays(build, connection, dek)
+                let answer = try await reach(request)
+                try self.stays(build, connection, dek)
+                return answer
+            }
             let (reply, folded) = try await pullCloudStore(
                 connection, token: token, dek: dek, engine: engine) { request in
                 try await fetch(request)
             }
 
+            try stays(build, connection, dek)
             // Before anything is written. A shop that does not like what came
             // down has this morning's book to go back to, and no copy means no
             // merge.
@@ -1272,6 +1296,7 @@ extension Shop {
                 let out = try await Self.mergeFromCloud(into: &root, server: pulledDoor.book, ask: ask, engine: engine,
                                                         overridden: overridden, giftSweep: giftSweep,
                                                         today: shopToday, keepAt: keepAt)
+                try stays(build, connection, dek)
                 losses = out.losses
                 giftSaid = out.giftSaid
                 pagesGone = out.pagesGone
@@ -1299,6 +1324,8 @@ extension Shop {
             sayGiftHostRestores(giftSaid, book: giftBook)
             announceVoidedNumbers(report?.settledNumberIds ?? [])
             sendOwedPagesAfterMerge()
+            // What was merged is in the book and on screen; the cloud's copy is not kept after a lock.
+            try stays(build, connection, dek)
 
             // Say what is true now rather than what was true before: compare
             // the book as it stands against the store that was just folded in.
@@ -1309,6 +1336,8 @@ extension Shop {
             cloudCheck = CloudCompare.compare(here: mine, there: pulledDoor.book,
                                               collections: collections, cloudRev: reply.rev,
                                               chain: folded.chain, applied: folded.applied)
+        } catch is LeftTheShop {
+            leaveSync()
         } catch let refusal as StoreWriter.Refusal {
             cloudProblem = refusal.description
         } catch let failure as CloudReader.Failure {
@@ -1372,6 +1401,7 @@ extension Shop {
         ) { root in
             let out = try await Self.mergeFromCloud(into: &root, server: door.book, ask: ask, engine: engine,
                                                     giftSweep: giftSweep, today: shopToday, keepAt: keepAt)
+            try stays(build, connection, dek)
             losses = out.losses
             giftSaid = out.giftSaid
             pagesGone = out.pagesGone
@@ -1578,6 +1608,13 @@ extension Shop {
             lastWholeBookPush = Date()
         } else if cloudSent != nil {
             chainIsClosed = false
+        }
+
+        // Locked, signed out or another book meanwhile: that is what it says, not "synced".
+        guard cloudDek != nil, Self.cloudConnected(settingsDict) else {
+            syncAgainAfter = false
+            syncStatus = Self.cloudConnected(settingsDict) ? .locked : .off
+            return
         }
 
         // REFUSED SIGN-IN (a 401): said, and NOT tried again on a backoff

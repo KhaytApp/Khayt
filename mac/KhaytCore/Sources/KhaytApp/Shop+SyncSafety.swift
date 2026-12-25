@@ -61,6 +61,29 @@ extension Shop {
         await noteSyncAgreement(build: build, shopId: shopId, engine: engine, book: book, cloud: cloud)
     }
 
+    // MARK: - The shop a sync set out for
+
+    /// The cloud was locked, or the book, the shop or the account changed, while a sync was on its way.
+    struct LeftTheShop: Error {}
+
+    /// STILL THE BOOK, THE SHOP AND THE KEY THIS SYNC BEGAN WITH? A lock or a sign-out drops the key, and a
+    /// sync already on its way holds its own: it went on to merge, to send, and to keep the decrypted cloud
+    /// it had just been told to forget. Asked before and after every request, inside the write of a merge,
+    /// and before the numbers.
+    func stays(_ build: StoreReader.Build, _ connection: CloudReader.Connection, _ dek: Data) throws {
+        guard source.build == build, cloudDek == dek, Self.cloudConnected(settingsDict),
+              let now = try? CloudReader.connection(settingsDict),
+              now.shopId == connection.shopId, now.url == connection.url else { throw LeftTheShop() }
+    }
+
+    /// A sync that found it had been left: nothing is said, and nothing it read stays in memory.
+    func leaveSync() {
+        forgetCloud()
+        cloudSent = nil
+        cloudCheck = nil
+        syncAgainAfter = true
+    }
+
     // MARK: - The baseline
 
     /// Hand the shared rule what this Mac last agreed with the cloud on, so a
@@ -73,6 +96,8 @@ extension Shop {
     /// After an exchange that succeeded: what the two copies now agree on.
     func noteSyncAgreement(build: StoreReader.Build, shopId: String, engine: KhaytEngine,
                            book: [String: JSONValue], cloud: [String: JSONValue]) async {
+        // Of the book and the shop that are open: another shop's figures would pause this one's sync.
+        guard source.build == build, cloudShopId == shopId else { return }
         let next = SyncBaseline.load(for: build.storeURL, shopId: shopId)
             .agreeing(book: book, cloud: cloud)
         next.save(for: build.storeURL)
