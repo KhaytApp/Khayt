@@ -110,7 +110,10 @@ struct InvoiceBlock: View {
         // Its own number (`creditNoteNumber`, #3075); a note from before
         // notes were numbered prints CN-<job>, so #n still tells those apart.
         let own = CreditNotes.number(jobId: job.id, note: note)
-        let number = own == "CN-" + job.id ? own + " #" + w.numeral(n) : own
+        // A split's share without its number yet gets one at its first print: the job's own
+        // "CN-<job>" is no number of its (Fable's read, Dec 24).
+        let number = Shop.awaitsNumber(note) ? w.callIt("jp.cn_no_number")
+            : own == "CN-" + job.id ? own + " #" + w.numeral(n) : own
         let minus = "\u{2212}" + Money.text(amount, job.currency)
         return [number, day, minus].filter { !$0.isEmpty }.joined(separator: " · ")
     }

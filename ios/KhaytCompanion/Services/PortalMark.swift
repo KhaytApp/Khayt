@@ -51,20 +51,30 @@ enum PortalMark {
     /// edit: its tries, and which computer published last (`portalPageBy`).
     static func isPageNote(_ field: String) -> Bool { field.hasPrefix("portalRepublish") || field == "portalPageBy" }
 
-    /// Two copies of a job that differ at most in those notes and the stamps:
-    /// nothing a person did is in one and not in the other.
+    /// The code of the job's customer link, nil when it has none yet. A computer makes one when
+    /// something first needs it (a label, a link on the shop's Wi-Fi, the page).
+    static func code(_ job: [String: JSONValue]) -> String? {
+        guard case .string(let c)? = job["trackingToken"], !c.isEmpty else { return nil }
+        return c
+    }
+
+    /// Two copies of a job that differ at most in those notes, the stamps, and a code only one of
+    /// them has: nothing a person did is in one and not in the other. A code is made by a computer,
+    /// never typed, so one that stands on one side alone is nobody's edit, and `takingPage` keeps it.
     static func same(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
+        let oneCode = code(a) == nil || code(b) == nil
         func bare(_ o: [String: JSONValue]) -> [String: JSONValue] {
-            o.filter { !isPageNote($0.key) && $0.key != "rev" && $0.key != "updatedAt" }
+            o.filter { !isPageNote($0.key) && $0.key != "rev" && $0.key != "updatedAt" && !(oneCode && $0.key == "trackingToken") }
         }
         return bare(a) == bare(b)
     }
 
-    /// `mine` with the page notes of `theirs`, and owed a page if it differs
-    /// from what `theirs` published.
+    /// `mine` with the page notes of `theirs`, and its code when `mine` has none,
+    /// and owed a page if it differs from what `theirs` published.
     static func takingPage(_ mine: [String: JSONValue], from theirs: [String: JSONValue]) -> [String: JSONValue] {
         var out = mine.filter { !isPageNote($0.key) }
         for (k, v) in theirs where isPageNote(k) { out[k] = v }
+        if code(out) == nil, let made = code(theirs) { out["trackingToken"] = .string(made) }
         return marked(out, from: theirs)
     }
 

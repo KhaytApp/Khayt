@@ -39,6 +39,25 @@ struct CloudSync {
     let book: CompanionBook
     let engine: KhaytEngine
     var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await ShopHTTP.session.data(for: $0) }
+
+    /// `fetch`, with this phone's word that it settles ties safely, on every
+    /// request for the shop's book.
+    ///
+    /// Two copies of one record can meet at the same rev. A device that keeps
+    /// one of them there, unsent, strands an edit when others raise the copy
+    /// they kept (`stampTies`), so the cloud lets them do that only once EVERY
+    /// device has said this (khayt-cloud `docs/api-contract.md`, X-Tie-Stamp),
+    /// and one request without it closes that for months. This phone keeps
+    /// nothing at the cloud's rev: its own edit goes one above it
+    /// (`BookReader.keepConflicts`) and waits for the computer or is named as
+    /// lost, never sent over a copy it was not made from (`staleEdits`), and
+    /// a copy raised with nothing else changed moves the edit onto it
+    /// (`BookReader.pageOnly`). So `tieStamp` in a reply changes nothing here.
+    private func fetchBook(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        var r = request
+        r.setValue("1", forHTTPHeaderField: "x-tie-stamp")
+        return try await fetch(r)
+    }
     /// Told which of this phone's unsent edits (`collection/id`) a pull
     /// replaced with the cloud's copy (`BookReader.notKeptKeys`), so the phone
     /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
@@ -59,6 +78,11 @@ struct CloudSync {
     /// in to is the Mac's (`KhaytAPIClient.confirmCloudShop`): a first pull
     /// that cannot tell asks, and adopts nothing (`Refusal.whichShop`).
     var asksWhichShop = false
+    /// The most sealed bytes the cloud takes as one change: three quarters of
+    /// its database's 16 MB statement (khayt-cloud `changeRoom`).
+    var oneChangeLimit = 12 * 1024 * 1024
+    /// Keeps a batch the cloud refused for its size from going up every round.
+    var tooLargeHold = TooLargeHold()
     /// Edits replaced with the cloud's copy, by name (no Mac to judge them).
     var notKeptNamed: ([BookReader.Dropped]) -> Void = { _ in }
     /// The edits a push held back for the Mac (empty when none).
@@ -113,6 +137,10 @@ struct CloudSync {
         /// is full, or the shop takes no deltas. Only a device holding the
         /// whole book can fix that, and this phone does not.
         case needsTheMac
+        /// What waits is more than the cloud takes as one change. A computer
+        /// that syncs does not make it smaller; the computer's own
+        /// route on the Wi-Fi takes it in parts. Nothing is dropped.
+        case tooLarge
         /// A viewer's sign-in: it reads and never sends.
         case readOnly
         /// A phone the Mac it is paired with does not let write the book
@@ -216,7 +244,7 @@ struct CloudSync {
         case .string(let s)?: return s.isEmpty ? nil : s
         case .number(let d)?:
             guard d.isFinite, d == d.rounded(), abs(d) <= 9_007_199_254_740_991 else { return nil }
-            return String(Int64(d))
+            return Int64(exactly: d).map { String($0) }
         default: return nil
         }
     }
@@ -259,7 +287,7 @@ struct CloudSync {
         let reply: CloudReader.Reply
         do {
             reply = try await CloudReader.pull(connection(s), token: s.token,
-                                               since: warm ? s.seenRev : nil, fetch: fetch)
+                                               since: warm ? s.seenRev : nil, fetch: fetchBook)
         } catch CloudReader.Failure.noStoreYet {
             s.adoptOtherShop = false
             return (s, .nothingYet)
@@ -707,6 +735,14 @@ struct CloudSync {
         if !again.check.isEmpty { notKeptNamed(again.check) }
     }
 
+    /// The cloud answers one change over its limit (12 MB sealed by default)
+    /// as it answers a full chain, so the phone tells them apart by the size.
+    /// Asked only after such a refusal; a size that cannot be read is small.
+    private func isTooLarge(_ payload: KhaytEngine.Outbox) -> Bool {
+        guard let blob = try? SyncCrypto.seal(payload.wire, dek: Data(count: 32)) else { return false }
+        return blob.ct.utf8.count > oneChangeLimit
+    }
+
     func push(_ session: CloudSession, holdsAGrant: Bool) async throws -> (CloudSession, Pushed) {
         guard session.canWrite else { return (session, .readOnly) }
         var (s, pulled) = try await pull(session)
@@ -793,6 +829,9 @@ struct CloudSync {
             }
             if macPaired { withheldForMac(stale) }
             guard !payload.isEmpty else { return (s, macPaired && !stale.isEmpty ? .needsTheMac : .nothingToSend) }
+            // Refused for its size a moment ago, and nothing has changed since.
+            let batch = TooLargeHold.Batch(shopId: s.shopId, payload)
+            guard tooLargeHold.mayTry(batch) else { return (s, .tooLarge) }
             // The cloud may hold these edits from here (#3376 3): no Undo.
             // Not marked, not sent: the edits wait for the next round.
             let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: payload))
@@ -802,7 +841,7 @@ struct CloudSync {
                 do {
                     sent = try await CloudWriter.send(connection(s), token: s.token,
                                                       payload: BookReader.annotated(payload, baseRevs: revs),
-                                                      dek: s.dek, baseRev: base, fetch: fetch)
+                                                      dek: s.dek, baseRev: base, fetch: fetchBook)
                 } catch {
                     if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
                     // The cloud's own word that it stored nothing.
@@ -812,13 +851,19 @@ struct CloudSync {
                 // A withheld edit keeps the rev it was made from, so the Mac still sees it stale.
                 try book.markSynced(sending, keepingNotesOf: macPaired ? stale : [])
                 s.seenRev = sent.rev
+                tooLargeHold.clear()
                 return (s, .sent(count: sent.count, rev: sent.rev))
             } catch CloudWriter.Failure.moved where !movedOnce {
                 movedOnce = true
                 (s, pulled) = try await pull(s)
                 if case .refused(let why) = pulled { return (s, .refused(why)) }
             } catch CloudWriter.Failure.chainFull, CloudWriter.Failure.notAccepted {
-                return (s, .needsTheMac)
+                guard tooLargeHold.isTooLarge(batch, measure: { isTooLarge(payload) }) else { return (s, .needsTheMac) }
+                tooLargeHold.wasRefused(batch)
+                return (s, .tooLarge)
+            } catch CloudWriter.Failure.http(413, _) {
+                tooLargeHold.wasRefused(batch)
+                return (s, .tooLarge)
             } catch CloudWriter.Failure.readOnly {
                 return (s, .readOnly)
             }

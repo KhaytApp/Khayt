@@ -1,0 +1,3 @@
+- iPhone: in Arabic, lines that start with a job number or a Latin name, such as the one under a job's title, read in the right order.
+- iPhone: Arabic counted words change with the number: "متأخر 3 أيام", not "متأخر 3 يومًا", in days, jobs, spools, files and the other counted texts.
+- iPhone: the sample shop's invoices name each item.

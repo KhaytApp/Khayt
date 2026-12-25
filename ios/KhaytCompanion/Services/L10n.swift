@@ -209,3 +209,16 @@ extension Date.FormatStyle {
         return style
     }
 }
+
+extension Sequence where Element == String {
+    /// "S-1045 · customer · due 23 Dec" as one line to read on screen. In Arabic
+    /// a line that starts with a job number or a Latin name was laid out left to
+    /// right, its parts in the wrong order: the line starts with a right-to-left
+    /// mark, and each part keeps its own direction. For showing only, never for
+    /// a value that is saved, sent or compared.
+    func joinedLine(arabic: Bool = L10n.usesArabicLayout) -> String {
+        guard arabic else { return joined(separator: " · ") }
+        let line = map { "\u{2068}" + $0 + "\u{2069}" }.joined(separator: " · ")
+        return line.isEmpty ? line : "\u{200F}" + line
+    }
+}

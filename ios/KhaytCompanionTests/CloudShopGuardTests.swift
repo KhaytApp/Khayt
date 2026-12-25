@@ -269,6 +269,23 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertFalse(q(.nothing))
     }
 
+    /// The full cloud's line, then a round that ends in "Is this your shop?":
+    /// another reason, so the old line is gone.
+    func testTheQuestionReplacesTheFullCloudsLine() async throws {
+        try book.replace(with: withId("bk-1", shop(orders: 2)), scope: nil)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "qc", engine: engine)
+        try cloud.setBase(withId("bk-1", shop(orders: 2)), rev: 3)
+        cloud.chainFull = true
+        try await pairedClient(session(Self.otherShop)) { api in
+            _ = await api.syncThroughCloud()
+            XCTAssertTrue(api.cloudNeedsComputer, "\(api.cloudProblem ?? "no problem said")")
+            try cloud.setBase(withId("bk-2", shop(orders: 4)), rev: 3)
+            api.setCloudForTesting(session(Self.otherShop))
+            guard case .refused(.whichShop)? = await api.syncThroughCloud() else { return XCTFail("not asked") }
+            XCTAssertFalse(api.cloudNeedsComputer)
+        }
+    }
+
     /// Before the answer nothing reaches the shop asked about, not only the
     /// book: no command, token, message, photo or camera call.
     func testNothingReachesTheShopBeforeTheAnswer() async throws {

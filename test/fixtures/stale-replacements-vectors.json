@@ -252,7 +252,7 @@
      {
       "id": "C1",
       "rev": 3,
-      "name": "Sara"
+      "name": "Our name"
      }
     ]
    },
@@ -261,7 +261,7 @@
      {
       "id": "C1",
       "rev": 5,
-      "name": "Sara N."
+      "name": "Second name"
      }
     ]
    },
@@ -272,7 +272,7 @@
       "record": {
        "id": "C1",
        "rev": 4,
-       "name": "Sarah"
+       "name": "First name"
       },
       "baseRev": 2
      },
@@ -281,7 +281,7 @@
       "record": {
        "id": "C1",
        "rev": 5,
-       "name": "Sara N."
+       "name": "Second name"
       },
       "baseRev": 2
      }
@@ -295,12 +295,12 @@
      "record": {
       "id": "C1",
       "rev": 3,
-      "name": "Sara"
+      "name": "Our name"
      },
      "replacedBy": {
       "id": "C1",
       "rev": 5,
-      "name": "Sara N."
+      "name": "Second name"
      }
     }
    ]

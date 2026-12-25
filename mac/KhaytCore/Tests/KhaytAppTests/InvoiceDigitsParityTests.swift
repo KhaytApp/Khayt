@@ -46,6 +46,8 @@ struct InvoiceDigitsParityTests {
             "phone": .string("+966 55 123 4567"), "useArabicNumerals": .bool(true),
             // ZATCA on: the invoice carries the real Phase 1 QR (lib/zatca-qr.js) and its labels.
             "enableZatca": .bool(true), "zatcaQr": .bool(true),
+            // And VAT charged: a shop that charges none has no ZATCA paper (`ZatcaPaper`).
+            "enableVat": .bool(true),
         ]
         let client: JSONValue = .object([
             "id": .string("C1"), "name": .string("شركة الرياض"),

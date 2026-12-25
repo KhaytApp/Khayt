@@ -321,7 +321,8 @@ struct DashboardView: View {
             },
             footer: needs.more > 0
                 ? TodayRow(id: "more", title: L10n.count("needs.more", needs.more)) { ordersNav.openOrders() }
-                : nil)
+                : nil,
+            detailBelow: true)
         .padding(.horizontal, 16)
     }
 

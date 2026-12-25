@@ -114,6 +114,128 @@ final class CloudPushGrantTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    /// The line at the top (`cloudNeedsComputer`) through the real round: said
+    /// while the cloud takes nothing, with the sentence of its own reason, and
+    /// gone after the next round that sends.
+    func testALaterGoodRoundClearsTheWaitingLine() async throws {
+        let (api, cloud) = try phone(macRole: nil, cloudRole: "manager")
+        defer { api.setCloudForTesting(nil) }
+        cloud.chainFull = true
+        _ = await api.syncThroughCloud()
+        XCTAssertTrue(api.cloudNeedsComputer)
+        XCTAssertFalse(api.cloudTooLarge)
+        XCTAssertEqual(api.cloudProblem, L10n.tr("cloud.needs_mac"))
+        XCTAssertEqual(api.pendingCount, 1)
+
+        cloud.chainFull = false
+        cloud.bodyTooLarge = true
+        _ = await api.syncThroughCloud()
+        XCTAssertTrue(api.cloudNeedsComputer)
+        XCTAssertTrue(api.cloudTooLarge)
+        XCTAssertEqual(api.cloudProblem, L10n.tr("cloud.too_large"), "never the server's English")
+        XCTAssertEqual(api.pendingCount, 1, "nothing dropped")
+
+        cloud.bodyTooLarge = false
+        _ = await api.syncThroughCloud(byHand: true)
+        XCTAssertFalse(api.cloudNeedsComputer)
+        XCTAssertFalse(api.cloudTooLarge)
+        XCTAssertNil(api.cloudProblem)
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// A batch refused for its size, then rounds nobody asked for: it is not
+    /// uploaded again, and the line stays. (`TooLargeHold`)
+    private func refusedForSize() async throws -> (KhaytAPIClient, CloudSyncTests.FakeCloud) {
+        let (api, cloud) = try phone(macRole: nil, cloudRole: "manager")
+        cloud.bodyTooLarge = true
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 1)
+        for _ in 0..<3 { _ = await api.syncThroughCloud() }
+        XCTAssertEqual(pushes(cloud), 1, "the same batch went up again")
+        XCTAssertTrue(api.cloudTooLarge)
+        XCTAssertEqual(api.pendingCount, 1)
+        return (api, cloud)
+    }
+
+    func testTheSameTooLargeBatchGoesUpAgainAfterLongerAndLongerWaits() async throws {
+        let (api, cloud) = try await refusedForSize()
+        defer { api.setCloudForTesting(nil) }
+        api.tooLargeHold.now = { ContinuousClock.now + .seconds(14 * 60) }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 1)
+        api.tooLargeHold.now = { ContinuousClock.now + .seconds(16 * 60) }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2)
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2, "and from that one")
+        // From the second refusal (16 min) an hour, from the third (77 min) four, and four again.
+        for (minutes, sent) in [(75, 2), (77, 3), (77 + 239, 3), (77 + 241, 4), (77 + 241 + 239, 4), (77 + 241 + 241, 5)] {
+            api.tooLargeHold.now = { ContinuousClock.now + .seconds(minutes * 60) }
+            _ = await api.syncThroughCloud()
+            XCTAssertEqual(pushes(cloud), sent, "after \(minutes) minutes")
+        }
+        // An edit starts over: at once, then 15 minutes.
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("shorter") }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 6)
+        api.tooLargeHold.now = { ContinuousClock.now + .seconds((77 + 241 + 241 + 16) * 60) }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 7)
+    }
+
+    func testAnEditSendsATooLargeBatchAtOnce() async throws {
+        let (api, cloud) = try await refusedForSize()
+        defer { api.setCloudForTesting(nil) }
+        // The same record again: as many changes wait as before.
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("shorter") }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2)
+    }
+
+    func testSyncNowSendsATooLargeBatchAtOnceAndOnlyOnce() async throws {
+        let (api, cloud) = try await refusedForSize()
+        defer { api.setCloudForTesting(nil) }
+        _ = await api.syncThroughCloud(byHand: true)
+        XCTAssertEqual(pushes(cloud), 2, "one press, one upload")
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 2)
+        api.tooLargeHold.now = { ContinuousClock.now + .seconds(16 * 60) }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 3, "pressed by hand: 15 minutes again, not an hour")
+    }
+
+    /// Another device's change makes the batch no smaller: it comes down, and
+    /// nothing goes up.
+    func testAMovedCloudDoesNotGetATooLargeBatchAgain() async throws {
+        let (api, cloud) = try await refusedForSize()
+        defer { api.setCloudForTesting(nil) }
+        var other = Self.shop
+        other["machines"] = .array([.object(["id": .string("M-1"), "name": .string("X1"), "rev": .number(1)])])
+        try cloud.setBase(other, rev: 2)
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 1)
+        XCTAssertNotNil(ImportHold.row(try book.read(), "machines/M-1"), "every round still pulls")
+        XCTAssertEqual(api.pendingCount, 1)
+    }
+
+    /// The hold is the cloud's alone: another shop starts afresh, and the size
+    /// of one batch is worked out once.
+    func testTheHoldIsForOneShopAndMeasuresOnce() {
+        let hold = TooLargeHold()
+        let row: JSONValue = .object(["collection": .string("clients"),
+                                      "record": .object(["id": .string("C-1"), "rev": .number(2)])])
+        let out = KhaytEngine.Outbox(deltas: [row], tombstones: [], cursor: .null, settingsDiffer: false)
+        let a = TooLargeHold.Batch(shopId: "a", out), b = TooLargeHold.Batch(shopId: "b", out)
+        var times = 0
+        for _ in 0..<3 { XCTAssertTrue(hold.isTooLarge(a) { times += 1; return true }) }
+        XCTAssertEqual(times, 1)
+        hold.wasRefused(a)
+        XCTAssertFalse(hold.mayTry(a))
+        XCTAssertTrue(hold.mayTry(b))
+        hold.now = { ContinuousClock.now + .seconds(24 * 3600) }
+        XCTAssertTrue(hold.mayTry(a), "nothing changed here for a day: tried all the same")
+    }
+
     /// A phone its Mac revoked (paired by number, no role now) and one whose
     /// number pairing a wrong PIN half-cleared (role held): neither is an
     /// owner, neither pushes (#3035 review).

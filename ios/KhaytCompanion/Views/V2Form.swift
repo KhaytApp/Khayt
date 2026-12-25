@@ -72,6 +72,23 @@ struct V2Chips<Value: Hashable>: View {
     }
 }
 
+extension View {
+    /// The fill of a screen's one big button. Off, it is a plain sunk field with
+    /// readable words (4.5:1 or more in both looks), never the brand faded out.
+    func primaryFill(off: Bool, tint: Color = KhaytDesign.brand, radius: CGFloat = KhaytDesign.radiusControl) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius)
+        return foregroundStyle(off ? KhaytDesign.note : KhaytDesign.onBrand)
+            .background(off ? KhaytDesign.sunk : tint, in: shape)
+            .overlay(shape.strokeBorder(off ? KhaytDesign.hairline : .clear, lineWidth: 1))
+    }
+}
+
+extension Text {
+    /// What an empty box says, in the note's ink: the system's own grey was
+    /// 2.6:1 in light and 3.1:1 in dark.
+    static func hint(_ words: String) -> Text { Text(verbatim: words).foregroundStyle(KhaytDesign.note) }
+}
+
 struct V2PrimaryButton: View {
     let title: String
     var busy = false
@@ -86,9 +103,8 @@ struct V2PrimaryButton: View {
                 if busy { ProgressView().tint(KhaytDesign.onBrand) } else { Text(title) }
             }
             .font(.khayt(17, .semibold, relativeTo: .headline))
-            .foregroundStyle(KhaytDesign.onBrand)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(tint.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+            .primaryFill(off: disabled && !busy, tint: tint)
         }
         .buttonStyle(.plain)
         .disabled(disabled || busy)
@@ -115,14 +131,14 @@ struct V2SecondaryButton: View {
         Button(action: action) {
             Text(title)
                 .font(.khayt(17, .semibold, relativeTo: .headline))
-                .foregroundStyle(KhaytDesign.brand)
+                .foregroundStyle(disabled ? KhaytDesign.note : KhaytDesign.brand)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
-                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1.5))
+                .background(disabled ? KhaytDesign.sunk : KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
+                    .strokeBorder(disabled ? KhaytDesign.hairline : KhaytDesign.brand, lineWidth: disabled ? 1 : 1.5))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
-        .opacity(disabled ? 0.45 : 1)
     }
 }
 

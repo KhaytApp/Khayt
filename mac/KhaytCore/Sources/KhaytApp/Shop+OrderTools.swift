@@ -280,7 +280,7 @@ extension Shop {
         // tax this note is worked out in (held, not stamped, on lost settings),
         // so every later note and what is owed read one tax.
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
-                                              issued: kept, settings: live, language: language,
+                                              issued: kept, settings: ZatcaPaper.settings(live, for: target), language: language,
                                               counter: creditCounter(root), year: shopYear, book: orders,
                                               tax: tax, stampInvoice: true, liveTax: liveTax, full: full,
                                               seenRoom: seenRoom)
@@ -303,7 +303,17 @@ extension Shop {
         // Credited in full (the note set `creditedAt`): the gift-card money goes back to its cards in
         // this write (#3211). A part credit leaves the job unreversed, and the rule gives nothing back.
         // `today`: the shop's day, from which a card that had expired is reopened (#3243).
-        let written = restoreGiftCards(&root, job: out.order, now: now, today: today ?? localDay(now),
+        // A stamp without `untaxed` is a ZATCA paper from then on, so an invoice that was a plain one, no VAT
+        // charged, says so in the desktop's word: its first credit note must not put the code on it.
+        var credited = out.order
+        if JSSemantics.truthy(live["enableZatca"]), ZatcaPaper.chargesNoTax(live), !ZatcaPaper.prints(order: target, settings: live),
+           case .object(let was) = target, was["invoiceTax"] == nil || was["invoiceTax"] == .null,
+           case .object(var job) = credited, case .object(var stamp)? = job["invoiceTax"] {
+            stamp["untaxed"] = .bool(true)
+            job["invoiceTax"] = .object(stamp)
+            credited = .object(job)
+        }
+        let written = restoreGiftCards(&root, job: credited, now: now, today: today ?? localDay(now),
                                        unreturned: unreturned, settings: live, into: &undo)
         write(&root, "printLog", changed: [written], before: orders, into: &undo)
         // The counter is written OUTSIDE the undo: Edit ▸ Undo takes the note
@@ -384,7 +394,10 @@ extension Shop {
                                              language: words.language, walkIn: words.callIt("inv.walk_in"))
         // The invoice's seller AS ISSUED (#3119): its stamp's name, VAT number
         // and address over today's, as `Invoice.ingredients` draws the invoice.
-        let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: settingsDict) ?? settingsDict
+        // A note that kept no mark of its own prints the code only where its invoice does (`ZatcaPaper`);
+        // one that kept it is drawn as it was given (`creditNoteDocument`).
+        let live = ZatcaPaper.settings(settingsDict, for: row)
+        let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: live) ?? live
         let seller = await Self.shopName(from: issued, engine: engine, language: words.language) ?? shopName
         // The address as the invoice prints it (`Invoice.ingredients`).
         let address = ShopFields.value("addr", issued)
@@ -403,11 +416,30 @@ extension Shop {
     func showCreditNote(_ id: Order.ID, note given: JSONValue, reprint: Bool = false) async {
         // A CARRIED note (a split's share) takes its number at its first print
         // (`ensureCreditNoteNumber`, #3075), written with the shop's counter;
-        // any other note is printed as it is.
+        // any other note is printed as it is: one from before notes were
+        // numbered keeps "CN-<job id>". A carried one that got no number opens
+        // nothing, and `moveProblem` says why: it used to open as "CN-<job
+        // id>", also when another computer had numbered it meanwhile.
         let noteId = Self.asObject(given).flatMap { Self.plainString($0["id"]) } ?? ""
         var note = given
-        if case .object(let n) = given, n["carried"] == .bool(true), Self.plainString(n["number"]) == nil,
-           let numbered = await numberCarriedCreditNote(id, noteId: noteId) {
+        // THE BOOK'S NOTE, not the window's: another computer may have given it another number
+        // since this window read the book, and the one in the book is the one that prints.
+        if let build = source.build, !noteId.isEmpty {
+            let url = build.storeURL
+            let held = await BookWork.run {
+                Shop.readBook(url).map { Shop.rows($0, "printLog").first { Shop.recordId($0) == id } }
+            }
+            if let held {
+                guard let row = held, let now = Self.creditNote(in: row, id: noteId) else {
+                    await load(source)
+                    moveProblem = words.callIt(held == nil ? "mac.move_gone" : "mac.cn_gone"); return
+                }
+                if row != orderRow(id) { await load(source) }
+                note = now
+            }
+        }
+        if Self.awaitsNumber(note) {
+            guard let numbered = await numberCarriedCreditNote(id, noteId: noteId) else { return }
             note = numbered
         }
         guard let engine, let row = orderRow(id), let job = orders.first(where: { $0.id == id }),
@@ -479,9 +511,12 @@ extension Shop {
     }
 
     /// Number a carried credit note in the book (`ensureCreditNoteNumber`),
-    /// keeping the counter. → the note as numbered; nil when it could not be.
+    /// keeping the counter. → the note as the book holds it now, with the
+    /// number it was given here or by another computer; nil when it has none,
+    /// and `moveProblem` says why.
     func numberCarriedCreditNote(_ id: Order.ID, noteId: String) async -> JSONValue? {
-        guard let build = source.build, !noteId.isEmpty else { return nil }
+        moveProblem = nil
+        guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return nil }
         let year = Calendar.book.component(.year, from: Date())
         let numbered: JSONValue?
         do {
@@ -493,14 +528,29 @@ extension Shop {
                 // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
                 let out = CreditNotes.ensure(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                              year: year, book: orders)
-                guard out.ok, out.counter != nil, case .object(let job) = out.order else { return nil }
-                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
-                Self.keepCreditCounter(&root, out.counter)
+                if out.refused == "counter" { throw CreditCounterUnreadable() }
+                guard out.ok, case .object(let job) = out.order else { return nil }
+                // No counter: another computer numbered it since this window
+                // read the book. Its number stands, and nothing changes.
+                if out.counter != nil {
+                    StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
+                    Self.keepCreditCounter(&root, out.counter)
+                }
                 return Self.creditNote(in: out.order, id: noteId)
             }
             await load(source)
         } catch {
-            moveProblem = self.said(error)
+            let why = error is CreditCounterUnreadable ? words.callIt("mac.cn_counter_unreadable") : self.said(error)
+            // Read again: the book may hold its number all the same.
+            await load(source)
+            if let row = orderRow(id), let now = Self.creditNote(in: row, id: noteId), Self.hasOwnNumber(now) {
+                return now
+            }
+            moveProblem = why
+            return nil
+        }
+        guard let numbered, Self.hasOwnNumber(numbered) else {
+            moveProblem = words.callIt(orderRow(id) == nil ? "mac.move_gone" : "mac.cn_gone")
             return nil
         }
         return numbered
@@ -523,6 +573,7 @@ extension Shop {
                 // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
                 let out = CreditNotes.renumber(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                                book: orders, thisYear: thisYear)
+                if out.refused == "counter" { throw CreditCounterUnreadable() }
                 guard out.ok, let number = out.number, case .object(let job) = out.order else { return nil }
                 StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
@@ -530,10 +581,22 @@ extension Shop {
             }
             await load(source)
         } catch {
-            moveProblem = self.said(error)
+            moveProblem = error is CreditCounterUnreadable ? words.callIt("mac.cn_counter_unreadable") : self.said(error)
             return nil
         }
         return given
+    }
+
+    /// Whether a note carries a number of its own (`CreditNotes.number`).
+    nonisolated static func hasOwnNumber(_ note: JSONValue) -> Bool {
+        guard case .object(let n) = note else { return false }
+        return !(plainString(n["number"]) ?? "").isEmpty
+    }
+
+    /// A carried note (a split's share) that has not been given its number yet.
+    nonisolated static func awaitsNumber(_ note: JSONValue) -> Bool {
+        guard case .object(let n) = note else { return false }
+        return n["carried"] == .bool(true) && !hasOwnNumber(note)
     }
 
     /// One credit note of a job, by its id.
@@ -953,3 +1016,7 @@ extension Shop {
         return undo
     }
 }
+
+/// The credit note counter, or a number already in the book, is no figure to count on from:
+/// the note got no number.
+struct CreditCounterUnreadable: Error {}

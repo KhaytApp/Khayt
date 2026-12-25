@@ -264,6 +264,146 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         XCTAssertEqual(try job()?["price"], .number(120))
     }
 
+    // MARK: the code of the customer's link, made when it is first needed
+
+    /// A job without a page or a code, and the computer's copy once a label or a link made one.
+    private static let uncoded = published.filter { $0.key != "trackingToken" && $0.key != "cloudPublished" }
+    private static func coded(_ job: [String: JSONValue], _ other: [String: JSONValue] = [:]) -> [String: JSONValue] {
+        revAlone(job).merging(["trackingToken": .string("made-on-use")]) { $1 }.merging(other) { $1 }
+    }
+
+    func testACodeMadeOnTheComputerDoesNotStopAWaitingPayment() async throws {
+        try cloud.setBase(Self.shop(Self.uncoded), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try pay()
+        try reachesTheCloud(Self.coded(Self.uncoded))
+        let (after, outcome) = try await sync().push(s, holdsAGrant: true)
+        XCTAssertEqual(outcome, .sent(count: 1, rev: 3))
+        let there = try await inTheCloud()
+        XCTAssertEqual(there["paidAmount"], .number(100))
+        XCTAssertEqual(there["trackingToken"], .string("made-on-use"), "a label already printed must keep working")
+        XCTAssertNil(there["portalRepublishOwed"], "it has no page")
+        let (_, last) = try await sync().push(after, holdsAGrant: true)
+        XCTAssertEqual(last, .nothingToSend)
+    }
+
+    /// The payment arrived and its reply was lost; the code came after it.
+    func testALostReplyThenACodeSaysNothing() async throws {
+        try cloud.setBase(Self.shop(Self.uncoded), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try pay()
+        let mine = try XCTUnwrap(try job())
+        try reachesTheCloud(mine)
+        try reachesTheCloud(Self.coded(mine))
+        let lost = try await lostInAPull(s)
+        XCTAssertEqual(lost, [])
+        XCTAssertEqual(try job()?["paidAmount"], .number(100))
+        XCTAssertEqual(try job()?["trackingToken"], .string("made-on-use"))
+    }
+
+    /// Beside a price somebody changed, the code excuses nothing.
+    func testACodeAndAPriceAreStillAConflict() async throws {
+        try cloud.setBase(Self.shop(Self.uncoded), rev: 1)
+        let (s, _) = try await sync().pull(session)
+        try handOver()
+        try reachesTheCloud(Self.coded(Self.uncoded, Self.earlier))
+        let (_, outcome) = try await sync().push(s, holdsAGrant: true)
+        XCTAssertEqual(outcome, .needsTheMac)
+        let there = try await inTheCloud()
+        XCTAssertEqual(there["price"], .number(120))
+        XCTAssertEqual(there["status"], .string("ready"))
+    }
+
+    /// The phone's own rule: a code on one side alone is nobody's edit; two codes, or a code beside
+    /// a price or a page, are a difference.
+    func testOnlyACodeOnOneSideIsNobodysEdit() {
+        func job(_ more: [String: JSONValue]) -> [String: JSONValue] { ["id": .string("J1")].merging(more) { $1 } }
+        let aa = job(["rev": .number(3), "trackingToken": .string("aa")])
+        XCTAssertTrue(PortalMark.same(aa, job(["rev": .number(4)])))
+        XCTAssertTrue(PortalMark.same(job(["rev": .number(4)]), aa), "either way round")
+        XCTAssertTrue(PortalMark.same(aa, job(["rev": .number(4), "trackingToken": .string("")])))
+        XCTAssertFalse(PortalMark.same(aa, job(["rev": .number(4), "trackingToken": .string("bb")])), "two codes")
+        XCTAssertFalse(PortalMark.same(aa.merging(["price": .number(5)]) { $1 }, job(["price": .number(6)])))
+        XCTAssertFalse(PortalMark.same(aa.merging(["cloudPublished": .bool(true)]) { $1 }, job([:])), "a page")
+    }
+
+    // MARK: a whole afternoon of one job (Fable's review of Dec 24, 2 and 3)
+
+    /// A job from before revs, and what the computer then does to it: the page published, and a
+    /// payment taken there while the phone's own is still waiting.
+    private static let old = published.filter { $0.key != "rev" }
+    private static let pageOut = afterPublishing(old.merging(["rev": .number(0)]) { $1 })
+    private static let paidThere = pageOut.merging(["rev": .number(2), "paidAmount": .number(60), "paymentStatus": .string("partial"),
+                                                    "updatedAt": .string("2027-01-02T00:00:00.000Z")]) { $1 }
+
+    func testThePageThenAPaymentOnTheComputerThroughTheCloud() async throws {
+        try cloud.setBase(Self.shop(Self.old), rev: 1)
+        var (s, _) = try await sync().pull(session)
+        try pay()
+        try reachesTheCloud(Self.pageOut)
+        let moved = try await lostInAPull(s)
+        XCTAssertEqual(moved, [], "a page published is nobody's edit")
+        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 1)
+        XCTAssertEqual(try job()?["paidAmount"], .number(100))
+
+        try reachesTheCloud(Self.paidThere)
+        var said: Set<String> = []
+        var round = sync()
+        round.moneyNotKept = { keys, _ in said.formUnion(keys) }
+        round.notKeptNamed = { said.formUnion($0.map(\.key)) }
+        round.withheldForMac = { said.formUnion($0) }
+        for _ in 1...2 { (s, _) = try await round.push(s, holdsAGrant: true) }
+        XCTAssertEqual(said, ["printLog/J-1"], "the phone's payment is named")
+        let there = try await inTheCloud()
+        XCTAssertEqual(there["paidAmount"], .number(60), "the computer's payment stands")
+        XCTAssertEqual(cloud.chain.count, 2, "nothing went up over it")
+    }
+
+    func testThePageThenAPaymentOnTheComputerOverWiFi() async throws {
+        try book.replace(with: Self.shop(Self.old), scope: nil)
+        try theComputerHolds(Self.pageOut)
+        let api = client()
+        try pay()
+        // The first send meets the page; before the moved one arrives, the payment is taken there.
+        func refuse(_ rev: Int) { StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":0,"rev":\#(rev)}]}"#)] }
+        let taken = BookScope.take(from: Self.shop(Self.paidThere))
+        let after = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+        StaleMac.whileSending = {
+            refuse(1)
+            StaleMac.whileSending = { StaleMac.store = after; refuse(2); Self.judge(2) }
+        }
+        do { _ = try await api.sendPendingChanges(); XCTFail("the lost payment must be said") } catch {}
+        XCTAssertEqual(api.notKeptNames, ["Bracket"])
+        XCTAssertEqual(try job()?["paidAmount"], .number(60), "the computer's payment stands")
+        XCTAssertEqual(try job()?["rev"], .number(2))
+        XCTAssertEqual(StaleMac.posted.count, 2, "sent once, moved once, never again")
+        _ = try? await api.sendPendingChanges()
+        XCTAssertEqual(StaleMac.posted.count, 2)
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// Killed after the edit was moved onto the published copy and before it was sent: the session
+    /// that knew of that pull is gone. After the relaunch it waits once, on the new copy, and goes once.
+    func testKilledBetweenTheMoveAndTheSend() async throws {
+        let s = try await paidAndSent()
+        let paid = try await inTheCloud()
+        try handOver()
+        try reachesTheCloud(Self.afterPublishing(paid))
+        _ = try await sync().pull(s)
+
+        book = CompanionBook(directory: dir)
+        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 7)
+        XCTAssertEqual(try job()?["status"], .string("delivered"))
+        let (after, outcome) = try await sync().push(s, holdsAGrant: true)
+        XCTAssertEqual(outcome, .sent(count: 1, rev: 4))
+        let (_, again) = try await sync().push(after, holdsAGrant: true)
+        XCTAssertEqual(again, .nothingToSend)
+        let there = try await inTheCloud()
+        XCTAssertEqual(there["status"], .string("delivered"))
+        XCTAssertEqual(there["paidAmount"], .number(100))
+        XCTAssertEqual(cloud.chain.count, 3, "the payment, the page, the hand over")
+    }
+
     private func lostInAPull(_ s: CloudSession) async throws -> Set<String> {
         var lost: Set<String> = []
         var round = sync()

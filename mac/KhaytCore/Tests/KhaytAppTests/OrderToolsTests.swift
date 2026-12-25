@@ -219,7 +219,8 @@ struct OrderToolsTests {
     func creditNoteReprintsAsIssued() async throws {
         let engine = try KhaytEngine()
         var root = Self.book()
-        let atIssue: [String: JSONValue] = ["enableZatca": .bool(true), "invoiceBilingual": .string("auto")]
+        // It charges VAT: without that no paper is a ZATCA one, switch or not (`ZatcaPaper`).
+        let atIssue: [String: JSONValue] = ["enableZatca": .bool(true), "enableVat": .bool(true), "invoiceBilingual": .string("auto")]
         root["settings"] = .object(atIssue)
         let snapshot = Shop.CreditNoteContext(
             symbol: "SAR", invoiceNumber: "INV-2026-0001", jobRef: "ORD-1", clientName: "Sara Ahmed",

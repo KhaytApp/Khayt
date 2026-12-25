@@ -1,0 +1,1 @@
+- iPhone: a job's price below 0 or above ten billion is refused in the form, with the limits, instead of being refused later by the shop's computer.

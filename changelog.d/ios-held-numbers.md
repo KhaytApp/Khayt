@@ -1,0 +1,1 @@
+- **iPhone: one absurd number no longer closes the app.** A spool, printer or label figure far beyond anything real could make the app close, on Today at every start.

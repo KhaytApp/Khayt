@@ -1,0 +1,1 @@
+- iPhone: a payment or another change waiting on the phone is no longer refused because a computer made the job's customer link in the meantime, for a label or a link.

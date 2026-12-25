@@ -85,13 +85,13 @@ struct CreditNoteSheet: View {
                         V2FieldCard {
                             V2Field(label: L10n.format("reversal.credit.amount", currency ?? "")) {
                                 TextField(L10n.tr("reversal.credit.amount.plain"), text: $amount,
-                                          prompt: Text(L10n.format("cn.up_to", money(state.room))))
+                                          prompt: .hint(L10n.format("cn.up_to", money(state.room))))
                                     .keyboardType(.decimalPad)
                                     .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                             }
                             V2Field(label: L10n.tr("reversal.credit.reason"), last: true) {
                                 TextField(L10n.tr("reversal.credit.reason"), text: $reason,
-                                          prompt: Text(L10n.tr("reversal.credit.reason.placeholder")), axis: .vertical)
+                                          prompt: .hint(L10n.tr("reversal.credit.reason.placeholder")), axis: .vertical)
                                     .lineLimit(2...4)
                                     .font(.khayt(16, relativeTo: .body))
                             }
@@ -197,7 +197,7 @@ struct VoidInvoiceSheet: View {
                     V2FieldCard {
                         V2Field(label: L10n.tr("reversal.void.reason"), last: material?.loggable != true) {
                             TextField(L10n.tr("reversal.void.reason"), text: $reason,
-                                      prompt: Text(L10n.tr("reversal.void.reason.placeholder")), axis: .vertical)
+                                      prompt: .hint(L10n.tr("reversal.void.reason.placeholder")), axis: .vertical)
                                 .lineLimit(1...3)
                                 .font(.khayt(16, relativeTo: .body))
                         }
@@ -205,7 +205,7 @@ struct VoidInvoiceSheet: View {
                             V2Field(label: L10n.tr("reversal.void.waste"), last: true) {
                                 Toggle(isOn: $logWaste) {
                                     Text(L10n.format("reversal.void.waste.amount",
-                                                     Int(material.weight.rounded()).formatted(.number.locale(L10n.locale)),
+                                                     Int(held: material.weight.rounded()).formatted(.number.locale(L10n.locale)),
                                                      material.material))
                                         .font(.khayt(14.5, relativeTo: .subheadline))
                                         .foregroundStyle(KhaytDesign.ink)

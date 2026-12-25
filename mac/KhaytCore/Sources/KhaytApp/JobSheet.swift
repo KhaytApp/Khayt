@@ -562,7 +562,7 @@ struct JobSheet: View {
     /// A stored discount as the box shows it: "10", "12.5", and "" for none.
     static func percent(_ value: Double) -> String {
         guard value > 0 else { return "" }
-        return value == value.rounded() ? String(Int(value)) : String(value)
+        return JSSemantics.string(value)
     }
 
     /// What the sheet changed, and nothing else — the fields a save names.

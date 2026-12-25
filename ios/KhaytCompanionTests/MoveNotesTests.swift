@@ -78,7 +78,7 @@ final class MoveNotesTests: XCTestCase {
         ].map { try notice($0) }
 
         XCTAssertEqual(all.map(BookWriter.sentence(for:)), [
-            "Due date pushed back 3 days for the time on hold: now 2026-11-04.",
+            "Due date pushed back 3 days for the time on hold: now \(DueDateParser.display("2026-11-04") ?? "").",
             "Took 120 g off 1 spool(s).",
             "Took 120 g off 2 spool(s); 1 now low.",
             "Put 120 g back on the shelf — the job is no longer finished, so its filament is not used yet.",

@@ -46,7 +46,7 @@ struct ProductBarcodeScanner: View {
                 .font(.khayt(12, relativeTo: .caption))
                 .foregroundStyle(KhaytDesign.note)
             HStack {
-                TextField(L10n.tr("barcode.placeholder"), text: $typed)
+                TextField(L10n.tr("barcode.placeholder"), text: $typed, prompt: .hint(L10n.tr("barcode.placeholder")))
                     .keyboardType(.numberPad)
                     .textFieldStyle(.roundedBorder)
                     .focused($typing)

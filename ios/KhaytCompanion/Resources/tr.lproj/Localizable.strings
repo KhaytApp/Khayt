@@ -409,7 +409,9 @@
 "cloud.via_mac" = "%@ (Mac üzerinden)";
 "cloud.footer.off" = "Mac aynı Wi-Fi’de olmadığında bu telefonu güncel tutar. Mac yanıt verdiği sürece değişiklikler yine doğrudan Mac’e gider.";
 "cloud.footer.on" = "Telefon dükkânı Khayt Cloud’dan okur; değişiklikleri Mac yanıt verirse Mac’e, vermezse bulut üzerinden gönderir.";
-"cloud.needs_mac" = "Khayt Cloud şu anda değişiklikleri tek tek kabul etmiyor. Değişiklikler bu telefonda saklanır; eşitlenmesi için Mac’te Khayt’ı açın.";
+"cloud.needs_mac" = "Khayt Cloud şu anda bu telefonun değişikliklerini alamıyor. Khayt’ı bir bilgisayarda açın ve eşitlenmesini bekleyin. Ardından bu telefon onları kendiliğinden gönderir.";
+"cloud.needs_mac.title" = "Değişiklikleriniz bu telefonda bekliyor";
+"cloud.too_large" = "Bekleyen değişiklikler, Khayt Cloud’un tek seferde alamayacağı kadar çok. Bu telefonda kalırlar ve hiçbir şey kaybolmaz. Atölyenin Wi-Fi ağında ve atölyenin bilgisayarında Khayt açıkken bu telefon onları parça parça gönderir.";
 "cloud.signin.email" = "E-posta";
 "cloud.signin.password" = "Parola";
 "cloud.signin.account_footer" = "Dükkânın Khayt Cloud için kullandığı hesap. Bu telefon kendine ait, ayrıca kapatılabilen bir oturum alır.";
@@ -451,7 +453,6 @@
 "pulse.title" = "Dükkân Nabzı";
 "pulse.money" = "Para";
 "pulse.tap_to_filter" = "filtrelemek için dokunun";
-"pulse.jobs" = "%d iş";
 "pulse.swipe_hint" = "İlerletmek için bir işi kaydırın. Açmak için dokunun.";
 "pulse.printing" = "Yazdırılıyor";
 "pulse.done_today" = "Bugün biten";
@@ -464,7 +465,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Geçmiş";
-"orders.window.count" = "%1$@ / %2$@ iş";
+"orders.window.count" = "%1$d / %2$d iş";
 "orders.window.body" = "Bitmemiş olanların tümü ve bitenlerin en yeni %@ tanesi. Daha eski geçmiş Mac’te kalır.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Adet";
@@ -504,7 +505,7 @@
 "spool.detail.g_remaining" = "g kaldı";
 "spool.detail.low_warn" = "Az stok — yenisini sipariş etmeye değer";
 "inventory.search.v2" = "Marka, malzeme, renk ara…";
-"inventory.whole.count" = "%@ makara";
+"inventory.whole.count" = "%d makara";
 "inventory.whole.body" = "Telefon, dükkândaki tüm makaraları tutar.";
 "po.amount" = "Tutar";
 "po.ap_matched" = "Borç eşleşti";
@@ -575,7 +576,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ açık";
 "clients.orders" = "iş";
-"clients.window.count" = "%@ müşteri";
+"clients.window.count" = "%d müşteri";
 "clients.window.body" = "Tüm müşteriler telefona gelir. İş toplamları gelmez — bunlar telefonda olmayan geçmişi gerektirir.";
 "clients.call" = "Ara";
 "clients.whatsapp" = "WhatsApp";
@@ -1192,12 +1193,12 @@
 "care.not_needed.help" = "Kontrol edildi, şimdilik sorun yok: görevi yapıldı olarak işaretlemeden aralığının yarısı kadar erteler.";
 "care.deferred" = "Kontrol edildi, henüz gerekmiyor";
 "care.hours" = "%@ sa";
-"care.days" = "%@ gün";
+"care.days" = "%d gün";
 "care.every" = "Her %@";
 "care.hours_left" = "%@ sa kaldı";
 "care.hours_over" = "%@ sa gecikti";
-"care.days_left" = "%@ gün kaldı";
-"care.days_over" = "%@ gün gecikti";
+"care.days_left" = "%d gün kaldı";
+"care.days_over" = "%d gün gecikti";
 "care.hours_unknown" = "Bu telefonda yalnızca en yeni işler var, bu yüzden bu yazıcının saatlerini sayamıyor. Burada görmek için Mac’teki Khayt’ı güncelleyin; gün bazlı görevler görünmeye devam eder.";
 "care.needs" = "Bakım gerekiyor · %d";
 "care.unnamed" = "Adsız görev";
@@ -1251,6 +1252,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "Bu telefonda yalnızca son işler var, bu yüzden bu hesap ekstresinde daha eski işler ve ödemeler eksik olabilir. Ekstrenin kendisi de bunu belirtir. Eksiksiz bir ekstre için Mac'te veya PC'de oluşturun.";
 "paper.statement.partial.printed" = "Bu ekstrede daha eski işler ve ödemeler eksik olabilir: yalnızca son işleri tutan bir telefonda oluşturuldu.";
+"paper.statement.store" = "Bu siparişlerin ödeme bilgileri mağazadadır.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "İndirim (%)";
@@ -1436,9 +1438,12 @@
 "store.paid_not" = "Ödenmedi";
 "store.paid_not_q" = "Bu sipariş ödenmedi olarak işaretlensin mi?";
 "store.paid_not_body" = "Khayt işi ödenmemiş sayar; hatırlatmaları, ödeme bağlantısını ve faturayı yeniden sunar.";
+"store.ask_owner" = "Bunu yanıtlamasını sahibinden isteyin.";
+"store.on_computer" = "Bu telefonda atölyenin defteri yok. Bunu bilgisayarda yapın.";
 "order.new.hint.client" = "Seçin ya da bir ad yazın";
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";
+"order.new.needs_project" = "Önce proje adını girin.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Yüklenemedi";
@@ -1529,7 +1534,7 @@
 "settings.group.about" = "Hakkında";
 "settings.appearance" = "Görünüm ve dil";
 "settings.shop_details" = "Atölye bilgileri";
-"settings.shop.readonly" = "Mac’te ayarlanır · burada salt okunur";
+"settings.shop.readonly" = "Burada salt okunur. Mac’te düzenlenir.";
 "settings.phones_wifi" = "Telefonlar ve Wi-Fi";
 "settings.cloud.sub" = "Eşitleme ve müşteri sayfaları";
 "settings.help" = "Yardım";
@@ -1624,7 +1629,7 @@
 "needs.calm" = "Geciken iş yok, raf dolu ve bekleyen kimse yok.";
 "needs.late.one" = "%1$@ teslimi %2$@ idi";
 "needs.late.action" = "Gecikenleri aç";
-"needs.low.title" = "Raf azalıyor";
+"needs.low.title" = "Filament azalıyor";
 "needs.low.left" = "%1$@ %2$@ kaldı";
 "needs.low.action" = "Envantere bak";
 "needs.waiting.action" = "Talepleri aç";
@@ -1772,7 +1777,7 @@
 "floor.printers.banner.viewer" = "İzleyici telefonu: atölyedeki her şeyi görür, hiçbir şey değiştirmezsiniz.";
 "floor.printers.no_controls" = "Duraklatma, durdurma veya kamera yok: izleyicinin machines:control yetkisi yok.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt internet bağlantısı yapmayacak şekilde ayarlı. Bunun için %@ gerekiyor.";
+"outbound.blocked.offline" = "Khayt internete bağlanmayacak şekilde ayarlı. Bunun için %@ gerekiyor.";
 "outbound.blocked.settings-unknown" = "Khayt başlatılıyor. Birazdan tekrar deneyin.";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "sorgular";
@@ -1810,7 +1815,7 @@
 "intake.remind.alert.hidden" = "Bir müşteri talebi yanıtınızı bekliyor.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "İnternet kullanımı";
-"internet.switch" = "İnternet bağlantısı yapma";
+"internet.switch" = "İnternete bağlanma";
 "internet.state.allowed" = "İzinli";
 "internet.state.kept" = "Korunuyor";
 "internet.state.blocked" = "Engellendi";
@@ -1821,7 +1826,7 @@
 "internet.uses" = "Bu telefonun kullandıkları";
 "internet.cloud.kept" = "Mac’te tutuluyor: fotoğraflar ve eşitleme çalışmaya devam eder.";
 "internet.cloud.allowed" = "Oturum açma, eşitleme ve iş fotoğrafları.";
-"internet.cloud.blocked" = "Fotoğraflar ve eşitleme, atölye internet çağrılarına yeniden izin verene kadar bekler.";
+"internet.cloud.blocked" = "Fotoğraflar ve eşitleme, atölye internet bağlantılarına yeniden izin verene kadar bekler.";
 "internet.lookups" = "Sorgular";
 "internet.lookups.sub" = "Bir makara tarandığında barkod sorgusu.";
 "internet.lookups.blocked" = "Anahtar açıkken barkod sorguları kapalıdır.";
@@ -1834,7 +1839,7 @@
 "internet.confirm.off.title" = "Anahtar tüm atölye için kapatılsın mı?";
 "internet.confirm.off.body" = "Güncellemeler, Khayt Cloud ve mesajlar her bilgisayarda ve telefonda normale döner. Değişikliği Mac’iniz imzalar.";
 "internet.confirm.on.title" = "Anahtar tüm atölye için açılsın mı?";
-"internet.confirm.on.body" = "Khayt, atölyenin tuttukları dışında her bilgisayarda ve telefonda internet çağrısı yapmayı bırakır. Değişikliği Mac’iniz imzalar.";
+"internet.confirm.on.body" = "Khayt, atölyenin tuttukları dışında hiçbir bilgisayarda ve telefonda internete bağlanmaz. Değişikliği Mac’iniz imzalar.";
 "internet.turn_off" = "Kapat";
 "internet.turn_on" = "Aç";
 "internet.result.changed" = "Bu arada başka biri değiştirdi, bu yüzden hiçbir şey değişmedi. Şu anki ayar bu.";
@@ -1887,7 +1892,7 @@
 "send.why.no_job" = "Mac’te bu iş yok.";
 "send.why.changed" = "Bu gönderim başka seçimlerle zaten yapıldı. Bunu kapatıp yeniden deneyin.";
 "send.why.failed" = "Dosya yazıcıya ulaşmadı. Hiçbir şey başlatılmadı.";
-"send.why.interrupted" = "Gönderim sırasında Mac kapandı. Yeniden göndermeden önce yazıcıyı kontrol edin.";
+"send.why.interrupted" = "Gönderim sırasında Khayt kapandı. Yeniden göndermeden önce yazıcıyı kontrol edin.";
 "send.why.unknown_send" = "Mac artık bu gönderimi bilmiyor.";
 "send.why.stale" = "Başlatma Mac’e çok geç ulaştı, bu yüzden hiçbir şey gönderilmedi.";
 "send.why.too_old" = "Yeniden denemek için çok zaman geçti. Yazıcıya bakın, yazdırmıyorsa yeniden gönderin.";
@@ -2494,6 +2499,7 @@
 "pay.store_state_refunded" = "Mağazada iade edildi";
 "pay.store_state_cancelled" = "Mağazada iptal edildi";
 "pay.store_state_unknown" = "Mağazadaki ödeme durumu bilinmiyor";
+"pay.enter_amount" = "Kaydetmek için bir tutar girin.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Başka bir Mac seç";
@@ -2533,13 +2539,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Toplam (dahil)";
-"job.money.days_overdue" = "%@g gecikti";
+"job.money.days_overdue" = "Ödeme %d gün gecikti";
 "job.money.remind" = "Hatırlatma gönder";
 "job.money.paid_so_far" = "Şimdiye kadar ödenen";
 "job.money.owed_after" = "Bundan sonra kalan";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "Ödeme tarihi geçmiş %d iş";
+"today.past_payment" = "%d ödeme gecikti";
 "today.next_up" = "Sıradaki";
 "today.all_jobs" = "Tüm işler";
 "today.on_the_floor" = "Atölyede";
@@ -2552,6 +2558,7 @@
 "job.price_to_set" = "%1$@ için fiyat belirlenmedi: %2$@ için maliyet yok. Bir fiyat yazın, ücretsizse 0 yazın.";
 "job.price_to_set_bare" = "%@ için fiyat belirlenmedi. Bir fiyat yazın, ücretsizse 0 yazın.";
 "job.price_not_set" = "Bu işin fiyatı henüz belirlenmedi. İşi düzenleyip bir fiyat yazın, ücretsizse 0 yazın.";
+"job.price_range" = "0 ile %@ arasında bir fiyat yazın.";
 "job.blocked.price_to_set" = "Bu teklifin fiyatı henüz belirlenmedi.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

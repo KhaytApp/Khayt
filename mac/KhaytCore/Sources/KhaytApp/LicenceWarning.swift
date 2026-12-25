@@ -16,7 +16,7 @@ struct LicenceWarning: View {
                 .font(.callout.weight(.semibold)).foregroundStyle(Khayt.attention)
             ForEach(problems, id: \.id) { p in
                 Text(p.reason == "expired"
-                     ? shop.words.callIt("mac.licence_expired_line", ["name": .string(p.name), "until": .string(p.until)])
+                     ? shop.words.callIt("mac.licence_expired_line", ["name": .string(p.name), "until": .string(shop.words.fullDay(p.until))])
                      : p.reason == "remix"
                      ? shop.words.callIt("mac.licence_remix_line", ["name": .string(p.name), "parent": .string(p.until)])
                      : shop.words.callIt("mac.licence_nc_line", ["name": .string(p.name)]))

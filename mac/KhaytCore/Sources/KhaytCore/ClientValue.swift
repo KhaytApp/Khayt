@@ -131,7 +131,7 @@ public enum ClientValue {
             guard let r = rows[key] else { return nil }
             let days: Int? = r.lastSeen.map {
                 let d = ((now - $0) / 86_400_000).rounded(.down)
-                return Swift.max(0, d.isFinite ? Int(d) : 0)
+                return Swift.max(0, Int(saturating: d))
             }
             return Row(clientId: key, name: r.name,
                        value: r.value, jobs: r.jobs,

@@ -37,6 +37,21 @@ final class LicenceNoteTests: XCTestCase {
         XCTAssertEqual(problems.first?.name, "Dungeon terrain tiles")
     }
 
+    /// In an Arabic sentence a bare 2025-12-31 is drawn as 31-12-2025.
+    func testTheNameAndTheDateKeepTheirOwnOrder() {
+        let p = ModelLicence.SaleProblem(id: "a", name: "قاعدة", licence: "x", reason: "expired", until: "2025-12-31")
+        XCTAssertTrue(LicenceNote.line(p).contains("\u{2066}2025-12-31\u{2069}"))
+        XCTAssertTrue(LicenceNote.line(p).contains("\u{2068}قاعدة\u{2069}"))
+    }
+
+    /// The held job's new due date is said as a day, never as the book's text.
+    func testAnExtendedDueDateIsSaidAsADay() throws {
+        let notice = try JSONDecoder().decode(Notice.self, from: Data(#"{"code":"due_extended","params":{"days":3,"date":"2025-12-31"}}"#.utf8))
+        let said = BookWriter.sentence(for: notice)
+        XCTAssertFalse(said.contains("2025-12-31"), said)
+        XCTAssertTrue(said.contains("2025"), said)
+    }
+
     private func nothing(_ orderId: String, _ why: String = "", line: UInt = #line) async {
         let problems = await LibraryCopy.saleProblems(orderId: orderId, book: book, now: now)
         XCTAssertTrue(problems.isEmpty, why, line: line)
