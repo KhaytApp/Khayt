@@ -3227,10 +3227,10 @@ extension Shop {
     }
 
     /// Each spool's size as the cost model reads it: at least a gram, 1000
-    /// when none is recorded.
+    /// when none (or 0) is recorded.
     var spoolSizes: [String: Double] {
         var sizes: [String: Double] = [:]
-        for spool in spools { sizes[spool.id] = max(1, spool.spoolWeight ?? 1000) }
+        for spool in spools { sizes[spool.id] = CalculatorPart.size(grams: spool.spoolWeight) }
         return sizes
     }
 
