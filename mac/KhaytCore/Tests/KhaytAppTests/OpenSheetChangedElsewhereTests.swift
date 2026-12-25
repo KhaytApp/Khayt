@@ -31,8 +31,8 @@ extension LibraryEditPerfTests {
             "intervalDays": .null, "lastDoneHours": .number(0), "lastDoneAt": .string("2026-11-01T00:00:00.000Z")])])
         root["inventory"] = .array([.object(["id": .string("SP1"), "material": .string("PLA"), "weight": .number(1000),
                                              "cost": .number(90), "rev": .number(1)])])
-        root["settings"] = .object(["currency": .string("SAR"), "lang": .string("en"), "locations": .array([
-            .object(["id": .string("L1"), "name": .string("Main"), "address": .string("Olaya")])])])
+        root["settings"] = .object(["currency": .string("SAR"), "lang": .string("en")])
+        root["locations"] = .array([.object(["id": .string("L1"), "name": .string("Main"), "address": .string("Olaya")])])
         return root
     }
 
@@ -123,7 +123,7 @@ extension LibraryEditPerfTests {
         try await withPerfBook(Self.openSheetBook()) { shop, url in
             try await Self.deletedElsewhere(shop, url, "inventory", "SP1")
             await shop.saveSpool(["weight": .number(800)], id: "SP1", opened: ["weight": .number(1000)])
-            #expect(shop.moveProblem == Self.gone(shop))
+            #expect(shop.spendProblem == Self.gone(shop))
         }
     }
 
@@ -151,16 +151,10 @@ extension LibraryEditPerfTests {
     @MainActor func locationKeepsUntouched() async throws {
         try await withPerfBook(Self.openSheetBook()) { shop, url in
             let opened = ShopLocation(id: "L1", name: "Main", address: "Olaya")
-            try Self.elsewhere(url) { root in
-                guard case .object(var s)? = root["settings"] else { return }
-                s["locations"] = .array([.object(["id": .string("L1"), "name": .string("Main"), "address": .string("Malaz")])])
-                root["settings"] = .object(s)
-            }
-            await shop.load(shop.source)
+            try await Self.changedElsewhere(shop, url, "locations", "L1") { $0["address"] = .string("Malaz") }
             await shop.saveLocation(id: "L1", name: "Head office", address: "Olaya", opened: opened)
             #expect(shop.moveProblem == nil)
-            let (_, root) = try StoreWriter.readBook(url)
-            let place = Shop.rows(Shop.settings(root), "locations").first.flatMap(Shop.asObject)
+            let place = try Self.diskRecord(url, "locations", "L1")
             #expect(place?["name"] == .string("Head office"))
             #expect(place?["address"] == .string("Malaz"), "the sheet put the old address back")
         }
@@ -211,6 +205,8 @@ extension LibraryEditPerfTests {
     @Test("a print's own progress on a part is not a change of the list")
     @MainActor func jobPartProgressIsNoClash() async throws {
         try await withPerfBook(Self.openSheetBook()) { shop, url in
+            // A finished job takes no part but its name; this one is still printing.
+            try await Self.changedElsewhere(shop, url, "printLog", "ORD-1") { $0["status"] = .string("printing") }
             let opened = try #require(try Self.diskRecord(url, "printLog", "ORD-1"))["parts"]
             try await Self.changedElsewhere(shop, url, "printLog", "ORD-1") {
                 guard case .array(var rows)? = $0["parts"], case .object(var p) = rows[0] else { return }
