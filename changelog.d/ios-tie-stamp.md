@@ -1,0 +1,1 @@
+- iPhone: an edit made here is no longer refused because a computer saved the same record again with nothing changed.

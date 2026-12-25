@@ -107,7 +107,7 @@ extension PhonePurchaseOrder {
     /// unit a shop typed itself as typed (the Mac's `Quantity.ordered`).
     static func say(_ amount: Double, unit: String) -> String {
         let named = unit.trimmingCharacters(in: .whitespaces)
-        if named.isEmpty || named == "g" { return L10n.grams(Int(amount.rounded())) }
+        if named.isEmpty || named == "g" { return L10n.grams(Int(held: amount.rounded())) }
         let places = ["ml": 0, "sheet": 1][named]
         let figure = amount.formatted(.number.locale(L10n.locale).precision(.fractionLength(0...(places ?? 2))))
         return figure + " " + (places != nil ? L10n.tr("unit." + named) : named)

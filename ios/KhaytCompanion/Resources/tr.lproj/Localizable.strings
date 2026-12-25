@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@ (Mac üzerinden)";
 "cloud.footer.off" = "Mac aynı Wi-Fi’de olmadığında bu telefonu güncel tutar. Mac yanıt verdiği sürece değişiklikler yine doğrudan Mac’e gider.";
 "cloud.footer.on" = "Telefon dükkânı Khayt Cloud’dan okur; değişiklikleri Mac yanıt verirse Mac’e, vermezse bulut üzerinden gönderir.";
-"cloud.needs_mac" = "Khayt Cloud şu anda değişiklikleri tek tek kabul etmiyor. Değişiklikler bu telefonda saklanır; eşitlenmesi için Mac’te Khayt’ı açın.";
+"cloud.needs_mac" = "Khayt Cloud şu anda bunları alamıyor. Khayt’ı bir bilgisayarda açın ve eşitlenmesini bekleyin. Ardından bu telefon onları kendiliğinden gönderir.";
+"cloud.needs_mac.title" = "Değişiklikleriniz bu telefonda bekliyor";
 "cloud.signin.email" = "E-posta";
 "cloud.signin.password" = "Parola";
 "cloud.signin.account_footer" = "Dükkânın Khayt Cloud için kullandığı hesap. Bu telefon kendine ait, ayrıca kapatılabilen bir oturum alır.";
@@ -1250,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "Bu telefonda yalnızca son işler var, bu yüzden bu hesap ekstresinde daha eski işler ve ödemeler eksik olabilir. Ekstrenin kendisi de bunu belirtir. Eksiksiz bir ekstre için Mac'te veya PC'de oluşturun.";
 "paper.statement.partial.printed" = "Bu ekstrede daha eski işler ve ödemeler eksik olabilir: yalnızca son işleri tutan bir telefonda oluşturuldu.";
+"paper.statement.store" = "Bu siparişlerin ödeme bilgileri mağazadadır.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "İndirim (%)";
@@ -1418,6 +1420,25 @@
 "intake.waiting" = "Bekliyor";
 "spool.low" = "Az";
 "stage.a11y.done" = "Tamamlandı";
+"store.paid_hint" = "Mağaza bu siparişin ödendiğini bildiriyor ama tutarı belirtmiyor. Ödemeyi kaydedene ya da ödenmediğini belirtene kadar Khayt ödeme bağlantısı veya hatırlatma göndermez.";
+"store.reserved_hint" = "Mağaza, tutarın müşterinin kartında bloke edildiğini ama henüz tahsil edilmediğini bildiriyor. Ödemeyi kaydedene ya da ödenmediğini belirtene kadar Khayt ödeme bağlantısı veya hatırlatma göndermez.";
+"store.invoice_first" = "Önce mağazada ödenen tutarı kaydedin, sonra faturayı paylaşın.";
+"store.follow_up_paid" = "Bu sipariş zaten ödendi, takip edilecek bir teklif yok.";
+"store.follow_up_gone" = "Bu sipariş mağazada tamamen veya kısmen iade ya da iptal edildi, takip edilecek bir teklif yok. Siparişi orada kontrol edin.";
+"store.ask_partly_paid" = "Bu siparişin bir kısmı mağazada ödendi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_partly_refunded" = "Bu siparişin tutarının bir kısmı mağazada iade edildi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_refunded" = "Bu siparişin tutarı mağazada iade edildi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_cancelled" = "Bu sipariş mağazada iptal edildi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_unknown" = "Mağaza bu sipariş için Khayt’ın bilmediği bir ödeme durumu bildirdi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_reserved" = "Bu siparişin tutarı mağazada bloke edildi, ancak henüz tahsil edilmedi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_go" = "Yine de iste";
+"store.message_price" = "Mağaza bu siparişin ödendiğini bildiriyor ama tutarı belirtmiyor. Göndermek için fiyatı mesajdan çıkarın ya da önce ödemeyi kaydedin.";
+"store.message_price_reserved" = "Mağaza, tutarın müşterinin kartında bloke edildiğini ama henüz tahsil edilmediğini bildiriyor. Göndermek için fiyatı mesajdan çıkarın ya da önce ödemeyi kaydedin.";
+"store.paid_not" = "Ödenmedi";
+"store.paid_not_q" = "Bu sipariş ödenmedi olarak işaretlensin mi?";
+"store.paid_not_body" = "Khayt işi ödenmemiş sayar; hatırlatmaları, ödeme bağlantısını ve faturayı yeniden sunar.";
+"store.ask_owner" = "Bunu yanıtlamasını sahibinden isteyin.";
+"store.on_computer" = "Bu telefonda atölyenin defteri yok. Bunu bilgisayarda yapın.";
 "order.new.hint.client" = "Seçin ya da bir ad yazın";
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";
@@ -2470,6 +2491,13 @@
 "pay.refund_maybe_twice" = "Kontrol edin: %2$@ için %1$@ tutarındaki iade. İş, başka bir cihazdan aynı tutarı, günü ve yöntemi zaten gösteriyor. Bunlar iki ayrı iadeyse sizinkini yeniden girin.";
 "pay.not_kept_listed" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Devam etmek bunları listeden kaldırır. Önce işlerini kontrol edin.";
 "pay.not_kept_count" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Önce işlerini kontrol edin.";
+"pay.store_unknown" = "Mağazada ödendi, tutar bilinmiyor";
+"pay.store_reserved" = "Mağazada bloke edildi, henüz tahsil edilmedi";
+"pay.store_state_partly_paid" = "Mağazada kısmen ödendi";
+"pay.store_state_partly_refunded" = "Mağazada kısmen iade edildi";
+"pay.store_state_refunded" = "Mağazada iade edildi";
+"pay.store_state_cancelled" = "Mağazada iptal edildi";
+"pay.store_state_unknown" = "Mağazadaki ödeme durumu bilinmiyor";
 "pay.enter_amount" = "Kaydetmek için bir tutar girin.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
@@ -2529,6 +2557,7 @@
 "job.price_to_set" = "%1$@ için fiyat belirlenmedi: %2$@ için maliyet yok. Bir fiyat yazın, ücretsizse 0 yazın.";
 "job.price_to_set_bare" = "%@ için fiyat belirlenmedi. Bir fiyat yazın, ücretsizse 0 yazın.";
 "job.price_not_set" = "Bu işin fiyatı henüz belirlenmedi. İşi düzenleyip bir fiyat yazın, ücretsizse 0 yazın.";
+"job.price_range" = "0 ile %@ arasında bir fiyat yazın.";
 "job.blocked.price_to_set" = "Bu teklifin fiyatı henüz belirlenmedi.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

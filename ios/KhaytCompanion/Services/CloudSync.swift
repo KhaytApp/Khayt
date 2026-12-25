@@ -39,6 +39,25 @@ struct CloudSync {
     let book: CompanionBook
     let engine: KhaytEngine
     var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await ShopHTTP.session.data(for: $0) }
+
+    /// `fetch`, with this phone's word that it settles ties safely, on every
+    /// request for the shop's book.
+    ///
+    /// Two copies of one record can meet at the same rev. A device that keeps
+    /// one of them there, unsent, strands an edit when others raise the copy
+    /// they kept (`stampTies`), so the cloud lets them do that only once EVERY
+    /// device has said this (khayt-cloud `docs/api-contract.md`, X-Tie-Stamp),
+    /// and one request without it closes that for months. This phone keeps
+    /// nothing at the cloud's rev: its own edit goes one above it
+    /// (`BookReader.keepConflicts`) and waits for the computer or is named as
+    /// lost, never sent over a copy it was not made from (`staleEdits`), and
+    /// a copy raised with nothing else changed moves the edit onto it
+    /// (`BookReader.pageOnly`). So `tieStamp` in a reply changes nothing here.
+    private func fetchBook(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        var r = request
+        r.setValue("1", forHTTPHeaderField: "x-tie-stamp")
+        return try await fetch(r)
+    }
     /// Told which of this phone's unsent edits (`collection/id`) a pull
     /// replaced with the cloud's copy (`BookReader.notKeptKeys`), so the phone
     /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
@@ -216,7 +235,7 @@ struct CloudSync {
         case .string(let s)?: return s.isEmpty ? nil : s
         case .number(let d)?:
             guard d.isFinite, d == d.rounded(), abs(d) <= 9_007_199_254_740_991 else { return nil }
-            return String(Int64(d))
+            return Int64(exactly: d).map { String($0) }
         default: return nil
         }
     }
@@ -259,7 +278,7 @@ struct CloudSync {
         let reply: CloudReader.Reply
         do {
             reply = try await CloudReader.pull(connection(s), token: s.token,
-                                               since: warm ? s.seenRev : nil, fetch: fetch)
+                                               since: warm ? s.seenRev : nil, fetch: fetchBook)
         } catch CloudReader.Failure.noStoreYet {
             s.adoptOtherShop = false
             return (s, .nothingYet)
@@ -409,9 +428,12 @@ struct CloudSync {
             let edited = BookReader.sentKeys(of: outbox), incoming = seen ?? attempt.store
             let gaveWay = BookReader.qrGivesWay(edited, local: local, baseline: before, upstream: incoming,
                                                 held: ImportHold.heldKeys(held))
-            let kept = BookReader.keepConflicts(
+            // The computer only published the page meanwhile: no conflict.
+            let page = BookReader.pageOnly(edited.subtracting(gaveWay), local: local, baseline: before, upstream: incoming,
+                                           held: ImportHold.heldKeys(held), noted: try book.baseRevs())
+            let kept = page.onto(BookReader.keepConflicts(
                 ImportHold.overlay(ImportHold.keep(attempt.store, local: local, held: held), from: incoming, keys: gaveWay),
-                upstream: incoming, local: local, edited: edited)
+                upstream: incoming, local: local, edited: edited))
             // Each unsent edit's base, noted from the baseline it was made
             // from BEFORE that baseline moves up to the cloud's copy below:
             // never the incoming rev (sync audit P1a).
@@ -422,6 +444,7 @@ struct CloudSync {
             let only = BookReader.countable(baseline: before, held: try book.baseRevs())
             if only?.isEmpty != true, !outbox.isEmpty {
                 replaced = BookReader.notKeptKeys(outbox, baseline: before, result: kept, only: only)
+                    .subtracting(page.bases.keys)
             }
             // A change carries the whole record, file paths and all: off again.
             // A handover meanwhile: folded again from the start (Fable review #4).
@@ -433,6 +456,7 @@ struct CloudSync {
             let waited = MoneyWaiting.read(book, baseline: before)
             if try book.swapWithBaseline(from: local, to: BookScope.trimmed(kept), baseline: seen,
                                          notes: try book.baseRevs().merging(notes) { held, _ in held }
+                                             .merging(page.bases) { $1 }
                                              .filter { !gaveWay.contains($0.key) }) {
                 folded = attempt; lost = replaced; money = waited; break
             }
@@ -797,7 +821,7 @@ struct CloudSync {
                 do {
                     sent = try await CloudWriter.send(connection(s), token: s.token,
                                                       payload: BookReader.annotated(payload, baseRevs: revs),
-                                                      dek: s.dek, baseRev: base, fetch: fetch)
+                                                      dek: s.dek, baseRev: base, fetch: fetchBook)
                 } catch {
                     if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
                     // The cloud's own word that it stored nothing.

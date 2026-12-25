@@ -271,7 +271,7 @@ struct LiveStamp: View {
                         .font(.khayt(11, .bold, relativeTo: .caption2))
                         .khaytTracking(0.9)
                         .foregroundStyle(KhaytDesign.live)
-                    Text(L10n.format("machines.live.ago", max(0, Int(context.date.timeIntervalSince(printers.reportedAt ?? at)))))
+                    Text(L10n.format("machines.live.ago", max(0, Int(held: context.date.timeIntervalSince(printers.reportedAt ?? at)))))
                         .font(.khayt(11.5, relativeTo: .caption2).monospacedDigit())
                         .foregroundStyle(KhaytDesign.note)
                     if printers.source == .cloud {

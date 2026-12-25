@@ -733,7 +733,7 @@ enum ConnectorTraces {
             var m = absent[mark(id)] ?? ["since": now.timeIntervalSince1970, "reads": 0]
             m["reads", default: 0] += 1
             let days = (now.timeIntervalSince1970 - (m["since"] ?? now.timeIntervalSince1970)) / 86_400
-            if Int(m["reads"] ?? 0) >= absentReads, days >= absentDays {
+            if Int(held: m["reads"] ?? 0) >= absentReads, days >= absentDays {
                 gone.insert(id)
                 absent[mark(id)] = nil
             } else {
@@ -805,6 +805,9 @@ extension KhaytAPIClient {
         /// sample record.
         case simulated(hosts: [String], reply: [String])
         case failed(String)
+        /// Nothing was sent: the store knows more of this job's payment, so
+        /// this is asked first (`StoreMarks`).
+        case ask(String)
     }
 
     /// The book's connectors, with their status. Empty without a book.
@@ -864,7 +867,8 @@ extension KhaytAPIClient {
     }
 
     /// Run one button. The caller has already had this phone's confirmation.
-    func runConnector(_ c: Connector, action: Connector.Action, at place: ConnectorPlace) async -> ConnectorOutcome {
+    func runConnector(_ c: Connector, action: Connector.Action, at place: ConnectorPlace,
+                      asked: Bool = false) async -> ConnectorOutcome {
         guard ConnectorLaunch.isOpen else { return .failed(L10n.tr("connectors.error.build")) }
         if let why = ConnectorRules.disabledReason(c) { return .failed(why) }
         guard action.placement == place.placement else { return .failed(L10n.tr("connectors.error.build")) }
@@ -883,6 +887,13 @@ extension KhaytAPIClient {
         // A payment service must not be told 0 for a price nobody has set.
         if let order = records.order, PriceToSet.isNeeded(order), PriceToSet.readsAmount(c.manifest) {
             return .failed(L10n.tr("job.price_not_set"))
+        }
+        if case .order(let id) = place, PriceToSet.readsAmount(c.manifest) {
+            switch await storeGate(orderId: id, act: .webhook) {
+            case .allow: break
+            case .refuse(let why): return .failed(why)
+            case .ask(let text): if !asked { return .ask(text) }
+            }
         }
         // A job with no customer would send the customer's details empty,
         // and the service can only refuse that (ORD-00005B, Nov 10).

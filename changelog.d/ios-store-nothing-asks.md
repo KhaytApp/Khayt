@@ -1,0 +1,2 @@
+- iPhone: when only the online store knows what a customer paid, the account statement names that order's state without an amount, and the customer's page isn't shared until it is answered.
+- iPhone: a manager who can't answer whether a store order was paid is told to ask the owner.

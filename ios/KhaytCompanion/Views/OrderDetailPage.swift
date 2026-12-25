@@ -50,6 +50,12 @@ struct OrderDetailPage: View {
     @State private var payment: BookWriter.PaymentState?
     /// The job's price is still to be set (`PriceToSet`), and by which parts.
     @State private var priceNeeded: [String]?
+    /// What only the online store knows of its payment (`StoreMarks`).
+    @State private var storeSaid: StoreSaid?
+    /// No book here, and the computer did not send this job.
+    @State private var storeUnknown = false
+    @State private var storeQuestion: StoreQuestion?
+    @State private var askingNotPaid = false
     /// `priceNeeded` was read: until then nothing with a price is offered.
     @State private var priceRead = false
     private var hasPrice: Bool { priceRead && priceNeeded == nil }
@@ -186,9 +192,12 @@ struct OrderDetailPage: View {
 
     /// The customer page link for this job, when there is one to send.
     /// None while the price is still to be set: the customer would read 0
-    /// there, and could accept it.
+    /// there, and could accept it. None while only the store knows what was
+    /// paid: the page asks for the balance.
+    private var mayShareLink: Bool { hasPrice && !storeUnknown && storeSaid?.mayShowPage != false }
+
     private var customerLink: URL? {
-        guard hasPrice else { return nil }
+        guard mayShareLink else { return nil }
         switch photoAccess {
         case .ready(let token)?, .viewOnly(let token)?: return api.customerLink(token: token)
         default: return nil
@@ -423,6 +432,13 @@ struct OrderDetailPage: View {
         } message: {
             if api.mayMarkDelivered, canShip { Text(L10n.tr("job.handover_body")) }
         }
+        .asksAboutStore($storeQuestion)
+        .alert(L10n.tr("store.paid_not_q"), isPresented: $askingNotPaid) {
+            Button(L10n.tr("store.paid_not")) { Task { await sayNotPaid() } }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(L10n.tr("store.paid_not_body"))
+        }
         .navigationDestination(isPresented: $showingInvoice) { InvoicePage(orderId: order.id) }
         .navigationDestination(isPresented: $showingProforma) { InvoicePage(orderId: order.id, proforma: true) }
         .navigationDestination(item: $paper) { ShopPaperPage(subject: $0) }
@@ -648,11 +664,13 @@ struct OrderDetailPage: View {
 
     @ViewBuilder
     private var moneyRegion: some View {
-        if payment != nil || priceNeeded != nil || (isQuote && quote != nil) || reversal?.voided == true || reversal?.credits.isEmpty == false {
+        if payment != nil || priceNeeded != nil || storeSaid != nil || (isQuote && quote != nil) || reversal?.voided == true || reversal?.credits.isEmpty == false {
             JobMoneyCard(order: order, payment: payment, quote: isQuote ? quote : nil, currency: currency,
-                         margin: margin, priceNeeded: priceNeeded,
+                         margin: margin, priceNeeded: priceNeeded, storeSaid: storeSaid,
+                         answerElsewhere: api.storeAnswerElsewhere(storeSaid),
+                         onNotPaid: api.canWrite && storeSaid?.waits == true && api.storeAnswerElsewhere(storeSaid) == nil ? { askingNotPaid = true } : nil,
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
-                         onRemind: api.canWrite && !(order.client ?? "").isEmpty ? { Task { await remind() } } : nil,
+                         onRemind: api.canWrite && !(order.client ?? "").isEmpty && !storeUnknown && storeSaid?.mayRemind != false ? { Task { await remind() } } : nil,
                          owedBack: owedBack,
                          onRefund: api.mayWriteBook && api.canWrite && owedBack > 0 ? { recordingRefund = true } : nil,
                          onAnswer: api.mayWriteBook && api.canWrite ? { answerAbove($0) } : nil,
@@ -739,9 +757,9 @@ struct OrderDetailPage: View {
             if settings.isFloorPhone {
                 // The customer's page is the customer's: not on a floor phone.
             } else if case .ready(let token)? = photoAccess {
-                PortalCard(token: token, canShare: hasPrice, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
+                PortalCard(token: token, canShare: mayShareLink, held: hasPrice ? storeSaid?.words : nil, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
             } else if case .viewOnly(let token)? = photoAccess {
-                PortalCard(token: token, canShare: hasPrice, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
+                PortalCard(token: token, canShare: mayShareLink, held: hasPrice ? storeSaid?.words : nil, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
             }
             // The shop's connectors: their buttons for a job, and their own
             // fields on it (read-only). Nothing is drawn without one.
@@ -1034,6 +1052,15 @@ struct OrderDetailPage: View {
     private func loadPayment() async {
         // First, before anything waits: the page's offers follow it.
         priceNeeded = api.priceNeeded(orderId: order.id)
+        storeSaid = api.storeSaid(orderId: order.id)
+        // No book here: the computer's own answer about the job.
+        if let job = await api.wiFiJob(orderId: order.id) {
+            priceNeeded = job.priceToSet?.on == true ? [] : nil
+            storeSaid = StoreSaid(job.storeFields)
+            storeUnknown = false
+        } else {
+            storeUnknown = api.book?.exists != true
+        }
         priceRead = true
         currency = await api.orderCurrency(orderId: order.id)
         payment = await api.paymentState(orderId: order.id)
@@ -1139,16 +1166,38 @@ struct OrderDetailPage: View {
     private func quoteRevised() async {
         quoteState = await api.quoteState(orderId: order.id)
         priceNeeded = api.priceNeeded(orderId: order.id)
+        storeSaid = api.storeSaid(orderId: order.id)
         if let fresh = (try? await api.fetchRecentOrders(limit: 200, status: OrderStatus.quote.rawValue))?
             .first(where: { $0.id == order.id }) { quote = fresh }
+        await onChanged()
+    }
+
+    /// "It wasn't paid", asked first. If the job changed meanwhile nothing is
+    /// written, and the page shows what it holds now.
+    private func sayNotPaid() async {
+        do {
+            try await api.storeNotPaid(orderId: order.id)
+            errorMessage = nil
+        } catch {
+            errorMessage = ErrorWords.say(error)
+            CompanionHaptics.warning()
+        }
+        await loadPayment()
         await onChanged()
     }
 
     /// Send reminder (C1): WhatsApp opens on the customer with the Owed
     /// screen's words and what this job owes, and the message goes in their
     /// log, as Owed's Remind does.
-    private func remind() async {
+    private func remind(asked: Bool = false) async {
         guard let payment else { return }
+        if !asked {
+            switch await api.storeGate(orderId: order.id, act: .reminder, amount: payment.shown(payment.owed, currency)) {
+            case .allow: break
+            case .refuse(let why): errorMessage = why; return
+            case .ask(let text): storeQuestion = .init(text: text) { Task { await remind(asked: true) } }; return
+            }
+        }
         let name = order.displayTitle.isEmpty ? order.reference : order.displayTitle
         let text = L10n.format("owed.remind.text", name, payment.shown(payment.owed, currency))
         let (url, reason) = await api.whatsAppLink(orderId: order.id, text: text)
@@ -1164,8 +1213,12 @@ struct OrderDetailPage: View {
     /// Follow up on the quote: recorded in the book first, then WhatsApp
     /// opens with the shop's words, and the message goes in the customer's
     /// log — as the Mac's Follow up does.
-    private func followUp() async {
+    private func followUp(asked: Bool = false) async {
         guard !followingUp else { return }
+        if !asked, case .ask(let text) = await api.storeGate(orderId: order.id, act: .followUp) {
+            storeQuestion = .init(text: text) { Task { await followUp(asked: true) } }
+            return
+        }
         followingUp = true
         defer { followingUp = false }
         do {
@@ -1843,6 +1896,12 @@ struct JobMoneyCard: View {
     var margin: BookWriter.JobMargin? = nil
     /// Its price is still to be set: said in place of any amount (`PriceToSet`).
     var priceNeeded: [String]? = nil
+    /// Paid, reserved, refunded… at the online store (`StoreMarks`).
+    var storeSaid: StoreSaid? = nil
+    /// Paid or reserved at the store, on a phone that can't answer it: who can.
+    var answerElsewhere: String? = nil
+    /// "It wasn't paid", where this phone may write it (Figma 613:3).
+    var onNotPaid: (() -> Void)? = nil
     /// Record payment, when the job owes and the phone may write.
     var onRecord: (() -> Void)? = nil
     /// Send reminder (C1): the customer's WhatsApp, with what is owed.
@@ -1882,6 +1941,32 @@ struct JobMoneyCard: View {
                     .foregroundStyle(KhaytDesign.note)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14).padding(.bottom, 12)
+            }
+            if let storeSaid {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(storeSaid.words)
+                        .font(.khayt(14, .semibold, relativeTo: .subheadline))
+                        .foregroundStyle(KhaytDesign.attention)
+                    if let hint = storeSaid.hint {
+                        Text(hint)
+                            .font(.khayt(12.5, relativeTo: .caption))
+                            .foregroundStyle(KhaytDesign.note)
+                    }
+                    if let answerElsewhere {
+                        Text(answerElsewhere)
+                            .font(.khayt(12.5, .semibold, relativeTo: .caption))
+                            .foregroundStyle(KhaytDesign.ink)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14).padding(.bottom, 12)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("money.store")
+                if let onNotPaid {
+                    V2SecondaryButton(title: L10n.tr("store.paid_not"), action: onNotPaid)
+                        .padding(.horizontal, 14).padding(.bottom, 12)
+                        .accessibilityIdentifier("money.not_paid")
+                }
             }
             if let quote {
                 if priceNeeded == nil, let price = quote.price {

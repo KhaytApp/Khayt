@@ -53,7 +53,7 @@ enum QuoteFormFile {
             }
             self.price = price
             if case .string(let c)? = q["currency"] { currency = c } else { currency = "" }
-            qty = max(1, Int(number("qty")))
+            qty = max(1, Int(saturating: number("qty")))
             grams = number("grams")
             hours = number("hours")
             reliable = q["reliable"] != .bool(false)

@@ -46,7 +46,7 @@ struct OnTimeParityTests {
         return OnTime.Record(promised: int(o["promised"]), onTime: int(o["onTime"]),
                              late: int(o["late"]), rate: dbl(o["rate"]),
                              avgDelayDays: dbl(o["avgDelayDays"]),
-                             worstDelayDays: dbl(o["worstDelayDays"]).map(Int.init),
+                             worstDelayDays: dbl(o["worstDelayDays"]).map { Int($0) },
                              lateJobs: jobs)
     }
 

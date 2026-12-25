@@ -378,6 +378,28 @@ final class InvoiceReversalTests: XCTestCase {
         XCTAssertEqual(left.count, 0, "nothing waits to be sent")
     }
 
+    /// The same for a job whose page the customer has: the void owes the page an update, and putting it
+    /// back leaves the job as it was, mark and all (Dec 24: the mark made the row look changed since).
+    func testAVoidOfAPublishedJobIsPutBackToo() async throws {
+        try book.edit(.test) { root in
+            guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
+            o["cloudPublished"] = .bool(true); o["trackingToken"] = .string("tok1")
+            rows[0] = .object(o); root["printLog"] = .array(rows)
+        }
+        try book.markSynced(try book.read())
+        let before = try book.read()["printLog"]
+        let written = try await writer.voidInvoice(orderId: "J-1", reason: "Duplicate invoice", logWaste: false, engine: engine,
+                                                   wasteNote: "", refused: "already")
+        let w = try XCTUnwrap(written)
+        guard case .array(let rows)? = try book.read()["printLog"], case .object(let job)? = rows.first else { return XCTFail("a job") }
+        XCTAssertEqual(job["portalRepublishOwed"], .bool(true))
+        XCTAssertEqual(w.after, .object(job), "what it says it wrote is what the book holds")
+        try writer.undo(w)
+        XCTAssertEqual(try book.read()["printLog"], before)
+        let left = try await pending()
+        XCTAssertEqual(left.count, 0, "nothing waits to be sent")
+    }
+
     /// A pull since the write has its own say: undo leaves a row it did not
     /// write, and SAYS it did not put it back (review Dec 4, #2854 nit): the
     /// caller must not report "nothing was changed".

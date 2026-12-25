@@ -458,7 +458,7 @@ struct CustomerInspector: View {
                                     .foregroundStyle(Khayt.faint)
                                 }
                                 Spacer(minLength: 8)
-                                Text(job.price > 0
+                                Text(job.needsPrice ? shop.words.callIt("job.price_tbd") : job.price > 0
                                      ? Money.figure(job.isSettled ? job.price : job.owedInOwnCurrency,
                                                     currency: job.currency, shop: shop.currency)
                                      : "—")

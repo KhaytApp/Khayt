@@ -282,9 +282,14 @@ struct Catalogue: View {
                     // WHY that number. A rounded price that matches the
                     // calculated one says "calculated", because saying
                     // "rounded" of a figure that did not move is noise.
-                    Text(Self.reasonLine(row, shop.words, currency: shop.currency))
-                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
-                        .lineLimit(1)
+                    if let missing = shop.noFilamentPriceLine(row.id) {
+                        Text(missing).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                            .lineLimit(1).help(missing)
+                    } else {
+                        Text(Self.reasonLine(row, shop.words, currency: shop.currency))
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
+                            .lineLimit(1)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -504,6 +509,10 @@ private struct ProductCell: View {
                 .foregroundStyle(row.name.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             Text(Money.text(row.final, shop.currency))
                 .moneyStyle().font(TypeScale.body()).foregroundStyle(.secondary)
+            if let missing = shop.noFilamentPriceLine(row.id) {
+                Text(missing).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .lineLimit(2).help(missing)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

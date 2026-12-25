@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@ via the Mac";
 "cloud.footer.off" = "Keeps this phone in step when the Mac is not on the same Wi-Fi. Changes still go straight to the Mac whenever it answers.";
 "cloud.footer.on" = "The phone reads the shop from Khayt Cloud and sends changes to the Mac when it answers, through the cloud when it does not.";
-"cloud.needs_mac" = "Khayt Cloud is not taking changes one at a time right now. They are kept on this phone; open Khayt on the Mac to let it sync.";
+"cloud.needs_mac" = "Khayt Cloud can't take them right now. Open Khayt on a computer and let it sync. After that, this phone sends them by itself.";
+"cloud.needs_mac.title" = "Your changes are waiting on this phone";
 "cloud.signin.email" = "Email";
 "cloud.signin.password" = "Password";
 "cloud.signin.account_footer" = "The account the shop uses for Khayt Cloud. This phone gets a sign-in of its own that can be signed out on its own.";
@@ -1250,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "This phone holds only recent work, so older jobs and payments may be missing from this statement. The statement says so too. For a complete one, make it on the Mac or PC.";
 "paper.statement.partial.printed" = "Some older jobs and payments may be missing from this statement: it was made on a phone that holds only recent work.";
+"paper.statement.store" = "The store has the payment details for these orders.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "Discount (%)";
@@ -1418,6 +1420,25 @@
 "intake.waiting" = "Waiting";
 "spool.low" = "Low";
 "stage.a11y.done" = "Done";
+"store.paid_hint" = "The store says this order was paid, but not how much. Until you record the payment or say it wasn’t paid, Khayt sends no payment link or reminder.";
+"store.reserved_hint" = "The store says the money is reserved on the customer’s card, but not collected yet. Until you record the payment or say it wasn’t paid, Khayt sends no payment link or reminder.";
+"store.invoice_first" = "Record what was paid at the store first, then share the invoice.";
+"store.follow_up_paid" = "This order is already paid, so there’s no quote to follow up on.";
+"store.follow_up_gone" = "The store refunded or cancelled this order, or part of it, so there’s no quote to follow up on. Check it there.";
+"store.ask_partly_paid" = "At the store, this order was partly paid. Check there what’s still owed. Ask the customer for %@ anyway?";
+"store.ask_partly_refunded" = "At the store, part of this order was refunded. Check there what’s still owed. Ask the customer for %@ anyway?";
+"store.ask_refunded" = "At the store, this order was refunded. Check there what’s still owed. Ask the customer for %@ anyway?";
+"store.ask_cancelled" = "At the store, this order was cancelled. Check there what’s still owed. Ask the customer for %@ anyway?";
+"store.ask_unknown" = "The store gave this order a payment status Khayt doesn’t know. Check there what’s still owed. Ask the customer for %@ anyway?";
+"store.ask_reserved" = "The money for this order is reserved at the store, but not collected yet. Check there what’s still owed. Ask the customer for %@ anyway?";
+"store.ask_go" = "Ask anyway";
+"store.message_price" = "The store says this order was paid, but not how much. Take the price out of the message to send it, or record the payment first.";
+"store.message_price_reserved" = "The store says the money is held on the customer’s card but not collected yet. Take the price out of the message to send it, or record the payment first.";
+"store.paid_not" = "It wasn’t paid";
+"store.paid_not_q" = "Say this order wasn’t paid?";
+"store.paid_not_body" = "Khayt will treat the job as unpaid, and offer reminders, the payment link and the invoice again.";
+"store.ask_owner" = "Ask the owner to answer this.";
+"store.on_computer" = "This phone doesn’t have the shop’s book. Do this on the computer.";
 "order.new.hint.client" = "Choose or type a name";
 "order.new.hint.project" = "What is it? e.g. a part name";
 "order.new.hint.material" = "e.g. PLA, black";
@@ -2470,6 +2491,13 @@
 "pay.refund_maybe_twice" = "Check: refund of %1$@ on %2$@. The job already shows the same amount, day and method from another device. If these were two refunds, enter yours again.";
 "pay.not_kept_listed" = "Payments and refunds still listed as not saved: %d. Going on removes them from this list. Check their jobs first.";
 "pay.not_kept_count" = "Payments and refunds still listed as not saved: %d. Check their jobs first.";
+"pay.store_unknown" = "Paid at the store, amount unknown";
+"pay.store_reserved" = "Reserved at the store, not collected yet";
+"pay.store_state_partly_paid" = "Partly paid at the store";
+"pay.store_state_partly_refunded" = "Partly refunded at the store";
+"pay.store_state_refunded" = "Refunded at the store";
+"pay.store_state_cancelled" = "Cancelled at the store";
+"pay.store_state_unknown" = "Payment status at the store not known";
 "pay.enter_amount" = "Enter an amount to save.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
@@ -2529,6 +2557,7 @@
 "job.price_to_set" = "No price is set for %1$@: there is no cost for %2$@. Type a price, or type 0 if it’s free.";
 "job.price_to_set_bare" = "No price is set for %@. Type one, or type 0 if it’s free.";
 "job.price_not_set" = "No price is set for this job yet. Edit the job and type one, or type 0 if it’s free.";
+"job.price_range" = "Type a price from 0 to %@.";
 "job.blocked.price_to_set" = "No price is set for this quote yet.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

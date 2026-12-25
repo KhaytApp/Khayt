@@ -16,6 +16,8 @@ import Foundation
 /// The rule:
 /// * Work that cannot owe (a quote, a cancelled, voided or credited job) is never past.
 /// * Owing nothing (`owed`, the job's OWN currency, the caller's money figure) is never past.
+/// * Paid or reserved at the store, amount unknown, and nobody has answered yet
+///   (`StorePaymentAnswer.paidWaits`): never past. It still counts as owed.
 /// * On an instalment plan: past when an open row, after money paid outside the plan settles the
 ///   oldest rows first, is past ITS own date (else the job's date). The customer's terms are not
 ///   added on top.
@@ -29,6 +31,7 @@ public enum PastPaymentDate {
     public static func isPast(_ order: Record, owed: Double, client: Record?, today: String, places: Int) -> Bool {
         if JSSemantics.truthy(order["voidedAt"]) || JSSemantics.truthy(order["creditedAt"]) { return false }
         if case .string(let status)? = order["status"], status == "quote" || status == "cancelled" { return false }
+        if StorePaymentAnswer.paidWaits(order) { return false }
         let owing = owed.isFinite ? max(0, owed) : 0
         guard owing > 0.005 else { return false }
         if !PaymentPlanRules.rows(order).isEmpty {

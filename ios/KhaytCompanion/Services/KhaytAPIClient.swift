@@ -660,6 +660,10 @@ final class KhaytAPIClient: ObservableObject {
     @Published private(set) var lastSync: SyncMark?
     /// Why the last cloud sync did not finish, in a sentence, or nil.
     @Published private(set) var cloudProblem: String?
+    /// Khayt Cloud takes no single changes until a computer has sent the whole
+    /// book. Stays through a round that never got an answer, so it is still
+    /// said when the phone is offline; gone once nothing waits.
+    @Published private(set) var cloudNeedsComputer = false
     /// "Is this your shop?", waiting for an answer: signed in, and nothing
     /// adopted or sent (Figma 589:2).
     @Published private(set) var cloudQuestion: CloudShopQuestion?
@@ -1027,7 +1031,13 @@ final class KhaytAPIClient: ObservableObject {
         if let local = await fromBook({ try await $0.recentOrders(limit: limit, status: status) }) {
             return local
         }
-        return try await get(path, requiresPin: true, as: [OrderLogEntry].self)
+        return try await get(path, requiresPin: true, as: [OrderLogEntry].self).map {
+            // Still to be set: no 0 beside it, as from the book.
+            guard $0.priceToSet?.on == true else { return $0 }
+            var job = $0
+            job.price = nil
+            return job
+        }
     }
 
     /// The shop's currency, when this phone holds its book. A price field
@@ -2199,8 +2209,9 @@ final class KhaytAPIClient: ObservableObject {
         var dropped: [BookReader.Dropped] = []
         if !staleOnly.isEmpty {
             let named = Dictionary(staleOnly.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-            dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
-            sayMoneyNotKept(Set(dropped.map(\.key)), before: money)
+            let judged = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+            dropped = judged.dropped
+            sayMoneyNotKept(judged.landed.union(dropped.map(\.key)), before: money)
             let said = try await keepWhole(in: book, reader: reader).said
             dropped.removeAll { said.contains($0.key) }
             noteNotKept(dropped)
@@ -2242,8 +2253,9 @@ final class KhaytAPIClient: ObservableObject {
         // The Mac's word on each: gone means its rev is null; a record left out
         // of the pull may still be there, newer (#3013 review).
         let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-        var dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
-        sayMoneyNotKept(Set(dropped.map(\.key)), before: money)
+        let judged = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+        var dropped = judged.dropped
+        sayMoneyNotKept(judged.landed.union(dropped.map(\.key)), before: money)
         taken()
         let said = try await keepWhole(in: book, reader: reader).said
         dropped.removeAll { said.contains($0.key) }
@@ -2684,6 +2696,7 @@ final class KhaytAPIClient: ObservableObject {
             }
             lastSync = SyncMark(route: .cloud, at: Date())
             cloudProblem = pushed == .needsTheMac ? L10n.tr("cloud.needs_mac") : nil
+            cloudNeedsComputer = pushed == .needsTheMac
             cloudNeedsSignIn = false
             await refreshPendingCount()
             return pushed
@@ -3010,6 +3023,7 @@ final class KhaytAPIClient: ObservableObject {
         cloudProblem = nil
         cloudNeedsSignIn = false
         if lastSync?.route == .cloud { lastSync = nil }
+        cloudNeedsComputer = false
     }
 
     /// Unpair, from Settings or the sample shop's banner: everything
@@ -3201,7 +3215,7 @@ final class KhaytAPIClient: ObservableObject {
         do { outbox = try await reader.pendingChanges() } catch { return }
         pendingCount = outbox?.count ?? 0
         // Nothing left that the refusal was about (#2914 D3).
-        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0; waitingForMacCheck = 0 }
+        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0; waitingForMacCheck = 0; cloudNeedsComputer = false }
         await refreshHeld()
     }
 
@@ -3894,7 +3908,7 @@ final class KhaytAPIClient: ObservableObject {
         /// As the box shows it to be edited: "25", "12.5", "33.33".
         var typed: String {
             let r = (percent * 100).rounded() / 100
-            if r == r.rounded() { return String(Int(r)) }
+            if r == r.rounded(), abs(r) < 1e15 { return String(Int(r)) }
             return String(format: "%g", locale: Locale(identifier: "en_US_POSIX"), r)
         }
     }
@@ -4176,7 +4190,7 @@ final class KhaytAPIClient: ObservableObject {
         }
         var w: [String: JSONValue] = [:]
         if case .object(let o)? = machine["webcam"] { w = o }
-        func int(_ k: String) -> Int { if case .number(let n)? = w[k] { return Int(n) }; return 0 }
+        func int(_ k: String) -> Int { if case .number(let n)? = w[k] { return Int(held: n) }; return 0 }
         func bool(_ k: String) -> Bool { w[k] == .bool(true) }
         return .available(CameraSource(url: url, rotate: int("rotate"), flipH: bool("flipH"), flipV: bool("flipV")))
     }
@@ -5199,6 +5213,9 @@ final class KhaytAPIClient: ObservableObject {
     func createOrder(_ draft: NewOrderDraft, form: String? = nil, priceIn: String? = nil) async throws {
         let project = draft.project.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !project.isEmpty else { throw KhaytAPIError.server(L10n.tr("error.project_required")) }
+        // The computer refuses such a price; in the phone's own book it would
+        // come back refused later, away from the form.
+        if let why = PriceToSet.rangeProblem(draft.price) { throw KhaytAPIError.server(why) }
 
         // Into the phone's own book when it keeps one, and sent on — see
         // `BookWriter.addOrder`. A machine the shop does not have is refused

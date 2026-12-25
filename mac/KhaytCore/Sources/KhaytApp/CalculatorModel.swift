@@ -140,8 +140,7 @@ final class CalculatorModel {
             // `Int(_:)` traps on NaN, infinity and anything past Int.max — and
             // a preset is a row in the book another app or a hand edit wrote.
             guard value.isFinite else { continue }
-            out[key] = value == value.rounded() && abs(value) < 1e15
-                ? String(Int(saturating: value)) : String(value)
+            out[key] = JSSemantics.string(value)
         }
         rates = out
     }

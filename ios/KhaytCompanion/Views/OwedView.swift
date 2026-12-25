@@ -10,6 +10,7 @@ struct OwedView: View {
     @State private var currency: String?
     @State private var openOrder: QueueOrder?
     @State private var problem: String?
+    @State private var storeQuestion: StoreQuestion?
     /// The book could not be read: say so, never "Nothing is owed" (F3).
     @State private var unreadable = false
 
@@ -48,6 +49,7 @@ struct OwedView: View {
         .navigationDestination(item: $openOrder) { order in
             OrderDetailPage(order: order, facts: nil) { await load() }
         }
+        .asksAboutStore($storeQuestion)
         .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button(L10n.tr("common.close"), role: .cancel) {}
         }
@@ -82,6 +84,11 @@ struct OwedView: View {
                             .filter { !$0.isEmpty }.joinedLine())
                         .font(.khayt(12.5, relativeTo: .footnote))
                         .foregroundStyle(KhaytDesign.note)
+                    if let said = line.store {
+                        Text(said.words)
+                            .font(.khayt(12.5, .semibold, relativeTo: .footnote))
+                            .foregroundStyle(KhaytDesign.attention)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // C1 · D: the figure on the trailing edge, large; amber only
@@ -94,6 +101,7 @@ struct OwedView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            if line.store?.mayRemind != false {
             Button { Task { await remind(line) } } label: {
                 Label(L10n.tr("owed.remind"), systemImage: "message.fill")
                     .labelStyle(.iconOnly)
@@ -103,6 +111,7 @@ struct OwedView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.format("owed.remind.a11y", line.client.isEmpty ? line.project : line.client))
+            }
         }
         .padding(14)
         .khaytCardChrome()
@@ -110,10 +119,17 @@ struct OwedView: View {
 
     /// The reminder, in the shop's words, through the shared WhatsApp rule —
     /// then written to the customer's message log, as every send is.
-    private func remind(_ line: OwedLine) async {
+    private func remind(_ line: OwedLine, asked: Bool = false) async {
         guard let amount = await api.reminderAmount(orderId: line.id, listed: line.owed, shopCurrency: currency) else {
             openOrder = await order(line.id)
             return
+        }
+        if !asked {
+            switch await api.storeGate(orderId: line.id, act: .reminder, amount: amount) {
+            case .allow: break
+            case .refuse(let why): problem = why; return
+            case .ask(let text): storeQuestion = .init(text: text) { Task { await remind(line, asked: true) } }; return
+            }
         }
         let text = L10n.format("owed.remind.text", line.project.isEmpty ? (line.reference.isEmpty ? line.id : line.reference) : line.project,
                                amount)

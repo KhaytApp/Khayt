@@ -46,9 +46,24 @@ struct PartFiguresVectorTests {
         #expect(cases.count >= 14)
         for c in cases {
             let why = V.str(c["why"]), job = c["job"] ?? .null
-            let fresh = V.rows(c["fresh"]).map { JSONValue.object(["baseCost": $0]) }
+            // A cost, or the whole costed part.
+            let fresh = V.rows(c["fresh"]).map { row -> JSONValue in
+                if case .object = row { return row }
+                return .object(["baseCost": row])
+            }
             Self.same(PartFigures.copyRefusal(job, costed: fresh), c["refusal"], why)
             #expect(PartFigures.copyMarked(job, costed: fresh).map { JSONValue.bool($0) } == V.rows(c["marked"]), "\(why)")
+        }
+    }
+
+    @Test("jobs whose price nobody has set: no invoice, link or quote goes out")
+    func needed() throws {
+        let cases = try Self.section("needed")
+        #expect(cases.count >= 7)
+        for c in cases {
+            let got = PartFigures.priceNeeded(c["job"] ?? .null)
+            let want = V.obj(c["needed"])["parts"].map { Self.names($0) }
+            #expect(got == want, "\(V.str(c["why"]))")
         }
     }
 

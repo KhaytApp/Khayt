@@ -81,7 +81,7 @@ enum CareRules {
     }
 
     private static func jsNumberText(_ n: Double) -> String {
-        if n.isFinite, n == n.rounded(), abs(n) < 1e21 { return String(Int64(n)) }
+        if n.isFinite, n == n.rounded(), abs(n) < 1e21 { return JSRead.wholeText(n) }
         return String(n)
     }
 
@@ -144,7 +144,7 @@ enum CareRules {
     static func iso(ms: Double) -> String {
         let whole = ms.rounded(.towardZero)
         let seconds = (whole / 1000).rounded(.down)
-        let millis = Int(whole - seconds * 1000)
+        let millis = Int(held: whole - seconds * 1000)
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")

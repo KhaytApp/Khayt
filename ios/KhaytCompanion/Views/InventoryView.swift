@@ -361,7 +361,7 @@ private struct SpoolRow: View {
                 if let left = spool.remainingGrams {
                     // Not forced left-to-right: in Arabic the unit is
                     // a word, "١٢٠ غ", and reads in the line's own direction.
-                    Text(L10n.grams(Int(left.rounded())))
+                    Text(L10n.grams(Int(held: left.rounded())))
                         .font(.khaytMono(13, .medium, relativeTo: .caption))
                         .foregroundStyle(spool.isLowStock ? KhaytDesign.attention : KhaytDesign.ink)
                 }

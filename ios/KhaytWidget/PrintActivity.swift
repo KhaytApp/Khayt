@@ -53,7 +53,10 @@ struct PrintActivityAttributes: ActivityAttributes {
             if let whole = try? c.decode(Int.self, forKey: .progress) {
                 progress = whole
             } else {
-                progress = Int(try c.decode(Double.self, forKey: .progress).rounded())
+                // Held to a percent: `Int` of an absurd figure would end the
+                // app and the widget alike. (`Int(held:)` is the app's alone.)
+                let read = try c.decode(Double.self, forKey: .progress).rounded()
+                progress = Int(min(max(read, 0), 100))
             }
             startedAt = try c.decodeIfPresent(Date.self, forKey: .startedAt)
             endsAt = try c.decodeIfPresent(Date.self, forKey: .endsAt)

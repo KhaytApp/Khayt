@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@ mediante el Mac";
 "cloud.footer.off" = "Mantiene este iPhone al día cuando el Mac no está en la misma red Wi‑Fi. Los cambios siguen yendo directamente al Mac siempre que responda.";
 "cloud.footer.on" = "El iPhone lee el taller desde Khayt Cloud y envía los cambios al Mac cuando responde, o a través de la nube si no.";
-"cloud.needs_mac" = "Khayt Cloud no acepta cambios de uno en uno ahora mismo. Se guardan en este iPhone; abre Khayt en el Mac para que se sincronicen.";
+"cloud.needs_mac" = "Khayt Cloud no puede recibirlos ahora. Abre Khayt en un ordenador y deja que se sincronice. Después, este iPhone los envía solo.";
+"cloud.needs_mac.title" = "Tus cambios esperan en este iPhone";
 "cloud.signin.email" = "Correo";
 "cloud.signin.password" = "Contraseña";
 "cloud.signin.account_footer" = "La cuenta que el taller usa para Khayt Cloud. Este iPhone recibe un inicio de sesión propio que se puede cerrar por separado.";
@@ -1250,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "Este teléfono solo guarda el trabajo reciente, así que pueden faltar trabajos y pagos más antiguos en este estado de cuenta. El propio estado de cuenta lo indica. Para uno completo, hazlo en el Mac o el PC.";
 "paper.statement.partial.printed" = "Pueden faltar trabajos y pagos más antiguos en este estado de cuenta: se hizo en un teléfono que solo guarda el trabajo reciente.";
+"paper.statement.store" = "La tienda tiene los datos de pago de estos pedidos.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "Descuento (%)";
@@ -1418,6 +1420,25 @@
 "intake.waiting" = "En espera";
 "spool.low" = "Bajo";
 "stage.a11y.done" = "Hecho";
+"store.paid_hint" = "La tienda indica que este pedido está pagado, pero no cuánto. Hasta que registres el pago o digas que no se pagó, Khayt no envía enlaces de pago ni recordatorios.";
+"store.reserved_hint" = "La tienda indica que el dinero está reservado en la tarjeta del cliente, pero aún no se ha cobrado. Hasta que registres el pago o digas que no se pagó, Khayt no envía enlaces de pago ni recordatorios.";
+"store.invoice_first" = "Registra primero lo que se pagó en la tienda y luego comparte la factura.";
+"store.follow_up_paid" = "Este pedido ya está pagado, así que no hay presupuesto que recordar.";
+"store.follow_up_gone" = "Este pedido se reembolsó o se canceló en la tienda, total o parcialmente, así que no hay presupuesto que recordar. Compruébalo allí.";
+"store.ask_partly_paid" = "Este pedido se pagó en parte en la tienda. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_partly_refunded" = "Este pedido se reembolsó en parte en la tienda. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_refunded" = "Este pedido se reembolsó en la tienda. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_cancelled" = "Este pedido se canceló en la tienda. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_unknown" = "La tienda dio a este pedido un estado de pago que Khayt no conoce. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_reserved" = "El importe de este pedido está reservado en la tienda, pero aún no se ha cobrado. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_go" = "Pedir de todos modos";
+"store.message_price" = "La tienda indica que este pedido está pagado, pero no cuánto. Quita el precio del mensaje para enviarlo o registra primero el pago.";
+"store.message_price_reserved" = "La tienda indica que el dinero está reservado en la tarjeta del cliente, pero aún no se ha cobrado. Quita el precio del mensaje para enviarlo o registra primero el pago.";
+"store.paid_not" = "No se pagó";
+"store.paid_not_q" = "¿Indicar que este pedido no se pagó?";
+"store.paid_not_body" = "Khayt tratará el trabajo como no pagado y volverá a ofrecer los recordatorios, el enlace de pago y la factura.";
+"store.ask_owner" = "Pide al propietario que responda a esto.";
+"store.on_computer" = "Este teléfono no tiene el libro del taller. Hazlo en el ordenador.";
 "order.new.hint.client" = "Elige o escribe un nombre";
 "order.new.hint.project" = "¿Qué es? p. ej., el nombre de la pieza";
 "order.new.hint.material" = "p. ej., PLA, negro";
@@ -2470,6 +2491,13 @@
 "pay.refund_maybe_twice" = "Revisar: reembolso de %1$@ en %2$@. El trabajo ya muestra el mismo importe, día y forma de pago desde otro dispositivo. Si fueron dos reembolsos, vuelve a introducir el tuyo.";
 "pay.not_kept_listed" = "Pagos y reembolsos que siguen en la lista como no guardados: %d. Si continúas, se quitan de esta lista. Revisa antes sus trabajos.";
 "pay.not_kept_count" = "Pagos y reembolsos que siguen en la lista como no guardados: %d. Revisa antes sus trabajos.";
+"pay.store_unknown" = "Pagado en la tienda, importe desconocido";
+"pay.store_reserved" = "Reservado en la tienda, aún sin cobrar";
+"pay.store_state_partly_paid" = "Pagado en parte en la tienda";
+"pay.store_state_partly_refunded" = "Reembolsado en parte en la tienda";
+"pay.store_state_refunded" = "Reembolsado en la tienda";
+"pay.store_state_cancelled" = "Cancelado en la tienda";
+"pay.store_state_unknown" = "Estado del pago en la tienda desconocido";
 "pay.enter_amount" = "Escribe un importe para guardar.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
@@ -2529,6 +2557,7 @@
 "job.price_to_set" = "%1$@ no tiene precio: no hay coste para %2$@. Escribe un precio, o 0 si es gratis.";
 "job.price_to_set_bare" = "%@ no tiene precio. Escribe uno, o 0 si es gratis.";
 "job.price_not_set" = "Este trabajo aún no tiene precio. Edítalo y escribe uno, o 0 si es gratis.";
+"job.price_range" = "Escribe un precio de 0 a %@.";
 "job.blocked.price_to_set" = "Este presupuesto aún no tiene precio.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */

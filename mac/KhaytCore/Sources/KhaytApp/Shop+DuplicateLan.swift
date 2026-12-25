@@ -59,8 +59,12 @@ extension Shop {
                                                         viaToken: viaToken, overheadPerHour: overhead,
                                                         newOrder: tokens, clientName: names, money: money)
                 outcome = out
-                guard out.status == 201, let order = out.order, let settings = out.settings else {
+                guard out.status == 201, var order = out.order, let settings = out.settings else {
                     throw CopyRefused()
+                }
+                if case .object(var o) = order, let said = Self.plainString(o["internalNotes"]) {
+                    o["internalNotes"] = .string(Self.withoutOnlineToDo(said))
+                    order = .object(o)
                 }
                 root["printLog"] = .array([order] + Self.rows(root, "printLog"))
                 root["settings"] = .object(settings)

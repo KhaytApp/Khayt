@@ -104,8 +104,8 @@ extension KhaytEngine {
                     else if let instant = Calendar.instant(text) { days[text] = .string(calendar.dayString(instant)) }
                     else { days[text] = .string("") }
                 case .number(let ms)? where ms.isFinite:
-                    let key = "#" + String(Int64(ms.rounded()))
-                    days[key] = .string(ms > 0 ? calendar.dayString(Date(timeIntervalSince1970: ms / 1000)) : "")
+                    let key = "#" + JSSemantics.string(ms.rounded())
+                    days[key] = .string(ms > 0 && ms <= 8.64e15 ? calendar.dayString(Date(timeIntervalSince1970: ms / 1000)) : "")
                 default: continue
                 }
             }
@@ -125,7 +125,7 @@ extension KhaytEngine {
         // copies of one rule drift (Windows/Linux lane, #2702).
         let said = try runtime.call2("globalThis.KhaytPrinterSuccess.successPercent(ARG0)", [.number(rate)], as: JSONValue.self)
         switch said {
-        case .number(let n): return Int(n.rounded())
+        case .number(let n): return Int(saturating: n.rounded())
         case .string(let text): return Int(text.prefix { $0.isNumber })
         default: return nil
         }

@@ -59,8 +59,8 @@ extension KhaytAPIClient {
         if case .string(let s)? = o["notes"] { notes = s }
         var invoiceNotes = ""
         if case .string(let s)? = o["invoiceNotes"] { invoiceNotes = s }
-        return QuoteState(version: max(1, Int(number(o["quoteVersion"]))),
-                          followUpCount: max(0, Int(number(o["followUpCount"]))),
+        return QuoteState(version: max(1, Int(held: number(o["quoteVersion"]))),
+                          followUpCount: max(0, Int(held: number(o["followUpCount"]))),
                           followUpSentAt: sentAt, price: number(o["price"]), notes: notes,
                           revisions: (try? await engine.quoteRevisions(order: row)) ?? [],
                           invoiceNotes: invoiceNotes, discountPct: number(o["discountPct"]),
@@ -131,6 +131,8 @@ extension KhaytAPIClient {
     /// Returns the link to open and the text, for the customer's log.
     func followUpQuote(orderId: String, now: Date = Date()) async throws -> (url: URL, text: String) {
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("quote.needs_book")) }
+        // Refunded, cancelled or paid: no quote is waiting. "Ask" was asked by the page.
+        if case .refuse(let why) = await storeGate(orderId: orderId, act: .followUp) { throw KhaytAPIError.server(why) }
         guard let text = await followUpText(orderId: orderId) else {
             throw KhaytAPIError.server(L10n.tr("quote.not_a_quote"))
         }

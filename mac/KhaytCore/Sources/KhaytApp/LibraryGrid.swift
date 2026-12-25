@@ -1107,7 +1107,7 @@ enum Format {
     /// Mac. `Money.digits` keeps the units as they were ("MB") and the digits
     /// this Mac asked for (`Digits`).
     static func bytes(_ n: Double) -> String {
-        Int64(n).formatted(.byteCount(style: .file, allowedUnits: [.kb, .mb, .gb]).locale(Money.digits))
+        Int64(Int(saturating: n)).formatted(.byteCount(style: .file, allowedUnits: [.kb, .mb, .gb]).locale(Money.digits))
     }
 
     /// Any size, in whichever unit fits — `ByteCountFormatter`'s default units.

@@ -1384,6 +1384,27 @@ struct LanServerTests {
         #expect(!shopName.isEmpty && shopName != "Khayt", Comment(rawValue: "the sample shop's name did not come through: \(shopName)"))
     }
 
+    @Test("a quote nobody has priced: the price will follow, in the customer's language, else the shop's")
+    func quoteWithoutAPrice() async throws {
+        let bench = try await Bench()
+        defer { bench.stop() }
+        var job = Self.quoteJob
+        job["price"] = .number(0)
+        job["priceToSet"] = .bool(true)
+        job["clientId"] = .string("C-follows")
+        bench.book.put(job)
+        var settings = Shop.asObject(bench.book.value["settings"] ?? .object([:])) ?? [:]
+        settings["lang"] = .string("de")
+        bench.book.value["settings"] = .object(settings)
+        let link = "/order/Q-77/quote?token=abcdef0123456789abcdef0123456789"
+        let shops = try await bench.get(link)
+        #expect(shops.status == 200 && shops.text.contains("Der Preis folgt noch."))
+        bench.book.value["clients"] = .array([.object(["id": .string("C-follows"), "messageLang": .string("ar")])])
+        let theirs = try await bench.get(link)
+        #expect(theirs.text.contains("سيصلك السعر لاحقًا") && theirs.text.contains(#"dir="rtl""#))
+        #expect(!theirs.text.contains("approveBtn") && !theirs.text.contains(">Total<"))
+    }
+
     @Test("approving from the page moves the job to pending, once")
     func approve() async throws {
         let bench = try await Bench()
@@ -2064,7 +2085,17 @@ struct LanServerTests {
         #expect(draft.pin.isEmpty, "the stored PIN is never shown back")
         let empty = OnlinePane.Draft.read([:], shop: shop)
         #expect(!empty.enabled && !empty.pinStored && empty.port == "3219")
-        #expect(OnlinePane.Draft(port: "abc").portNumber == 3219)
+        #expect(OnlinePane.Draft(port: "").portToSave(opened: draft) == 3219)
+        #expect(OnlinePane.Draft(port: "abc").portToSave(opened: draft) == 8080, "what is no port leaves the stored one")
+        #expect(OnlinePane.Draft(port: "70000").portToSave(opened: draft) == 8080)
+        // A port the book holds that is no whole number: shown, and what goes out
+        // as typed equals what goes out as opened, so Save leaves it alone.
+        let odd = OnlinePane.Draft.read(["lanApi": .object(["port": .number(8080.5)])], shop: shop)
+        #expect(odd.port == "8080.5")
+        #expect(odd.portToSave(opened: odd) == odd.openedPort)
+        for typed in ["8080", "3219", ""] {
+            #expect(OnlinePane.Draft(port: typed).portToSave(opened: odd) != odd.openedPort, "\(typed) is written")
+        }
     }
 
     @Test("the sample book never starts a listener, and the config reads its defaults")

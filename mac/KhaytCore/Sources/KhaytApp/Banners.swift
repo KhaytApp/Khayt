@@ -77,8 +77,7 @@ struct MoveBanners: View {
         // the window says so until somebody has looked — and offers the look.
         let arrived = shop.webStoreArrived.filter(\.automatic)
         if !arrived.isEmpty {
-            Banner(text: shop.words.callIt("mac.webstore_arrived",
-                                           ["n": .number(Double(arrived.count))]),
+            Banner(text: shop.webStoreArrivedText(arrived),
                    symbol: "bag.badge.plus", tint: Khayt.brand) {
                 Button(shop.words.callIt("mac.review") + "\u{2026}") {
                     shop.openOnlineOrders()

@@ -59,6 +59,7 @@ const book = (printLog, over) => Object.assign({
 // A part as a stored job holds it, run fields and all.
 const part = (over) => Object.assign({
   id: 'P-x', name: 'Bracket', material: 'PLA', printWeight: 40, printTime: 2, spoolCost: 90, spoolWeight: 1000,
+  wearRate: 0, powerDraw: 0, elecRate: 0, prepTime: 0, postTime: 0, laborRate: 0, failureRate: 0,
   qty: 1, baseCost: 9.99, partStatus: 'done', partMachineId: 'M1', startedAt: '2025-11-01T10:00:00Z',
   completedAt: '2025-11-01T12:00:00Z', actualWeight: 41, actualGrams: 41, actualPrintTime: 2.1, qcStatus: 'pass',
 }, over || {});

@@ -328,7 +328,8 @@ struct MilestoneProformaPage: View {
     let label: String
 
     var body: some View {
-        PaperPage(title: L10n.format("milestones.proforma.title", label), failure: InvoiceRefusal.failed.message) {
+        PaperPage(title: L10n.format("milestones.proforma.title", label), failure: InvoiceRefusal.failed.message,
+                  mayShare: { await api.storeGate(orderId: orderId, act: .invoice) }) {
             switch await api.milestoneProforma(orderId: orderId, milestone: milestoneId) {
             case .refused(let why): return .refused(why.message)
             case .paper(let doc, let filename): return .paper(doc, filename: filename, wholePage: false, warning: nil)

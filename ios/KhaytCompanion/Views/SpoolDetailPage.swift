@@ -30,7 +30,7 @@ struct SpoolDetailPage: View {
     init(spool: InventorySpool, onChanged: @escaping () async -> Void = {}) {
         self.spool = spool
         self.onChanged = onChanged
-        let grams = Int((spool.remainingGrams ?? 0).rounded())
+        let grams = Int(held: (spool.remainingGrams ?? 0).rounded())
         _remaining = State(initialValue: grams)
         _written = State(initialValue: grams)
     }
@@ -249,7 +249,7 @@ struct SpoolDetailPage: View {
     // MARK: - Writing
 
     private func set(_ grams: Int) {
-        let upper = spool.initialWeight.map { Int($0.rounded()) } ?? Int.max
+        let upper = spool.initialWeight.map { Int(held: $0.rounded()) } ?? Int.max
         remaining = max(0, min(upper, grams))
         writeTask?.cancel()
         writeTask = Task {

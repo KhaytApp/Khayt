@@ -493,6 +493,7 @@ extension Shop {
                 // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
                 let out = CreditNotes.ensure(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                              year: year, book: orders)
+                if out.refused == "counter" { throw CreditCounterUnreadable() }
                 guard out.ok, out.counter != nil, case .object(let job) = out.order else { return nil }
                 StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
@@ -500,7 +501,7 @@ extension Shop {
             }
             await load(source)
         } catch {
-            moveProblem = self.said(error)
+            moveProblem = error is CreditCounterUnreadable ? words.callIt("mac.cn_counter_unreadable") : self.said(error)
             return nil
         }
         return numbered
@@ -523,6 +524,7 @@ extension Shop {
                 // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
                 let out = CreditNotes.renumber(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                                book: orders, thisYear: thisYear)
+                if out.refused == "counter" { throw CreditCounterUnreadable() }
                 guard out.ok, let number = out.number, case .object(let job) = out.order else { return nil }
                 StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
@@ -530,7 +532,7 @@ extension Shop {
             }
             await load(source)
         } catch {
-            moveProblem = self.said(error)
+            moveProblem = error is CreditCounterUnreadable ? words.callIt("mac.cn_counter_unreadable") : self.said(error)
             return nil
         }
         return given
@@ -691,6 +693,13 @@ extension Shop {
     func askReprintPrice(_ id: Order.ID, for why: String) {
         guard let job = orders.first(where: { $0.id == id }) else { return }
         pendingReprint = PendingHold(id: id, project: job.project, reprintFor: why)
+    }
+
+    /// The parts of a reprint the shop pays for that have no cost, by name: it is made all the same.
+    func shopReprintUncosted(_ job: Order) -> [String] {
+        guard job.reprintOf != nil, let row = orderRow(job.id), case .object(let o) = row,
+              o["reprintCost"] == .string("shop"), case .array(let parts)? = o["parts"] else { return [] }
+        return PartFigures.uncosted(parts)
     }
 
     /// The parts a billable reprint of this job has no cost for. The rule is asked again
@@ -946,3 +955,6 @@ extension Shop {
         return undo
     }
 }
+
+/// The shop's credit note counter is no figure to count on from, so the note got no number.
+struct CreditCounterUnreadable: Error {}
