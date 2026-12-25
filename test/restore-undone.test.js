@@ -110,7 +110,7 @@ test('after another shop\'s copy, or one from before the link, this shop gets no
 
 test('version history: the server view is forgotten and the cloud\'s book comes first', () => {
   const body = fn('applyCloudSnapshotRestore');
-  assert.match(body, /^function applyCloudSnapshotRestore\(store\) \{\s*(?:\/\/.*\n\s*)*await forgetCloudServerView\(\);/);
+  assert.match(body, /^function applyCloudSnapshotRestore\(store, people\) \{\s*(?:\/\/.*\n\s*)*await forgetCloudServerView\(\);/);
   assert.match(body, /configure\(Object\.assign\(cloudSyncDeps\(\), \{ pullFirst: true \}\)\); KhaytCloudSync\.syncNow\(\);/);
 });
 
