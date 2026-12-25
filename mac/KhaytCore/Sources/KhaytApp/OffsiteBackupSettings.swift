@@ -175,6 +175,8 @@ struct OffsiteRestoreSheet: View {
     @State private var chosen: OffsiteBackup.Entry.ID?
     @State private var problem: String?
     @State private var working = false
+    @State private var ask = RestoreQuestion.none
+    @State private var entry = RestoreOwnerEntry()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -208,7 +210,9 @@ struct OffsiteRestoreSheet: View {
             // small screen however many backups there are.
             .frame(height: 220)
 
-            Text(shop.words.callIt("mac.restore_what"))
+            Text(entries.first { $0.id == chosen }.map { shop.restoreWhat($0.day ?? $0.name) } ?? shop.words.callIt("mac.restore_what"))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(shop.words.callIt("mac.restore_spools"))
                 .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("mac.restore_safety"))
                 .font(TypeScale.body()).foregroundStyle(.secondary)
@@ -218,26 +222,18 @@ struct OffsiteRestoreSheet: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            HStack {
-                Spacer()
-                Button(shop.words.callIt("common.cancel")) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(shop.words.callIt("mac.restore_do"), role: .destructive) {
-                    guard let entry = entries.first(where: { $0.id == chosen }) else { return }
-                    working = true
-                    Task {
-                        if await shop.restoreOffsite(entry) { dismiss() }
-                        problem = shop.offsite.problem
-                        working = false
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(working || chosen == nil)
+            RestoreAsk(shop: shop, ask: ask, entry: $entry)
+            RestoreButtons(shop: shop, ask: ask, entry: $entry, working: $working, ready: chosen != nil) { proof in
+                guard let one = entries.first(where: { $0.id == chosen }) else { return }
+                var asked = RestoreQuestion.none
+                if await shop.restoreOffsite(one, goOn: !ask.isEmpty, owner: proof, asked: &asked) { dismiss() }
+                ask = asked
+                problem = shop.offsite.problem
             }
         }
         .padding(20)
         .frame(width: 460)
+        .onChange(of: chosen) { ask = .none; entry = RestoreOwnerEntry() }
         .task { await load() }
     }
 

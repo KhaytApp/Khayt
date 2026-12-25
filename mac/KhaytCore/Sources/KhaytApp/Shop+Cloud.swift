@@ -998,7 +998,7 @@ extension Shop {
                 try await fetch(request)
             }
             // A restore wins before anything is measured. See `RestoreGuard`.
-            let restorePending = try await holdRestore(build: build, cloud: folded.store)
+            let restorePending = try await holdRestore(build: build, cloud: folded.store, engine: engine)
             if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev,
                cloudTooLarge?.mayTryAgain(rev: reply.rev) != true {
                 noteCloudReadAccepted()
@@ -1263,6 +1263,7 @@ extension Shop {
                 // never reached sync-conflicts/.
                 var overridden: [SyncLoss] = []
                 if var held = marker {
+                    try await RestoreErased.heard(from: folded.store, into: &root, engine: engine)
                     let out = RestoreGuard.hold(root, over: folded.store, pending: &held)
                     root = out.book
                     overridden = out.overridden
@@ -1695,26 +1696,111 @@ extension Shop {
     /// store, refuses a damaged one, copies the book before replacing it, and
     /// carries forward the credentials and the completion history a backup
     /// cannot contain. What is left here is saying which of those happened.
-    func restore(_ candidate: Restore.Candidate) async {
-        guard permitted("destructive", "create") else { return }
+    ///
+    /// Returns what the shop has to know before it goes on, and then nothing was restored: it is asked again
+    /// with `goOn`. Empty: it is done, or refused (`spendProblem`).
+    @discardableResult
+    func restore(_ candidate: Restore.Candidate, goOn: Bool = false, owner: OwnerProof? = nil) async -> RestoreQuestion {
+        guard permitted("destructive", "create") else { return .none }
         spendProblem = nil
         spendNote = nil
         guard let build = source.build else {
-            spendProblem = words.callIt("mac.move_sample"); return
+            spendProblem = words.callIt("mac.move_sample"); return .none
+        }
+        if !goOn {
+            let file = Restore.backupURL(named: candidate.filename, in: Backups.directory(for: build))
+            let ask = await beforeRestore(await Shop.readBookOffMain(file), build: build)
+            if !ask.isEmpty { return ask }
         }
         guard await pauseSyncForRestore() else {
-            spendProblem = words.callIt("mac.restore_wait_sync"); return
+            spendProblem = words.callIt("mac.restore_wait_sync"); return .none
         }
         defer { resumeSyncAfterRestore() }
         do {
-            try await Restore.restore(candidate.filename, for: build, engine: engine)
+            var kept = false
+            let wasLocked = lockSwitchedOn
+            try await Restore.restore(candidate.filename, for: build, engine: engine, owner: owner) { kept = $0 }
             importPruneDue = true   // a restore may have lost a phone's taken changes
             lastBackup = Backups.lastBackupDay(in: Backups.directory(for: build))
             spendNote = words.callIt("mac.restored") + " " + candidate.filename
+                + (kept ? "\n" + words.callIt("mac.restore_people_kept") : "")
             await load(source)
+            lockAfterRestore(wasLocked: wasLocked)
         } catch {
             spendProblem = words.callIt("mac.restore_failed") + " " + self.said(error)
         }
+        return .none
+    }
+
+    /// The backup brought the lock on: it starts at the PIN screen, whoever had signed in here before it went off.
+    func lockAfterRestore(wasLocked: Bool) {
+        if !wasLocked, lockSwitchedOn { lockNow() }
+    }
+
+    /// A RESTORE WINS ONLY OVER WHAT THIS MAC HAS HEARD OF (Dec 25 2026). A delete made on another computer and
+    /// not here yet found nothing to put back, and took the jobs away at the next sync. So a linked shop syncs
+    /// first: what is new there comes here, and what is new here goes there and comes back after the restore.
+    ///
+    /// Says what the shop has to decide on: the cloud could not be asked, or takes nothing from here, or customers
+    /// deleted since come back and nothing in the book says whether they had asked to be erased (they are named).
+    /// `owner`: the backup would change the people, and that takes an owner's PIN (`PeopleOwner`).
+    func beforeRestore(_ backup: [String: JSONValue], build: StoreReader.Build) async -> RestoreQuestion {
+        var ask: [String] = []
+        if Self.cloudConnected(settingsDict), let why = await cloudBeforeRestore().word { ask.append(words.callIt(why)) }
+        let book = await Shop.readBookOffMain(build.storeURL)
+        if let engine, let found = try? await RestoreErased.look(backup: backup, book: book, engine: engine),
+           !found.unmarked.isEmpty {
+            ask.append(words.counting(found.unmarked.count, "mac.restore_deleted_customers")
+                .replacingOccurrences(of: "{names}", with: RestoreErased.names(found.unmarked, in: backup, words: words)))
+        }
+        let twice = RestoreGuard.maybeTwice(backup: backup, book: book)
+        if twice > 0 { ask.append(words.counting(twice, "mac.restore_maybe_twice")) }
+        return RestoreQuestion(lines: ask, owner: PeopleOwner.restore(backup, over: book, proven: false).asks)
+    }
+
+    /// How it stands with the cloud before a restore.
+    enum CloudBeforeRestore {
+        /// One whole sync, both ways, that really went through.
+        case synced
+        /// Read, but nothing goes up from here: a view-only account, or a shop waiting to be deleted.
+        case viewer, deleting
+        /// Not reached, locked, or refused.
+        case away
+
+        var word: String? {
+            switch self {
+            case .synced: nil
+            case .viewer: "mac.restore_viewer"
+            case .deleting: "mac.restore_shop_deleting"
+            case .away: "mac.restore_no_cloud"
+            }
+        }
+    }
+
+    private func cloudBeforeRestore() async -> CloudBeforeRestore {
+        guard cloudUnlocked else { return .away }
+        for _ in 0..<600 where syncInFlight || cloudBusy { try? await Task.sleep(for: .milliseconds(100)) }
+        guard !syncInFlight, !cloudBusy else { return .away }
+        let from = Date()
+        func went() -> Bool { cloudProblem == nil && (cloudTakenInAt.map { $0 >= from } ?? false) }
+        let viewer = !cloudRoleCanWrite
+        if !viewer {
+            await sendToCloud(byPerson: false)
+            if went(), cloudTooLarge == nil { return .synced }
+            guard cloudShopReadOnly else { return .away }
+        }
+        // Reading still works for both, so the restore has heard of what the others did.
+        await pullFromCloud()
+        guard went() else { return .away }
+        return viewer ? .viewer : .deleting
+    }
+
+    /// The restore sheets' first sentence: in a linked shop it reaches every device, unless nothing goes up
+    /// from here (a view-only account, a shop waiting to be deleted).
+    func restoreWhat(_ day: String) -> String {
+        guard Self.cloudConnected(settingsDict) else { return words.callIt("mac.restore_what") }
+        let sends = cloudRoleCanWrite && !CloudShopDeletionRule.pushesPaused(cloudDeletionMemo, now: Date())
+        return words.callIt(sends ? "mac.restore_what_synced" : "mac.restore_what_here", ["date": .string(day)])
     }
 }
 
