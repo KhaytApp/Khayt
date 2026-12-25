@@ -7870,6 +7870,7 @@
   "dash.customers_n": "{n} customers",
   "dash.customers_n_one": "1 customer",
   "dash.overdue_who": "{jobs}, {customers}",
+  "dash.overdue_by": "Overdue by {age}",
   "dash.wait.print-to-take-off": "a finished print to take off",
   "dash.wait.bed-to-clear": "leftovers from a cancelled or failed print",
   "dash.nozzle_due": "nozzle due for replacement",

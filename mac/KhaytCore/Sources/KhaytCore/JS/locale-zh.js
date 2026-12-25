@@ -7864,6 +7864,7 @@
   "dash.customers_n": "{n} 位客户",
   "dash.customers_n_one": "1 位客户",
   "dash.overdue_who": "{jobs}，{customers}",
+  "dash.overdue_by": "付款逾期 {age}",
   "dash.wait.print-to-take-off": "有完成的打印件待取下",
   "dash.wait.bed-to-clear": "有取消或失败打印的残留",
   "dash.nozzle_due": "喷嘴需更换",

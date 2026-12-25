@@ -7864,6 +7864,7 @@
   "dash.customers_n": "{n} Kunden",
   "dash.customers_n_one": "1 Kunde",
   "dash.overdue_who": "{jobs}, {customers}",
+  "dash.overdue_by": "Zahlung seit {age} überfällig",
   "dash.wait.print-to-take-off": "ein fertiger Druck zum Abnehmen",
   "dash.wait.bed-to-clear": "Reste eines abgebrochenen oder fehlgeschlagenen Drucks",
   "dash.nozzle_due": "Düse zum Austausch fällig",

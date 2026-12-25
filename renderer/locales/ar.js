@@ -7919,6 +7919,7 @@
   "dash.customers_n_few": "{n} عملاء",
   "dash.customers_n_many": "{n} عميلًا",
   "dash.overdue_who": "{jobs} على {customers}",
+  "dash.overdue_by": "فات موعد الدفع منذ {age}",
   "dash.wait.print-to-take-off": "طباعة منتهية تحتاج إلى إزالة",
   "dash.wait.bed-to-clear": "بقايا طباعة أُلغيت أو فشلت",
   "dash.nozzle_due": "الفوهة تحتاج إلى استبدال",

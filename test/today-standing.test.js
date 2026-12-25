@@ -127,6 +127,7 @@ test('one line per customer, opening to the jobs; opening sends nothing, each Re
   const jobs = [...d.host.querySelectorAll('.td-need-jobs .td-act')];
   assert.deepEqual(jobs.map((b) => [b.dataset.act, b.dataset.id]), [['pay-remind', 'B'], ['pay-remind', 'A']], 'the oldest first');
   assert.equal(d.w.document.activeElement, need(d, 1).act, 'the keyboard stays on the line');
+  assert.match(words(d.host.querySelector('.td-need-jobs')), /P-B · dash\.overdue_by\(age=dash\.overdue_age\(n=29\)\)/, 'a row of one job counts no jobs');
   jobs[0].click();
   assert.deepEqual(d.calls.open, [], 'and a reminder never also opens the job');
   need(d, 1).act.click();

@@ -7864,6 +7864,7 @@
   "dash.customers_n": "顧客 {n}件",
   "dash.customers_n_one": "顧客 1件",
   "dash.overdue_who": "{jobs}、{customers}",
+  "dash.overdue_by": "支払い期限を {age}超過",
   "dash.wait.print-to-take-off": "取り外す完成品があります",
   "dash.wait.bed-to-clear": "キャンセルまたは失敗した印刷の残りがあります",
   "dash.nozzle_due": "ノズル交換時期",

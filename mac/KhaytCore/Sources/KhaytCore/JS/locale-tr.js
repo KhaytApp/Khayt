@@ -7864,6 +7864,7 @@
   "dash.customers_n": "{n} müşteri",
   "dash.customers_n_one": "1 müşteri",
   "dash.overdue_who": "{jobs}, {customers}",
+  "dash.overdue_by": "Ödeme vadesi {age} önce geçti",
   "dash.wait.print-to-take-off": "alınacak bitmiş bir baskı",
   "dash.wait.bed-to-clear": "iptal edilen ya da başarısız bir baskının kalıntıları",
   "dash.nozzle_due": "nozul değişmeli",

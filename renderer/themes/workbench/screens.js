@@ -320,7 +320,7 @@
 
     const overdueText = (n, days) => counted('dash.jobs_overdue', n, { age: counted('dash.overdue_age', days) });
     const jobRow = (j) => ({
-      tone: 'late', title: refOf(j.order), amount: j.owed, sub: [j.order.project, overdueText(1, j.days)].filter(Boolean).join(' · '),
+      tone: 'late', title: refOf(j.order), amount: j.owed, sub: [j.order.project, t('dash.overdue_by', { age: counted('dash.overdue_age', j.days) })].filter(Boolean).join(' · '),
       action: mayChase && hasPhone(j.order) ? { label: tr('dash.remind', 'Remind'), attrs: `data-act="pay-remind" data-id="${escapeHtml(j.order.id)}"` } : openJob(j.order.id),
     });
     const customerRows = [...customers.values()].sort((a, b) => (b.owed - a.owed) || (b.days - a.days)).map((c) => {

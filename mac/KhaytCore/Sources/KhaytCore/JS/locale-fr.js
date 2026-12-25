@@ -7864,6 +7864,7 @@
   "dash.customers_n": "{n} clients",
   "dash.customers_n_one": "1 client",
   "dash.overdue_who": "{jobs}, {customers}",
+  "dash.overdue_by": "Paiement en retard de {age}",
   "dash.wait.print-to-take-off": "une impression terminée à retirer",
   "dash.wait.bed-to-clear": "les restes d’une impression annulée ou ratée",
   "dash.nozzle_due": "buse à remplacer",

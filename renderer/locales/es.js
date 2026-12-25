@@ -7864,6 +7864,7 @@
   "dash.customers_n": "{n} clientes",
   "dash.customers_n_one": "1 cliente",
   "dash.overdue_who": "{jobs}, {customers}",
+  "dash.overdue_by": "Pago vencido desde hace {age}",
   "dash.wait.print-to-take-off": "una impresión terminada por retirar",
   "dash.wait.bed-to-clear": "restos de una impresión cancelada o fallida",
   "dash.nozzle_due": "boquilla pendiente de cambio",
