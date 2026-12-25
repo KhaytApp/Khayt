@@ -1,0 +1,57 @@
+/* The bar over every screen (refined look, Figma 442:151, approved Dec 25): the title with the
+   date beside it, then search, bell, help and "New job". Light/dark, language and feedback left
+   it: Settings › Appearance, search ("Dark") and the help window have them. The Khayt look and
+   the two that borrow its shell; the other themes lay out the same controls their own way. */
+
+body.khayt-workbench .khayt-top .khayt-toptitle { flex-direction: row; align-items: baseline; gap: 12px; }
+body.khayt-workbench .khayt-top #topbarPageTitle { font-size: var(--fs-title, 28px); line-height: 1.15; }
+body.khayt-workbench .khayt-top #topbarPageSubtitle { font-family: inherit; font-size: var(--fs-body, 14px) !important; white-space: nowrap; }
+body.khayt-workbench .khayt-top .khayt-search { flex: 0 1 264px; margin-inline-start: auto; block-size: 36px; border-radius: 999px; box-shadow: none; }
+body.khayt-workbench .khayt-top .topbar-spacer { display: none; }
+body.khayt-workbench .khayt-top .khayt-search kbd { border: 0; }
+
+/* The number stands beside the bell, not on it. */
+body.khayt-workbench .khayt-top .khayt-bell { align-items: center; }
+body.khayt-workbench .khayt-top .khayt-bell .btn,
+body.khayt-workbench .khayt-top #btnHelp { border-color: transparent; background: none; box-shadow: none; }
+body.khayt-workbench .khayt-top .khayt-bdot {
+  position: static;
+  min-inline-size: 0;
+  padding: 0;
+  margin-inline-start: -4px;
+  background: none;
+  box-shadow: none;
+  color: var(--st-late-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-meta, 12px);
+}
+
+/* In every theme the controls stand at the far end, however few there are. */
+.khayt-top .topbar-actions { margin-inline-start: auto; }
+
+/* The foot of the help window: feedback, and every language by its own name. */
+.help-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-block-start: 18px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--border);
+}
+.help-langs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--text-muted); }
+.help-lang {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-body, 13px);
+  color: var(--text);
+  cursor: pointer;
+}
+.help-lang:hover, .help-lang[aria-pressed="true"] { background: var(--bg-2, var(--surface-2, transparent)); }
+.help-lang[aria-pressed="true"] { font-weight: 600; }
+
+.log-owed-line { margin: 0 0 10px; font-size: var(--fs-body, 14px); font-weight: 600; }

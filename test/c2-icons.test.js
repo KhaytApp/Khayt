@@ -37,7 +37,7 @@ const CEILING = {
   'renderer/dashboard.js': 5,
   'renderer/expenses.js': 10,
   'renderer/icons.js': 5,
-  'renderer/index.html': 15,
+  'renderer/index.html': 14,
   'renderer/integrations.js': 36,
   'renderer/internet-use.js': 6,
   'renderer/inventory.js': 4,

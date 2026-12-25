@@ -197,27 +197,12 @@ function wireEvents() {
 
   // Language select
   $('#langSelect')?.addEventListener('change', (e) => {
-    const lang = e.target.value;
-    i18n.set(lang);
-    settings.lang = lang;
-    // Keep the Settings-tab language dropdown in sync so saveSettingsFromForm()
-    // doesn't accidentally revert the language to the old value
-    const setLangEl = $('#set_lang');
-    if (setLangEl) setLangEl.value = lang;
-    saveAll();
-    initialRender();
+    chooseLanguage(e.target.value);
   });
 
   // Theme toggle
   $('#themeToggle')?.addEventListener('click', () => {
-    const root = document.documentElement;
-    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    settings.theme = next;
-    const setThemeEl = $('#set_theme');
-    if (setThemeEl) setThemeEl.value = next;
-    saveAll();
-    window.KhaytIcon?.hydrateTopbar?.();
+    chooseAppearance(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
 
   // Calculator
@@ -2004,6 +1989,7 @@ function wireEvents() {
     if (btn.dataset.act === 'pay-remind') sendPaymentReminder(btn.dataset.id);
     if (btn.dataset.act === 'quote-followup') sendQuoteFollowUp(btn.dataset.id);
     if (btn.dataset.act === 'log-service') logMachineService(btn.dataset.id);
+    if (btn.dataset.act === 'reorder-suggest') openReorderSuggestions();
     if (btn.dataset.act === 'remind-instalment') {
       const order = printLog.find(o => o.id === btn.dataset.orderId);
       if (!order) return;

@@ -13,14 +13,6 @@
  * light-default + dark + accent swaps all work without changes here.
  */
 (function (global) {
-  /**
-   * How many polls in a row a printer must miss before the fleet panel calls it
-   * offline. The poller runs every 30s, so 2 gives a machine up to a minute to
-   * come back — comfortably longer than a CORE One's 20-30s reconnect — before
-   * it turns red. Below this it shows the last known reading as "reconnecting".
-   */
-  const OFFLINE_AFTER_MISSED_POLLS = 2;
-
   function isOn() {
     return typeof document !== 'undefined'
       && document.body.classList.contains('khayt-workbench');
@@ -32,31 +24,6 @@
     return (s && s !== key) ? s : fallback;
   }
 
-  // Map a token name (e.g. var(--wb-blue)) to its companion soft-bg token for tinting.
-  const CHIP = {
-    blue: { fg: 'var(--wb-blue)', bg: 'var(--wb-blue-bg)' },
-    green: { fg: 'var(--wb-green)', bg: 'var(--wb-green-bg)' },
-    red: { fg: 'var(--wb-red)', bg: 'var(--wb-red-bg)' },
-    amber: { fg: 'var(--wb-amber)', bg: 'var(--wb-amber-bg)' },
-    purple: { fg: 'var(--wb-purple)', bg: 'var(--wb-purple-bg)' },
-    teal: { fg: 'var(--wb-teal)', bg: 'var(--wb-teal-bg)' },
-    gray: { fg: 'var(--ink-2)', bg: 'rgba(120,130,150,.14)' },
-    // Only the Khayt theme defines --wb-steel; elsewhere it falls back to gray.
-    steel: { fg: 'var(--wb-steel, var(--ink-2))', bg: 'var(--wb-steel-bg, rgba(120,130,150,.14))' },
-    // Job status chips: the shared status palette (styles.css --st-*), the
-    // same in every theme. fg is the readable ink, dot the marker.
-    'st-wait': { fg: 'var(--st-wait-ink)', bg: 'var(--st-wait-bg)', dot: 'var(--st-wait-dot)' },
-    'st-move': { fg: 'var(--st-move-ink)', bg: 'var(--st-move-bg)', dot: 'var(--st-move-dot)' },
-    'st-done': { fg: 'var(--st-done-ink)', bg: 'var(--st-done-bg)', dot: 'var(--st-done-dot)' },
-    'st-late': { fg: 'var(--st-late-ink)', bg: 'var(--st-late-bg)', dot: 'var(--st-late-dot)' },
-  };
-
-  function chip(cls, label) {
-    const c = CHIP[cls] || CHIP.gray;
-    return `<span class="wb-chip" style="color:${c.fg};background:${c.bg}">`
-      + `<span class="wb-cd" style="background:${c.dot || c.fg}"></span>${escapeHtml(label)}</span>`;
-  }
-
   // Top-level `let clients` lives in the shared global lexical scope, not on
   // window — reach it via the bare identifier (guarded for safety).
   function findClient(id) {
@@ -64,27 +31,16 @@
     return clients.find((c) => c.id === id) || null;
   }
 
-  // A queue status's chip: the shared status palette (steel waiting, amber
-  // printing, green done, red late), the same in every theme and on the Mac
-  // and iPhone. Themes used to bucket statuses into their own colours, so
-  // Printing was blue here, green in Khayt and amber elsewhere.
-  function statusChipClass(status) {
-    const tone = (typeof statusToneOf === 'function') ? statusToneOf(status) : 'wait';
-    return 'st-' + tone;
-  }
-
   /* =========================================================
-     Today (C3, Figma 299:151 frames D–F; approved by Turki, Dec 14)
+     Today (refined look, Figma 442:151 frames 442:438, 442:1217, 442:585; approved by Turki, Dec 25)
 
-     The one layout every app shows: the greeting and Needs attention first;
-     then two weighted cards, Money (owed, how many jobs are past their payment
-     date, Chase) and Machines (each running job's progress and end time); then
-     Today's work beside Due this week. Low filament shows only inside Needs
-     attention, and net income is not on Today.
+     Three figures in one card (late jobs, overdue payments, printers that need someone), then
+     Today's work, one list in the one job order, beside Needs you: one line per customer or thing.
 
-     No money or queue rule is decided here. "Past its payment date" is
-     lib/receivables.js `aged()` (the rule held to overdue-invoices-vectors.json),
-     a late job is lib/attention.js, and a machine's state is its machineState.
+     No money or queue rule is decided here. "Overdue" for a payment is lib/receivables.js `aged()`
+     (held to overdue-invoices-vectors.json), the order of the work and what is late in it is
+     lib/job-order.js, what a printer needs is lib/printer-needs.js, a machine's state is
+     lib/attention.js machineState, and which reminders are due is lib/payment-reminder.js.
      ========================================================= */
 
   /** A count word: `key_<plural form>` when the language has one, else `key`. */
@@ -100,12 +56,6 @@
     return (typeof t === 'function') ? t(key, all) : key;
   }
 
-  function greeting(hour) {
-    if (hour < 12) return tr('dash.today_morning', 'Good morning.');
-    if (hour < 18) return tr('dash.today_afternoon', 'Good afternoon.');
-    return tr('dash.today_evening', 'Good evening.');
-  }
-
   function may(area, action) {
     return typeof operatorCan !== 'function' || operatorCan(area, action);
   }
@@ -115,56 +65,97 @@
     return !!(c && String(c.phone || '').trim());
   }
 
-  /** One row of Needs attention: a dot, what it is, a line under it, and the one action that clears it. */
-  function attnLine(row) {
+  const refOf = (o) => ((typeof jobRef === 'function') ? jobRef(o) : o.id);
+
+  /** An amount as every other figure of money reads, the number large and the currency beside it. */
+  function moneyHtml(n) {
+    const s = typeof fmtPrice === 'function' ? fmtPrice(n) : String(n);
+    const m = /^(\D*?)(-?\d[\d.,\u066b\u066c]*|-?[\u0660-\u0669][\u0660-\u0669.,\u066b\u066c]*)(\D*)$/.exec(s);
+    if (!m) return `<span class="td-money" dir="ltr">${escapeHtml(s)}</span>`;
+    const cur = (x) => (x.trim() ? `<span class="td-cur">${escapeHtml(x.trim())}</span>` : '');
+    return `<span class="td-money" dir="ltr">${cur(m[1])}<b>${escapeHtml(m[2])}</b>${cur(m[3])}</span>`;
+  }
+
+  /** One line of Needs you: a dot, what it is, a line under it, and the one action that clears it. */
+  function needLine(row) {
     const act = row.action
-      ? `<button type="button" class="td-attn-act" ${row.action.attrs}>${escapeHtml(row.action.label)}</button>`
-      : '';
-    return `<li class="td-attn-row is-${row.tone}">
+      ? `<button type="button" class="td-act" ${row.action.attrs}>${escapeHtml(row.action.label)}</button>` : '';
+    const more = row.later ? `<button type="button" class="td-act is-quiet" data-rd-later="${escapeHtml(row.later)}">${escapeHtml(tr('dash.reminder_later', 'Not now'))}</button>` : '';
+    return `<li class="td-need is-${row.tone}">
       <span class="td-dot" aria-hidden="true"></span>
-      <div class="td-attn-text"><div class="td-attn-title">${escapeHtml(row.title)}</div>${row.sub ? `<div class="td-attn-sub">${escapeHtml(row.sub)}</div>` : ''}</div>
-      ${act}
+      <div class="td-need-text"><div class="td-need-title"><bdi>${escapeHtml(row.title)}</bdi>${row.amount == null ? '' : `<span class="td-sep"> · </span>${moneyHtml(row.amount)}`}</div>${row.sub ? `<div class="td-need-sub">${escapeHtml(row.sub)}</div>` : ''}</div>
+      ${more}${act}${row.jobs ? `<ul class="td-need-jobs">${row.jobs.map(needLine).join('')}</ul>` : ''}
     </li>`;
   }
 
   const openJob = (id) => ({ label: tr('common.open', 'Open'), attrs: `data-act="edit-log" data-id="${escapeHtml(id)}"` });
+  const goTo = (tab) => ({ label: tr('common.open', 'Open'), attrs: `data-td="tab" data-tab="${tab}"` });
 
-  /** What the attention engine found, in the words for each kind. */
-  function attentionRows(items) {
-    return items.map((a) => {
-      if (a.kind === 'machine') {
-        return { tone: 'late', title: t(a.state === 'error' ? 'dash.attn_error' : 'dash.attn_offline', { name: a.name }), sub: '' };
-      }
-      if (a.kind === 'nozzle') return { tone: 'move', title: t('dash.attn_nozzle', { name: a.name }), sub: '' };
-      if (a.kind === 'stock') {
-        const name = [a.name, a.variant].filter(Boolean).join(' ') || tr('inv.material', 'Material');
-        return {
-          tone: 'move',
-          title: t('dash.attn_low', { name }),
-          sub: `${Math.round(a.grams)} ${a.unit || 'g'} · ${tr('dash.wb_reorder_point', 'reorder point')}`,
-          action: { label: tr('dash.reorder', 'Reorder'), attrs: 'data-act="reorder-suggest"' },
-        };
-      }
-      if (a.kind === 'portal_mismatch') {
-        return { tone: 'move', title: t('dash.attn_mismatch', { name: a.name || a.id, paid: a.paidIn, job: a.currency || '?' }), sub: '', action: openJob(a.id) };
-      }
-      if (a.kind === 'bnpl_unapplied') {
-        return { tone: 'move', title: bnplAttentionText(a), sub: '', action: openJob(a.id) };
-      }
-      if (a.kind === 'zatca_currency') {
-        return { tone: 'move', title: t('dash.attn_zatca_currency', { name: a.name || a.id, currency: a.currency }), sub: '', action: openJob(a.id) };
-      }
-      if (a.kind === 'store_over') return { tone: 'move', title: storeOverText(a), sub: '', action: openJob(a.id) };
-      if (a.kind === 'approval_held') return { tone: 'move', title: `${a.name || a.id}: ${a.line}`, sub: '', action: openJob(a.id) };
-      if (a.kind === 'portal') return { tone: 'move', title: t('dash.attn_portal', { name: a.name || a.id }), sub: '', action: openJob(a.id) };
-      // An order past the day it was promised: delivery, not payment.
-      return {
-        tone: 'move',
-        title: t('dash.attn_overdue', { name: a.name || tr('inv.walk_in', 'Walk-in') }),
-        sub: tr('oe.due_overdue', 'Overdue by {n}d').replace('{n}', a.daysLate),
-        action: openJob(a.id),
-      };
+  /** A print the printer reported and Khayt couldn't put on a job, in the words every theme uses. */
+  function printUnsureText(a) {
+    const kind = { print_started: 'started', print_done: 'done' }[a.event] || 'stopped';
+    return t(`dash.attn_print_${kind}${a.held ? '_held' : a.jobs === 1 ? '_one' : ''}`, {
+      name: a.name || a.id, n: a.jobs, job: a.job, file: a.file,
+      stage: t(a.event === 'print_started' ? 'queue.printing' : 'queue.on_hold'),
     });
+  }
+
+  /** What the attention engine found on a job or a spool, in the words for each kind. */
+  function thingRow(a) {
+    if (a.kind === 'stock') {
+      const name = [a.name, a.variant].filter(Boolean).join(' ') || tr('inv.material', 'Material');
+      return {
+        tone: 'move', title: name, sub: t('dash.running_low', { left: `${Math.round(a.grams)} ${!a.unit || a.unit === 'g' ? tr('common.grams', 'g') : a.unit}` }),
+        action: { label: tr('dash.reorder', 'Reorder'), attrs: 'data-act="reorder-suggest"' },
+      };
+    }
+    const job = { tone: 'move', sub: '', action: openJob(a.id) };
+    if (a.kind === 'portal_mismatch') return { ...job, title: t('dash.attn_mismatch', { name: a.name || a.id, paid: a.paidIn, job: a.currency || '?' }) };
+    if (a.kind === 'bnpl_unapplied') return { ...job, title: bnplAttentionText(a) };
+    if (a.kind === 'zatca_currency') return { ...job, title: t('dash.attn_zatca_currency', { name: a.name || a.id, currency: a.currency }) };
+    if (a.kind === 'store_over') return { ...job, title: storeOverText(a) };
+    if (a.kind === 'approval_held') return { ...job, title: `${a.name || a.id}: ${a.line}` };
+    if (a.kind === 'portal') return { ...job, title: t('dash.attn_portal', { name: a.name || a.id }) };
+    return null;   // a late job is in the first figure and at the top of the work; a machine is a printer's line
+  }
+
+  /* ---- What each printer needs, from main (lib/printer-needs.js) ---- */
+  let printerNeeds = {};
+  let needsSeq = 0;
+  /** Asks main again after every drawing, and draws once more only when the answer changed. */
+  function refreshPrinterNeeds(host) {
+    if (!global.hubAPI || typeof global.hubAPI.printerNeeds !== 'function') return;
+    const seq = ++needsSeq;
+    Promise.resolve(global.hubAPI.printerNeeds()).then((got) => {
+      const next = got && typeof got === 'object' ? got : {};
+      if (seq !== needsSeq || JSON.stringify(next) === JSON.stringify(printerNeeds)) return;
+      printerNeeds = next;
+      if (isOn() && host.isConnected && !host.contains(document.activeElement)) renderDashboard(host);
+    }).catch(() => { /* the last answer stands */ });
+  }
+
+  /** Why one printer needs somebody, the most urgent first: [{ text, crit }]. */
+  function reasonsOf(m, found) {
+    const need = printerNeeds[m.id] || {};
+    const out = [];
+    const state = found.find((a) => a.kind === 'machine');
+    if (state && state.state !== 'error') out.push({ text: tr('dash.printer_offline', 'Offline'), crit: true });
+    const problems = (Array.isArray(need.problems) ? need.problems : []).filter((p) => p && p.severity !== 'info');
+    for (const p of problems) {
+      const own = ['printer-exception', 'printer-error', 'printer-attention'].includes(p.code) && p.message;
+      const what = own ? t('needs.printer_says', { message: String(p.message) }) : tr('needs.problem.' + p.code, p.code);
+      out.push({ text: !own && Number.isInteger(p.head) ? t('needs.on_tool', { what, n: String(p.head + 1) }) : what, crit: p.severity !== 'common' });
+    }
+    if (state && state.state === 'error' && !problems.length) out.push({ text: tr('needs.problem.printer-error', 'Printer error'), crit: true });
+    // A bed the window has already said is clear is not shown again while main catches up with the save.
+    const cleared = Date.parse(String(m.bedClearedAt || ''));
+    for (const w of Array.isArray(need.waiting) ? need.waiting : []) {
+      if (!w || !['print-to-take-off', 'bed-to-clear'].includes(w.reason) || (Number.isFinite(cleared) && Number(w.since) < cleared)) continue;
+      out.push({ text: tr('dash.wait.' + w.reason, w.reason), crit: false });
+    }
+    if (found.some((a) => a.kind === 'nozzle')) out.push({ text: tr('dash.nozzle_due', 'Nozzle due for replacement'), crit: false });
+    for (const a of found) if (a.kind === 'print_unsure') out.push({ text: printUnsureText(a), crit: false, queue: true });
+    return out;
   }
 
   /** The machine's state as the attention engine reads it, so Today cannot call a printer live while the list says offline. */
@@ -199,25 +190,42 @@
     return Math.min(99, Math.max(0, Math.round((Date.now() - start) / (order.printTime * 3600000) * 100)));
   }
 
-  function workRow(order, chipHtml, sub) {
-    const title = order.project || tr('inv.walk_in', 'Walk-in');
-    return `<li class="td-row is-openable" data-order-id="${escapeHtml(order.id)}" tabindex="0" role="button">
-      <div class="td-row-text"><div class="td-row-title">${escapeHtml(title)}</div>${sub ? `<div class="td-row-sub">${escapeHtml(sub)}</div>` : ''}</div>
-      <span class="td-row-tail">${chipHtml}</span>
-    </li>`;
-  }
-
-  function dayWord(ymd, todayYmd, tomorrowYmd) {
-    if (ymd === todayYmd) return tr('dash.chip_today', 'Today');
-    if (ymd === tomorrowYmd) return tr('dash.chip_tomorrow', 'Tomorrow');
+  function dayWord(ymd) {
     const d = new Date(ymd + 'T00:00:00');
     return d.toLocaleDateString(localeTag(), { weekday: 'short', day: 'numeric', month: 'short' });
   }
 
-  function ymdOf(d) {
-    return (typeof localDateStr === 'function') ? localDateStr(d)
-      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const daysBetween = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+
+  /** One job of Today's work: title and level, number · customer · printer, where it stands, and when it is due or ends. */
+  function workRow(place, today, read, sub) {
+    const o = place.order;
+    const level = place.level === 'normal' ? '' : `<span class="td-level">${escapeHtml(tr('ord.priority_' + place.level, place.level))}</span>`;
+    const tone = (typeof statusToneOf === 'function') ? statusToneOf(o.status || 'pending') : 'wait';
+    const word = tr('queue.' + (o.status || 'pending'), o.status || 'pending');
+    const live = read && read.pct != null;
+    const stands = live
+      ? `<span class="td-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${read.pct}" aria-label="${escapeHtml(word)}"><i style="inline-size:${Math.max(2, read.pct)}%"></i></span><span class="td-pct">${read.pct}%</span>`
+      : `<span class="td-dot" aria-hidden="true"></span><span>${escapeHtml(read && read.state === 'reconnecting' ? tr('mach.reconnecting', 'Reconnecting') : word)}</span>`;
+    // A late job, or one due today, keeps that mark in front of the time its print ends.
+    const mark = place.due && place.due < today ? `<span class="is-late">${escapeHtml(counted('dash.days_late', daysBetween(place.due, today)))}</span>`
+      : place.due === today ? `<span class="is-today">${escapeHtml(tr('oe.due_today', 'Due today'))}</span>` : '';
+    const ends = read ? (live && read.state === 'reconnecting' ? tr('mach.reconnecting', 'Reconnecting') : read.ends) : '';
+    const when = mark + (ends ? `<span>${escapeHtml(ends)}</span>` : (!mark && place.due ? `<span>${escapeHtml(dayWord(place.due))}</span>` : ''));
+    return `<li class="td-row is-openable" data-order-id="${escapeHtml(o.id)}" tabindex="0" role="button">
+      <div class="td-row-text"><div class="td-row-title"><bdi>${escapeHtml(o.project || tr('inv.walk_in', 'Walk-in'))}</bdi>${level}</div><div class="td-row-sub">${sub.map((x) => `<bdi>${escapeHtml(x)}</bdi>`).join(' · ')}</div></div>
+      <span class="td-stands is-${tone}">${stands}</span>
+      <span class="td-when">${when}</span>
+    </li>`;
   }
+
+  /** Which customer a job's money is asked from: the record, else the typed name, else that job alone. */
+  const customerKey = (o, name) => (o.clientId ? `id:${o.clientId}` : name ? `name:${name}` : `job:${o.id}`);
+
+  const WORK_SHOWN = 10;
+  const NEEDS_SHOWN = 8;
+  const openCustomers = new Set();   // the customers whose jobs are open in Needs you
+  let allNeeds = false;
 
   function renderDashboard(host) {
     if (!host || !isOn()) return false;
@@ -234,12 +242,9 @@
     const showMoney = biz && may('analytics', 'view');
     const mayChase = showMoney && may('invoicing', 'edit');
     const now = new Date();
-    const today = new Date(now); today.setHours(0, 0, 0, 0);
-    const todayYmd = ymdOf(today);
-    const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowYmd = ymdOf(tomorrow);
-    const weekEnd = new Date(today); weekEnd.setDate(weekEnd.getDate() + 6);
-    const weekEndYmd = ymdOf(weekEnd);
+    const J = global.KhaytJobOrder;
+    const todayYmd = J.dayAt(now.getTime());
+    const byId = new Map(log.map((o) => [o.id, o]));
 
     /* ---- Owed, and what is past its payment date (lib/receivables.js) ---- */
     const R = global.KhaytReceivables;
@@ -250,21 +255,25 @@
         language: (typeof i18n !== 'undefined' && i18n.current) || 'en',
       })
       : { rows: [], total: 0 };
-    const byId = new Map(log.map((o) => [o.id, o]));
-    // A plan has a row per instalment: one job past its date is one job, at its oldest row.
-    const pastById = new Map();
+    // One line per customer. A plan has a row per instalment: one job past its date is one job, at its oldest row.
+    const customers = new Map();
+    const owers = new Set();
+    let pastTotal = 0;
+    const pastJobs = new Set();
     for (const r of aged.rows) {
+      const o = byId.get(r.id) || { id: r.id };
+      const key = customerKey(o, r.client);
+      if (r.owed > 0) owers.add(key);
       if (!r.overdue) continue;
-      const seen = pastById.get(r.id);
-      if (!seen || r.days > seen.days) pastById.set(r.id, r);
+      const c = customers.get(key) || { key, name: r.client || o.project || refOf(o), owed: 0, days: 0, jobs: new Map() };
+      const job = c.jobs.get(r.id) || { order: o, owed: 0, days: 0 };
+      job.owed += r.owed; job.days = Math.max(job.days, r.days);
+      c.owed += r.owed; c.days = Math.max(c.days, r.days);
+      c.jobs.set(r.id, job); customers.set(key, c);
+      pastJobs.add(r.id); pastTotal += r.owed;
     }
-    const past = [...pastById.values()].sort((a, b) => (b.days - a.days) || String(a.id).localeCompare(String(b.id)));
-    const owers = new Set(aged.rows.filter((r) => r.owed > 0).map((r) => {
-      const o = byId.get(r.id);
-      return (o && o.clientId) || `name:${r.client}`;
-    }));
 
-    /* ---- Needs attention ---- */
+    /* ---- What needs somebody ---- */
     // Through the shared facts, as every theme reads it, so Today cannot call a
     // job late (or a printer down) where another screen does not. The money
     // signals the engine takes from the desktop alone (an online payment left
@@ -288,36 +297,58 @@
     // A hobbyist takes no payments: these six are money, so they are a business's only.
     const extra = !biz ? [] : [
       ...(typeof portalMismatchesOf === 'function' ? portalMismatchesOf(log) : [])
-        .map((m) => ({ severity: 'warn', kind: 'portal_mismatch', id: m.order.id, name: m.order.project || '', paidIn: m.paidIn || '', currency: m.currency || '' })),
+        .map((m) => ({ kind: 'portal_mismatch', id: m.order.id, name: m.order.project || '', paidIn: m.paidIn || '', currency: m.currency || '' })),
       ...(typeof bnplUnappliedOf === 'function' ? bnplUnappliedOf(log) : [])
-        .map((m) => ({ severity: 'warn', kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount, currency: m.currency || '', bare: m.bare === true, ...(m.note ? { note: m.note, asked: m.asked } : {}) })),
+        .map((m) => ({ kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount, currency: m.currency || '', bare: m.bare === true, ...(m.note ? { note: m.note, asked: m.asked } : {}) })),
       ...(typeof zatcaForeignOf === 'function' ? zatcaForeignOf(log) : [])
-        .map((m) => ({ severity: 'warn', kind: 'zatca_currency', id: m.order.id, name: m.order.project || '', currency: m.currency })),
+        .map((m) => ({ kind: 'zatca_currency', id: m.order.id, name: m.order.project || '', currency: m.currency })),
       ...(typeof storeOverOf === 'function' ? storeOverOf(log) : [])
-        .map((m) => ({ ...m, severity: 'warn', kind: 'store_over', id: m.order.id, name: m.order.project || '' })),
+        .map((m) => ({ ...m, kind: 'store_over', id: m.order.id, name: m.order.project || '' })),
       ...(typeof heldApprovalsOf === 'function' ? heldApprovalsOf(log) : [])
-        .map((m) => ({ severity: 'warn', kind: 'approval_held', id: m.order.id, name: m.order.project || '', line: m.line })),
+        .map((m) => ({ kind: 'approval_held', id: m.order.id, name: m.order.project || '', line: m.line })),
       ...((typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated) ? KhaytPortalRefresh.pagesNotUpdated(log) : [])
-        .filter((o) => o && o.id).map((o) => ({ severity: 'warn', kind: 'portal', id: o.id, name: o.project || '' })),
+        .filter((o) => o && o.id).map((o) => ({ kind: 'portal', id: o.id, name: o.project || '' })),
     ];
-    const crit = attn.items.filter((a) => a.severity === 'crit');
-    const warn = [...attn.items.filter((a) => a.severity !== 'crit'), ...extra];
-    const pastRows = past.map((r) => {
-      const o = byId.get(r.id) || { id: r.id };
-      const ref = (typeof jobRef === 'function') ? jobRef(o) : r.id;
-      // aged() owes in the shop's own currency (orderOwedBase), so it is written in that, not the job's.
-      const owed = typeof fmtPrice === 'function' ? fmtPrice(r.owed) : String(r.owed);
-      let action = openJob(r.id);
-      if (mayChase && hasPhone(o)) action = { label: tr('dash.remind', 'Remind'), attrs: `data-act="pay-remind" data-id="${escapeHtml(r.id)}"` };
-      return { tone: 'late', title: counted('dash.attn_past_payment', r.days, { ref }), sub: [r.client, owed].filter(Boolean).join(' · '), action };
+
+    const printerRows = mach.map((m) => {
+      const why = reasonsOf(m, attn.items.filter((a) => ['machine', 'nozzle', 'print_unsure'].includes(a.kind) && a.id === m.id));
+      if (!why.length) return null;
+      const crit = why.some((w) => w.crit);
+      return { tone: crit ? 'late' : 'move', title: m.name || m.id, sub: why.map((w) => w.text).join(' · '),
+        action: goTo(why.every((w) => w.queue) ? 'queue-tab' : 'machines-tab') };
+    }).filter(Boolean).sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'late' ? -1 : 1));
+
+    const overdueText = (n, days) => counted('dash.jobs_overdue', n, { age: counted('dash.overdue_age', days) });
+    const jobRow = (j) => ({
+      tone: 'late', title: refOf(j.order), amount: j.owed, sub: [j.order.project, overdueText(1, j.days)].filter(Boolean).join(' · '),
+      action: mayChase && hasPhone(j.order) ? { label: tr('dash.remind', 'Remind'), attrs: `data-act="pay-remind" data-id="${escapeHtml(j.order.id)}"` } : openJob(j.order.id),
     });
+    const customerRows = [...customers.values()].sort((a, b) => (b.owed - a.owed) || (b.days - a.days)).map((c) => {
+      const jobs = [...c.jobs.values()].sort((a, b) => b.days - a.days);
+      const row = { tone: 'late', title: c.name, amount: c.owed, sub: overdueText(jobs.length, c.days) };
+      if (jobs.length === 1) return { ...row, action: jobRow(jobs[0]).action };
+      // A reminder is about ONE job, so a customer with several opens to them; nothing is sent by opening.
+      const open = openCustomers.has(c.key);
+      const remind = mayChase && jobs.some((j) => hasPhone(j.order));
+      return { ...row, jobs: open ? jobs.map(jobRow) : null, action: {
+        label: open ? tr('common.close', 'Close') : remind ? tr('dash.remind', 'Remind') : tr('common.open', 'Open'),
+        attrs: `data-td="customer" data-key="${escapeHtml(c.key)}" aria-expanded="${open}"` } };
+    });
+    // A reminder due for a payment that isn't overdue by its own date (the shop's grace days are shorter than its terms).
+    const dueRows = (mayChase && typeof remindersDueNow === 'function' ? remindersDueNow() : [])
+      .filter((o) => !pastJobs.has(o.id) && byId.has(o.id)).map((o) => {
+        const c = findClient(o.clientId);
+        return { tone: 'wait', title: c ? localName(c) : (o.project || refOf(o)), amount: typeof orderOwedBase === 'function' ? orderOwedBase(o) : 0,
+          sub: [tr('dash.reminder_due', 'Payment reminder due'), refOf(o)].join(' · '), later: o.id,
+          action: { label: tr('dash.remind', 'Remind'), attrs: `data-rd-send="${escapeHtml(o.id)}"` } };
+      });
     // Quotes nobody has answered (lib/quote-followup.js), business modes only.
     const quoteRows = (biz && typeof KhaytQuoteFollowUp !== 'undefined')
       ? KhaytQuoteFollowUp.selectQuotesDueForFollowUp(log, cfg, Date.now()).map((q) => {
         const c = findClient(q.clientId);
         return {
           tone: 'wait',
-          title: t('dash.attn_quote', { ref: (typeof jobRef === 'function') ? jobRef(q) : q.id }),
+          title: t('dash.attn_quote', { ref: refOf(q) }),
           sub: [c ? localName(c) : '', q.project || ''].filter(Boolean).join(' · '),
           action: hasPhone(q)
             ? { label: tr('quote.followup_btn', 'Follow up'), attrs: `data-act="quote-followup" data-id="${escapeHtml(q.id)}"` }
@@ -325,119 +356,87 @@
         };
       })
       : [];
-    const rows = [...attentionRows(crit), ...pastRows, ...attentionRows(warn), ...quoteRows];
-    const shownRows = rows.slice(0, 6);
-    const hidden = rows.length - shownRows.length;
-    const attnBody = shownRows.length
-      ? shownRows.map(attnLine).join('')
-        + (hidden > 0 ? `<li class="td-more">${escapeHtml(tr('cl.show_more', 'Show {n} more').replace('{n}', hidden))}</li>` : '')
-      : `<li class="td-empty">${escapeHtml(tr('dash.attn_empty', 'Nothing needs you. Late invoices, finished plates, low spools and unanswered quotes show here.'))}</li>`;
+    const things = [...extra, ...attn.items.filter((a) => !['machine', 'nozzle', 'print_unsure', 'order'].includes(a.kind))].map(thingRow).filter(Boolean);
+    const needs = [...printerRows, ...customerRows, ...dueRows, ...things, ...quoteRows];
+    const shown = allNeeds ? needs : needs.slice(0, NEEDS_SHOWN);
+    const needsBody = needs.length
+      ? shown.map(needLine).join('') + (needs.length > shown.length
+        ? `<li class="td-more"><button type="button" class="td-link" data-td="all-needs">${escapeHtml(tr('cl.show_more', 'Show {n} more').replace('{n}', needs.length - shown.length))}</button></li>` : '')
+      : `<li class="td-empty">${escapeHtml(tr('dash.attn_empty', 'Nothing needs you. Late payments, stopped printers, low spools and unanswered quotes show here.'))}</li>`;
 
-    /* ---- Money card ---- */
-    let moneyCard = '';
+    /* ---- Today's work: every open job, in the one order (lib/job-order.js) ---- */
+    const places = J.ordered(log, { now: now.getTime() });
+    const machineOf = (o) => mach.find((m) => J.isGivenTo(o, m, mach) || (o.parts || []).some((p) => p && p.machineId === m.id));
+    const printing = log.filter((o) => o.status === 'printing');
+    const reads = new Map(mach.map((m) => {
+      const order = printing.find((o) => machineOf(o) === m);
+      return [m.id, { order, read: machineRead(m, order) }];
+    }));
+    const readFor = (o) => {
+      if (o.status !== 'printing') return null;
+      const m = machineOf(o);
+      const r = m && reads.get(m.id);
+      return r && r.order === o && ['printing', 'reconnecting'].includes(r.read.state) ? r.read : { state: 'printing', pct: jobProgress(o), ends: '' };
+    };
+    const workRows = places.slice(0, WORK_SHOWN).map((p) => {
+      const o = p.order;
+      const m = machineOf(o);
+      const c = biz ? findClient(o.clientId) : null;
+      return workRow(p, todayYmd, readFor(o), [refOf(o), biz && (c ? localName(c) : o.client), m ? m.name : ''].filter(Boolean));
+    }).join('');
+    const workMore = places.length > WORK_SHOWN
+      ? `<div class="td-more"><button type="button" class="td-link" data-td="tab" data-tab="queue-tab">${escapeHtml(tr('cl.show_more', 'Show {n} more').replace('{n}', places.length - WORK_SHOWN))}</button></div>` : '';
+
+    /* ---- The three figures ---- */
+    const link = (act, label, attrs) => `<button type="button" class="td-link" data-td="${act}"${attrs || ''}>${escapeHtml(label)}</button>`;
+    const figure = (id, title, links, value, tone, sub) => `<div class="td-fig" role="group" aria-labelledby="${id}">
+        <div class="td-fig-head"><h3 class="td-fig-title" id="${id}">${escapeHtml(title)}</h3><span class="td-links">${links}</span></div>
+        <div class="td-figure${tone ? ` is-${tone}` : ''}">${value}</div>
+        <div class="td-sub">${sub}</div>
+      </div>`;
+
+    const late = places.filter((p) => p.group === 'late');
+    const figures = [figure('tdLateH', tr('dash.late_jobs', 'Late jobs'), '', String(late.length), late.length ? 'late' : '',
+      late.length
+        ? `<button type="button" class="td-plain" data-act="edit-log" data-id="${escapeHtml(late[0].order.id)}"><bdi>${escapeHtml(late[0].order.project || refOf(late[0].order))}</bdi> · ${escapeHtml(counted('dash.days_late', daysBetween(late[0].due, todayYmd)))}</button>`
+        : escapeHtml(tr('dash.none_late', 'No job is late')))];
+
     if (showMoney) {
-      // With the currency, as every other figure of money the shop reads (aged totals are in the shop's own).
-      const total = typeof fmtPrice === 'function' ? fmtPrice(aged.total) : String(aged.total);
-      const owedSub = aged.total > 0
-        ? `${past.length ? `<span class="td-late">${escapeHtml(t('sm.money_past_payment', { n: past.length }))}</span><span class="td-sep"> · </span>` : ''}${escapeHtml(counted('dash.owed_customers', owers.size))}`
-        : escapeHtml(tr('dash.nothing_owed', 'Nothing owed'));
-      const chase = mayChase && past.length
-        ? `<button type="button" class="btn sm td-chase" data-td="chase">${escapeHtml(t('dash.chase', { n: past.length }))}</button>` : '';
-      const link = aged.total > 0
-        ? `<button type="button" class="td-link" data-td="who-owes">${escapeHtml(tr('sm.money_who_owes', 'Who owes me'))}</button>`
-        : `<button type="button" class="td-link" data-td="new-job">${escapeHtml(tr('dash.add_first_job', 'Add your first job'))}</button>`;
-      moneyCard = `<section class="td-card td-money" aria-labelledby="tdMoneyH">
-        <h3 class="td-eyebrow" id="tdMoneyH">${escapeHtml(tr('sm.money_owed', 'Owed to you'))}</h3>
-        <div class="td-figure"><span dir="ltr">${escapeHtml(total)}</span></div>
-        <div class="td-sub">${owedSub}</div>
-        <div class="td-actions">${chase}${link}</div>
-      </section>`;
+      const who = t('dash.overdue_who', { jobs: counted('dash.pstat_jobs_n', pastJobs.size), customers: counted('dash.customers_n', customers.size) });
+      figures.push(figure('tdMoneyH', tr('dash.overdue_payments', 'Overdue payments'),
+        aged.total > 0 ? link('who-owes', tr('sm.money_who_owes', 'Who owes me')) : link('new-job', tr('dash.add_first_job', 'Add your first job')),
+        moneyHtml(pastTotal), '',
+        pastJobs.size ? `<button type="button" class="td-plain" data-td="overdue">${escapeHtml(who)}</button>`
+          : escapeHtml(aged.total > 0 ? `${tr('dash.none_overdue', 'Nothing overdue')} · ${counted('dash.owed_customers', owers.size)}` : tr('dash.nothing_owed', 'Nothing owed'))));
     }
 
-    /* ---- Machines card ---- */
-    const printingOrders = log.filter((o) => o.status === 'printing');
     const counts = { printing: 0, idle: 0, offline: 0 };
-    const running = [];
-    for (const m of mach) {
-      const order = printingOrders.find((o) => o.machineId === m.id || (o.parts || []).some((p) => p.machineId === m.id));
-      const r = machineRead(m, order);
-      if (r.state === 'printing' || r.state === 'reconnecting') {
-        counts.printing += 1;
-        running.push({ m, order, r });
-      } else if (r.state === 'offline' || r.state === 'error') counts.offline += 1;
+    for (const { read } of reads.values()) {
+      if (read.state === 'printing' || read.state === 'reconnecting') counts.printing += 1;
+      else if (read.state === 'offline' || read.state === 'error') counts.offline += 1;
       else counts.idle += 1;
     }
-    const runningRows = running.map(({ m, order, r }) => {
-      const what = order ? (order.project || ((typeof jobRef === 'function') ? jobRef(order) : order.id)) : tr('dash.printing', 'Printing');
-      const pct = r.pct == null ? null : r.pct;
-      const tail = [pct == null ? '' : `${pct}%`, r.state === 'reconnecting' ? tr('mach.reconnecting', 'Reconnecting') : r.ends].filter(Boolean).join(' · ');
-      return `<li class="td-run"${order ? ` data-order-id="${escapeHtml(order.id)}"` : ''}>
-        <div class="td-run-line">
-          <span class="td-run-what"><span class="td-run-job">${escapeHtml(what)}</span><span class="td-run-mach"> · ${escapeHtml(m.name || '')}</span></span>
-          <span class="td-run-tail">${escapeHtml(tail)}</span>
-        </div>
-        <div class="td-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"${pct == null ? '' : ` aria-valuenow="${pct}"`} aria-label="${escapeHtml(what)}"><i style="inline-size:${pct == null ? 0 : Math.max(2, pct)}%"></i></div>
-      </li>`;
-    }).join('');
-    const machBody = !mach.length
-      ? `<p class="td-empty">${escapeHtml(tr('dash.machines_empty', 'Each running job shows here with its progress and the time it ends.'))}</p>
-         <div class="td-actions"><button type="button" class="td-link" data-td="add-printer">${escapeHtml(tr('dash.connect_printer', 'Connect a printer'))}</button></div>`
-      : (runningRows ? `<ul class="td-runs">${runningRows}</ul>`
-        : `<p class="td-empty">${escapeHtml(tr('dash.machines_none_running', 'Nothing is printing right now.'))}</p>`);
-    // Only the counts there are: "3 printing · 1 idle", never "0 offline" beside a printer that is fine.
-    const machHead = mach.length
-      ? ['printing', 'idle', 'offline'].filter((k) => counts[k] > 0).map((k) => t('dash.machines_' + k, { n: counts[k] })).join(' · ')
-      : tr('dash.no_machines', 'No printers yet');
-    const machCard = `<section class="td-card td-machines" aria-labelledby="tdMachH">
-      <div class="td-card-head"><h3 class="td-eyebrow" id="tdMachH">${escapeHtml(tr('dash.machines', 'Machines'))}</h3><span class="td-meta">${escapeHtml(machHead)}</span></div>
-      ${machBody}
-    </section>`;
-
-    /* ---- Today's work, and Due this week ---- */
-    const ACTIVE = ['pending', 'post', 'qc', 'on_hold'];
-    const open = log.filter((o) => KhaytOrderStatus.isOpen(o) && o.status !== 'cancelled' && o.status !== 'quote');
-    const work = open
-      .filter((o) => ACTIVE.includes(o.status))
-      .sort((a, b) => (a.dueDate || '~').localeCompare(b.dueDate || '~'))
-      .slice(0, 6);
-    const workRows = work.map((o) => {
-      const m = o.machineId ? mach.find((x) => x.id === o.machineId) : null;
-      const c = biz ? findClient(o.clientId) : null;
-      return workRow(o, chip(statusChipClass(o.status), tr('queue.' + o.status, o.status)), [m && m.name, c && localName(c)].filter(Boolean).join(' · '));
-    }).join('');
-    const due = open
-      .filter((o) => o.dueDate && o.dueDate >= todayYmd && o.dueDate <= weekEndYmd)
-      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || String(a.id).localeCompare(String(b.id)))
-      .slice(0, 6);
-    const dueRows = due.map((o) => {
-      const c = biz ? findClient(o.clientId) : null;
-      const sub = [c && localName(c), o.status === 'pending' ? tr('dash.not_started', 'not started') : ''].filter(Boolean).join(' · ');
-      return workRow(o, chip(o.dueDate === todayYmd ? 'st-move' : 'st-wait', dayWord(o.dueDate, todayYmd, tomorrowYmd)), sub);
-    }).join('');
-    const list = (id, title, n, body, empty) => `<section class="td-card td-list" aria-labelledby="${id}">
-      <div class="td-card-head"><h3 class="td-title" id="${id}">${escapeHtml(title)} <span class="td-count">${n}</span></h3></div>
-      ${body ? `<ul class="td-rows">${body}</ul>` : `<p class="td-empty">${escapeHtml(empty)}</p>`}
-    </section>`;
+    // Only the counts there are: "3 printing, 1 idle", never "0 offline" beside a printer that is fine.
+    const states = ['printing', 'idle', 'offline'].filter((k) => counts[k] > 0).map((k) => t('dash.machines_' + k, { n: counts[k] })).join(' · ');
+    const first = printerRows[0];
+    figures.push(figure('tdMachH', tr('dash.printers_need', 'Printers that need someone'),
+      mach.length ? link('tab', states, ' data-tab="machines-tab"') : link('add-printer', tr('dash.connect_printer', 'Connect a printer')),
+      String(printerRows.length), printerRows.length ? 'move' : '',
+      !mach.length ? escapeHtml(tr('dash.no_machines', 'No printers yet'))
+        : first ? `<bdi>${escapeHtml(first.title)}</bdi> · ${escapeHtml(first.sub)}` : escapeHtml(tr('dash.none_need', 'No printer needs anyone'))));
 
     /* ---- Compose ---- */
-    const dateLine = now.toLocaleDateString(localeTag(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const needs = rows.length ? counted('dash.today_needs', rows.length) : tr('dash.today_clear', 'Nothing needs you right now.');
     host.innerHTML = `<div class="td-today">
-      <header class="td-head">
-        <h2 class="td-greeting">${escapeHtml(greeting(now.getHours()))}</h2>
-        <p class="td-date">${escapeHtml(dateLine)} · ${escapeHtml(needs)}</p>
-      </header>
-
-      <section class="td-card td-attn" aria-labelledby="tdAttnH">
-        <div class="td-card-head"><h3 class="td-title" id="tdAttnH">${escapeHtml(tr('dash.needs_attention', 'Needs attention'))} <span class="td-count">${rows.length}</span></h3></div>
-        <ul class="td-attn-list">${attnBody}</ul>
-      </section>
-
-      <div class="td-cards${moneyCard ? '' : ' is-single'}">${moneyCard}${machCard}</div>
-
+      <section class="td-card td-figures is-${figures.length}">${figures.join('')}</section>
       <div class="td-cols">
-        ${list('tdWorkH', tr('dash.wb_todays_work', "Today's work"), work.length, workRows, tr('dash.work_empty', 'No work today. A job you add with a due date or a machine shows here.'))}
-        ${list('tdDueH', tr('dash.due_this_week', 'Due this week'), due.length, dueRows, tr('dash.due_empty', 'Nothing due this week.'))}
+        <section class="td-card td-work" aria-labelledby="tdWorkH">
+          <h3 class="td-title" id="tdWorkH">${escapeHtml(tr('dash.wb_todays_work', "Today's work"))} <span class="td-count">${places.length}</span></h3>
+          ${workRows ? `<ul class="td-rows">${workRows}</ul>${workMore}` : `<p class="td-empty">${escapeHtml(tr('dash.work_empty', 'No jobs waiting. New jobs show here until they are done.'))}</p>`}
+        </section>
+        <section class="td-card td-needs" aria-labelledby="tdNeedsH">
+          <h3 class="td-title" id="tdNeedsH">${escapeHtml(tr('dash.needs_you', 'Needs you'))} <span class="td-count">${needs.length}</span></h3>
+          <ul class="td-need-list">${needsBody}</ul>
+        </section>
       </div>
     </div>`;
 
@@ -449,23 +448,29 @@
       const id = el && el.dataset.orderId;
       if (id && typeof openJobPage === 'function') openJobPage(id);
     };
+    /** Draw again and keep the keyboard where it was. */
+    const again = (sel) => { renderDashboard(host); const el = host.querySelector(sel); if (el) el.focus(); };
     host.onclick = (e) => {
       const btn = e.target.closest('[data-td]');
       if (btn) {
         const act = btn.dataset.td;
-        if (act === 'chase' || act === 'who-owes') {
-          // Chase: exactly the jobs past their payment date, the n on the button. Who owes me: every
-          // job with money still owed, part paid included. Each row carries its reminder; opening the
-          // list sends nothing.
-          const pay = act === 'chase' ? 'past_payment' : 'owes';
+        if (act === 'overdue' || act === 'who-owes') {
+          // Exactly the jobs past their payment date, or every job with money still owed, part paid
+          // included. Each row carries its reminder; opening the list sends nothing.
+          const pay = act === 'overdue' ? 'past_payment' : 'owes';
           if (typeof showJobsByPayment === 'function') showJobsByPayment(pay);
-          else if (typeof switchTab === 'function') switchTab('logs-tab');
-        } else if (act === 'new-job' && typeof openNewJobSheet === 'function') openNewJobSheet();
+        } else if (act === 'tab' && typeof switchTab === 'function') switchTab(btn.dataset.tab);
+        else if (act === 'customer') {
+          const key = btn.dataset.key;
+          if (!openCustomers.delete(key)) openCustomers.add(key);
+          again(`[data-td="customer"][data-key="${global.CSS && CSS.escape ? CSS.escape(key) : key}"]`);
+        } else if (act === 'all-needs') { allNeeds = true; again('.td-need-list button'); }
+        else if (act === 'new-job' && typeof openNewJobSheet === 'function') openNewJobSheet();
         else if (act === 'add-printer' && typeof openMachineEditor === 'function') openMachineEditor(null);
         return;
       }
-      if (e.target.closest('[data-act]')) return;
-      const li = e.target.closest('li.is-openable, li.td-run[data-order-id]');
+      if (e.target.closest('[data-act], [data-rd-send], [data-rd-later]')) return;
+      const li = e.target.closest('li.is-openable');
       if (li) openRow(li);
     };
     host.onkeydown = (e) => {
@@ -477,6 +482,7 @@
     };
 
     if (typeof i18n !== 'undefined' && i18n.apply) i18n.apply(host);
+    refreshPrinterNeeds(host);
     return true;
   }
 

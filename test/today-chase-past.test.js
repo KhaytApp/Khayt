@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Today's "Chase {n}" opens exactly the n jobs past their payment date (parity with the Mac's Chase).
+ * Today's "16 jobs, 5 customers" under Overdue payments opens exactly the n jobs past their payment date (parity with the Mac's Chase).
  * It used to set the Unpaid menu on the jobs list without the filter behind it, and Unpaid is wider
  * than past-due anyway: a job invoiced today owes but is not late. Draws the real Today
  * (renderer/themes/workbench/screens.js) and runs the real jobs-list filter (renderer/logs.js
@@ -20,7 +20,7 @@ after(() => { for (const w of opened) w.close(); });
 const LIBS = ['lib/tax.js', 'lib/currencies.js', 'lib/business-scope.js', 'lib/content-languages.js',
   'lib/order-status.js', 'lib/payment-plan.js', 'lib/payment-terms.js', 'lib/order-money.js', 'lib/order-payment.js',
   'lib/receivables.js', 'lib/printer-activity.js', 'lib/attention.js', 'lib/inventory-units.js',
-  'lib/order-deduction.js', 'lib/quote-followup.js', 'lib/feature-tiers.js', 'lib/nozzle-wear.js', 'lib/dashboard-facts.js'];
+  'lib/order-deduction.js', 'lib/quote-followup.js', 'lib/feature-tiers.js', 'lib/nozzle-wear.js', 'lib/dashboard-facts.js', 'lib/job-order.js'];
 
 /** The source of one top-level function, brace-matched. */
 function fnSource(src, name) {
@@ -73,7 +73,7 @@ function shop() {
     showJobsByPayment: (pay) => { calls.pay.push(pay); w.eval(`logPayFilter = ${JSON.stringify(pay)}`); },
   });
   const logs = read('renderer/logs.js');
-  w.eval(`${fnSource(logs, 'agedFilterIds')}\n${fnSource(logs, 'getFilteredLogs')}`);
+  w.eval(`${fnSource(logs, 'agedFilterIds')}\n${fnSource(logs, 'agedJobs')}\n${fnSource(logs, 'renderOwedLine')}\n${fnSource(logs, 'getFilteredLogs')}`);
   w.eval(read('renderer/themes/workbench/screens.js'));
   const host = w.document.getElementById('dashboardContent');
   assert.equal(w.KhaytWorkbench.renderDashboard(host), true);
@@ -81,10 +81,10 @@ function shop() {
   return { w, host, calls, listed };
 }
 
-test('Chase {n} opens the jobs list on exactly the n jobs past their payment date', () => {
+test('the line under Overdue payments opens the jobs list on exactly the n jobs past their payment date', () => {
   const s = shop();
-  const btn = s.host.querySelector('[data-td="chase"]');
-  assert.equal(btn.textContent, 'dash.chase(n=3)');
+  const btn = s.host.querySelector('[data-td="overdue"]');
+  assert.equal(btn.textContent, 'dash.overdue_who(customers=dash.customers_n_one(n=1),jobs=dash.pstat_jobs_n_other(n=3))');
   btn.click();
   assert.deepEqual(s.calls.pay, ['past_payment']);
   assert.deepEqual(s.listed(), ['A-late', 'B-part', 'C-arch'], 'the same three, archived one included; not the unpaid ones still inside their terms');
@@ -104,7 +104,7 @@ test('Unpaid stays the job\'s pay status, and hides archived jobs as before', ()
   assert.deepEqual(s.listed(), ['A-late', 'D-today', 'E-terms', 'G-quote']);
 });
 
-test('both filters are in the jobs-list menu, in every language, and Chase clears the other filters first', () => {
+test('both filters are in the jobs-list menu, in every language, and opening it clears the other filters first', () => {
   const html = read('renderer/index.html');
   assert.match(html, /<option value="owes" data-i18n="log\.owes">Owes<\/option>/);
   assert.match(html, /<option value="past_payment" data-i18n="log\.past_payment_date">Past payment date<\/option>/);
@@ -115,4 +115,21 @@ test('both filters are in the jobs-list menu, in every language, and Chase clear
   }
   const fn = fnSource(read('renderer/logs.js'), 'showJobsByPayment');
   assert.ok(fn.indexOf('clearLogFilters()') < fn.indexOf('logPayFilter = pay'), 'a search or range left over cannot hide a late job');
+});
+
+test('over that list stands everything owed, and how much of it is overdue; on no other list', () => {
+  const s = shop();
+  s.w.document.body.insertAdjacentHTML('beforeend', '<p id="logOwedLine" hidden></p>');
+  s.w.eval('var $ = (q) => document.querySelector(q);');
+  const line = s.w.document.getElementById('logOwedLine');
+  for (const pay of ['owes', 'past_payment']) {
+    s.w.eval(`logPayFilter = '${pay}'; renderOwedLine();`);
+    assert.equal(line.hidden, false);
+    // 1150 + 200 + 80 overdue, with 50 and 70 still inside their terms.
+    assert.equal(line.textContent, 'log.owed_line(overdue=1430 SAR,total=1550 SAR)');
+  }
+  s.w.eval("logPayFilter = 'unpaid'; renderOwedLine();");
+  assert.equal(line.hidden, true);
+  s.w.eval("logPayFilter = 'owes'; operatorCan = () => false; renderOwedLine();");
+  assert.equal(line.hidden, true, 'a profile that may not see the money');
 });

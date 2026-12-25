@@ -592,5 +592,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytSendChecksView = api;
 global.openSendChecks = openSendChecks;
 global.sendToPrinterChecked = sendToPrinterChecked;
+global.offeredConvert = offeredConvert;
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

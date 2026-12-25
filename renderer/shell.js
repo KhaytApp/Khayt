@@ -561,6 +561,8 @@ function syncTopbarTitle(tabId) {
   const titleKey = activeBtn?.querySelector('[data-i18n]')?.getAttribute('data-i18n');
   const topTitle = $('#topbarPageTitle');
   if (topTitle && titleKey) topTitle.textContent = t(titleKey);
+  // "New job" is the one thing to do on Today; on the other screens it stands back behind their own buttons.
+  if (!isBedReadyFlavor()) $('#btnTopNewJob')?.classList.toggle('primary', tabId === 'dashboard-tab');
   const sub = $('#topbarPageSubtitle');
   if (!sub) return;
   if (tabId === 'dashboard-tab') {
@@ -789,6 +791,29 @@ function switchTab(tabId) {
 let globalSearchOpen = false;
 let gsFocusedIndex = -1;
 
+/** The app in another language, wherever it was picked. The Settings list follows, or its Save would put the old one back. */
+function chooseLanguage(lang) {
+  i18n.set(lang);
+  settings.lang = lang;
+  for (const id of ['#set_lang', '#langSelect']) { const el = $(id); if (el) el.value = lang; }
+  saveAll();
+  initialRender();
+}
+
+/** Light, dark or as the computer, wherever it was picked. */
+function chooseAppearance(theme) {
+  applyTheme(theme);
+  settings.theme = theme;
+  const el = $('#set_theme');
+  if (el) el.value = theme;
+  saveAll();
+  window.KhaytIcon?.hydrateTopbar?.();
+}
+
+/** Every language by its own name, for somebody who can't read the one on screen. */
+const LANGUAGES = [['en', 'English'], ['ar', 'العربية'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'],
+  ['pt-BR', 'Português (Brasil)'], ['tr', 'Türkçe'], ['ja', '日本語'], ['zh', '中文']];
+
 function openGlobalSearch() {
   const overlay = $('#globalSearchOverlay');
   const input   = $('#globalSearchInput');
@@ -960,6 +985,16 @@ function renderGlobalResults(term) {
         <span class="gs-meta">${escapeHtml(e.date || '')} · ${fmtPrice(e.amount)}</span>
       </div>`).join(''));
   }
+  // Light and dark left the bar: Settings › Appearance has them, and so does this search, in either language.
+  const looks = isBedReadyFlavor() ? [] : rankSearch(['dark', 'light', 'system'], term, (k) => `${t('set.theme.' + k)} ${k} ${t('set.theme')}`, 3);
+  if (looks.length) {
+    sections.push(`<div class="gs-group-label">${escapeHtml(t('set.theme'))}</div>`);
+    sections.push(looks.map((k) => `
+      <div class="gs-result" data-gs-action="look" data-gs-id="${k}">
+        <span class="gs-icon">◐</span>
+        <span class="gs-title">${escapeHtml(t('set.theme.' + k))}</span>
+      </div>`).join(''));
+  }
   if (matchInv.length) {
     sections.push(`<div class="gs-group-label">${escapeHtml(t('search.inventory'))}</div>`);
     sections.push(matchInv.map(i => `
@@ -977,6 +1012,7 @@ function renderGlobalResults(term) {
       const action = row.dataset.gsAction;
       const id     = row.dataset.gsId;
       closeGlobalSearch();
+      if (action === 'look')      chooseAppearance(id);
       if (action === 'order')     { switchTab('logs-tab');       setTimeout(() => { logSearchTerm = id; renderLogs(); }, 50); }
       if (action === 'client')    { switchTab('clients-tab');    setTimeout(() => { clientSearchTerm = id; renderClients(); }, 50); }
       if (action === 'product') {
@@ -1168,8 +1204,21 @@ function openHelpModal() {
     sizeLg: true,
     bodyHtml: `
       <div class="help-tab-nav">${tabNavHtml}</div>
-      <div id="helpTabContents">${tabContentHtml}</div>`,
+      <div id="helpTabContents">${tabContentHtml}</div>
+      <div class="help-foot">
+        <button type="button" class="btn sm" id="btnHelpFeedback">${escapeHtml(t('feedback.title'))}</button>
+        <div class="help-langs" role="group" aria-label="${escapeHtml(t('a11y.language'))}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/></svg>
+          ${LANGUAGES.map(([id, name]) => `<button type="button" class="help-lang" data-lang="${id}" lang="${id}"${id === i18n.current ? ' aria-pressed="true"' : ''}>${name}</button>`).join('')}
+        </div>
+      </div>`,
     onMount(modal) {
+      const close = () => modal.querySelector('[data-act="cancel"]').click();
+      modal.querySelector('#btnHelpFeedback').addEventListener('click', () => { close(); openFeedbackModal(); });
+      modal.querySelector('.help-langs').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-lang]');
+        if (b) { close(); chooseLanguage(b.dataset.lang); }
+      });
       modal.querySelector('.help-tab-nav').addEventListener('click', (e) => {
         const btn = e.target.closest('.help-tab-btn');
         if (!btn) return;
@@ -1276,6 +1325,8 @@ function openFeedbackModal() {
     resolveSettingsSection,
     SETTINGS_SECTION_ALIASES,
     openGlobalSearch,
+    chooseLanguage,
+    chooseAppearance,
     // Read accessor. `globalSearchOpen` is a `let` INSIDE this file's IIFE, so it is not a
     // global — app-boot.js's keydown handler referenced it directly and threw a
     // ReferenceError on every keystroke, which also meant Cmd/Ctrl+K never opened search.

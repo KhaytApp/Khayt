@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="css/quote-form-materials.css" />
   <link rel="stylesheet" href="css/slice-questions.css" />
   <link rel="stylesheet" href="css/today.css" />
+  <link rel="stylesheet" href="css/top-bar.css" />
   <link rel="stylesheet" href="css/usb-printers.css" />
   <link rel="stylesheet" href="css/vat-line.css" />
   <!-- /features css -->
@@ -211,31 +212,18 @@
         </div>
         <span class="grow topbar-spacer"></span>
         <div class="row gap8 topbar-actions wrap">
-          <button type="button" class="btn primary sm" id="btnTopNewJob" data-i18n="js.new_job">New job</button>
-          <button type="button" class="btn ghost icon sm" id="themeToggle" title="Toggle theme" aria-label="Toggle theme" data-i18n-title="ui.toggle_theme" data-i18n-aria="ui.toggle_theme">◐</button>
-          <button type="button" class="btn ghost sm" id="btnHelp" data-i18n="help.btn" data-i18n-title="help.btn_label" data-i18n-aria="help.btn_label" title="Help" aria-label="Help">?</button>
           <button type="button" class="btn ghost sm" id="btnGlobalSearch" aria-label="Global search" data-i18n-aria="ui.global_search" title="Global search"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="18"></span> <span class="muted kh-shortcut" data-mac="⌘K" dir="ltr" style="font-size:10px">Ctrl K</span></button>
           <div class="khayt-bell tb-notif-wrap" style="position:relative">
             <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notifPanel"><span aria-hidden="true" data-khayt-icon="bell" data-icon-size="18"></span></button>
             <span class="khayt-bdot" id="notifBadge" style="display:none"></span>
             <div id="notifPanel" style="display:none;position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:340px;max-height:480px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-pop);z-index:8000"></div>
           </div>
-          <button type="button" class="btn ghost sm" id="btnFeedback" data-i18n="feedback.title" data-i18n-aria="feedback.title" aria-label="Feedback &amp; bug reports" title="Feedback &amp; bug reports">💬</button>
+          <button type="button" class="btn ghost sm" id="btnHelp" data-i18n="help.btn" data-i18n-title="help.btn_label" data-i18n-aria="help.btn_label" title="Help" aria-label="Help">?</button>
           <select class="input" id="locationFilter" hidden aria-label="Location filter" data-i18n-aria="ui.filter_location" data-i18n-title="ui.filter_location" style="width:auto;height:34px;min-width:100px" title="Filter by location">
             <option value="">All locations</option>
           </select>
           <button type="button" class="btn ghost sm" id="btnNavSwitchOp" title="Switch operator" style="display:none"><span aria-hidden="true" data-khayt-icon="user" data-icon-size="18"></span> <span id="operatorNavBadge"></span></button>
-          <select class="input" id="langSelect" aria-label="Language" data-i18n-aria="a11y.language" style="width:auto;height:34px;min-width:72px">
-            <option value="en">EN</option>
-            <option value="ar">ع</option>
-            <option value="de">DE</option>
-            <option value="es">ES</option>
-            <option value="fr">FR</option>
-            <option value="zh">中文</option>
-            <option value="ja">日本語</option>
-            <option value="tr">TR</option>
-            <option value="pt-BR">PT</option>
-          </select>
+          <button type="button" class="btn primary sm" id="btnTopNewJob" data-i18n="js.new_job">New job</button>
         </div>
       </header>
 
@@ -926,6 +914,7 @@
         </div>
         <!-- Round 12: Saved filter presets bar -->
         <div id="savedFiltersBar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 10px;"></div>
+        <p id="logOwedLine" class="log-owed-line" hidden></p>
         <div class="table-wrap">
           <table id="logTable">
             <thead>

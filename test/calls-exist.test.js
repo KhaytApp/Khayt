@@ -40,5 +40,8 @@ test('and it finds them: the one that shipped to review, a function nobody has, 
   assert.deepEqual(wrong.map((c) => c.call), ['KhaytInvoiceDocument.shown']);
   const more = at((s) => s + '\nfunction zz1() { nobodyHasThis(1); if (window.hubAPI) window.hubAPI.nobodyHasThat(); if (typeof maybeThere === "function") maybeThere(); }\n');
   assert.deepEqual([...C.unknownCalls(more).keys()], ['nobodyHasThis']);
+  // A typeof hides nothing the page has: logs.js without its line in the api is how Today's link did nothing.
+  const kept = C.scriptsOf('index.html', (rel) => (rel === 'logs.js' ? C.onDisk(rel).replace('    showJobsByPayment,\n', '') : C.onDisk(rel)));
+  assert.deepEqual([...C.unknownCalls(kept).keys()], ['showJobsByPayment']);
   assert.deepEqual(C.missingBridge(more).calls.map((c) => c.call), ['hubAPI.nobodyHasThat']);
 });

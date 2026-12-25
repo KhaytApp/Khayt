@@ -7,7 +7,9 @@
  *   missingMethods(page)  `KhaytX.method()` where the page's KhaytX exports no such method, by the module's own name, a
  *                         local alias or a `() => KhaytX` helper. `W.shown(m)` in renderer/util.js was one: it passed two
  *                         reviews and every test, and threw in each list that shows a material.
- *   unknownCalls(page)    `someFunction()` that no script of the page defines, unguarded by `typeof`.
+ *   unknownCalls(page)    `someFunction()` that no script of the page defines, unguarded by `typeof`. Guarded too, when a
+ *                         script of the page has that function and doesn't hand it out: then the guard only hides it
+ *                         ("Who owes me" on Today opened every job, because logs.js kept showJobsByPayment to itself).
  *   missingBridge(page)   `hubAPI.method()` that preload.js doesn't have.
  *
  * What it can't see: modules whose exports are built in ways it can't read are left out, and so are calls through an object
@@ -143,6 +145,14 @@ function unknownCalls(files) {
       },
     });
   }
+  // The functions a script keeps to itself: those standing directly in the function it is wrapped in.
+  const kept = new Set();
+  for (const { ast } of files) for (const n of ast.body) {
+    const call = n.type === 'ExpressionStatement' && (n.expression.type === 'UnaryExpression' ? n.expression.argument : n.expression);
+    const c = call && call.type === 'CallExpression' && call.callee;
+    const body = c && (c.type === 'MemberExpression' ? c.object : c).body;
+    if (body && body.type === 'BlockStatement') for (const x of body.body) if (x.type === 'FunctionDeclaration') kept.add(x.id.name);
+  }
   const isFn = (n) => n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression';
   const out = new Map();
   for (const { s, ast, text } of files) {
@@ -166,7 +176,7 @@ function unknownCalls(files) {
       CallExpression(n, anc) {
         if (n.callee.type !== 'Identifier') return;
         const name = n.callee.name;
-        if (BUILT.has(name) || pageGlobals.has(name) || guarded.has(name) || top.has(name)) return;
+        if (BUILT.has(name) || pageGlobals.has(name) || (guarded.has(name) && !kept.has(name)) || top.has(name)) return;
         for (const a of anc) if (isFn(a) && decls(a).has(name)) return;
         const k = name; if (!out.has(k)) out.set(k, []); out.get(k).push(s + ':' + n.loc.start.line);
       },
