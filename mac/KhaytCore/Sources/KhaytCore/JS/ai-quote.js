@@ -94,7 +94,7 @@ function draftToPart(draft, { inventory = [], defaults = {}, reclaimsTax = false
     // material binding (or fall back to defaults; the owner edits before sending)
     filamentId: match ? match.id : (defaults.filamentId || null),
     spoolCost: match ? (spoolBasis || +defaults.spoolCost || 0) : (+defaults.spoolCost || 0),
-    spoolWeight: match ? (+match.spoolWeight || +match.weight || +defaults.spoolWeight || 1000) : (+defaults.spoolWeight || 1000),
+    spoolWeight: match ? (+match.spoolWeight || 1000)   /* its size, never what is left of it */ : (+defaults.spoolWeight || 1000),
     // rate fields are shop defaults, not AI output
     wearRate: +defaults.wearRate || 0,
     powerDraw: +defaults.powerDraw || 0,

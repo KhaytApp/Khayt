@@ -161,5 +161,55 @@
    "cost": 3.68,
    "material": 3.68
   }
+ ],
+ "sizes": [
+  {
+   "why": "a bottle of resin with 90 mL left, no size",
+   "spool": {
+    "id": "X",
+    "material": "Grey Resin",
+    "materialType": "resin",
+    "cost": 120,
+    "weight": 90
+   },
+   "size": 1000,
+   "material": 10.32
+  },
+  {
+   "why": "a filament spool with 90 g left, no size",
+   "spool": {
+    "id": "X",
+    "material": "PLA",
+    "cost": 75,
+    "weight": 90
+   },
+   "size": 1000,
+   "material": 6.45
+  },
+  {
+   "why": "a size of 0 is none",
+   "spool": {
+    "id": "X",
+    "material": "PLA",
+    "cost": 75,
+    "spoolWeight": 0,
+    "weight": 90
+   },
+   "size": 1000,
+   "material": 6.45
+  },
+  {
+   "why": "its size, whatever is left",
+   "spool": {
+    "id": "X",
+    "material": "Grey Resin",
+    "materialType": "resin",
+    "cost": 120,
+    "spoolWeight": 500,
+    "weight": 90
+   },
+   "size": 500,
+   "material": 20.64
+  }
  ]
 }
