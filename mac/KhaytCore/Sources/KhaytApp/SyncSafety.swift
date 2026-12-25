@@ -266,11 +266,22 @@ enum RestoreGuard {
             dead.append(.object(["collection": .string(String(key[..<split])),
                                  "id": .string(String(key[key.index(after: split)...]))]))
         }
+        let theirs = BookRecords.index(other)
+        var restored = restored
         if !dead.isEmpty {
-            StoreWriter.reviveUnderNewIds(before: ["tombstones": .array(dead)], after: &out)
+            // Brought back once already: the same record, not a second one beside it.
+            var known: [String: String] = [:]
+            let deadThere = BookRecords.tombstoneKeys(other), brought = BookRecords.index(out)
+            for case .object(let o) in dead where o["collection"] == .string("printLog") {
+                guard case .string(let id)? = o["id"], let mine = brought["printLog:" + id],
+                      case .string(let now)? = sameJob(mine, id: id, in: theirs, dead: deadThere)?["id"], now != id else { continue }
+                known["printLog:" + id] = now
+            }
+            let back = StoreWriter.reviveUnderNewIds(before: ["tombstones": .array(dead)], after: &out,
+                                                     known: known, alsoDead: deadThere)
+            for (key, id) in back { if let split = key.firstIndex(of: ":") { restored.insert(String(key[...split]) + id) } }
         }
         // Older or equal over there, and different.
-        let theirs = BookRecords.index(other)
         let at = StoreWriter.iso(now)
         for (collection, value) in out where collection != "tombstones" {
             guard case .array(var rows) = value else { continue }
@@ -298,6 +309,30 @@ enum RestoreGuard {
             if changed { out[collection] = .array(rows) }
         }
         return out
+    }
+
+    /// The job `old` is in another book: under its own id, under the id it came back with, or (brought back by a
+    /// version that chose ids at random) the one taken at the same moment with the same number.
+    static func sameJob(_ old: [String: JSONValue], id: String, in jobs: [String: [String: JSONValue]],
+                        dead: Set<String> = []) -> [String: JSONValue]? {
+        if let same = jobs["printLog:" + id] { return same }
+        let next = StoreWriter.revivedId(id, in: "printLog") { dead.contains("printLog:" + $0) }
+        if let same = jobs["printLog:" + next] { return same }
+        func number(_ o: [String: JSONValue]) -> [String] {
+            ["invoiceNumber", "invoiceNum", "jobNumber", "quoteNumber"].map { key in
+                if case .string(let s)? = o[key] { return s }
+                return ""
+            }
+        }
+        guard case .string(let at)? = old["timestamp"], !at.isEmpty else { return nil }
+        let mine = number(old)
+        guard mine.contains(where: { !$0.isEmpty }) else { return nil }
+        return jobs.first { key, o in
+            guard key.hasPrefix("printLog:"), o["timestamp"] == .string(at) else { return false }
+            let theirs = number(o)
+            return zip(mine, theirs).contains { !$0.isEmpty && $0 == $1 }
+                && !zip(mine, theirs).contains { !$0.isEmpty && !$1.isEmpty && $0 != $1 }
+        }?.value
     }
 
     /// The replaced book's deletes, carried into the restored one. A delete

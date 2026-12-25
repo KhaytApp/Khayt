@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// Changing a shop's book — on whichever device is holding it.
 ///
@@ -711,16 +712,26 @@ public enum StoreWriter {
     /// is rewritten, and each record that changed is stamped so the new links
     /// sync. Ids are long random strings, so an exact match is only ever a
     /// reference.
-    public static func reviveUnderNewIds(before: [String: JSONValue], after: inout [String: JSONValue]) {
-        guard case .array(let tombs)? = before["tombstones"], !tombs.isEmpty else { return }
+    ///
+    /// `known` (`collection:id` → id): the id a record lives under already, where the caller found it.
+    /// `alsoDead`: more deleted ids (`collection:id`) that no new id may be.
+    /// Returns the new id of each, by its old `collection:id`.
+    @discardableResult
+    public static func reviveUnderNewIds(before: [String: JSONValue], after: inout [String: JSONValue],
+                                         known: [String: String] = [:], alsoDead: Set<String> = []) -> [String: String] {
+        guard case .array(let tombs)? = before["tombstones"], !tombs.isEmpty else { return [:] }
         var dead = Set<String>()
         for case .object(let t) in tombs {
             if case .string(let c)? = t["collection"], case .string(let i)? = t["id"] { dead.insert(c + ":" + i) }
         }
-        var renames: [String: String] = [:]
+        var renames: [String: String] = [:], revived: [String: String] = [:]
         for (collection, value) in after where collection != "tombstones" {
             guard case .array(var rows) = value else { continue }
             var had = Set<String>()
+            var present = Set(rows.compactMap { row -> String? in
+                if case .object(let o) = row, case .string(let id)? = o["id"] { return id }
+                return nil
+            })
             if case .array(let old)? = before[collection] {
                 for case .object(let o) in old { if case .string(let id)? = o["id"] { had.insert(id) } }
             }
@@ -728,8 +739,14 @@ public enum StoreWriter {
             for i in rows.indices {
                 guard case .object(var o) = rows[i], case .string(let id)? = o["id"],
                       dead.contains(collection + ":" + id), !had.contains(id) else { continue }
-                let fresh = freshId(like: id)
+                let key = collection + ":" + id
+                let fresh = known[key].flatMap { present.contains($0) ? nil : $0 }
+                    ?? revivedId(id, in: collection) {
+                        dead.contains(collection + ":" + $0) || alsoDead.contains(collection + ":" + $0) || present.contains($0)
+                    }
                 renames[id] = fresh
+                revived[key] = fresh
+                present.insert(fresh)
                 o["id"] = .string(fresh)
                 stamp(&o)
                 rows[i] = .object(o)
@@ -737,7 +754,7 @@ public enum StoreWriter {
             }
             if changed { after[collection] = .array(rows) }
         }
-        guard !renames.isEmpty else { return }
+        guard !renames.isEmpty else { return [:] }
         for (key, value) in after where key != "tombstones" {
             if case .array(let rows) = value {
                 var out = rows
@@ -754,6 +771,23 @@ public enum StoreWriter {
                 if next != value { after[key] = next }
             }
         }
+        return revived
+    }
+
+    /// The id a deleted record comes back under: always the same one for the same record, on every computer.
+    ///
+    /// It was random, so the same backup put back twice, or on two computers, or after an Undo, made a second
+    /// copy of every job, payments included: the first copies came back from the cloud beside the new ones.
+    /// Deleted again after it came back, it is the next in the row (`taken`).
+    public static func revivedId(_ old: String, in collection: String, taken: (String) -> Bool) -> String {
+        let prefix = old.firstIndex(of: "-").map { String(old[...$0]) } ?? ""
+        let alphabet = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        var id = old
+        repeat {
+            let digest = SHA256.hash(data: Data("khayt-revived|\(collection)|\(id)".utf8))
+            id = prefix + String(digest.prefix(16).map { alphabet[Int($0) % alphabet.count] })
+        } while taken(id)
+        return id
     }
 
     /// Fields that are what a person READS, never a link to another record.

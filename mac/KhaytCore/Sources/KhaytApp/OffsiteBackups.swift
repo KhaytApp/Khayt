@@ -268,7 +268,8 @@ extension Shop {
     /// Download one, decrypt it, and put it back through `Restore` — which
     /// validates it and copies the book as it stands before replacing it.
     /// True when the book was replaced.
-    func restoreOffsite(_ entry: OffsiteBackup.Entry) async -> Bool {
+    /// `asked` gets what the shop has to know first, and then nothing was restored: called again with `goOn`.
+    func restoreOffsite(_ entry: OffsiteBackup.Entry, goOn: Bool = false, asked: inout [String]) async -> Bool {
         offsite.problem = nil
         offsite.note = nil
         // Replacing the book is the most destructive thing the app does: owner only.
@@ -280,14 +281,23 @@ extension Shop {
         guard !offsite.busy else { return false }
         offsite.busy = true
         defer { offsite.busy = false }
+        let book: [String: JSONValue]
+        do {
+            book = try await OffsiteBackup.fetch(entry.name, from: offsiteDestination().get(), dek: offsiteKey)
+        } catch {
+            offsite.problem = words.callIt("mac.restore_failed") + " " + offsiteSay(error)
+            return false
+        }
+        if !goOn {
+            asked = await beforeRestore(book, build: build)
+            if !asked.isEmpty { return false }
+        }
         // No sync under a restore. See `pauseSyncForRestore`.
         guard await pauseSyncForRestore() else {
             offsite.problem = words.callIt("mac.restore_wait_sync"); return false
         }
         defer { resumeSyncAfterRestore() }
         do {
-            let destination = try await offsiteDestination().get()
-            let book = try await OffsiteBackup.fetch(entry.name, from: destination, dek: offsiteKey)
             let engine = self.engine
             try await OffsiteBackupState.restore(book: book, named: entry.name) { file in
                 try await Restore.restore(backup: file, for: build, engine: engine)

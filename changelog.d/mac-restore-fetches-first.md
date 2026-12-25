@@ -1,0 +1,4 @@
+- Mac: restoring a backup in a shop that syncs now fetches from Khayt Cloud first, so what another computer deleted or changed is really put back. If the cloud can't be reached, Khayt says so and asks before it goes on.
+- Mac: a customer erased after a backup was made stays erased when that backup is restored. For a customer who was only deleted, Khayt says before the restore that they come back.
+- Mac: restoring the same backup twice, or on two computers, no longer puts a deleted job in the book twice.
+- Mac: erasing a customer also takes their name, email and phone off a job's open "looks like this customer" suggestion.

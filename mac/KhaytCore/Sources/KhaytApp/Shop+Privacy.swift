@@ -37,6 +37,8 @@ struct ErasedCustomer: Sendable, Equatable {
     var giftCards: [JSONValue] = []
     /// The loyalty-ledger rows whose link a full erase blanked, as they were.
     var loyaltyLedger: [JSONValue] = []
+    /// The open contact suggestions that named them, by job.
+    var suggestions: [String: JSONValue] = [:]
 }
 
 /// A customer's rights over their own data (PDPL): to have it, and to have it
@@ -156,7 +158,7 @@ extension Shop {
     /// The record goes (and its communications log with it), and every job's
     /// link to it is nulled. A full erase also blanks the name on the jobs the
     /// plan allows and drops the intake rows it names — nothing else.
-    static func applyCustomerErase(to root: inout [String: JSONValue], clientId: String,
+    nonisolated static func applyCustomerErase(to root: inout [String: JSONValue], clientId: String,
                                     full: Bool, engine: KhaytEngine) async throws -> ErasedCustomer? {
         let plan = try await engine.planClientErasure(clientId: clientId,
                                                       collections: privacyCollections(root), full: full)
@@ -205,7 +207,16 @@ extension Shop {
             jobs.append(.init(id: id, blankedName: was))
             log[i] = .object(o)
         }
-        if !jobs.isEmpty { root["printLog"] = .array(log) }
+        var suggestions: [String: JSONValue] = [:]
+        let clear = Set(plan.clearSuggestionOrderIds)
+        for i in log.indices {
+            guard case .object(var o) = log[i], case .string(let id)? = o["id"], clear.contains(id),
+                  let was = o["contactSuggestion"] else { continue }
+            suggestions[id] = was
+            o["contactSuggestion"] = nil
+            log[i] = .object(o)
+        }
+        if !jobs.isEmpty || !suggestions.isEmpty { root["printLog"] = .array(log) }
 
         func purge(_ collection: String, _ ids: [String]) -> [JSONValue] {
             let gone = Set(ids)
@@ -255,7 +266,7 @@ extension Shop {
         }
         return ErasedCustomer(clientId: clientId, client: client, index: index, jobs: jobs,
                               intake: intake, intakeHistory: history, takenDown: takenDown,
-                              giftCards: cardsWere, loyaltyLedger: ledgerWas)
+                              giftCards: cardsWere, loyaltyLedger: ledgerWas, suggestions: suggestions)
     }
 
     /// Undo's half: the record back where it was, the jobs relinked (and
@@ -280,6 +291,12 @@ extension Shop {
             o["clientId"] = .string(erased.clientId)
             o.removeValue(forKey: "clientErasedAt")
             if let name = job.blankedName, o["client"] == .string("") { o["client"] = name }
+            log[i] = .object(o)
+        }
+        for i in log.indices where !erased.suggestions.isEmpty {
+            guard case .object(var o) = log[i], case .string(let id)? = o["id"], let was = erased.suggestions[id],
+                  o["contactSuggestion"] == nil else { continue }
+            o["contactSuggestion"] = was
             log[i] = .object(o)
         }
         root["printLog"] = .array(log)

@@ -12,6 +12,8 @@ struct RestoreSheet: View {
     let subject: Restore.Candidate
     @Environment(\.dismiss) private var dismiss
     @State private var working = false
+    /// What has to be known before going on; asked once, then the button says "Restore Anyway".
+    @State private var ask: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -31,22 +33,26 @@ struct RestoreSheet: View {
                 .font(.callout).foregroundStyle(.secondary)
             }
 
-            Text(shop.words.callIt("mac.restore_what"))
+            Text(shop.restoreWhat(shop.words.say(subject.written, Date.FormatStyle(date: .abbreviated, time: .shortened))))
+                .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("mac.restore_safety"))
                 .font(.callout).foregroundStyle(.secondary)
+            RestoreAsk(lines: ask)
 
             HStack {
+                if working { ProgressView().controlSize(.small) }
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(shop.words.callIt("mac.restore_do"), role: .destructive) {
+                    .keyboardShortcut(ask.isEmpty ? .cancelAction : .defaultAction)
+                Button(shop.words.callIt(ask.isEmpty ? "mac.restore_do" : "mac.restore_anyway"), role: .destructive) {
                     working = true
                     Task {
-                        await shop.restore(subject)
-                        dismiss()
+                        let now = await shop.restore(subject, goOn: !ask.isEmpty)
+                        working = false
+                        if now.isEmpty { dismiss() } else { ask = now }
                     }
                 }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(ask.isEmpty ? .defaultAction : nil)
                 .disabled(working)
             }
         }
@@ -58,5 +64,21 @@ struct RestoreSheet: View {
     /// at a glance — the difference between a good backup and a bad day.
     private var size: String {
         Format.fileSize(Int64(subject.bytes))
+    }
+}
+
+/// What the shop has to decide on before a restore goes on, in both restore sheets.
+struct RestoreAsk: View {
+    let lines: [String]
+    var body: some View {
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(lines, id: \.self) { line in
+                    Label(line, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 }

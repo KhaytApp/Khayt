@@ -175,6 +175,7 @@ struct OffsiteRestoreSheet: View {
     @State private var chosen: OffsiteBackup.Entry.ID?
     @State private var problem: String?
     @State private var working = false
+    @State private var ask: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -208,7 +209,7 @@ struct OffsiteRestoreSheet: View {
             // small screen however many backups there are.
             .frame(height: 220)
 
-            Text(shop.words.callIt("mac.restore_what"))
+            Text(entries.first { $0.id == chosen }.map { shop.restoreWhat($0.day ?? $0.name) } ?? shop.words.callIt("mac.restore_what"))
                 .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("mac.restore_safety"))
                 .font(TypeScale.body()).foregroundStyle(.secondary)
@@ -218,26 +219,31 @@ struct OffsiteRestoreSheet: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            RestoreAsk(lines: ask)
 
             HStack {
+                if working { ProgressView().controlSize(.small) }
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(shop.words.callIt("mac.restore_do"), role: .destructive) {
+                    .keyboardShortcut(ask.isEmpty ? .cancelAction : .defaultAction)
+                Button(shop.words.callIt(ask.isEmpty ? "mac.restore_do" : "mac.restore_anyway"), role: .destructive) {
                     guard let entry = entries.first(where: { $0.id == chosen }) else { return }
                     working = true
                     Task {
-                        if await shop.restoreOffsite(entry) { dismiss() }
+                        var asked: [String] = []
+                        if await shop.restoreOffsite(entry, goOn: !ask.isEmpty, asked: &asked) { dismiss() }
+                        ask = asked
                         problem = shop.offsite.problem
                         working = false
                     }
                 }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(ask.isEmpty ? .defaultAction : nil)
                 .disabled(working || chosen == nil)
             }
         }
         .padding(20)
         .frame(width: 460)
+        .onChange(of: chosen) { ask = [] }
         .task { await load() }
     }
 

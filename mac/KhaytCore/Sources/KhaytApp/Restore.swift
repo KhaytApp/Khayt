@@ -232,6 +232,9 @@ enum Restore {
 
         snapshot = keepCustomerRecordsSwitch(snapshot, from: current)
 
+        // ERASED STAYS ERASED, before anything of the backup is written. Refused outright if the rule cannot run.
+        if let engine, let current { try await RestoreErased.apply(to: &snapshot, book: current, engine: engine) }
+
         // NO MASK IS EVER WRITTEN. Whatever the carrying forward could not
         // fill — no book to carry from, or a secret the book never had — is
         // blanked to "", as the desktop does (#2797): an empty setting asks the

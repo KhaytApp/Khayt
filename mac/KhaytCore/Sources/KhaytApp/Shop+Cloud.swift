@@ -1689,15 +1689,24 @@ extension Shop {
     /// store, refuses a damaged one, copies the book before replacing it, and
     /// carries forward the credentials and the completion history a backup
     /// cannot contain. What is left here is saying which of those happened.
-    func restore(_ candidate: Restore.Candidate) async {
-        guard permitted("destructive", "create") else { return }
+    ///
+    /// Returns what the shop has to know before it goes on, and then nothing was restored: it is asked again
+    /// with `goOn`. Empty: it is done, or refused (`spendProblem`).
+    @discardableResult
+    func restore(_ candidate: Restore.Candidate, goOn: Bool = false) async -> [String] {
+        guard permitted("destructive", "create") else { return [] }
         spendProblem = nil
         spendNote = nil
         guard let build = source.build else {
-            spendProblem = words.callIt("mac.move_sample"); return
+            spendProblem = words.callIt("mac.move_sample"); return []
+        }
+        if !goOn {
+            let file = Restore.backupURL(named: candidate.filename, in: Backups.directory(for: build))
+            let ask = await beforeRestore(await Shop.readBookOffMain(file), build: build)
+            if !ask.isEmpty { return ask }
         }
         guard await pauseSyncForRestore() else {
-            spendProblem = words.callIt("mac.restore_wait_sync"); return
+            spendProblem = words.callIt("mac.restore_wait_sync"); return []
         }
         defer { resumeSyncAfterRestore() }
         do {
@@ -1709,6 +1718,42 @@ extension Shop {
         } catch {
             spendProblem = words.callIt("mac.restore_failed") + " " + self.said(error)
         }
+        return []
+    }
+
+    /// A RESTORE WINS ONLY OVER WHAT THIS MAC HAS HEARD OF (Dec 25 2026). A delete made on another computer and
+    /// not here yet found nothing to put back, and took the jobs away at the next sync. So a linked shop syncs
+    /// first: what is new there comes here, and what is new here goes there and comes back after the restore.
+    ///
+    /// Says what the shop has to decide on: the cloud could not be asked, or customers deleted since come back
+    /// and nothing in the book says whether they had asked to be erased.
+    func beforeRestore(_ backup: [String: JSONValue], build: StoreReader.Build) async -> [String] {
+        var ask: [String] = []
+        if Self.cloudConnected(settingsDict), !(await syncedForRestore()) {
+            ask.append(words.callIt("mac.restore_no_cloud"))
+        }
+        if let engine, let found = try? await RestoreErased.look(
+            backup: backup, book: await Shop.readBookOffMain(build.storeURL), engine: engine), !found.unmarked.isEmpty {
+            ask.append(words.counting(found.unmarked.count, "mac.restore_deleted_customers"))
+        }
+        return ask
+    }
+
+    /// One whole sync, both ways, that really went through.
+    private func syncedForRestore() async -> Bool {
+        guard cloudUnlocked else { return false }
+        for _ in 0..<600 where syncInFlight || cloudBusy { try? await Task.sleep(for: .milliseconds(100)) }
+        guard !syncInFlight, !cloudBusy else { return false }
+        let from = Date()
+        await sendToCloud(byPerson: false)
+        guard let took = cloudTakenInAt else { return false }
+        return cloudProblem == nil && cloudTooLarge == nil && took >= from
+    }
+
+    /// The restore sheets' first sentence: in a linked shop it reaches every device.
+    func restoreWhat(_ day: String) -> String {
+        Self.cloudConnected(settingsDict)
+            ? words.callIt("mac.restore_what_synced", ["date": .string(day)]) : words.callIt("mac.restore_what")
     }
 }
 

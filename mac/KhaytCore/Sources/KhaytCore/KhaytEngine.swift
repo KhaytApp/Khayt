@@ -15590,6 +15590,8 @@ public actor KhaytEngine {
         public let keepGiftCardIds: [String]
         /// Whether a full erase blanks `clientId` on the loyalty-ledger rows.
         public let unlinkLoyaltyLedger: Bool
+        /// Jobs whose open "looks like this customer" names them: it holds their name, email and phone.
+        public let clearSuggestionOrderIds: [String]
         public let counts: Counts
     }
 
