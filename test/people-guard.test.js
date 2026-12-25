@@ -126,7 +126,7 @@ test('a restore: the people and the code of the book here stay without an owner\
   const kept = P.restorePeople(clone(copy), disk, { proven: false });
   assert.deepEqual([kept.kept, kept.asks], [true, true]);
   assert.deepEqual(kept.store.operators, disk.operators);
-  assert.deepEqual(kept.store.settings, { recoveryCodeHash: 'c1', bizEn: 'Then', operatorLockEnabled: true, activeOperatorId: null });
+  assert.deepEqual(kept.store.settings, { recoveryCodeHash: 'c1', bizEn: 'Then', operatorLockEnabled: false, activeOperatorId: null });
   assert.deepEqual(kept.store.tombstones, [{ collection: 'clients', id: 'C' }, { collection: 'operators', id: 'Z' }]);
   assert.deepEqual(kept.store.printLog, [{ id: 'J9' }]);
   const given = P.restorePeople(clone(copy), disk, { proven: true });
@@ -214,6 +214,8 @@ test('a file cannot take a running shop\'s lock off: the people stay, and so doe
     assert.equal(r.store.settings.operatorLockEnabled, true, 'the lock stays on');
     assert.equal(r.store.settings.activeOperatorId, 'A');
   }
+  const open = { ...shop, settings: { operatorLockEnabled: false } };
+  assert.equal(P.restorePeople(from([left, { ...left, id: 'Y', pinHash: 'y' }], true), open, {}).store.settings.operatorLockEnabled, false, 'and a lock that is off stays off');
   // Its own owner's PIN left out of the file: the PIN here opens the lock, so it stays on.
   assert.equal(P.restorePeople({ ...from([{ ...boss, pinHash: '__KHAYT_MASKED__' }], true) }, shop, {}).store.settings.operatorLockEnabled, true);
   // The owner here gave their PIN and took the copy's people, none of whom can open the lock.
