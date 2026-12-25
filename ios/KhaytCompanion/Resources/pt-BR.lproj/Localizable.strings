@@ -1814,7 +1814,7 @@
 "lock.reason.change" = "Confirme que é você para alterar o bloqueio do Khayt.";
 "alert.print.a_print" = "Uma impressão";
 "intake.remind.alert.hidden" = "Um pedido de cliente aguarda sua resposta.";
-"intake.remind.gone" = "Esta solicitação não está mais em espera: foi aceita ou recusada em outro dispositivo. Nenhum lembrete foi criado.";
+"intake.remind.gone" = "Esta solicitação não está mais em espera: foi aceita ou recusada em outro dispositivo. Nenhum lembrete foi definido.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Uso da internet";
 "internet.switch" = "Não se conectar à internet";

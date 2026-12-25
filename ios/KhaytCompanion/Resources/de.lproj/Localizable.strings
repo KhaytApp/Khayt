@@ -1814,7 +1814,7 @@
 "lock.reason.change" = "Bestätigen Sie, dass Sie es sind, um die Khayt-Sperre zu ändern.";
 "alert.print.a_print" = "Ein Druck";
 "intake.remind.alert.hidden" = "Eine Kundenanfrage wartet auf Ihre Antwort.";
-"intake.remind.gone" = "Diese Anfrage wartet nicht mehr: Sie wurde auf einem anderen Gerät übernommen oder abgelehnt. Es wurde keine Erinnerung eingerichtet.";
+"intake.remind.gone" = "Diese Anfrage wartet nicht mehr: Sie wurde auf einem anderen Gerät übernommen oder abgelehnt. Es wurde keine Erinnerung gesetzt.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Internetnutzung";
 "internet.switch" = "Nicht mit dem Internet verbinden";

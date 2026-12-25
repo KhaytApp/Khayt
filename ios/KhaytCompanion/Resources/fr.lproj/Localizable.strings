@@ -1814,7 +1814,7 @@
 "lock.reason.change" = "Confirmez votre identité pour modifier le verrouillage de Khayt.";
 "alert.print.a_print" = "Une impression";
 "intake.remind.alert.hidden" = "Une demande client attend votre réponse.";
-"intake.remind.gone" = "Cette demande n’est plus en attente : elle a été acceptée ou refusée sur un autre appareil. Aucun rappel n’a été créé.";
+"intake.remind.gone" = "Cette demande n’est plus en attente : elle a été acceptée ou refusée sur un autre appareil. Aucun rappel n’a été programmé.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Utilisation d'Internet";
 "internet.switch" = "Ne pas se connecter à Internet";
