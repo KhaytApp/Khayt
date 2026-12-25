@@ -57,6 +57,18 @@ struct NumberCountersTests {
         #expect(Self.after(old, now)["zatcaPhase2"] == .object(["invoiceCounter": .number(9), "device": .string("a")]))
     }
 
+    @Test("ZATCA's last hash comes from the book whose count is higher, never from the other")
+    func hashWithItsCount() {
+        func book(_ count: Double, _ hash: String?) -> Book {
+            var z: Book = ["invoiceCounter": .number(count)]
+            if let hash { z["lastInvoiceHash"] = .string(hash) }
+            return Self.book(["zatcaPhase2": .object(z)])
+        }
+        #expect(Self.after(book(40, "h40"), book(45, "h45"))["zatcaPhase2"] == .object(["invoiceCounter": .number(45), "lastInvoiceHash": .string("h45")]))
+        #expect(Self.after(book(45, "h45"), book(40, "h40"))["zatcaPhase2"] == .object(["invoiceCounter": .number(45), "lastInvoiceHash": .string("h45")]))
+        #expect(Self.after(book(40, "h40"), book(45, nil))["zatcaPhase2"] == .object(["invoiceCounter": .number(45)]), "h40 is not invoice 45's")
+    }
+
     @Test("a merge that drops the mark gets it back; the one that took the name wins; other deletions have none")
     func marks() {
         func tomb(_ list: String, _ full: Bool?) -> JSONValue {

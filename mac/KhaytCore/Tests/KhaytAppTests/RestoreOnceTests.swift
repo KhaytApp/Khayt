@@ -621,7 +621,9 @@ extension SendMergesFirstTests {
             guard case .string(let id)? = Restore.value(at: ["settings", "cloud", "shopId"], in: held) else { Issue.record("no shop"); return }
             // Asked just now, so nothing asks the real cloud.
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Shop.deletionMemoKey(url: "https://cloud.example.com", shopId: id) + ".asked")
+            #expect(b.shop.restoreWhat("D") == b.shop.words.callIt("mac.restore_what_synced", ["date": .string("D")]))
             b.shop.cloudDeletionMemo = .init(deleteAfter: "2099-01-01T00:00:00.000Z", readOnly: true)
+            #expect(b.shop.restoreWhat("D") == b.shop.words.callIt("mac.restore_what_here", ["date": .string("D")]))
             #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [b.shop.words.callIt("mac.restore_shop_deleting")])
         }
     }
@@ -632,6 +634,7 @@ extension SendMergesFirstTests {
             let held = await b.book
             try await Self.setRole("viewer", b)
             #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [b.shop.words.callIt("mac.restore_viewer")])
+            #expect(b.shop.restoreWhat("D") == b.shop.words.callIt("mac.restore_what_here", ["date": .string("D")]))
             b.shop.cloudFetchForTests = { _ in throw URLError(.notConnectedToInternet) }
             #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [b.shop.words.callIt("mac.restore_no_cloud")])
         }
@@ -745,6 +748,30 @@ extension SendMergesFirstTests {
             guard case .object(let noura)? = people.first, case .string(let hash)? = noura["pinHash"] else { Issue.record("no PIN"); return }
             #expect(PinHash.verify("1111", hash) && !PinHash.verify("9999", hash), "the PIN just given still opens it")
             #expect(!(b.shop.spendNote ?? "").contains(b.shop.words.callIt("mac.restore_people_kept")))
+        }
+    }
+
+    @Test("an owner who was a manager in the backup: the level is the backup's, the PIN they gave stays theirs")
+    func provenOwnerWasManager() async throws {
+        try await Self.bench({ Self.withPeople(&$0) }) { b in
+            b.shop.lockDefaults = UserDefaults(suiteName: "khayt.lock.test.\(UUID().uuidString)")!
+            let old = try Self.shelved(await b.book) { book in
+                book["operators"] = .array([OperatorLockTests.op("OP-o", "Noura", roleKey: "manager", pin: "9999"),
+                                            OperatorLockTests.op("OP-b", "Basma", roleKey: "owner", pin: "7777")])
+            }
+            #expect(await b.shop.restore(old).owner)
+            let (_, proof) = await b.shop.proveOwner("1111", recovery: false)
+            let given = try #require(proof)
+            #expect(await b.shop.restore(old, goOn: true, owner: given).isEmpty)
+            let people = Shop.rows(await b.book, "operators").compactMap(Shop.asObject)
+            #expect(people.count == 2)
+            for (id, level, pin) in [("OP-o", "manager", "1111"), ("OP-b", "owner", "7777")] {
+                guard let one = people.first(where: { $0["id"] == .string(id) }), case .string(let hash)? = one["pinHash"] else {
+                    Issue.record("\(id) is missing"); continue
+                }
+                #expect(one["roleKey"] == .string(level), "\(id)")
+                #expect(PinHash.verify(pin, hash), "\(id)")
+            }
         }
     }
 

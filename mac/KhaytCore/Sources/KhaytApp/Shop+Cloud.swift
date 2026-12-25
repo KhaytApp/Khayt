@@ -1789,10 +1789,12 @@ extension Shop {
         return viewer ? .viewer : .deleting
     }
 
-    /// The restore sheets' first sentence: in a linked shop it reaches every device.
+    /// The restore sheets' first sentence: in a linked shop it reaches every device, unless nothing goes up
+    /// from here (a view-only account, a shop waiting to be deleted).
     func restoreWhat(_ day: String) -> String {
-        Self.cloudConnected(settingsDict)
-            ? words.callIt("mac.restore_what_synced", ["date": .string(day)]) : words.callIt("mac.restore_what")
+        guard Self.cloudConnected(settingsDict) else { return words.callIt("mac.restore_what") }
+        let sends = cloudRoleCanWrite && !CloudShopDeletionRule.pushesPaused(cloudDeletionMemo, now: Date())
+        return words.callIt(sends ? "mac.restore_what_synced" : "mac.restore_what_here", ["date": .string(day)])
     }
 }
 

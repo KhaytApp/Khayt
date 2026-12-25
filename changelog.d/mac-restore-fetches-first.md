@@ -8,3 +8,4 @@
 - Mac: in a shop that uses Khayt Cloud, a restore keeps what was added since the backup, also what had not been sent yet.
 - Mac: the owner who gives their PIN for a restore keeps that PIN afterwards.
 - Mac: before a restore, a view-only account and a shop waiting to be deleted are told so, instead of that Khayt Cloud couldn't be reached.
+- Mac: the restore window says to check your spools' weights afterwards, that access levels and the recovery code come from the backup, and, on a view-only account, that the backup is put back on this Mac only.

@@ -36,6 +36,9 @@ struct RestoreSheet: View {
 
             Text(shop.restoreWhat(shop.words.say(subject.written, Date.FormatStyle(date: .abbreviated, time: .shortened))))
                 .fixedSize(horizontal: false, vertical: true)
+            // The spools go back too, and what was printed since is not taken off them again.
+            Text(shop.words.callIt("mac.restore_spools"))
+                .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("mac.restore_safety"))
                 .font(.callout).foregroundStyle(.secondary)
             RestoreAsk(shop: shop, ask: ask, entry: $entry)
@@ -88,6 +91,9 @@ struct RestoreAsk: View {
                 }
                 if ask.owner {
                     Label(words.callIt("mac.restore_people"), systemImage: "lock")
+                        .fixedSize(horizontal: false, vertical: true)
+                    // The PIN just given stays; the level may not.
+                    Text(words.callIt("mac.restore_people_levels"))
                         .fixedSize(horizontal: false, vertical: true)
                     if shop.hasRecoveryCode {
                         Picker("", selection: $entry.recovery) {

@@ -36,10 +36,12 @@ public enum NumberCounters {
         let all = jobs.map(JSONValue.object)
         catchUp(&s, "cnNumNext", "cnNumYear", year: year, yearly: true) { OrderRecords.highestSeq(all, year: $0) }
 
-        // The count ZATCA is sent with each invoice only ever goes up.
+        // The count ZATCA is sent with each invoice only ever goes up, and the last invoice's hash belongs to it:
+        // both from one book, or the next invoice names the wrong one as the one before it.
         if case .object(var z)? = s["zatcaPhase2"], case .object(let old)? = was["zatcaPhase2"],
            let n = number(old["invoiceCounter"]), n > number(z["invoiceCounter"]) ?? 0 {
             z["invoiceCounter"] = .number(n)
+            z["lastInvoiceHash"] = old["lastInvoiceHash"]
             s["zatcaPhase2"] = .object(z)
         }
         var out = restored

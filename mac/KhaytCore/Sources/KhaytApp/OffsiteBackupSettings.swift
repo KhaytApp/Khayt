@@ -212,6 +212,8 @@ struct OffsiteRestoreSheet: View {
 
             Text(entries.first { $0.id == chosen }.map { shop.restoreWhat($0.day ?? $0.name) } ?? shop.words.callIt("mac.restore_what"))
                 .fixedSize(horizontal: false, vertical: true)
+            Text(shop.words.callIt("mac.restore_spools"))
+                .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("mac.restore_safety"))
                 .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
