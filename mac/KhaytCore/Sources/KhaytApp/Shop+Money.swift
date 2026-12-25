@@ -1914,7 +1914,7 @@ extension Shop {
             ) { root in
                 undo = []  // the book moved and this runs again: one entry, not two
                 republish = false
-                let orders = Self.rows(root, "printLog")
+                var orders = Self.rows(root, "printLog")
                 guard let target = orders.first(where: { Self.recordId($0) == id }) else {
                     throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
                 }
@@ -1922,6 +1922,12 @@ extension Shop {
                 // provider confirmed): nobody at this Mac is credited for it.
                 let actor = self.actor(for: gate)
                 let edit = try await change(target, engine, root)
+                // A number given in this write stays on the job when it is undone, as after a move.
+                if edit.settings != nil, let at = orders.firstIndex(where: { Self.recordId($0) == id }),
+                   case .object(var before) = target, case .object(let numbered) = edit.order {
+                    Self.keepNumber(of: numbered, on: &before)
+                    orders[at] = .object(before)
+                }
                 Self.write(&root, "printLog", changed: [edit.order], before: orders, into: &undo)
                 if let settings = edit.settings { root["settings"] = settings }
                 // The rule asked, OR what the job is billed moved: every sheet

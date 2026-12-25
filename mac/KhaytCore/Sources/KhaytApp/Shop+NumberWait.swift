@@ -248,6 +248,12 @@ extension Shop {
         return (out.order, out.number == nil ? nil : out.settings)
     }
 
+    /// THE UNDO KEEPS A NUMBER GIVEN IN THE SAME WRITE: everything numbering wrote goes onto the before-copy too,
+    /// so undoing puts the job back and leaves its number on it, with no gap in the counter.
+    nonisolated static func keepNumber(of numbered: [String: JSONValue], on before: inout [String: JSONValue]) {
+        for key in InvoiceNumberOwed.numberingWrites.subtracting(undoBookkeeping) { before[key] = numbered[key] }
+    }
+
     /// Is this job a quote, as the book is loaded?
     func isQuote(_ id: Order.ID) -> Bool {
         guard case .object(let o)? = orderRow(id) else { return false }

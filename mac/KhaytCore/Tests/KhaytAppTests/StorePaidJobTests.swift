@@ -51,6 +51,44 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("undoing that payment puts the quote back and leaves its number on it; paid again, it takes no second one")
+    @MainActor func undoneStorePaymentKeepsItsNumber() async throws {
+        try await withPerfBook(Self.storeQuoteBook()) { shop, url in
+            Self.offline(shop)
+            let undo = UndoManager()
+            undo.groupsByEvent = false
+            shop.undoManager = undo
+            defer { shop.undoManager = nil }
+            undo.beginUndoGrouping()
+            _ = await shop.recordPayment("QUO-2026-0007", amount: 100, method: "card", paidAt: Date())
+            undo.endUndoGrouping()
+            let numbered = try #require(Self.filedJob(try StoreWriter.readBook(url).1))
+            #expect(!Self.numberOf(numbered).isEmpty)
+
+            undo.undo()
+            var job = numbered
+            for _ in 0..<500 where job["status"] != .string("quote") {
+                try await Task.sleep(for: .milliseconds(20))
+                job = try #require(Self.filedJob(try StoreWriter.readBook(url).1))
+            }
+            #expect(job["status"] == .string("quote"))
+            #expect(job["paidAmount"] == .number(0))
+            #expect(job["storePaidUnknown"] == .bool(true), "it waits for its payment again")
+            for key in ["invoiceNumber", "issuedAt", "numberedBy"] { #expect(job[key] == numbered[key], "\(key)") }
+            #expect(job["pendingNumber"] == nil)
+
+            shop.undoManager = nil
+            await shop.load(shop.source)
+            _ = await shop.recordPayment("QUO-2026-0007", amount: 100, method: "card", paidAt: Date())
+            let root = try StoreWriter.readBook(url).1
+            let again = try #require(Self.filedJob(root))
+            #expect(again["status"] == .string("pending"))
+            #expect(again["invoiceNumber"] == numbered["invoiceNumber"])
+            #expect(Self.nextNumber(root) == .number(13), "no second number, and no gap")
+            await shop.settleLibraryWrites()
+        }
+    }
+
     @Test("money on an ordinary quote is a deposit: it stays a quote and takes no number")
     @MainActor func ordinaryQuoteStays() async throws {
         try await withPerfBook(Self.storeQuoteBook(["storePaidUnknown": .null, "source": .null])) { shop, url in

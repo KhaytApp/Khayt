@@ -80,6 +80,9 @@ struct MacReviewFixesTests {
         #expect(undone["status"] == .string("quote"), "the undo put the status back")
         #expect(undone["invoiceNumber"] == number, "and left the number on the job")
         #expect(undone["invoiceNum"] == number)
+        for key in ["issuedAt", "numberedBy", "issueDate"] {
+            #expect(undone[key] == moved[key], "when and where it was issued goes with it: \(key)")
+        }
         #expect(Self.counter(root) == .number(2), "the counter has no gap and no rewind")
 
         _ = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
