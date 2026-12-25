@@ -1613,7 +1613,7 @@ function portalTrialAllows() {
 }
 
 async function publishOrderToCloudPortal(orderId) {
-  const order = printLog.find(o => o.id === orderId);
+  let order = printLog.find(o => o.id === orderId);
   if (!order) return;
   if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   const c = settings.cloud || {};
@@ -1673,11 +1673,13 @@ async function publishOrderToCloudPortal(orderId) {
 
   const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
+  const self = typeof adoptSelf === 'function' ? await adoptSelf() : null;   // this computer's page now
   if (typeof takeDownIfDeleted === 'function' && takeDownIfDeleted(order)) return;
+  // Looked up again after the waiting: a sync may have put another computer's copy of the job in its place.
+  order = printLog.find(o => o.id === orderId) || order;
   order.cloudPublished = true;
   // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
   for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
-  const self = typeof adoptSelf === 'function' ? await adoptSelf() : null;   // this computer's page now
   if (self) Object.assign(order, KhaytPortalRefresh.publishedBy(order, self, Date.now(), KhaytPortalRefresh.shopPrint(settings)));
   saveAll(); // track so status changes auto-refresh the link
 
@@ -2199,7 +2201,10 @@ async function captureFinishPhotos(currCache) {
       if (!snap || !snap.ok || !snap.dataUrl) continue;   // no camera, or it did not answer
       const filename = await window.hubAPI.saveOrderPhoto(job.id, 'finish-' + Date.now().toString(36), snap.dataUrl);
       const thumb = await _finishThumb(snap.dataUrl);
-      job.printPhotos = [...(Array.isArray(job.printPhotos) ? job.printPhotos : []), { thumb, filename, source: 'printer' }];
+      // Looked up again: a sync may have put another copy of the job in its place while the camera answered.
+      const now = printLog.find((o) => o && o.id === jobId);
+      if (!now) continue;
+      now.printPhotos = [...(Array.isArray(now.printPhotos) ? now.printPhotos : []), { thumb, filename, source: 'printer' }];
       saveAll();
       const name = (machines.find((m) => m.id === mid) || {}).name || '';
       toast(t('finphoto.taken', { name, job: job.project || job.jobNumber || job.id }), 'success', 6000);

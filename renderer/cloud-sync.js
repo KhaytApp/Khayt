@@ -197,7 +197,7 @@
     clearRetry();
     clearResume();
     if (windowTimer) { clearTimeout(windowTimer); windowTimer = null; }
-    newerSince = 0;
+    newerSince = 0; knownRev = 0;
     if (fetchTimer) { clearTimeout(fetchTimer); fetchTimer = null; }
     owesFetch = null;
     deps = null; pulledNow = false; inFlight = false; pendingAfter = false; retryAttempt = 0;
@@ -323,6 +323,7 @@
         try { noteAccepted(); } catch (e) { /* a note */ }
         if (!heldBack.size && !unwritten.length) retryAttempt = 0;
         // Sent, but not everything: said as long as it lasts, with the job's name (heldRecords).
+        knownRev = Math.max(knownRev, +r.rev || 0);
         if (owesFetch && !heldBack.size) setStatus(owesFetch.status, owesFetch.detail);
         else setStatus(heldBack.size ? 'held' : 'synced', { rev: r.rev });
         return { ok: true, rev: r.rev };
@@ -520,7 +521,7 @@
     const at = { merging: false };
     try {
       const r = await pullAndMerge(at);
-      if (r.ok) { needsPull = false; owesFetch = null; fetches++; if (deps) pulledNow = true; }   // merged, or nothing there: an answer alone is not enough
+      if (r.ok) { needsPull = false; owesFetch = null; fetches++; knownRev = Math.max(knownRev, +r.rev || 0); if (deps) pulledNow = true; }   // merged, or nothing there: an answer alone is not enough
       return r;
     } catch (e) {
       if (!at.merging) throw e;
@@ -598,6 +599,7 @@
   let windowTimer = null;
   // Something newer is known to be in the cloud since then: after ten minutes the open window says so, once (deps.onWindowWait).
   let newerSince = 0;
+  let knownRev = 0;   // the cloud's revision this book has met: a fetched one above it is newer
   const WINDOW_SAY_MS = 10 * 60 * 1000;
   function sayInWindow() {
     if (!(newerSince > 0) || Date.now() - newerSince < (deps.windowSayMs || WINDOW_SAY_MS)) return;
@@ -606,6 +608,7 @@
   }
   const windowOpen = () => { try { return !!(deps && typeof deps.windowOpen === 'function' && deps.windowOpen()); } catch (e) { return false; } };
   function waitForWindow() {
+    owesFetch = { status: 'window' };   // a send that goes through meanwhile isn't "synced": the fetched book still waits
     if (!windowTimer && deps) windowTimer = setTimeout(() => { windowTimer = null; if (windowOpen()) { sayInWindow(); waitForWindow(); } else if (deps) { newerSince = 0; syncBoth(); } }, deps.windowPollMs || 1000);
     return { ok: false, error: 'window-open', code: 'WINDOW_OPEN' };
   }
@@ -618,7 +621,10 @@
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
     try { noteAccepted(); } catch (e) { /* a read the cloud answered: no deletion stands */ }
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
-    if (windowOpen()) return waitForWindow();   // opened while the answer was on its way
+    if (windowOpen()) {   // opened while the answer was on its way
+      if (!newerSince && !(r.rev <= knownRev)) newerSince = Date.now();
+      return waitForWindow();
+    }
     at.merging = true;
     const local = deps.buildSnapshot();
     // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period

@@ -4049,11 +4049,13 @@ async function captureFailurePhoto(orderId) {
 
   if (!filePath) return;
 
+  // Looked up when it is written: a sync may have put another copy of the job in its place meanwhile.
+  const jobNow = () => printLog.find((o) => o.id === orderId) || order;
   // If hubAPI.copyFileToVault exists, use it; otherwise read as dataURL
   if (window.hubAPI?.copyFileToVault && typeof filePath === 'string') {
     try {
       const filename = await window.hubAPI.copyFileToVault(filePath, orderId);
-      order.failurePhotoPath = filename;
+      jobNow().failurePhotoPath = filename;
       saveAll();
       toast(t('qc.photo_saved'), 'success');
       renderKanban();
@@ -4072,7 +4074,7 @@ async function captureFailurePhoto(orderId) {
       if (window.hubAPI?.saveOrderPhoto) {
         try {
           await window.hubAPI.saveOrderPhoto(orderId, 0, dataUrl);
-          order.failurePhotoPath = filename;
+          jobNow().failurePhotoPath = filename;
         } catch (e) {
           // The catch used to set the SAME field as success, so a failed save left the
           // order permanently pointing at a photo that does not exist.
@@ -4081,7 +4083,7 @@ async function captureFailurePhoto(orderId) {
           return;
         }
       } else {
-        order.failurePhotoPath = filename;
+        jobNow().failurePhotoPath = filename;
       }
       saveAll();
       toast(t('qc.photo_captured'), 'success');

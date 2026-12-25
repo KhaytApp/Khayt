@@ -639,3 +639,25 @@ test('the status bar names every state the sync can be in; only a real error rea
   const seg = bar.slice(bar.indexOf('function syncSegment'), bar.indexOf('const sync = syncSegment()'));
   for (const s of states) if (s !== 'error') assert.ok(seg.includes(`case '${s}':`), s);
 });
+
+test('a send that goes through while a fetched book waits behind a window is not "synced"', async () => {
+  sync.stop();
+  let open = false, first = true, said = 0;
+  const { deps } = makeDeps({
+    push: async () => { if (first) { first = false; return { conflict: true }; } return { ok: true, rev: 3 }; },
+    pull: async () => { open = true; return { ok: true, rev: 2, store: { printLog: [] } }; },   // opened while the cloud answered
+  });
+  Object.assign(deps, { windowOpen: () => open, windowPollMs: 5, windowSayMs: 20, onWindowWait: () => { said++; } });
+  sync.configure(deps);
+  await sync.syncNow();
+  assert.equal(sync.status(), 'window');
+  const r = await sync.syncNow();
+  assert.equal(r.ok, true, 'sent');
+  assert.equal(sync.status(), 'window', 'the other device\'s book is still not in');
+  await new Promise((d) => setTimeout(d, 80));
+  assert.equal(said, 1, 'and the window says so');
+  open = false; deps.pull = async () => ({ ok: true, rev: 3, store: { printLog: [] } });
+  await new Promise((d) => setTimeout(d, 80));
+  assert.equal(sync.status(), 'synced');
+  sync.stop();
+});
