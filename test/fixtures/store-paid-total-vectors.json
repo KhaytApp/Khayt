@@ -1,5 +1,5 @@
 {
- "about": "lib/store-order-job.js priceOfPaid(paidTotal, settings) -> want.price, and askingPrice of a basket without line prices gives the same. want.bill: lib/order-money.js orderGrossRaw({ price, clientId, currency }, { settings, clients }). want.payment: lib/webstore-order.js paidTotal({ paidTotal }, { settings }). `webhooks`: lib/storefront-webhook.js record(source, payload, { printLog: [], settings }, ctx) makes a job at want.price, in want.currency where given, waiting for a price where want.priceToSet. Written by scripts/write-store-paid-total-vectors.js, the wanted numbers by hand; do not edit.",
+ "about": "lib/store-order-job.js priceOfPaid(paidTotal, settings) -> want.price (webhooks: at the decimals of the order's own currency), and askingPrice of a basket without line prices gives the same. want.bill: lib/order-money.js orderGrossRaw({ price, clientId, currency }, { settings, clients }). want.payment: lib/webstore-order.js paidTotal({ paidTotal }, { settings }). `webhooks`: lib/storefront-webhook.js record(source, payload, { printLog: [], settings }, ctx) makes a job at want.price, in want.currency where given, waiting for a price where want.priceToSet. Written by scripts/write-store-paid-total-vectors.js, the wanted numbers by hand; do not edit.",
  "clients": [
   {
    "id": "US",
@@ -319,6 +319,116 @@
     "bill": 0,
     "payment": 0
    }
+  },
+  {
+   "why": "dinars, tax on top: a price of three decimals",
+   "settings": {
+    "currency": "KWD",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 5,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 12.35,
+   "want": {
+    "price": 11.762,
+    "bill": 12.35,
+    "payment": 12.35
+   }
+  },
+  {
+   "why": "dinars, a total of three decimals",
+   "settings": {
+    "currency": "KWD",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 5,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 1.009,
+   "want": {
+    "price": 0.957,
+    "bill": 1,
+    "payment": 1.009
+   }
+  },
+  {
+   "why": "Bahrain, 10% on top",
+   "settings": {
+    "currency": "BHD",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 10,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 12.349,
+   "want": {
+    "price": 11.222,
+    "bill": 12.34,
+    "payment": 12.349
+   }
+  },
+  {
+   "why": "dinars, tax included: as paid, three decimals",
+   "settings": {
+    "currency": "KWD",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "paidTotal": 12.345,
+   "want": {
+    "price": 12.345,
+    "bill": 12.345,
+    "payment": 12.345
+   }
+  },
+  {
+   "why": "yen, tax on top: as before",
+   "settings": {
+    "currency": "JPY",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 10,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 1000,
+   "want": {
+    "price": 909.09,
+    "bill": 1000,
+    "payment": 1000
+   }
   }
  ],
  "webhooks": [
@@ -595,6 +705,58 @@
     "price": 100,
     "bill": 115,
     "currency": "USD"
+   }
+  },
+  {
+   "why": "Salla in dinars, a shop in riyals: at the order's own decimals",
+   "source": "salla",
+   "payload": {
+    "event": "order.created",
+    "data": {
+     "reference_id": "S1",
+     "amounts": {
+      "total": {
+       "amount": 12.35,
+       "currency": "KWD"
+      },
+      "tax": {
+       "percent": "15",
+       "amount": {
+        "amount": 1.61,
+        "currency": "SAR"
+       }
+      }
+     },
+     "items": [
+      {
+       "name": "Mystery",
+       "quantity": 1
+      }
+     ]
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 5,
+       "compound": false
+      }
+     ]
+    },
+    "exchangeRates": {
+     "KWD": 12.2
+    }
+   },
+   "want": {
+    "price": 11.762,
+    "bill": 12.35,
+    "currency": "KWD"
    }
   },
   {

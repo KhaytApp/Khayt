@@ -1,0 +1,1 @@
+- Store orders in dinars or Omani rials, in a shop that adds tax on top: the job's price now has three decimals, so the bill is much closer to what the customer paid.
