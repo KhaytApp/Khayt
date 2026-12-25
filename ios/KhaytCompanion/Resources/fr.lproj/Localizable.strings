@@ -1667,7 +1667,7 @@
 "mac.js_markup_change" = "Changer le prix";
 "mac.js_new_total" = "Nouveau total";
 "mac.list_changed" = "Non enregistré : un autre appareil a aussi modifié {what}. Notez vos modifications, puis fermez cet écran et rouvrez-le.";
-"mac.list_plan" = "le plan de paiement";
+"mac.list_plan" = "l’échéancier";
 
 /* Printer states, problems, waiting at the machine, filament per head (signed off by Turki, Nov 22). */
 "machines.state.paused" = "En pause";

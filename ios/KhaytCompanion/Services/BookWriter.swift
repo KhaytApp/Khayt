@@ -672,10 +672,9 @@ struct BookWriter {
     /// and nowhere else. The next print deducted from the figure it had just
     /// replaced."
     ///
-    /// Writing fewer of them here would put that back, quietly, for any shop
-    /// whose records carry a name this did not update — `InventorySpool` reads
-    /// `remaining ?? weightRemaining ?? weight`, so one stale name is enough to
-    /// show the old figure.
+    /// Writing fewer of them here would put that back, quietly, for any reader
+    /// that still takes `remaining` or `weightRemaining` first (an older phone,
+    /// the desktop's filament totals). `InventorySpool` reads `weight` first.
     ///
     /// The clamp is the endpoint's, to the gram: a correction of half a tonne
     /// is a typo, and a negative one is not a spool.
