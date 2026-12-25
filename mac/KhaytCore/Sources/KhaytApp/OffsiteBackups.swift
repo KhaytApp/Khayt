@@ -282,7 +282,7 @@ extension Shop {
         guard !offsite.busy else { return false }
         offsite.busy = true
         defer { offsite.busy = false }
-        let book: [String: JSONValue]
+        let book: Data
         do {
             book = try await OffsiteBackup.fetch(entry.name, from: offsiteDestination().get(), dek: offsiteKey)
         } catch {
@@ -290,7 +290,8 @@ extension Shop {
             return false
         }
         if !goOn {
-            asked = await beforeRestore(book, build: build)
+            let holds = await BookWork.run { (try? JSONValue.decode([String: JSONValue].self, from: book)) ?? [:] }
+            asked = await beforeRestore(holds, build: build)
             if !asked.isEmpty { return false }
         }
         // No sync under a restore. See `pauseSyncForRestore`.
