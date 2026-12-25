@@ -2821,7 +2821,7 @@
  "mac.list_addresses": "地址簿",
  "mac.list_lines": "额外费用列表",
  "mac.list_tags": "标签列表",
- "mac.list_colours": "已装载颜色列表",
+ "mac.list_colours": "已装颜色列表",
  "mac.record_gone": "未保存：在你编辑时，它已在另一台设备上被删除。",
  "mac.reload": "从磁盘重新载入",
  "mac.remeasured": "已重新测量 {n} 个模型——它们的尺寸有误。",
