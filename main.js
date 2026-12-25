@@ -619,6 +619,11 @@ ipcMain.handle('hub:export-csv-bundle', async (_e, files) => {
 
 // When main last checked the owner's PIN or the recovery code itself. One check, one wipe.
 let ownerProvenAt = 0;
+let peopleProvenAt = 0;
+/** For the people alone (printer-permission.js guardPeople): the new PIN is typed AFTER the check, so longer than a wipe's. */
+const ownerProvenLately = () => { const age = Date.now() - peopleProvenAt; return peopleProvenAt > 0 && age >= 0 && age < 10 * 60 * 1000; };
+/** What the pulls of this session brought about the shop's people: another device's own change is not asked for again. */
+const pulledPeople = { rights: new Set(), gone: new Set() };
 async function sayNothingWiped(win, why) {
   await dialog.showMessageBox(win || undefined, {
     type: 'error', buttons: ['OK'], title: 'Full wipe',
@@ -3622,7 +3627,7 @@ function guardWindowStore(normalized) {
     return { error: 'token_guard_failed' };
   }
   try {
-    const g = PrinterPermission.guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified });
+    const g = PrinterPermission.guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified, people: { proven: ownerProvenLately(), pulled: pulledPeople } });
     if (!g.store) return { error: 'settings_missing' };
     if (g.refused.length) { console.warn('store guard: refused for this role:', g.refused.join(', ')); refused.push(...g.refused); }
     merged = g.store;
@@ -6435,6 +6440,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
     try {
       const disk = readStoreDecryptedFromDisk() || {};
       if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = Date.now();
+      if (ownerProvenAt) peopleProvenAt = ownerProvenAt;
       const ops = (Array.isArray(disk.operators) ? disk.operators : []).filter((o) => o && o.active !== false);
       if (forOperatorId) {
         const o = ops.find((x) => x.id === forOperatorId);
@@ -9711,8 +9717,11 @@ ipcMain.handle('hub:cloud-discard-pull', (_e, pullId) => {
 
 ipcMain.handle('hub:cloud-pull', async () => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
-  try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }
-  catch (e) {
+  try {
+    const got = await outboundGate.lastPull(() => cloudBackend.pull());
+    if (got && got.store) PrinterPermission.notePulled(pulledPeople, got.store);
+    return { ok: true, ...got };
+  } catch (e) {
     return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null,
       code: (e && e.code) || null, seen: (e && e.seen) ?? null, got: (e && e.got) ?? null,
       reason: (e && e.reason) || null, deleteAfter: (e && e.deleteAfter) || null };

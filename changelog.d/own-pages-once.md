@@ -3,3 +3,4 @@
 - The question before a restore or an import now says whose copy it is: from this shop, from before the shop was linked to Khayt Cloud, or from another shop. It also says what this computer hasn't sent yet and would lose.
 - After restoring a copy of another shop, or one from before the link, this computer stops syncing with the shop it held before. It used to go on until Khayt was restarted.
 - Changing a PIN or an access level, adding an owner, or removing a person who has a PIN now asks for an owner's PIN or the recovery code, also when the PIN lock is off on this computer. With two owners, either one's PIN is taken.
+- The app checks the same again when it saves, and puts back what an owner's PIN was not given for. What another device of the shop changed is taken as it is.
