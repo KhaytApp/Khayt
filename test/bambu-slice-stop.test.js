@@ -132,7 +132,7 @@ test('a project whose settings Bambu Studio would drop is not sliced there; its 
 
 test('the shared cases of the lists Bambu Studio needs per filament', () => {
   const { cases } = require('./fixtures/studio-lists-vectors.json');
-  assert.equal(cases.length, 31);
+  assert.equal(cases.length, 44);
   for (const c of cases) assert.equal(SlicerProject.studioListsShort(c), c.refused, c.why);
 });
 
@@ -140,6 +140,8 @@ test('a project without those lists never reaches Bambu Studio, for a quote, a s
   const s = shop(t);
   const full = Object.assign({}, OWN, require('./fixtures/studio-lists-vectors.json').cases[0].projectConfig), lacks = Object.assign({}, full);
   delete lacks.filament_prime_volume;
+  const old = s.put('old.3mf', s.zip('BambuStudio-02.09.02.65', Object.assign({}, full, { prime_volume: '45' })));
+  assert.equal(keys(await s.slice({ modelPath: old, slicerPath: s.studio })), 'slicer.bambu_lists', 'an old name goes over a complete list');
   const signed = 'BambuStudio-02.09.02.65', short = s.put('short.3mf', s.zip(signed, lacks)), whole = s.put('whole.3mf', s.zip(signed, full));
   const own = '--load-settings "/x/machine.json;/x/process.json" --slice 0 --outputdir {outdir} {model}';
   for (const o of [{}, { send: true, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' }, { args: own }]) {
