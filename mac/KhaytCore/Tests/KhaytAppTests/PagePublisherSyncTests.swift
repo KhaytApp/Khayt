@@ -5,9 +5,9 @@ import KhaytCore
 
 /// Who published a customer's page last, through real merges and sends (`PagePublisher`).
 extension SendMergesFirstTests {
-    private static let jobId = "INV-2026-0042"
+    private nonisolated static let jobId = "INV-2026-0042"
     private nonisolated static func by(_ id: String, _ at: String) -> JSONValue { .object(["id": .string(id), "at": .string(at)]) }
-    private static let older = "2026-12-24T09:00:00.000Z", newer = "2026-12-24T10:00:00.000Z"
+    private nonisolated static let older = "2026-12-24T09:00:00.000Z", newer = "2026-12-24T10:00:00.000Z"
 
     @Test("a newer copy without the publisher, or with an earlier one, doesn't take it out of this book")
     func publisherStaysThroughAMerge() async throws {

@@ -8,10 +8,10 @@ import KhaytCore
 @MainActor @Suite(.serialized) struct NumberClaimOnSyncTests {
     typealias Book = [String: JSONValue]
     typealias S = SendMergesFirstTests
-    static let id = "QUO-2026-0007"
+    nonisolated static let id = "QUO-2026-0007"
 
     /// A quote its customer accepted, waiting for its number.
-    static func accepted(at: String? = nil, by: String? = nil) -> JSONValue {
+    nonisolated static func accepted(at: String? = nil, by: String? = nil) -> JSONValue {
         var o: Book = ["id": .string(id), "project": .string("Lamp"), "status": .string("pending"), "price": .number(100),
                        "quoteAcceptedAt": .string("2026-12-24"), "timestamp": .string(S.made), "updatedAt": .string(S.made),
                        "rev": .number(5), "paidAmount": .number(0), "paymentStatus": .string("unpaid"), "parts": .array([]),
@@ -64,8 +64,7 @@ import KhaytCore
         }
     }
 
-    @Test("a payment taken elsewhere while this Mac gave the number: one job with both, at any revision, "
-          + "right after a launch too", arguments: [1, 2, 3], [false, true])
+    @Test("a payment taken elsewhere while this Mac gave the number: one job with both, whatever the revision", arguments: [1, 2, 3], [false, true])
     func paymentMeetsOurNumber(edits: Int, relaunched: Bool) async throws {
         try await Self.bench(Self.accepted()) { b in
             try await Self.claim(b)
@@ -189,5 +188,5 @@ import KhaytCore
         }
     }
 
-    static func text(_ v: JSONValue?) -> String? { if case .string(let s)? = v, !s.isEmpty { return s }; return nil }
+    nonisolated static func text(_ v: JSONValue?) -> String? { if case .string(let s)? = v, !s.isEmpty { return s }; return nil }
 }
