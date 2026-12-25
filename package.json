@@ -14,7 +14,7 @@
     "i18n:extract": "node scripts/extract-i18n-locales.js",
     "branches:stale": "node scripts/list-stale-branches.mjs",
     "check": "npm run lint && npm test",
-    "test": "node --test test/*.test.js",
+    "test": "node --require ./scripts/test-file-limit.js --test test/*.test.js",
     "test:future": "node scripts/test-future.mjs",
     "pretest:e2e": "node scripts/ensure-electron.js",
     "test:e2e": "node scripts/e2e-smoke.mjs",

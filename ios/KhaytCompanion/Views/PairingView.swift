@@ -325,13 +325,13 @@ struct PairingView: View {
                 .padding(.bottom, 22)
             fieldLabel(L10n.tr("pair.manual.host"))
             // An address or a name: `192.168.1.42` or `studio-mac.local`.
-            TextField("192.168.1.42", text: $settings.host)
+            TextField("192.168.1.42", text: $settings.host, prompt: .hint("192.168.1.42"))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
                 .modifier(BigField())
             fieldLabel(L10n.tr("pair.manual.port")).padding(.top, 14)
-            TextField("3219", text: $portText)
+            TextField("3219", text: $portText, prompt: .hint("3219"))
                 .keyboardType(.numberPad)
                 .modifier(BigField())
                 .onAppear { portText = String(settings.port) }
@@ -770,7 +770,7 @@ struct PairingView: View {
             foot(L10n.tr(olderMac ? "pair.older.foot" : "pair.pin.foot")).padding(.top, 10)
             if !olderMac {
                 fieldLabel(L10n.tr("pair.phone_name")).padding(.top, 18)
-                TextField(ConnectionSettings.defaultPhoneName, text: $settings.phoneName)
+                TextField(ConnectionSettings.defaultPhoneName, text: $settings.phoneName, prompt: .hint(ConnectionSettings.defaultPhoneName))
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
                     .modifier(BigField())
@@ -971,9 +971,8 @@ struct PairingView: View {
                 if busy { ProgressView().tint(KhaytDesign.onBrand) } else { Text(text) }
             }
             .font(.khayt(17, .semibold, relativeTo: .headline))
-            .foregroundStyle(KhaytDesign.onBrand)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(KhaytDesign.brand.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+            .primaryFill(off: disabled && !busy)
         }
         .buttonStyle(.plain)
         .disabled(disabled)

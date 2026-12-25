@@ -80,12 +80,12 @@ struct CycleTimeCard: View {
     /// "3 days", "يومان", "0.7 يوم": a whole average is counted, a
     /// fraction is a measure and takes the singular in Arabic.
     static func said(_ v: Double, _ words: Words) -> String {
-        if v == v.rounded() { return words.counting(Int(v), "mac.avg_days") }
+        if v == v.rounded() { return words.counting(Int(saturating: v), "mac.avg_days") }
         return words.callIt("mac.avg_days_fraction").replacingOccurrences(of: "{n}", with: Money.quantity(v, decimals: 1))
     }
 
     static func days(_ v: Double) -> String {
-        v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
+        v == v.rounded() ? JSSemantics.string(v) : String(format: "%.1f", v)
     }
 
     private struct Months: View {

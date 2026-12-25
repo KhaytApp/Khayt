@@ -490,19 +490,19 @@ struct Reports: View {
             }
             // The table's last 10pt of slack, so the header is never cut.
             .width(min: 64, ideal: 64, max: 120)
-            TableColumn(shop.words.callIt("mac.pnl_col_vat"), value: \.vatCollected) { r in
-                Text(Money.figure(r.vatCollected))
-                    .monospacedDigit().foregroundStyle(.secondary)
+            // ONE VAT COLUMN, AND ITS NAME SAYS WHICH. "VAT" stood beside a cut
+            // "VAT to re…", two figures under one word. A shop that reclaims
+            // the tax on its purchases reads what it owes; the tax it charged
+            // is in the tooltip, in the totals beside the table and in the VAT
+            // summary. Any other shop reads what it charged. One at a time is
+            // also what lets the heading be wide enough in every language.
+            if !shop.reclaimsTax {
+                TableColumn(shop.words.callIt("mac.pnl_col_vat_charged"), value: \.vatCollected) { r in
+                    Text(Money.figure(r.vatCollected))
+                        .monospacedDigit().foregroundStyle(.secondary)
+                }
+                .width(min: 106, ideal: 106, max: 220)
             }
-            .width(min: 64, ideal: 64, max: 200)
-            // WHAT IS ACTUALLY OWED, in its own column beside what was charged.
-            // The tax a shop paid on its purchases comes off the tax it
-            // charged, and the difference is the figure a return is filed on.
-            //
-            // Shown only to a shop that reclaims anything: a column of zeros
-            // teaches people to stop reading the ones next to it. A conditional
-            // TableColumn needs macOS 14.4, which is why this was a second line
-            // squeezed into the column before — the app's floor is 26 now.
             if shop.reclaimsTax {
                 TableColumn(shop.words.callIt("exp.vat_due"), value: \.vatDue) { r in
                     VStack(alignment: .trailing, spacing: 1) {
@@ -515,8 +515,9 @@ struct Reports: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    .help(shop.words.callIt("mac.pnl_col_vat_charged") + " " + Money.figure(r.vatCollected))
                 }
-                .width(min: 72, ideal: 72, max: 220)
+                .width(min: 106, ideal: 106, max: 220)
             }
             TableColumn(shop.words.callIt("an.pnl_net"), value: \.net) { r in
                 Text(Money.figure(r.net))
@@ -1467,21 +1468,6 @@ struct Reports: View {
             ScrollView { statement }
         }
 
-        /// "revenue − cogs − waste − depreciation − labour − expenses": the
-        /// net's own arithmetic, each cost only where there is any. Built term
-        /// by term — as one `+` chain inside the view it outran the type
-        /// checker on CI once the labour term joined it.
-        static func arithmetic(_ rows: [PnlPeriod]) -> String {
-            func sum(_ value: (PnlPeriod) -> Double) -> Double { rows.reduce(0) { $0 + value($1) } }
-            var terms: [String] = [Money.figure(sum { $0.revenue }), Money.figure(sum { $0.cogsValue })]
-            let optional: [(PnlPeriod) -> Double] = [{ $0.wasteValue }, { $0.depreciationValue }, { $0.labourValue }]
-            for value in optional where rows.contains(where: { value($0) > 0 }) {
-                terms.append(Money.figure(sum(value)))
-            }
-            terms.append(Money.figure(sum { $0.expenses + $0.fixed }))
-            return terms.joined(separator: " − ")
-        }
-
         /// "Net income · all time": the card's heading, with the period it
         /// adds up — the one the shop chose, or every period in the book.
         static func netHeading(_ words: Words, period: String? = nil) -> String {
@@ -1517,42 +1503,12 @@ struct Reports: View {
                             .foregroundStyle(.secondary)
                         BigFigure(value: Money.figure(net), unit: Money.mark(shop.currency),
                                   tint: net < 0 ? Khayt.late : nil)
-                        // ── AND THE SUM THAT MADE IT ─────────────────────
+                        // ── AND THE LINES THAT MADE IT ────────────────────
                         //
-                        // The panel below lists Revenue, Expenses AND VAT, so a
-                        // reader subtracts all three and gets a figure four
-                        // thousand short of the one above. Net income is
-                        // revenue LESS EXPENSES: revenue is already net of the
-                        // tax, because tax collected on a sale is money held
-                        // for ZATCA and never income. The VAT line is what the
-                        // shop owes, sitting beside the arithmetic rather than
-                        // inside it — and a figure printed next to numbers it
-                        // does not come from is a figure that looks wrong.
-                        HStack(spacing: 5) {
-                            Rectangle().fill(Khayt.hairline).frame(width: 1, height: 9)
-                            Text(Self.arithmetic(rows))
-                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
-                        }
-                        Text(shop.words.callIt("mac.pnl_title"))
-                            .font(TypeScale.caption()).foregroundStyle(.secondary)
-                    }
-                    .card(rail: net < 0 ? Khayt.late : nil, padding: 14)
-
-                    // ── AND WHETHER IT WAS ENOUGH ─────────────────────────
-                    //
-                    // Directly under the net, because the two answer halves of
-                    // one question. "I made 12,000" is only good news against
-                    // what the shop had to bill to cover the rent, and that
-                    // figure lived nowhere in this app at all.
-                    BreakEvenCard(shop: shop, report: floor)
-                        .card(rail: (floor?.surplus ?? 0) < 0 ? Khayt.late : nil,
-                              padding: 14)
-
-                    // The components it is made of. Net is deliberately NOT
-                    // repeated here — it is the card above, and one figure
-                    // under one word twice on one pane is how two answers to
-                    // the same question get to disagree.
-                    DetailSection(shop.words.callIt("mac.pnl_title")) {
+                        // By name. It was "10,000 − 4,000 − 300", figures with
+                        // no word on them, over a list further down that named
+                        // them. Revenue is already net of the tax: VAT is held
+                        // for the state and is never one of these lines.
                         VStack(spacing: 6) {
                             DetailLine(shop.words.callIt("an.revenue"),
                                        Money.text(rows.reduce(0) { $0 + $1.revenue }, shop.currency))
@@ -1582,17 +1538,31 @@ struct Reports: View {
                                 DetailLine(shop.words.callIt("mac.waterfall_fixed"),
                                            Money.cost(rows.reduce(0) { $0 + $1.fixed }, shop.currency))
                             }
-                            // Ruled off from the two above it, because it is
-                            // NOT a third subtraction — it is what the shop
-                            // owes ZATCA, and revenue above is already net of
-                            // tax. It is the tax on every invoice ISSUED in
-                            // the span, open ones included (the invoice is the
-                            // tax point), so it can exceed the tax inside the
-                            // finished revenue. Listed flush with the others it read as
-                            // a cost, and the obvious arithmetic came out four
-                            // thousand short of the net income beside it.
-                            LayerRule()
-                            DetailLine(shop.words.callIt("an.pnl_vat"),
+                        }
+                        .padding(.top, 6)
+                    }
+                    .card(rail: net < 0 ? Khayt.late : nil, padding: 14)
+
+                    // ── AND WHETHER IT WAS ENOUGH ─────────────────────────
+                    //
+                    // Directly under the net, because the two answer halves of
+                    // one question. "I made 12,000" is only good news against
+                    // what the shop had to bill to cover the rent, and that
+                    // figure lived nowhere in this app at all.
+                    BreakEvenCard(shop: shop, report: floor)
+                        .card(rail: (floor?.surplus ?? 0) < 0 ? Khayt.late : nil,
+                              padding: 14)
+
+                    // Money of the same period that is NOT in the net above.
+                    DetailSection(shop.words.callIt("mac.pnl_beside")) {
+                        VStack(spacing: 6) {
+                            // Not a subtraction: it is what the shop owes the
+                            // state, and revenue above is already net of it. It
+                            // is the tax on every invoice ISSUED in the span,
+                            // open ones included (the invoice is the tax
+                            // point), so it can exceed the tax inside the
+                            // finished revenue.
+                            DetailLine(shop.words.callIt("mac.pnl_col_vat_charged"),
                                        Money.text(rows.reduce(0) { $0 + $1.vatCollected }, shop.currency), dim: true)
                             // FILAMENT BOUGHT, beside the arithmetic and not in
                             // it: it is stock, and reaches net only as cost of

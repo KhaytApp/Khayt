@@ -2085,7 +2085,17 @@ struct LanServerTests {
         #expect(draft.pin.isEmpty, "the stored PIN is never shown back")
         let empty = OnlinePane.Draft.read([:], shop: shop)
         #expect(!empty.enabled && !empty.pinStored && empty.port == "3219")
-        #expect(OnlinePane.Draft(port: "abc").portNumber == 3219)
+        #expect(OnlinePane.Draft(port: "").portToSave(opened: draft) == 3219)
+        #expect(OnlinePane.Draft(port: "abc").portToSave(opened: draft) == 8080, "what is no port leaves the stored one")
+        #expect(OnlinePane.Draft(port: "70000").portToSave(opened: draft) == 8080)
+        // A port the book holds that is no whole number: shown, and what goes out
+        // as typed equals what goes out as opened, so Save leaves it alone.
+        let odd = OnlinePane.Draft.read(["lanApi": .object(["port": .number(8080.5)])], shop: shop)
+        #expect(odd.port == "8080.5")
+        #expect(odd.portToSave(opened: odd) == odd.openedPort)
+        for typed in ["8080", "3219", ""] {
+            #expect(OnlinePane.Draft(port: typed).portToSave(opened: odd) != odd.openedPort, "\(typed) is written")
+        }
     }
 
     @Test("the sample book never starts a listener, and the config reads its defaults")

@@ -412,7 +412,7 @@ extension Shop {
                 }
                 guard case .object(let sf)? = o["sourceFile"], case .number(let size)? = sf["size"], size > 0,
                       case .string(let name)? = o["originalName"] ?? sf["originalName"] else { continue }
-                nameSizes.insert(LibraryImport.nameSize(Int(size), name))
+                nameSizes.insert(LibraryImport.nameSize(Int(saturating: size), name))
             }
         }
     }

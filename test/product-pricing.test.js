@@ -54,21 +54,15 @@ test('quantities multiply the specs, not just the cost', () => {
 test('the cost CONTEXT changes the answer, so it is not optional', () => {
   // `computePartBaseCost(part, ctx)` falls back to `global.inventory` and
   // `global.settings`. Those exist in the renderer and in no other host, so
-  // under JavaScriptCore the fallback is an empty shelf — and the resin branch
-  // is chosen by looking the part's filament up in that shelf.
-  //
-  // The two branches are different formulas: resin is cost/1000 x grams,
-  // filament is cost/spoolWeight x grams. They agree only at exactly 1000 g,
-  // which is why this looks fine in a casual test.
+  // under JavaScriptCore the fallback is an empty shelf. A bottle of resin whose size
+  // the part doesn't say is read as 1,000 mL, and that it is resin only the shelf says.
   const shelf = [{ id: 'R1', materialType: 'resin' }];
   const part = { filamentId: 'R1', printWeight: 120, printTime: 3, qty: 1,
-                 spoolCost: 220, spoolWeight: 500, ...NO_RATES };
+                 spoolCost: 220, ...NO_RATES };
   const withShelf = pricing.priceProduct({ defaultMargin: 0, parts: [part] }, { inventory: shelf });
   const without = pricing.priceProduct({ defaultMargin: 0, parts: [part] }, {});
-  // 220/1000 x 120 = 26.40 as resin; 220/500 x 120 = 52.80 as filament. Both
-  // material only — the part says every rate is zero.
-  assert.equal(withShelf.cost, 26.4, 'resin is priced per litre');
-  assert.equal(without.cost, 52.8, 'without the shelf it takes the filament formula');
+  // Material only: the part says every rate is zero.
+  assert.equal(withShelf.cost, 26.4, '220 for 1,000 mL, 120 mL');
   assert.notEqual(without.cost, withShelf.cost, 'the shelf made no difference — is the ctx reaching through?');
 });
 

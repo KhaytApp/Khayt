@@ -50,7 +50,7 @@ struct QuoteFunnelCard: View {
                 Steps(shop: shop, steps: report.steps)
 
                 if let days = report.totals.medianDaysToDecide {
-                    Text(words.counting(Int(days.rounded()), "mac.qf_decide"))
+                    Text(words.counting(Int(saturating: days.rounded()), "mac.qf_decide"))
                         .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if report.totals.openCount > 0 {

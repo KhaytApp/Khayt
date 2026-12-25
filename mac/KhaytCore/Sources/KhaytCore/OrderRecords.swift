@@ -206,14 +206,19 @@ public enum CreditNotes {
 
     /// `allocateCreditNoteNumber`: the next `CN-{year}-{seq4}`, moving the
     /// counter (it restarts in a new year) and past every number in the book.
-    public static func allocate(_ counter: inout [String: JSONValue], year: Int, book: [JSONValue]) -> String {
+    /// Nil, and nothing moved, when the counter or a number in the book is past
+    /// what a `Double` counts exactly: a held figure there would be printed on
+    /// a tax paper as its number.
+    public static func allocate(_ counter: inout [String: JSONValue], year: Int, book: [JSONValue]) -> String? {
+        let was = counter
         if counter["cnNumYear"] != .number(Double(year)) {
             counter["cnNumYear"] = .number(Double(year))
             counter["cnNumNext"] = .number(1)
         }
         let stored = jsNum(counter["cnNumNext"]).rounded(.down)
-        let floor = stored == 0 ? 1 : Int(stored)
-        let next = max(floor, highestSeq(book, year: year) + 1)
+        let highest = highestSeq(book, year: year)
+        guard stored < 9_007_199_254_740_991, highest < 9_007_199_254_740_991 else { counter = was; return nil }
+        let next = max(Int(max(stored, 1)), highest + 1)
         counter["cnNumNext"] = .number(Double(next + 1))
         let digits = String(next)
         return "CN-\(year)-" + String(repeating: "0", count: max(0, 4 - digits.count)) + digits
@@ -256,7 +261,9 @@ public enum CreditNotes {
         let live = counter["cnNumYear"] == .number(Double(year))
         var c = live ? counter : ["cnNumYear": .number(Double(year)), "cnNumNext": .number(1)]
         let before = counterValue(counter)
-        let fresh = allocate(&c, year: year, book: book)
+        guard let fresh = allocate(&c, year: year, book: book) else {
+            return Numbered(ok: false, refused: "counter", order: order, old: nil, number: nil, counter: nil)
+        }
         n["number"] = .string(fresh)
         var written = notes
         written[at] = .object(n)
@@ -281,7 +288,9 @@ public enum CreditNotes {
                             number: number(jobId: idString(o["id"]), note: notes[at]), counter: nil)
         }
         var c = counter
-        let fresh = allocate(&c, year: year, book: book)
+        guard let fresh = allocate(&c, year: year, book: book) else {
+            return Numbered(ok: false, refused: "counter", order: order, old: nil, number: nil, counter: nil)
+        }
         n["number"] = .string(fresh)
         var written = notes
         written[at] = .object(n)

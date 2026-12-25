@@ -17,6 +17,8 @@ final class CloudSyncTests: XCTestCase {
         var baseRev = 0
         var chain: [(rev: Int, blob: SyncCrypto.Blob)] = []
         var chainFull = false
+        /// Answers a POST /deltas as a cloud that cannot take its size.
+        var bodyTooLarge = false
         var requests: [URLRequest] = []
 
         init(dek: Data) { self.dek = dek }
@@ -50,6 +52,7 @@ final class CloudSyncTests: XCTestCase {
                 if since == nil || since! < baseRev { body["ciphertext"] = try blob(base) }
                 return try reply(200, body)
             case ("POST", _, true):
+                if bodyTooLarge { return try reply(413, ["error": "Body too large"]) }
                 if chainFull { return try reply(409, ["rev": head, "compact": true]) }
                 let sent = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any] ?? [:]
                 guard (sent["baseRev"] as? Int) == head else { return try reply(409, ["rev": head]) }
@@ -493,6 +496,28 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(waiting, 1, "kept, not dropped")
         XCTAssertFalse(cloud.requests.contains { $0.httpMethod == "PUT" },
                        "a PUT from a phone would replace the shop with the phone's slice")
+    }
+
+    /// More than the cloud takes as one change comes back as a full chain (409
+    /// `compact`) or as a 413. A computer's sync makes neither smaller, so it
+    /// is not said as "open Khayt on a computer"; the edit stays, unsent.
+    func testMoreThanTheCloudTakesAtOnceIsToldFromAFullChain() async throws {
+        try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
+        var (s, _) = try await sync().pull(session)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
+        var small = sync()
+        small.oneChangeLimit = 10
+        cloud.chainFull = true
+        var pushed: CloudSync.Pushed
+        (s, pushed) = try await small.push(s, holdsAGrant: true)
+        XCTAssertEqual(pushed, .tooLarge)
+        cloud.chainFull = false
+        cloud.bodyTooLarge = true
+        (s, pushed) = try await sync().push(s, holdsAGrant: true)
+        XCTAssertEqual(pushed, .tooLarge)
+        let waiting = try await pending()
+        XCTAssertEqual(waiting, 1, "kept, not dropped")
+        XCTAssertFalse(cloud.requests.contains { $0.httpMethod == "PUT" })
     }
 
     /// A payment recorded while the send is on the wire was counted as sent

@@ -1,0 +1,25 @@
+{
+ "about": "Why Khayt must not have a file sliced for a Bambu Lab printer (lib/slicer-project.js bambuSliceStop): null, \"model\" (no settings of its own that count, whoever signed it) or \"project\" (saved by another program, so Bambu Studio would drop its settings). needsSettings: lib/slicer-presets.js needsPresets, true too for a file that cannot be read. Synthetic.",
+ "cases": [
+  { "why": "an STL in Bambu Studio", "in": { "slicerPath": "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio", "args": "", "needsSettings": true, "printers": ["Bambu Lab P1S 0.4 nozzle"] }, "stop": "model" },
+  { "why": "Windows names the program bambu-studio.exe", "in": { "slicerPath": "C:\\Program Files\\Bambu Studio\\bambu-studio.exe", "needsSettings": true, "printers": [] }, "stop": "model" },
+  { "why": "the Linux AppImage", "in": { "slicerPath": "/home/a/Bambu_Studio_ubuntu-24.04.AppImage", "needsSettings": true, "printers": [] }, "stop": "model" },
+  { "why": "a 3MF without settings, signed by an old Bambu Studio: the signature changes nothing", "in": { "slicerPath": "/opt/BambuStudio", "needsSettings": true, "printers": ["Bambu Lab A1"], "application": "BambuStudio-01.10.02.76" }, "stop": "model" },
+  { "why": "the same, signed by a new one", "in": { "slicerPath": "/opt/BambuStudio", "needsSettings": true, "printers": ["Bambu Lab A1"], "application": "BambuStudio-02.09.02.65" }, "stop": "model" },
+  { "why": "H2D", "in": { "slicerPath": "/opt/OrcaSlicer", "needsSettings": true, "printers": ["Bambu Lab H2D 0.4 nozzle"] }, "stop": "model" },
+  { "why": "H2C", "in": { "slicerPath": "/opt/OrcaSlicer", "needsSettings": true, "printers": ["Bambu Lab H2C 0.4 nozzle"] }, "stop": "model" },
+  { "why": "X2D", "in": { "slicerPath": "/opt/OrcaSlicer", "needsSettings": true, "printers": ["Bambu Lab X2D 0.4 nozzle"] }, "stop": "model" },
+  { "why": "H3C", "in": { "slicerPath": "/opt/OrcaSlicer", "needsSettings": true, "printers": ["Bambu Lab H3C 0.4 nozzle"] }, "stop": "model" },
+  { "why": "H2S", "in": { "slicerPath": "/opt/OrcaSlicer", "needsSettings": true, "printers": ["Bambu Lab H2S 0.4 nozzle"] }, "stop": "model" },
+  { "why": "the shop's own name for its printer, whose settings say Bambu Lab", "in": { "slicerPath": "/opt/OrcaSlicer", "needsSettings": true, "printers": ["Workshop left", "Bambu Lab P1S", null] }, "stop": "model" },
+  { "why": "a U1 in Snapmaker Orca, as before", "in": { "slicerPath": "/opt/Snapmaker_Orca", "needsSettings": true, "printers": ["Snapmaker U1 (0.4 nozzle)", "Snapmaker U1"] }, "stop": null },
+  { "why": "no printer known, another slicer: as before", "in": { "slicerPath": "/opt/OrcaSlicer", "needsSettings": true, "printers": [] }, "stop": null },
+  { "why": "PrusaSlicer, as before", "in": { "slicerPath": "/opt/PrusaSlicer", "needsSettings": true, "printers": ["Prusa MK4"] }, "stop": null },
+  { "why": "the shop's own arguments load its own settings", "in": { "slicerPath": "/opt/BambuStudio", "args": "--load-settings \"/x/machine.json;/x/process.json\" --slice 0 {model}", "needsSettings": true, "printers": [] }, "stop": null },
+  { "why": "its own arguments without any settings", "in": { "slicerPath": "/opt/BambuStudio", "args": "--slice 0 --outputdir {outdir} {model}", "needsSettings": true, "printers": [] }, "stop": "model" },
+  { "why": "a project Bambu Studio saved, as before", "in": { "slicerPath": "/opt/BambuStudio", "needsSettings": false, "printers": ["Bambu Lab P1S"], "application": "BambuStudio-02.09.02.65" }, "stop": null },
+  { "why": "a Bambu project saved by OrcaSlicer: Bambu Studio drops its settings", "in": { "slicerPath": "/opt/BambuStudio", "needsSettings": false, "printers": ["Bambu Lab P1S"], "application": "OrcaSlicer-2.3.0" }, "stop": "project" },
+  { "why": "a project nobody signed", "in": { "slicerPath": "/opt/BambuStudio", "needsSettings": false, "printers": [], "application": "" }, "stop": "project" },
+  { "why": "the same project in OrcaSlicer, which uses its settings: as before", "in": { "slicerPath": "/opt/OrcaSlicer", "needsSettings": false, "printers": ["Bambu Lab P1S"], "application": "OrcaSlicer-2.3.0" }, "stop": null }
+ ]
+}

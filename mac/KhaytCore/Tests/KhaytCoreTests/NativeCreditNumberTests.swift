@@ -50,7 +50,7 @@ import Testing
         for counter in Self.counters {
             for year in [2025, 2026, 2027] {
                 var mine = counter
-                let n = CreditNotes.allocate(&mine, year: year, book: Self.book)
+                let n = try #require(CreditNotes.allocate(&mine, year: year, book: Self.book))
                 struct Out: Decodable { let n: String; let c: JSONValue }
                 let theirs = try js.call2("""
                     (function (c, y, b) { var n = KhaytInvoiceReversal.allocateCreditNoteNumber(c, y, b);
@@ -60,6 +60,25 @@ import Testing
                 #expect(CreditNotes.counterValue(mine) == theirs.c, "\(counter) \(year): counter")
             }
         }
+    }
+
+    @Test("a counter that is no figure to count from: refused, and nothing is written")
+    func absurdCounter() {
+        let absurd: [String: JSONValue] = ["cnNumYear": .number(2026), "cnNumNext": .number(1e300)]
+        var c = absurd
+        #expect(CreditNotes.allocate(&c, year: 2026, book: Self.book) == nil)
+        #expect(c == absurd)
+        let one = CreditNotes.renumber(order: Self.book[0], noteId: "a", counter: absurd, book: Self.book, thisYear: 2026)
+        #expect(!one.ok && one.refused == "counter" && one.order == Self.book[0])
+        let carried = CreditNotes.ensure(order: Self.book[1], noteId: "e", counter: absurd, year: 2026, book: Self.book)
+        #expect(!carried.ok && carried.refused == "counter" && carried.order == Self.book[1])
+        // Below zero counts from the book, as the lib does.
+        var low: [String: JSONValue] = ["cnNumYear": .number(2026), "cnNumNext": .number(-1e300)]
+        #expect(CreditNotes.allocate(&low, year: 2026, book: Self.book) == "CN-2026-0008")
+        // A number in the book that nothing can follow.
+        var fresh: [String: JSONValue] = [:]
+        let full = Self.job("J9", [Self.note("z", number: "CN-2026-9223372036854775807")])
+        #expect(CreditNotes.allocate(&fresh, year: 2026, book: [full]) == nil)
     }
 
     @Test("renumber: the same answer as the lib (out, gone, own year, counter moved or not)")

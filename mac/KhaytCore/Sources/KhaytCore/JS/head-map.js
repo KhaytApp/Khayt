@@ -106,12 +106,14 @@
   function mapToHeads(filaments, loaded, opts) {
     const L = LC();
     const tolerance = (opts && isFinite(opts.tolerance)) ? Number(opts.tolerance) : L.DEFAULT_TOLERANCE;
+    const matOf = (m) => L.kind(m) || String(m || '').trim().toUpperCase();
     const hexOf = (v) => { const h = L.normalizeLoaded([{ hex: v }])[0]; return h ? h.hex : null; };
     const fils = (Array.isArray(filaments) ? filaments : [])
       .filter((f) => f && Number.isInteger(f.index) && f.index >= 0)
-      .map((f) => ({ index: f.index, fam: L.family(f.type), hex: hexOf(f.colour) }));
+      .map((f) => ({ index: f.index, fam: matOf(f.type), hex: hexOf(f.colour) }));
     const live = (Array.isArray(loaded) ? loaded : []).filter((h) => h && h.runout !== true);
-    const heads = L.normalizeLoaded(live).map((h) => ({ head: h.slot, fam: L.family(h.material), hex: h.hex }));
+    const heads = L.normalizeLoaded(live).map((h) => ({ head: h.slot, fam: matOf(h.material), hex: h.hex }));
+    // Nothing stated on one side is no reason to refuse; two different names are.
     const cost = (f, h) => {
       if (f.fam && h.fam && f.fam !== h.fam) return null;
       if (f.hex && h.hex) return KC().deltaE(f.hex, h.hex);
@@ -227,7 +229,7 @@
     const byIndex = {};
     for (const f of Array.isArray(c.filaments) ? c.filaments : []) byIndex[f.index] = f;
     const wanted = problems.map((p) => byIndex[p.index]).filter(Boolean)
-      .map((f) => ({ colour: f.colour || '', material: LC().family(f.type) || f.type || '' }));
+      .map((f) => ({ colour: f.colour || '', material: LC().kind(f.type) || f.type || '' }));
     const code = problems.some((p) => p.code === 'no-type') ? 'no-type'
       : problems.some((p) => p.code === 'no-head') ? 'no-head' : 'colour-far';
     return { ok: false, key: 'slicer.head_' + code.replace('-', '_'), wanted, heads };
@@ -293,6 +295,24 @@
    *         | { ok:false, verdict }                   nothing is sliced
    *         | { ok:true, want:{filaments}, colours:string[], modelSettings:string, map }}
    */
+  /**
+   * What a printer that reports no heads is sliced with: another printer's project says it itself, else
+   * the job does. [{ type, preset }] for choosePresets, or null when nobody says (the slicer's own last
+   * choice, as before). A project with several materials cannot be one preset: its type names them all,
+   * which no preset answers to.
+   */
+  function needWithoutHeads(input) {
+    const i = input || {};
+    if (i.plan === 'replace-config' && i.projectConfig) {
+      const all = projectFilaments(i.projectConfig);
+      const used = usedFilaments(i.settingsXml || '');
+      const fils = i.painted ? all : all.filter((f) => used.indexOf(f.index) >= 0);
+      const types = Array.from(new Set(fils.map((f) => f.type.trim()).filter(Boolean)));
+      if (types.length) return [{ type: types.join(' + '), preset: types.length === 1 ? fils[0].preset : '' }];
+    }
+    const own = typeof i.material === 'string' ? i.material.trim() : '';
+    return own ? [{ type: own, preset: '' }] : null;
+  }
   /**
    * The filaments a slice prints with, as forSlice reads them: a foreign
    * project's own (only those the plate uses), else one per used extruder of
@@ -445,7 +465,7 @@
     return { loaded: live, count };
   }
 
-  const api = { fromU1, projectFilaments, usedFilaments, mapToHeads, remapExtruders, slots, verdict, say, check, forSlice, target, filamentsFor, applySubstitutes, proposal };
+  const api = { fromU1, projectFilaments, usedFilaments, mapToHeads, remapExtruders, slots, verdict, say, check, forSlice, target, filamentsFor, needWithoutHeads, applySubstitutes, proposal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytHeadMap = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -33,6 +33,7 @@ final class PhoneScreenWordsTests: XCTestCase {
         "store.ask_cancelled", "store.ask_partly_paid", "store.ask_partly_refunded", "store.ask_refunded",
         "store.ask_reserved", "store.ask_unknown", "store.follow_up_gone", "store.follow_up_paid",
         "store.message_price", "store.paid_hint", "store.paid_not_q",
+        "paper.statement.store",                                                      // and on the customer's own statement
     ]
 
     func testEnglishScreensSayJobAndCustomer() throws {

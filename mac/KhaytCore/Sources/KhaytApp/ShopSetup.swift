@@ -122,6 +122,8 @@ struct ShopSetup: Equatable {
             // that SAYS it is VAT-registered gets ZATCA invoices, and VAT with
             // them; unticked, no ZATCA — whatever an older book assumed.
             if registered != currentlyZatca { form["enableZatca"] = .bool(registered) }
+            // No VAT either: the switch and the rates (`settings-edit` writes both), or the bills keep it.
+            if !registered, currentlyChargesVat { form["enableVat"] = .bool(false) }
             if registered {
                 let rate = vatRate > 0 ? vatRate : 15
                 if !currentlyChargesVat || rate != currentVatRate {
@@ -142,13 +144,8 @@ struct ShopSetup: Equatable {
         return form.isEmpty ? nil : form
     }
 
-    /// Whether the book has ZATCA invoices on. A book that never stored the
-    /// key predates the default changing and was on (the desktop's load
-    /// migration, `renderer/app-state.js`); a new one stores `false`.
-    static func zatcaReading(_ settings: [String: JSONValue]) -> Bool {
-        if case .bool(let on)? = settings["enableZatca"] { return on }
-        return true
-    }
+    /// Whether the book has ZATCA invoices on (`ZatcaPaper.reading`). A new book stores `false`.
+    static func zatcaReading(_ settings: [String: JSONValue]) -> Bool { ZatcaPaper.reading(settings) }
 
     /// The machine exactly as the Machine sheet would send it for a new
     /// printer with these fields filled and everything else left alone: the
@@ -203,10 +200,15 @@ struct ShopSetup: Equatable {
                       today: String = Shop.today()) async throws {
         let held = Shop.settings(root)
         let rates = Self.settingsReading(held)
-        if let form = setup.settingsForm(currentCurrency: rates.currency,
+        if var form = setup.settingsForm(currentCurrency: rates.currency,
                                          currentlyChargesVat: rates.chargesVat,
                                          currentVatRate: rates.vatRate,
                                          currentlyZatca: Self.zatcaReading(held)) {
+            // VAT switched on in a book with no ZATCA switch: the switch is what the shop was shown, not
+            // what a later load would take the new VAT to mean (`ZatcaPaper.said`).
+            if held["enableZatca"] == nil, form["enableZatca"] == nil, form["enableVat"] != nil {
+                form["enableZatca"] = .bool(Self.zatcaReading(held))
+            }
             try await Shop.applySettings(to: &root, form: form, country: nil, engine: engine)
         }
         if let input = setup.machineInput {
@@ -241,10 +243,9 @@ struct ShopSetup: Equatable {
         -> (currency: String, chargesVat: Bool, vatRate: Double) {
         let currency: String
         if case .string(let c)? = settings["currency"], !c.isEmpty { currency = c } else { currency = "SAR" }
-        let vat: Bool
-        if case .bool(let b)? = settings["enableVat"] { vat = b } else { vat = false }
-        let rate = Shop.plainNumber(settings["vatRate"]) ?? 15
-        return (currency, vat, rate)
+        // As Settings and the papers read it, by the rates the bills are charged with.
+        let read = SettingsReader(settings: settings)
+        return (currency, read.chargesVat, read.profileRate ?? read.number("vatRate", 15))
     }
 
     // MARK: - When to offer it

@@ -2598,7 +2598,7 @@ function trackShipment(trackingNumber, carrier) {
     const T = global.KhaytTax, SE = global.KhaytSpoolEdit;
     const reclaimsTax = !!(T && T.profileFromSettings && (T.profileFromSettings(settings).rates || []).length);
     const costOf = (i) => ((SE && typeof SE.netCost === 'function' && i.cost != null) ? SE.netCost(i, reclaimsTax) : (+i.cost || 0));
-    const weightOf = (i) => +(i.spoolWeight ?? i.weight) || 1000;
+    const weightOf = (i) => +i.spoolWeight || 1000;   // its size, never what is left of it
     const low = (s) => String(s || '').trim().toLowerCase();
     let item = null;
     if (choice && choice.material) {

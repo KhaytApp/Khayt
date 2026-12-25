@@ -48,12 +48,12 @@ const PROFILES = [
   },
   {
     id: 'bambu-x1c', name: 'Bambu Lab X1 Carbon', vendor: 'Bambu Lab', flavour: 'bambu',
-    maxColors: 4, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
+    maxColors: 4, bed: { x: 256, y: 256, z: 250 }, nozzle: 0.4,
     printerModel: 'Bambu Lab X1 Carbon', printerSettingsId: 'Bambu Lab X1 Carbon 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS',
   },
   {
     id: 'bambu-p1s', name: 'Bambu Lab P1S', vendor: 'Bambu Lab', flavour: 'bambu',
-    maxColors: 4, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
+    maxColors: 4, bed: { x: 256, y: 256, z: 250 }, nozzle: 0.4,
     printerModel: 'Bambu Lab P1S', printerSettingsId: 'Bambu Lab P1S 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS',
   },
   {
@@ -164,7 +164,7 @@ const PROFILES = [
   },
   {
     id: 'bambu-x1e', name: 'Bambu Lab X1E', vendor: 'Bambu Lab', flavour: 'bambu',
-    maxColors: 4, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
+    maxColors: 4, bed: { x: 256, y: 256, z: 250 }, nozzle: 0.4,
     printerModel: 'Bambu Lab X1E', gcodeFlavour: 'marlin', system: 'AMS',
   },
   {

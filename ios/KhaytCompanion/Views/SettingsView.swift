@@ -104,7 +104,7 @@ struct SettingsView: View {
     @ViewBuilder
     private func link(_ route: SettingsRoute, last: Bool) -> some View {
         let row = SettingsRow(title: L10n.tr(route.titleKey), subtitle: subtitle(route), state: state(route),
-                              external: opensSafari(route), last: last)
+                              subtitleLines: route == .shop ? 3 : (route == .notifications ? 2 : 1), external: opensSafari(route), last: last)
         switch route.destination {
         case .page:
             NavigationLink(value: route) { row }.buttonStyle(.plain)
@@ -173,7 +173,9 @@ struct SettingsView: View {
             return ActiveCountSender.ready ? nil : L10n.tr("settings.privacy_policy")
         case .security: return nil
         case .shop:
-            return [settings.shopLabel, L10n.tr("settings.shop.readonly")].filter { !$0.isEmpty }.joined(separator: " · ")
+            // The shop's name on its own line, then what this page is.
+            let name = settings.shopLabel
+            return (name.isEmpty ? "" : PrintedOutside.isolated(name) + "\n") + L10n.tr("settings.shop.readonly")
         case .mac:
             return settings.macAddress
         case .internet: return L10n.tr("internet.switch")
@@ -349,6 +351,7 @@ struct SettingsRow: View {
     let title: String
     var subtitle: String?
     var state: SettingsState?
+    var subtitleLines = 1
     var external = false
     var last = false
 
@@ -362,7 +365,7 @@ struct SettingsRow: View {
                     Text(subtitle)
                         .font(.khayt(12.5, relativeTo: .footnote))
                         .foregroundStyle(KhaytDesign.note)
-                        .lineLimit(1)
+                        .lineLimit(subtitleLines)
                 }
             }
             Spacer(minLength: 8)
@@ -720,8 +723,8 @@ struct SettingsMacPage: View {
             .buttonStyle(.plain)
             if showConnection {
                 VStack(alignment: .leading, spacing: 10) {
-                    TextField(L10n.tr("settings.shop_name"), text: $settings.shopLabel)
-                    TextField(L10n.tr("settings.host"), text: $settings.host)
+                    TextField(L10n.tr("settings.shop_name"), text: $settings.shopLabel, prompt: .hint(L10n.tr("settings.shop_name")))
+                    TextField(L10n.tr("settings.host"), text: $settings.host, prompt: .hint(L10n.tr("settings.host")))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
@@ -921,7 +924,7 @@ struct SettingsCloudPage: View {
                     Button {
                         Task {
                             cloudSyncing = true
-                            await api.syncThroughCloud()
+                            await api.syncThroughCloud(byHand: true)
                             cloudSyncing = false
                         }
                     } label: {

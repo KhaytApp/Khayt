@@ -94,6 +94,19 @@ jobs:
           echo "tag=v$V"    >> "$GITHUB_OUTPUT"
           echo "Khayt for macOS $V (build $B)"
 
+      # Sparkle offers an update by its build number alone: one that isn't higher than what is
+      # out reaches nobody.
+      - name: The build number must be higher than what is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          BUILD: ${{ steps.v.outputs.build }}
+        run: |
+          set -euo pipefail
+          said="$(node scripts/check-mac-build-number.js "$VERSION" "$BUILD" 2>&1 || true)"
+          [ "${said%%$'\n'*}" = "the build number may go out" ] || { echo "::error::${said:-the build number could not be checked}"; exit 1; }
+          echo "$said"
+
       # The same keychain the Electron lane builds, and for the same reason —
       # electron-builder is not involved here, but `codesign` is, and the
       # runner image moving broke that lane in exactly this step.
@@ -284,6 +297,19 @@ jobs:
             exit 1
           fi
 
+      # Sparkle offers an update by its build number alone: one that isn't higher than what is
+      # out reaches nobody. Asked again: another build can have gone out during this one.
+      - name: The build number must still be higher than what is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+        run: |
+          set -euo pipefail
+          said="$(node scripts/check-mac-build-number.js "$VERSION" "$BUILD" 2>&1 || true)"
+          [ "${said%%$'\n'*}" = "the build number may go out" ] || { echo "::error::${said:-the build number could not be checked}"; exit 1; }
+          echo "$said"
+
       # The release FIRST, the feed after. A feed that advertises an asset
       # which is not uploaded yet sends every install that checks in between
       # to a 404, and Sparkle reports that as a failed update.
@@ -349,12 +375,16 @@ jobs:
             echo "download link still resolves, but the version beside it is stale."
           }
           cd site
-          # ar/index.html is generated from index.html, so the version just written
-          # reaches the Arabic page too (the site's sync-release.yml does the same).
-          node scripts/make-ar.js || echo "::warning::could not regenerate ar/index.html"
+          # The other eight languages are generated from index.html, so the version just
+          # written reaches them too (the site's sync-release.yml does the same).
+          node scripts/make-ar.js || echo "::warning::could not regenerate the home page in the other languages"
           git config user.name  "khayt-release"
           git config user.email "release@khaytapp.com"
-          git add mac/appcast.xml index.html ar/index.html
+          git add mac/appcast.xml
+          # All nine home pages, checked one by one. One that can't be changed is named in a
+          # warning; the feed goes out all the same.
+          node ../scripts/mac-site-pages.js . "${{ needs.build.outputs.version }}" \
+            || echo "::warning::the home pages were not all changed: look at the Mac version on khaytapp.com in every language"
           git commit -m "Khayt for macOS ${{ needs.build.outputs.version }}: the Sparkle feed" || {
             echo "nothing to commit — the feed already names this build"; exit 0; }
           git push

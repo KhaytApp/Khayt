@@ -81,7 +81,7 @@ enum CareRules {
     }
 
     private static func jsNumberText(_ n: Double) -> String {
-        if n.isFinite, n == n.rounded(), abs(n) < 1e21 { return String(Int64(n)) }
+        if n.isFinite, n == n.rounded(), abs(n) < 1e21 { return JSRead.wholeText(n) }
         return String(n)
     }
 
@@ -144,7 +144,7 @@ enum CareRules {
     static func iso(ms: Double) -> String {
         let whole = ms.rounded(.towardZero)
         let seconds = (whole / 1000).rounded(.down)
-        let millis = Int(whole - seconds * 1000)
+        let millis = Int(held: whole - seconds * 1000)
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -171,6 +171,20 @@ enum CareRules {
         var hoursRemaining: Double?
         var daysRemaining: Double?
         var deferred: Bool
+    }
+
+    /// Over by this much, the date or the hour has passed (`statusWord`).
+    static let overHours = -0.1
+    static let overDays = -1.0
+
+    /// `statusWord`: what a level is CALLED. "due" reads "overdue" once a clock
+    /// is past by a tenth of an hour or a whole day. The level still decides
+    /// order, colour and counts.
+    static func statusWord(_ st: Status) -> String {
+        guard st.status == "due" else { return st.status }
+        if let h = st.hoursRemaining, h <= overHours { return "overdue" }
+        if let d = st.daysRemaining, d <= overDays { return "overdue" }
+        return "due"
     }
 
     struct Deferral: Equatable {

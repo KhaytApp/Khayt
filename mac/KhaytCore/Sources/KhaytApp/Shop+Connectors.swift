@@ -202,7 +202,7 @@ extension Shop {
     static func refreshLine(_ consent: JSONValue, words: Words) -> String? {
         let c = object(consent)
         guard let every = Shop.plainNumber(c["every"]), every > 0, let host = Shop.plainString(c["host"]) else { return nil }
-        return words.callIt("plg.consent_refresh", ["n": .string(String(Int(every))), "host": .string(host),
+        return words.callIt("plg.consent_refresh", ["n": .string(String(Int(saturating: every))), "host": .string(host),
                                                     "field": .string(Shop.plainString(c["fieldLabel"]) ?? "")])
     }
 

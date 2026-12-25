@@ -53,4 +53,22 @@ final class PriceToSetRuleTests: XCTestCase {
             if let price { XCTAssertEqual(o["price"], .number(price)) }
         }
     }
+
+    /// What the customer reads on WhatsApp never says 0 for a price nobody set.
+    @MainActor
+    func testTheWhatsAppTextNeverSaysZero() async throws {
+        let api = KhaytAPIClient(settings: ConnectionSettings(), book: book)
+        for status in ["quote", "pending", "printing", "ready", "delivered"] {
+            try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string(status) }
+            for lang in ["en", "ar"] {
+                let text = await api.whatsAppUpdate(orderId: "J-1", lang: lang)?.text ?? ""
+                XCTAssertFalse(StoreNumbers.zero(in: text), "\(status) \(lang): \(text)")
+            }
+        }
+    }
+}
+
+/// A 0 standing as an amount: "0", "0.00", "SAR 0".
+enum StoreNumbers {
+    static func zero(in text: String) -> Bool { text.range(of: #"(?<![\d.,/:-])0([.,]0+)?(?![\d.,/:-]*\d)"#, options: .regularExpression) != nil }
 }

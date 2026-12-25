@@ -45,6 +45,24 @@ final class SampleShopArabicTests: XCTestCase {
         XCTAssertEqual(used.subtracting(SampleShop.arabicNames.keys), [], "a sample name with no Arabic")
     }
 
+    /// A part with no name left its line on the sample's invoice blank (Dec 24).
+    func testEveryPartHasANameInTheBooksLanguage() {
+        for language in ["en", "ar"] {
+            let book = SampleShop.book(language: language)
+            guard case .array(let made)? = book["products"] else { return XCTFail("no products") }
+            let products = made.compactMap { v -> [String: JSONValue]? in if case .object(let o) = v { return o }; return nil }
+            XCTAssertFalse(products.isEmpty)
+            for row in jobs(book) + products {
+                guard case .array(let parts)? = row["parts"], !parts.isEmpty else { return XCTFail("no parts: \(row["id"] ?? .null)") }
+                for case .object(let part) in parts {
+                    guard case .string(let name)? = part["name"], !name.isEmpty else { return XCTFail("a part with no name: \(row["id"] ?? .null)") }
+                    let isArabic = name.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+                    XCTAssertEqual(isArabic, language == "ar", name)
+                }
+            }
+        }
+    }
+
     func testAThumbnailIsDecodedOnce() throws {
         let png = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { ctx in
             UIColor.green.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 4))

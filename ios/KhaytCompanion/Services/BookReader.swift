@@ -1,5 +1,6 @@
 import Foundation
 import KhaytCore
+import os
 
 /**
  * Reading the shop's own records, on the phone, with nothing to ask.
@@ -316,13 +317,18 @@ actor BookReader {
     /// owed again if the edit moves the page (what was published does not show
     /// it), and that copy's rev as its base.
     ///
+    /// The same for any record that came back with nothing but a higher rev: a
+    /// computer that settles a tie sends the copy it kept one rev up (`lib/sync.js
+    /// applyDeltas`, `stampTies`), and an edit made here on that very copy is no
+    /// conflict with it. A delete has no copy to move: it is refused and named.
+    ///
     /// Only an edit made from the baseline's own copy (`noted`): one already
     /// waiting on a real conflict has an older base, and stays refused however
     /// often the page is published after it.
     nonisolated static func pageOnly(_ edited: Set<String>, local: [String: JSONValue], baseline: [String: JSONValue],
                                      upstream: [String: JSONValue], held: Set<String>, noted: [String: Double]) -> PageOnly {
         var out = PageOnly()
-        for key in edited.subtracting(held) where key.hasPrefix("printLog/") {
+        for key in edited.subtracting(held) {
             guard let mine = ImportHold.row(local, key), let was = ImportHold.row(baseline, key),
                   let theirs = ImportHold.row(upstream, key), rev(theirs) > rev(was), noted[key] ?? rev(was) == rev(was),
                   PortalMark.same(theirs, was) else { continue }
@@ -563,7 +569,7 @@ actor BookReader {
                              orderId: order.isEmpty ? nil : order)
             }.sorted { $0.at > $1.at }.prefix(30).map { $0 }
         }()
-        let terms = Int(number(client["paymentTermsDays"]))
+        let terms = Int(held: number(client["paymentTermsDays"]))
         // Owed is `owedByOrder`'s, in the shop's currency.
         let code = text(settings["currency"])
         return CustomerSummary(
@@ -696,7 +702,7 @@ actor BookReader {
             }
             func number(_ v: JSONValue?) -> Int? {
                 switch v {
-                case .number(let n)? where n > 0: return Int(n.rounded())
+                case .number(let n)? where n > 0: return Int(held: n.rounded())
                 case .string(let t)?: return Int(t).flatMap { $0 > 0 ? $0 : nil }
                 default: return nil
                 }
@@ -1117,9 +1123,25 @@ actor BookReader {
     /// Collections the phone READS and never sends. The catalogue reaches
     /// the phone without the Mac's file paths and documents (`BookScope.trimmed`),
     /// and sync replaces whole records: a product sent back from here would
-    /// wipe them on the Mac. So they are left out of every outbox, whatever
+    /// wipe them on the Mac. The library the same: the phone's copy is slimmed
+    /// (`LibraryCopy`), and a model joined from several would come back without
+    /// its parts. So they are left out of every outbox, whatever
     /// happened to them on the phone.
-    nonisolated static let neverSent: Set<String> = ["products"]
+    ///
+    /// BEFORE the phone can edit a model (favourite, tag, file it; planned for
+    /// January): such an edit is dropped HERE without a word. It needs a route
+    /// of its own first, that sends the one field and never the slimmed record.
+    nonisolated static let neverSent: Set<String> = ["products", "printFiles"]
+
+    /// The never-sent collections whose rows differ from what the shop sent:
+    /// something on the phone edited them, and that edit goes nowhere.
+    nonisolated static func neverSentEdits(local: [String: JSONValue], server: [String: JSONValue]) -> [String] {
+        func rows(_ store: [String: JSONValue], _ c: String) -> [JSONValue] {
+            if case .array(let list)? = store[c] { return list }
+            return []
+        }
+        return neverSent.filter { rows(local, $0) != rows(server, $0) }.sorted()
+    }
 
     /// What this phone sends: `changesToSend` over everything but `neverSent`.
     /// Every outbox on the phone is built here.
@@ -1139,6 +1161,14 @@ actor BookReader {
             }
             return out
         }
+        #if DEBUG
+        // Said to whoever builds that screen, not a stop: tests do this on purpose.
+        let lost = neverSentEdits(local: local, server: server)
+        if !lost.isEmpty {
+            Logger(subsystem: "com.khaytapp.companion", category: "outbox")
+                .fault("edited on this phone and never sent: \(lost.joined(separator: ", "), privacy: .public)")
+        }
+        #endif
         return try await engine.changesToSend(local: without(local), server: without(server))
     }
 

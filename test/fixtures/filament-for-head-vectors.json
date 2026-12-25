@@ -1,0 +1,1744 @@
+{
+  "printer": "Snapmaker U1 (0.4 nozzle)",
+  "cases": [
+    {
+      "why": "PETG on a head: its preset, though the printer's default is PLA",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": null,
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PETG @U1"
+      ]
+    },
+    {
+      "why": "PETG on a head: its preset, though PLA was last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PETG @U1"
+      ]
+    },
+    {
+      "why": "PLA on a head, though PETG was last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PETG @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PLA @U1"
+      ]
+    },
+    {
+      "why": "the last used preset is kept when it is the head's material",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Shop PETG",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Shop PETG"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Shop PETG"
+      ]
+    },
+    {
+      "why": "the project's own preset goes first",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Shop PETG",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PETG @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": "Shop PETG"
+        }
+      ],
+      "want": [
+        "Shop PETG"
+      ]
+    },
+    {
+      "why": "a preset's type counts, not its name",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "PETG-like stuff @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "PETG-like stuff @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PETG @U1"
+      ]
+    },
+    {
+      "why": "two heads, two materials; an unused head takes the first one's",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": null,
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        null,
+        {
+          "type": "PETG",
+          "preset": ""
+        },
+        {
+          "type": "TPU 95A",
+          "preset": ""
+        },
+        null
+      ],
+      "want": [
+        "Generic PETG @U1",
+        "Generic PETG @U1",
+        "Generic TPU @U1",
+        "Generic PETG @U1"
+      ]
+    },
+    {
+      "why": "no ABS preset at all: refused, never another material's",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "ABS",
+          "preset": ""
+        }
+      ],
+      "want": {
+        "key": "slicer.no_material_profile",
+        "params": {
+          "material": "ABS",
+          "printer": "Snapmaker U1 (0.4 nozzle)"
+        }
+      }
+    },
+    {
+      "why": "an ABS preset for another printer: refused",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "ABS @Other",
+          "filament_type": [
+            "ABS"
+          ],
+          "compatible_printers": [
+            "Other 0.4 nozzle"
+          ]
+        }
+      ],
+      "last": null,
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA",
+          "preset": ""
+        },
+        {
+          "type": "ABS",
+          "preset": ""
+        }
+      ],
+      "want": {
+        "key": "slicer.no_material_profile",
+        "params": {
+          "material": "ABS",
+          "printer": "Snapmaker U1 (0.4 nozzle)"
+        }
+      }
+    },
+    {
+      "why": "PLA on a U1 head, with all five on the shelf and PLA last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ABS @U1",
+          "filament_type": [
+            "ABS"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ASA @U1",
+          "filament_type": [
+            "ASA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PLA @U1"
+      ]
+    },
+    {
+      "why": "PETG on a U1 head, with all five on the shelf and PLA last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ABS @U1",
+          "filament_type": [
+            "ABS"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ASA @U1",
+          "filament_type": [
+            "ASA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PETG @U1"
+      ]
+    },
+    {
+      "why": "ABS on a U1 head, with all five on the shelf and PLA last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ABS @U1",
+          "filament_type": [
+            "ABS"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ASA @U1",
+          "filament_type": [
+            "ASA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "ABS",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic ABS @U1"
+      ]
+    },
+    {
+      "why": "ASA on a U1 head, with all five on the shelf and PLA last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ABS @U1",
+          "filament_type": [
+            "ABS"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ASA @U1",
+          "filament_type": [
+            "ASA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "ASA",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic ASA @U1"
+      ]
+    },
+    {
+      "why": "TPU on a U1 head, with all five on the shelf and PLA last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ABS @U1",
+          "filament_type": [
+            "ABS"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ASA @U1",
+          "filament_type": [
+            "ASA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "TPU",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic TPU @U1"
+      ]
+    },
+    {
+      "why": "a printer without heads: one filament, the job's material",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ABS @U1",
+          "filament_type": [
+            "ABS"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic ASA @U1",
+          "filament_type": [
+            "ASA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PETG @U1"
+      ]
+    },
+    {
+      "why": "PETG-CF is not PETG",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PETG @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG-CF",
+          "preset": ""
+        }
+      ],
+      "want": {
+        "key": "slicer.no_material_profile",
+        "params": {
+          "material": "PETG-CF",
+          "printer": "Snapmaker U1 (0.4 nozzle)"
+        }
+      }
+    },
+    {
+      "why": "PETG is not PETG-CF",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG-CF @U1",
+          "filament_type": [
+            "PETG-CF"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PETG-CF @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": {
+        "key": "slicer.no_material_profile",
+        "params": {
+          "material": "PETG",
+          "printer": "Snapmaker U1 (0.4 nozzle)"
+        }
+      }
+    },
+    {
+      "why": "PETG-CF gets its own, though PETG was last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG-CF @U1",
+          "filament_type": [
+            "PETG-CF"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PETG @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PETG-CF",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PETG-CF @U1"
+      ]
+    },
+    {
+      "why": "PLA+ is asked for as PLA",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PETG @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA+",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PLA @U1"
+      ]
+    },
+    {
+      "why": "PLA Silk: the maker calls this one PLA",
+      "filaments": [
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PLA Silk @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": null,
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA Silk",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PLA Silk @U1"
+      ]
+    },
+    {
+      "why": "PLA: a preset its maker calls \"PLA Silk\" is not PLA",
+      "filaments": [
+        {
+          "name": "Shiny @U1",
+          "filament_type": [
+            "PLA Silk"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Shiny @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA",
+          "preset": ""
+        }
+      ],
+      "want": {
+        "key": "slicer.no_material_profile",
+        "params": {
+          "material": "PLA",
+          "printer": "Snapmaker U1 (0.4 nozzle)"
+        }
+      }
+    },
+    {
+      "why": "PLA Silk: a preset its maker calls exactly that",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Shiny @U1",
+          "filament_type": [
+            "PLA Silk"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Shiny @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA Silk",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Shiny @U1"
+      ]
+    },
+    {
+      "why": "a support filament is not the PLA of a part",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic Support For PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ],
+          "filament_is_support": [
+            "1"
+          ]
+        }
+      ],
+      "last": [
+        "Generic Support For PLA @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PLA @U1"
+      ]
+    },
+    {
+      "why": "an unknown material is refused, whatever was last used",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PETG @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "Moonstuff",
+          "preset": ""
+        }
+      ],
+      "want": {
+        "key": "slicer.no_material_profile",
+        "params": {
+          "material": "Moonstuff",
+          "printer": "Snapmaker U1 (0.4 nozzle)"
+        }
+      }
+    },
+    {
+      "why": "a project of two materials on a printer without heads",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": null,
+      "byDefault": "Generic PLA @U1",
+      "heads": [
+        {
+          "type": "PLA + PETG",
+          "preset": ""
+        }
+      ],
+      "want": {
+        "key": "slicer.no_material_profile",
+        "params": {
+          "material": "PLA + PETG",
+          "printer": "Snapmaker U1 (0.4 nozzle)"
+        }
+      }
+    },
+    {
+      "why": "no material said: the filament last used, as before",
+      "filaments": [
+        {
+          "name": "Generic PLA @U1",
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic PETG @U1",
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        },
+        {
+          "name": "Generic TPU @U1",
+          "filament_type": [
+            "TPU"
+          ],
+          "compatible_printers": [
+            "Snapmaker U1 (0.4 nozzle)"
+          ]
+        }
+      ],
+      "last": [
+        "Generic PETG @U1"
+      ],
+      "byDefault": "Generic PLA @U1",
+      "heads": null,
+      "want": [
+        "Generic PETG @U1"
+      ]
+    }
+  ],
+  "trees": [
+    {
+      "why": "a parent of the same name in another maker's folder is not this preset's parent",
+      "files": {
+        "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+          "type": "machine",
+          "name": "K1 0.4 nozzle",
+          "default_filament_profile": [
+            "Zed PLA"
+          ]
+        },
+        "app/profiles/Zed/process/p.json": {
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        },
+        "app/profiles/Ace/filament/base.json": {
+          "filament_type": [
+            "PLA"
+          ]
+        },
+        "app/profiles/Zed/filament/base.json": {
+          "filament_type": [
+            "PETG"
+          ]
+        },
+        "app/profiles/Zed/filament/Zed PETG.json": {
+          "inherits": "base",
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        },
+        "app/profiles/Zed/filament/Zed PLA.json": {
+          "filament_type": [
+            "PLA"
+          ],
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        }
+      },
+      "machine": "K1 0.4 nozzle",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Zed PETG"
+      ]
+    },
+    {
+      "why": "a preset that names no type is PLA to the slicer: not for an unknown material",
+      "files": {
+        "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+          "type": "machine",
+          "name": "K1 0.4 nozzle",
+          "default_filament_profile": [
+            "Zed PLA"
+          ]
+        },
+        "app/profiles/Zed/process/p.json": {
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        },
+        "app/profiles/Zed/filament/Zed PLA.json": {
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        }
+      },
+      "machine": "K1 0.4 nozzle",
+      "heads": [
+        {
+          "type": "Moonstuff",
+          "preset": ""
+        }
+      ],
+      "want": {
+        "key": "slicer.no_material_profile",
+        "params": {
+          "material": "Moonstuff",
+          "printer": "K1 0.4 nozzle"
+        }
+      }
+    },
+    {
+      "why": "and it is taken for PLA",
+      "files": {
+        "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+          "type": "machine",
+          "name": "K1 0.4 nozzle",
+          "default_filament_profile": [
+            "Zed PLA"
+          ]
+        },
+        "app/profiles/Zed/process/p.json": {
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        },
+        "app/profiles/Zed/filament/Zed PLA.json": {
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        }
+      },
+      "machine": "K1 0.4 nozzle",
+      "heads": [
+        {
+          "type": "PLA",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Zed PLA"
+      ]
+    },
+    {
+      "why": "the printer's own maker before the slicer's general preset",
+      "files": {
+        "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+          "type": "machine",
+          "name": "K1 0.4 nozzle",
+          "default_filament_profile": [
+            "Zed PLA"
+          ]
+        },
+        "app/profiles/Zed/process/p.json": {
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        },
+        "app/profiles/Lib/filament/Generic PETG @System.json": {
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": []
+        },
+        "app/profiles/Lib/filament/Bambu PETG Basic @System.json": {
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": []
+        },
+        "app/profiles/Zed/filament/Zed PETG.json": {
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        }
+      },
+      "machine": "K1 0.4 nozzle",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Zed PETG"
+      ]
+    },
+    {
+      "why": "the general preset when the maker has none: the generic one",
+      "files": {
+        "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+          "type": "machine",
+          "name": "K1 0.4 nozzle",
+          "default_filament_profile": [
+            "Zed PLA"
+          ]
+        },
+        "app/profiles/Zed/process/p.json": {
+          "compatible_printers": [
+            "K1 0.4 nozzle"
+          ]
+        },
+        "app/profiles/Lib/filament/Bambu PETG Basic @System.json": {
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": []
+        },
+        "app/profiles/Lib/filament/Generic PETG @System.json": {
+          "filament_type": [
+            "PETG"
+          ],
+          "compatible_printers": []
+        }
+      },
+      "machine": "K1 0.4 nozzle",
+      "heads": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ],
+      "want": [
+        "Generic PETG @System"
+      ]
+    }
+  ],
+  "kinds": {
+    "PLA": "PLA",
+    "PLA+": "PLA",
+    "PLA Silk": "PLA",
+    "PLA SnapSpeed": "PLA",
+    "pla": "PLA",
+    "PLA-CF": "PLA-CF",
+    "LW-PLA": "PLA-AERO",
+    "PETG": "PETG",
+    "PETG HF": "PETG",
+    "PETG-CF": "PETG-CF",
+    "PETG CF10": "PETG-CF",
+    "PETG-GF": "PETG-GF",
+    "PCTG": "PCTG",
+    "PET-CF": "PET-CF",
+    "ABS": "ABS",
+    "ABS-GF": "ABS-GF",
+    "ASA": "ASA",
+    "ASA-Aero": "ASA-AERO",
+    "TPU": "TPU",
+    "TPU 95A": "TPU",
+    "PA": "PA",
+    "Nylon": "PA",
+    "PA6-CF": "PA6-CF",
+    "PA 12": "PA12",
+    "PAHT-CF": "PAHT-CF",
+    "PPA-CF": "PPA-CF",
+    "PC": "PC",
+    "PC-ABS": "",
+    "Generic": "",
+    "Silk": "",
+    "Moonstuff": "",
+    "": ""
+  },
+  "without": [
+    {
+      "why": "a bare model: the job's material",
+      "in": {
+        "plan": "stl",
+        "material": "PETG"
+      },
+      "want": [
+        {
+          "type": "PETG",
+          "preset": ""
+        }
+      ]
+    },
+    {
+      "why": "a bare model of a job with no material: nobody says",
+      "in": {
+        "plan": "stl",
+        "material": " "
+      },
+      "want": null
+    },
+    {
+      "why": "a 3MF without settings: the job's material",
+      "in": {
+        "plan": "add-config",
+        "material": "ABS"
+      },
+      "want": [
+        {
+          "type": "ABS",
+          "preset": ""
+        }
+      ]
+    },
+    {
+      "why": "another printer's project: its own filament, not the job's",
+      "in": {
+        "plan": "replace-config",
+        "projectConfig": {
+          "filament_type": [
+            "PLA",
+            "PETG",
+            "PLA"
+          ],
+          "filament_colour": [
+            "#000000",
+            "#FFFFFF",
+            "#FF0000"
+          ],
+          "filament_settings_id": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "settingsXml": "<metadata key=\"extruder\" value=\"2\"/>",
+        "material": "ABS"
+      },
+      "want": [
+        {
+          "type": "PETG",
+          "preset": "B"
+        }
+      ]
+    },
+    {
+      "why": "two filaments of one material",
+      "in": {
+        "plan": "replace-config",
+        "projectConfig": {
+          "filament_type": [
+            "PLA",
+            "PETG",
+            "PLA"
+          ],
+          "filament_colour": [
+            "#000000",
+            "#FFFFFF",
+            "#FF0000"
+          ],
+          "filament_settings_id": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "settingsXml": "<metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"3\"/>"
+      },
+      "want": [
+        {
+          "type": "PLA",
+          "preset": "A"
+        }
+      ]
+    },
+    {
+      "why": "two materials",
+      "in": {
+        "plan": "replace-config",
+        "projectConfig": {
+          "filament_type": [
+            "PLA",
+            "PETG",
+            "PLA"
+          ],
+          "filament_colour": [
+            "#000000",
+            "#FFFFFF",
+            "#FF0000"
+          ],
+          "filament_settings_id": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "settingsXml": "<metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"2\"/>"
+      },
+      "want": [
+        {
+          "type": "PLA + PETG",
+          "preset": ""
+        }
+      ]
+    },
+    {
+      "why": "painted: every filament of the project may be used",
+      "in": {
+        "plan": "replace-config",
+        "projectConfig": {
+          "filament_type": [
+            "PLA",
+            "PETG",
+            "PLA"
+          ],
+          "filament_colour": [
+            "#000000",
+            "#FFFFFF",
+            "#FF0000"
+          ],
+          "filament_settings_id": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "settingsXml": "<metadata key=\"extruder\" value=\"1\"/>",
+        "painted": true
+      },
+      "want": [
+        {
+          "type": "PLA + PETG",
+          "preset": ""
+        }
+      ]
+    }
+  ],
+  "agree": [
+    {
+      "job": "PETG",
+      "head": "PETG",
+      "ok": true
+    },
+    {
+      "job": "PETG",
+      "head": "PLA",
+      "ok": false
+    },
+    {
+      "job": "PLA",
+      "head": "PLA Silk",
+      "ok": true
+    },
+    {
+      "job": "PETG-CF",
+      "head": "PETG",
+      "ok": false
+    },
+    {
+      "job": "PETG",
+      "head": "PETG-CF",
+      "ok": false
+    },
+    {
+      "job": "Moonstuff",
+      "head": "PLA",
+      "ok": false
+    },
+    {
+      "job": "Moonstuff",
+      "head": "moonstuff",
+      "ok": true
+    },
+    {
+      "job": "PETG",
+      "head": "",
+      "ok": true
+    }
+  ]
+}
