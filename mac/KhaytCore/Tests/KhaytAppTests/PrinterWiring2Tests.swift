@@ -77,7 +77,13 @@ struct PrinterWiring2Tests {
             #expect(Self.isInsideCommanding(at.lowerBound, in: sample) == inside, Comment(rawValue: call))
         }
         let phone = try String(contentsOf: Self.sources.appending(path: "Shop+PhonePrinter.swift"), encoding: .utf8)
-        #expect(phone.contains("printers.commanding(machine, shop: self)"), "a phone's pause or stop is a person's command too")
+        #expect(!phone.contains("PrinterControl.send("), "a phone's command goes out in one place, Shop+PhoneStops.swift")
+        let stops = try String(contentsOf: Self.sources.appending(path: "Shop+PhoneStops.swift"), encoding: .utf8)
+        let sends = stops.ranges(of: "PrinterControl.send(verb, to: machine")
+        #expect(sends.count == 1)
+        for at in sends {
+            #expect(Self.isInsideCommanding(at.lowerBound, in: stops), "a phone's pause or stop is a person's command too")
+        }
         let watch = try String(contentsOf: Self.sources.appending(path: "PrinterWatch.swift"), encoding: .utf8)
         // Nothing records an answer that was not asked through the yield.
         let direct = watch.components(separatedBy: "await hear(machine, engine: engine, shop: shop)").count - 1
