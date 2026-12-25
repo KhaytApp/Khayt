@@ -13,7 +13,7 @@ struct RestoreSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var working = false
     /// What has to be known before going on; asked once, then the button says "Restore Anyway".
-    @State private var ask = RestoreQuestion.none
+    @State var ask = RestoreQuestion.none
     @State private var entry = RestoreOwnerEntry()
 
     var body: some View {
