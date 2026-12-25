@@ -76,16 +76,30 @@ test('finished work is never pulled into attention, however late it was', () => 
   assert.equal(groupOf(res, 'done').items.length, 2);
 });
 
-test('longest-overdue leads the attention group', () => {
+test('attention: urgent before normal, then the longest overdue; a job that is not late comes after', () => {
   const res = groupQueue({
     orders: [
       order({ id: 'A', dueDate: ymd(-1) }),
       order({ id: 'B', dueDate: ymd(-9) }),
       order({ id: 'C', dueDate: ymd(-4) }),
+      order({ id: 'U', dueDate: ymd(-1), priorityLevel: 'urgent' }),
+      order({ id: 'DOWN', machineId: 'DEAD', dueDate: ymd(3) }),
+    ],
+    machines: [{ id: 'DEAD', name: 'Dead' }], statusCache: { DEAD: { error: 'ETIMEDOUT', consecutiveFailures: 5 } },
+    now: NOW,
+  });
+  assert.deepEqual(groupOf(res, 'attention').items.map((i) => i.order.id), ['U', 'B', 'C', 'A', 'DOWN']);
+});
+
+test('waiting jobs are in the one order: urgent without a date is due today, a high one waits behind dates', () => {
+  const res = groupQueue({
+    orders: [
+      order({ id: 'none' }), order({ id: 'soon', dueDate: ymd(1) }), order({ id: 'today', dueDate: ymd(0), status: 'queued' }),
+      order({ id: 'urgent', priorityLevel: 'urgent' }), order({ id: 'high', priorityLevel: 'high' }), order({ id: 'nostatus', status: '', dueDate: ymd(2) }),
     ],
     now: NOW,
   });
-  assert.deepEqual(groupOf(res, 'attention').items.map((i) => i.order.id), ['B', 'C', 'A']);
+  assert.deepEqual(groupOf(res, 'queued').items.map((i) => i.order.id), ['urgent', 'today', 'soon', 'nostatus', 'high', 'none']);
 });
 
 test('due today is not overdue', () => {
@@ -94,16 +108,18 @@ test('due today is not overdue', () => {
   assert.equal(groupOf(res, 'queued').items.length, 1);
 });
 
-test('quotes and voided orders stay out of the queue entirely', () => {
+test('quotes, voided, split and cancelled jobs stay out of the queue; a status nobody knows is seen', () => {
   const res = groupQueue({
     orders: [
       order({ id: 'Q', status: 'quote' }),
       order({ id: 'V', status: 'pending', voidedAt: '2026-07-01T00:00:00Z' }),
+      order({ id: 'S', status: 'split' }),
+      order({ id: 'C', status: 'cancelled' }),
       order({ id: 'U', status: 'weird_unknown_status' }),
     ],
     now: NOW,
   });
-  assert.equal(res.groups.reduce((n, g) => n + g.items.length, 0), 0);
+  assert.deepEqual(res.groups.flatMap((g) => g.items.map((i) => `${g.key}:${i.order.id}`)), ['queued:U']);
 });
 
 test('aggregates sum hours and money per group', () => {

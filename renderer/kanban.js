@@ -1445,10 +1445,8 @@ function renderMachineQueues() {
 
   const cards = machList.map(machine => {
     const activeOrder = printLog.find(o => locMatch(o) && o.status === 'printing' && (o.machineId === machine.id || o.machine === machine.name));
-    const queue = printLog
-      .filter(o => locMatch(o) && o.status === 'pending' && (o.machineId === machine.id || o.machine === machine.name))
-      .sort((a, b) => prioritySortValue(a) - prioritySortValue(b))
-      .slice(0, 5);
+    // Next on this printer, in the one order every app has (lib/job-order.js).
+    const queue = KhaytJobOrder.waitingFor(machine, printLog.filter(locMatch), machines).slice(0, 5);
 
     let progressRingHtml = '';
     if (activeOrder && activeOrder.printingStartedAt && +activeOrder.printTime > 0) {

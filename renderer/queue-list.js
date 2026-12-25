@@ -103,7 +103,9 @@
     if (row.reason) meta.push(reasonText(row));
     else if (o.dueDate) meta.push(tr('queue.due', 'due {d}').replace('{d}', o.dueDate));
 
-    const act = PRIMARY_ACTION[o.status];
+    // Queued, or no status at all, is a job that waits: Pending, here as on the board.
+    const status = !o.status || o.status === 'queued' ? 'pending' : o.status;
+    const act = PRIMARY_ACTION[status];
     // Same data-act/data-to contract the kanban card uses, so the existing
     // delegated handler on .kanban drives it.
     // Same emphasis as the kanban card's equivalent button (btn small primary).
@@ -118,7 +120,7 @@
       <span class="ql-stripe" aria-hidden="true"></span>
       <span class="ql-name">${esc(o.project || jobRef(o))} <em>— ${esc(sub)}</em></span>
       <span class="ql-meta">${esc(meta.join(' · '))}</span>
-      <span class="ql-state">${esc(tr('queue.' + o.status, o.status))}</span>
+      <span class="ql-state">${esc(tr('queue.' + status, status))}</span>
       <span class="ql-actions">${action}</span>
     </div>`;
   }
