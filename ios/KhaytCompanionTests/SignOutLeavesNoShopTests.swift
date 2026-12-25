@@ -344,6 +344,149 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try await expectNoShopLeft()
     }
 
+    /// Signed out of the cloud alone while a round's pull is out: the round
+    /// ends there. It sent this phone's waiting change after Sign out.
+    func testACloudRoundSendsNothingAfterSigningOutOfTheCloud() async throws {
+        let api = try await plantShop(pairedWithMac: true)
+        let book = try CompanionBook.inSharedContainer()
+        let session = try XCTUnwrap(api.cloud)
+        let cloud = CloudSyncTests.FakeCloud(dek: session.dek)
+        try cloud.setBase(try XCTUnwrap(book.baseline()), rev: 1)
+        let hold = Hold()
+        api.cloudFetchForTesting = { request in
+            await hold.once()
+            return try cloud.answer(request)
+        }
+        let round = Task { await api.syncThroughCloud() }
+        await hold.reached()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
+        hold.release()
+        _ = await round.value
+        XCTAssertFalse(cloud.requests.isEmpty, "the pull was out when Sign out landed")
+        XCTAssertFalse(cloud.requests.contains { $0.httpMethod == "POST" }, "the change was sent after Sign out")
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 1, "the change still waits, for the Mac")
+        XCTAssertEqual(EditJournal.read(book).map { $0.attempted == true }, [false], "it never left, so it can be undone")
+        api.unpair()
+        try await expectNoShopLeft()
+    }
+
+    /// Sign in tapped, the sheet closed, and the shop signed out of before the
+    /// answer came: the answer signed the phone in and its first pull brought
+    /// the whole shop back.
+    func testASignInAnsweredAfterSignOutBringsNothingBack() async throws {
+        let api = try await plantShop(pairedWithMac: true)
+        let session = try XCTUnwrap(api.cloud)
+        let cloud = CloudSyncTests.FakeCloud(dek: session.dek)
+        try cloud.setBase(try CompanionBook.inSharedContainer().read(), rev: 1)
+        api.cloudSavesForTesting = true
+        api.cloudFetchForTesting = { try cloud.answer($0) }
+        let hold = Hold()
+        api.cloudSignInForTesting = { await hold.once(); return session }
+        let signIn = Task { try await api.signInToCloud(url: "", email: "", password: "", passphrase: "") }
+        await hold.reached()
+        api.unpair()
+        hold.release()
+        do { _ = try await signIn.value; XCTFail("signed in after Sign out") } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        XCTAssertNil(api.cloud, "the phone is signed in again")
+        XCTAssertNil(CloudSession.load(), "the sign-in was saved")
+        XCTAssertTrue(cloud.requests.isEmpty, "the shop was asked for")
+        try await expectNoShopLeft()
+    }
+
+    /// A round of the last sign-in out while a new one is made: it put the
+    /// last session back over the new one, and was taken for its first pull.
+    func testARoundOfTheLastSignInDoesNotReplaceTheNewOne() async throws {
+        let api = try await plantShop(pairedWithMac: false)
+        let last = try XCTUnwrap(api.cloud)
+        let cloud = CloudSyncTests.FakeCloud(dek: last.dek)
+        try cloud.setBase(try XCTUnwrap(CompanionBook.inSharedContainer().baseline()), rev: 1)
+        let hold = Hold()
+        api.cloudSavesForTesting = true
+        api.cloudFetchForTesting = { request in
+            await hold.once()
+            return try cloud.answer(request)
+        }
+        let round = Task { await api.syncThroughCloud() }
+        await hold.reached()
+        let new = CloudSession(url: last.url, shopId: last.shopId, token: "new-\(marker)", dek: last.dek, role: "viewer", seenRev: nil)
+        api.cloudSignInForTesting = { new }
+        let signIn = Task { try await api.signInToCloud(url: "", email: "", password: "", passphrase: "") }
+        // The new sign-in is saved without waiting for the old round's answer.
+        let deadline = Date().addingTimeInterval(10)
+        while api.cloud?.token != new.token, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(api.cloud?.token, new.token, "the sign-in waited for the old round")
+        hold.release()
+        _ = await round.value
+        let refused = try await signIn.value
+        XCTAssertNil(refused)
+        XCTAssertEqual(api.cloud?.token, new.token, "the old round put its session back")
+        XCTAssertEqual(CloudSession.load()?.token, new.token, "the old session was saved over the new one")
+        XCTAssertEqual(api.cloud?.seenRev, 1, "the new sign-in made its own first pull")
+        api.unpair()
+        try await expectNoShopLeft()
+    }
+
+    /// Another shop's Mac takes the last shop's place while a cloud answer of
+    /// the last shop is still out: nothing of it is folded into the new book.
+    func testALastShopsCloudAnswerNeverReachesTheNextShopsBook() async throws {
+        let api = try await plantShop(pairedWithMac: false, protocols: [HeldMac.self])
+        let s = try XCTUnwrap(settings)
+        let book = try CompanionBook.inSharedContainer()
+        try book.markSynced(try book.read())
+        let cloud = CloudSyncTests.FakeCloud(dek: try XCTUnwrap(api.cloud).dek)
+        try cloud.setBase(try book.read(), rev: 1)
+        let holds = HoldBox()
+        api.cloudFetchForTesting = { request in
+            await holds.current?.once()
+            return try cloud.answer(request)
+        }
+        _ = await api.syncThroughCloud()                 // warm: the whole book, once
+        try cloud.append(["deltas": .array([.object(["collection": .string("clients"),
+                                                     "record": .object(["id": .string("C-9"), "name": .string("\(marker) Hana"),
+                                                                        "rev": .number(1)])])]),
+                          "tombstones": .array([])])
+        let hold = Hold()
+        holds.current = hold
+        let round = Task { await api.syncThroughCloud() }
+        await hold.reached()
+        api.leaveCloud(saidItWipes: false)
+        XCTAssertTrue(book.exists, "the last shop stays until the person removes it")
+        s.host = Self.host; s.port = 3300; s.pin = "12345678"; s.isPaired = true
+        HeldMac.store = ["settings": .object(["shopName": .string("Next shop"), "currency": .string("SAR"), "bookId": .string("bk-2")]),
+                         "clients": .array([.object(["id": .string("N-1"), "name": .string("Noura"), "rev": .number(1)])])]
+        HeldMac.hold.release()
+        _ = try await api.pullBook(into: book, replacingLastShop: true)
+        hold.release()
+        _ = await round.value
+        guard case .array(let clients)? = try book.read()["clients"] else { return XCTFail("no clients") }
+        XCTAssertEqual(clients.compactMap { (row: JSONValue) -> JSONValue? in if case .object(let o) = row { return o["id"] }; return nil }, [.string("N-1")],
+                       "the last shop's customer is in the next shop's book")
+        XCTAssertEqual(try book.read(), book.baseline(), "the next shop's book and its baseline are out of step")
+        api.unpair()
+        try await expectNoShopLeft()
+    }
+
+    /// The printers' readings asked for before signing out, of the shop or of
+    /// the cloud alone, are not drawn after it (a Lock Screen card starts from them).
+    func testReadingsThatComeBackAfterSigningOutAreDropped() async throws {
+        for signOut in [{ ShopGate.forget {} }, { ShopGate.signedOutOfCloud() }] {
+            let hold = Hold()
+            let row = MachineLiveStatus(id: "m1", name: "\(marker) U1", hasPrinterApi: true, state: "printing", progress: 40,
+                                        filename: nil, timeRemaining: 600, tempNozzle: nil, tempBed: nil, error: nil,
+                                        lastUpdated: nil, apiType: nil)
+            let printers = LivePrinters { await hold.once(); return LiveSnapshot(printers: [row], source: .cloud, reportedAt: Date()) }
+            let asked = Task { await printers.refresh() }
+            await hold.reached()
+            signOut()
+            hold.release()
+            await asked.value
+            XCTAssertTrue(printers.byMachine.isEmpty, "the old shop's printers are back")
+            await printers.refresh()
+            XCTAssertEqual(printers.byMachine.count, 1, "one asked for after it is drawn")
+        }
+    }
+
     /// SF-2: a print that ends as Sign out lands: its alert asks the queue
     /// (over the network here) and comes back after. It says nothing.
     func testAPrintAlertThatComesBackAfterSignOutSaysNothing() async throws {
