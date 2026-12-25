@@ -157,6 +157,29 @@ test('a project without those lists never reaches Bambu Studio, for a quote, a s
   assert.equal(s.ran.length, 2);
 });
 
+test('a project whose settings cannot be read never ends in a weight from Bambu Studio, whatever the arguments', async (t) => {
+  const s = shop(t);
+  const raw = (config) => writeZip([{ name: '3D/3dmodel.model', data: MODEL('BambuStudio-02.09.02.65') }, { name: 'Metadata/project_settings.config', data: config }]);
+  const whole = JSON.stringify(Object.assign({}, OWN, require('./fixtures/studio-lists-vectors.json').cases[0].projectConfig));
+  const own = '--load-settings "/x/machine.json;/x/process.json" --slice 0 --outputdir {outdir} {model}';
+  const { MAX_PROJECT_CONFIG } = require('../lib/main/orca-project.js');
+  assert.ok(MAX_PROJECT_CONFIG > 0);
+  const files = {
+    'cut off': s.put('cut.3mf', raw(whole.slice(0, -20))),
+    'not an object': s.put('list.3mf', raw('[1]')),
+    'larger than Khayt reads, fine for Bambu Studio': s.put('large.3mf', raw(whole + ' '.repeat(MAX_PROJECT_CONFIG))),
+    'no 3MF at all': s.put('none.3mf', 'not a 3MF'),
+  };
+  for (const [what, modelPath] of Object.entries(files)) for (const args of ['', own]) {
+    const r = await s.slice({ modelPath, slicerPath: s.studio, args });
+    assert.equal(keys(r), 'slicer.bambu_model', `${what}, ${args || 'no arguments'}`);
+    assert.equal(r.filamentGrams, undefined, what);
+  }
+  assert.equal(s.ran.length, 0, 'the slicer never ran');
+  // A model with no settings in it, and arguments that load the shop's own: as before.
+  assert.equal(keys(await s.slice({ modelPath: s.put('m.stl', STL), slicerPath: s.studio, args: own })), 'sliced');
+});
+
 test('a quote whose slice gives no weight changes nothing and never says it was applied', async () => {
   const src = read('renderer/wire-events.js');
   const from = src.indexOf("$('#btnSliceQuote')?.addEventListener('click', "), end = src.indexOf('\n  });\n', from);

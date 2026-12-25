@@ -1972,7 +1972,13 @@ function bambuStop(modelPath, slicerPath, args, bare, jobPrinter) {
   const q = { slicerPath, args, printers: [m.name, m.printer_model, jobPrinter && jobPrinter.name ? jobPrinter.name : jobPrinter, ...asked], needsSettings: true, application: '' };
   const short = (projectConfig) => SlicerProject.studioListsShort({ slicerPath, projectConfig });
   if (!SlicerProject.bambuSliceStop(q)) {   // no Bambu, not Bambu Studio, or arguments that load the shop's own settings
-    try { return short(projectConfigOf(modelPath).config) ? 'lists' : null; } catch (_) { return null; }
+    if (!SlicerProject.isStudio(slicerPath)) return null;
+    // Settings Khayt can't read, Bambu Studio may (a very large file): nobody can say what its lists hold.
+    try {
+      const { config, listed } = projectConfigOf(modelPath);
+      if (!config && /\.3mf$/i.test(modelPath) && (!listed.length || listed.some((e) => /(^|\/)Metadata\/project_settings\.config$/i.test(e.name)))) return 'model';
+      return short(config) ? 'lists' : null;
+    } catch (_) { return 'model'; }
   }
   let lists = false;
   if (/\.3mf$/i.test(modelPath)) try {
