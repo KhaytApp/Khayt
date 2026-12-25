@@ -4793,7 +4793,7 @@
   "log.show_archived": "Mostrar arquivados",
   "notif.title": "Notificações",
   "notif.count": "{n} avisos",
-  "notif.count_one": "{n} aviso",
+  "notif.count_one": "1 aviso",
   "notif.has_new": "há novidades",
   "notif.sep": ", ",
   "notif.all_clear": "Tudo em ordem — nenhum alerta ativo",

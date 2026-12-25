@@ -4792,7 +4792,7 @@
   "log.show_archived": "Afficher archivés",
   "notif.title": "Notifications",
   "notif.count": "{n} notifications",
-  "notif.count_one": "{n} notification",
+  "notif.count_one": "1 notification",
   "notif.has_new": "il y a du nouveau",
   "notif.sep": ", ",
   "notif.all_clear": "Tout est en ordre",

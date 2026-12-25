@@ -4792,7 +4792,7 @@
   "log.show_archived": "Archivierte zeigen",
   "notif.title": "Benachrichtigungen",
   "notif.count": "{n} Hinweise",
-  "notif.count_one": "{n} Hinweis",
+  "notif.count_one": "1 Hinweis",
   "notif.has_new": "Neues dabei",
   "notif.sep": ", ",
   "notif.all_clear": "Alles in Ordnung",

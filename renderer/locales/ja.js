@@ -4792,6 +4792,7 @@
   "log.show_archived": "アーカイブを表示",
   "notif.title": "通知",
   "notif.count": "{n}件の通知",
+  "notif.count_one": "1件の通知",
   "notif.has_new": "新着あり",
   "notif.sep": "、",
   "notif.all_clear": "すべて正常 — アクティブなアラートはありません",

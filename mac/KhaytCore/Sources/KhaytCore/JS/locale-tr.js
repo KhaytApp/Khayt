@@ -4792,6 +4792,7 @@
   "log.show_archived": "Arşivlenenleri göster",
   "notif.title": "Bildirimler",
   "notif.count": "{n} bildirim",
+  "notif.count_one": "1 bildirim",
   "notif.has_new": "yenisi var",
   "notif.sep": ", ",
   "notif.all_clear": "Her şey yolunda — etkin uyarı yok",

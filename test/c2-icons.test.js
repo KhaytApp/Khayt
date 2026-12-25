@@ -49,7 +49,7 @@ const CEILING = {
   'renderer/logs.js': 6,
   'renderer/machines.js': 9,
   'renderer/model-viewer.js': 1,
-  'renderer/notifications.js': 14,
+  'renderer/notifications.js': 13,
   'renderer/online.js': 6,
   'renderer/operations-extras.js': 1,
   'renderer/ops-locations.js': 1,

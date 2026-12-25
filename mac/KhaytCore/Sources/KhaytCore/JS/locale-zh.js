@@ -4792,6 +4792,7 @@
   "log.show_archived": "显示已归档",
   "notif.title": "通知",
   "notif.count": "{n} 条通知",
+  "notif.count_one": "1 条通知",
   "notif.has_new": "有新通知",
   "notif.sep": "，",
   "notif.all_clear": "一切正常",
