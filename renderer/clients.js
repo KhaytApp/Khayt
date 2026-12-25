@@ -806,6 +806,22 @@ function takeDownDeletedPages(orders) {
   return pages.length;
 }
 
+/**
+ * A pull just brought deletions made on another computer. That computer took the page down, but this one may
+ * have sent it again before it heard of the delete. `before`: the jobs as they were here. Only a page THIS
+ * computer sent last, of a job the book says was deleted; a job whose page another job carries on (an undone
+ * delete, back under a new id) is that job's own.
+ */
+function takeDownSyncedDeletes(before) {
+  const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  if (!self || typeof KhaytPortalRefresh === 'undefined') return 0;
+  const ids = new Set(), tokens = new Set();
+  for (const o of printLog) if (o) { ids.add(String(o.id)); if (o.trackingToken) tokens.add(String(o.trackingToken)); }
+  const deleted = new Set(tombstones.filter((x) => x && x.collection === 'printLog').map((x) => String(x.id)));
+  return takeDownDeletedPages((before || []).filter((o) => hasPortalPage(o) && !ids.has(String(o.id)) && deleted.has(String(o.id))
+    && !tokens.has(String(o.trackingToken)) && (KhaytPortalRefresh.pageBy(o) || {}).id === self));
+}
+
 /** A customer fully erased: their name leaves the entries, their pages still come down. */
 function forgetNameOnTakedowns(clientId) {
   for (const shop of Object.keys(takedownsAll())) {
@@ -2196,6 +2212,7 @@ function openCampaignModal() {
     openClientEditor,
     deleteClient,
     runPortalTakedowns,
+    takeDownSyncedDeletes,
     takeDownDeletedPages,
     takeDownIfDeleted, heldAsItWentDown,
     unpublishRestored,

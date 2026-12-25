@@ -433,3 +433,22 @@ test('the client hands `held` on, and only an object', async () => {
     try { assert.deepEqual(await C.unpublishPortal(`http://127.0.0.1:${server.address().port}`, 's1', 'tk', 'tok'), want); } finally { server.close(); }
   }
 });
+
+test('sync brings a delete: this computer takes down the page it sent last itself, and no other', async () => {
+  const P = require('../lib/portal-refresh.js');
+  const by = (id) => ({ portalPageBy: { id, at: '2026-12-25T08:00:00.000Z' } });
+  assert.equal(P.pageBy(by('pc-A')).id, 'pc-A', 'the mark as the rule reads it');
+  const job = (id, over) => quote({ id, trackingToken: 'tok' + id, ...by('pc-A'), ...over });
+  const before = [job('mine'), job('theirs', by('pc-B')), job('nobody', { portalPageBy: undefined }), job('down', { cloudPublished: false }), job('stays'), job('vanished'), job('undone')];
+  const run = (self, dead = ['mine', 'theirs', 'nobody', 'down', 'undone']) => {
+    const s = shop({ orders: [before[4], quote({ id: 'undone-2', trackingToken: 'tokundone', cloudPublished: false })] });
+    Object.assign(s.w, { KhaytPortalRefresh: P, knownComputer: () => self, tombstones: dead.map((id) => ({ collection: 'printLog', id })).concat({ collection: 'clients', id: 'vanished' }) });
+    return { s, n: s.w.takeDownSyncedDeletes(before) };
+  };
+  const a = run('pc-A'); await tick();
+  assert.equal(a.n, 1);
+  assert.deepEqual(a.s.asked.map((x) => x.pubToken), ['tokmine'], 'not a job that is only missing, nor one that is back under a new id');
+  for (const self of [undefined, 'pc-C']) { const x = run(self); await tick(); assert.equal(x.s.asked.length, 0); }
+  // Where a pull is applied: the jobs as they were before it, in this order.
+  assert.match(read('renderer/settings.js'), /const before = printLog;\s*applyStoreFromSnapshot\(snap\);\s*if \(typeof takeDownSyncedDeletes === 'function'\) takeDownSyncedDeletes\(before\);/);
+});

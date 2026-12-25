@@ -2600,7 +2600,11 @@ async function commitOrDiscardPull(pullId) {
 function cloudSyncDeps() {
   return {
     buildSnapshot: () => buildStoreSnapshot(),
-    applySnapshot: (snap) => applyStoreFromSnapshot(snap),
+    applySnapshot: (snap) => {
+      const before = printLog;
+      applyStoreFromSnapshot(snap);
+      if (typeof takeDownSyncedDeletes === 'function') takeDownSyncedDeletes(before);
+    },
     save: () => saveAll(),
     push: (snap) => window.hubAPI.cloudPush(snap),
     pull: () => window.hubAPI.cloudPull(),
