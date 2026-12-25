@@ -373,6 +373,6 @@ struct FieldUndoTests {
         let job = MoveJobTests.row(root, "printLog", "J1") ?? [:]
         #expect(job["creditedAt"] == nil && job["paidAfterVoid"] == nil)
         #expect(job["paidAmount"] == .number(60) && job["paymentStatus"] == .string("partial"))
-        #expect(CreditNotesUndone.rows(Shop.asObject(job["overpaid"])?["refunds"]).count == 1)
+        #expect(CreditNotesUndone.rows(job["overpaid"].flatMap { Shop.asObject($0) }?["refunds"]).count == 1)
     }
 }
