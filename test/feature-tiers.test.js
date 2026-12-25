@@ -147,3 +147,10 @@ test('loyalty is a Simple feature (Turki, Nov 10); break-even stays Professional
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../renderer/index.html'), 'utf8');
   assert.match(html, /<div class="card settings-card" id="settingsLoyaltyCard">/);
 });
+
+test('every row of the comparison is written in all nine languages, not only English and Arabic', () => {
+  const langs = ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh'];
+  const rows = [...SIMPLE_CORE, ...BUSINESS_FEATURES, ...PRO_FEATURES].filter((f) => !f.unlisted);
+  assert.ok(rows.length > 20);
+  for (const f of rows) assert.deepEqual(langs.filter((l) => !(f.label[l] || '').trim()), [], f.key);
+});
