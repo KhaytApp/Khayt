@@ -77,6 +77,8 @@ extension Shop {
         /// Gift cards this change set moved that have moved again since (spent on another job,
         /// restored by another reversal). Non-empty: NOTHING was undone (`giftCardsMoved`).
         var refusedCards: [String] = []
+        /// The jobs a cancelled credit note could get no new number for. Non-empty: NOTHING was undone.
+        var refusedNotes: [String] = []
     }
 
     /// The collection gift cards live in.
@@ -270,6 +272,7 @@ extension Shop {
     nonisolated static func undoing(_ snapshot: [ChangedRecord],
                         in root: inout [String: JSONValue]) -> UndoOutcome {
         var outcome = UndoOutcome()
+        let asFound = root
         // A gift card moved since: the job and its cards stand or fall together, so nothing goes back.
         let movedCards = giftCardsMoved(snapshot, in: root)
         guard movedCards.isEmpty else { outcome.refusedCards = movedCards; return outcome }
@@ -326,8 +329,11 @@ extension Shop {
                     guard changed else { continue }
                     if collection == undoJobsCollection,
                        !settleCreditNotes(&next, was: current, wrote: now, in: &root) {
-                        outcome.notUndone.append(label(change.id, "creditNotes"))
-                        continue
+                        // The job and what went with it (the gift card its note paid back to) stand or fall together.
+                        root = asFound
+                        var refused = UndoOutcome()
+                        refused.refusedNotes = [change.id]
+                        return refused
                     }
                     // `rev` carries on from where the record is NOW: a revision
                     // that went backwards would read to the next sync as the
@@ -347,7 +353,7 @@ extension Shop {
 
     /// A CREDIT NOTE TAKEN BACK by an undo is written down on the job with its number, so no other device's copy
     /// brings it back, and what was refunded since stays (`CreditNotesUndone`). A redo gives a NEW note: a new id
-    /// and the next number. False when the counter can't give one: the job is then left as it is.
+    /// and the next number. False when the counter can't give one: nothing of the action is then put back.
     nonisolated static func settleCreditNotes(_ next: inout [String: JSONValue], was current: [String: JSONValue],
                                               wrote: [String: JSONValue], in root: inout [String: JSONValue]) -> Bool {
         guard current["creditNotes"] != next["creditNotes"] || current[CreditNotesUndone.key] != next[CreditNotesUndone.key]
