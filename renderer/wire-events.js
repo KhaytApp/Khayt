@@ -932,6 +932,7 @@ function wireEvents() {
   });
 
   // Inventory
+  window.KhaytInventoryView?.wire?.();
   $('#btnAddInv')?.addEventListener('click', addInventoryItem);
   $('#btnBrowseCatalog')?.addEventListener('click', openFilamentCatalog);
   $('#btnLotRecall')?.addEventListener('click', () => openLotRecall());
@@ -958,6 +959,7 @@ function wireEvents() {
     if (btn.dataset.act === 'inv-test-print')    openTestPrintLog(btn.dataset.id);
     if (btn.dataset.act === 'inv-price-history') openPriceHistory(btn.dataset.id);
     if (btn.dataset.act === 'focus-inv-material') {
+      if (window.KhaytInventoryView?.here?.()) { window.KhaytInventoryView.openAdd(); return; }
       $('#invMaterial')?.focus();
       $('#invMaterial')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }

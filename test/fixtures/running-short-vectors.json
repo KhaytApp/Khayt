@@ -1,0 +1,485 @@
+{
+ "about": "lib/reorder.js runningShort. now, windowDays 30, leadDays 14, targetDays 45; low means weight <= point; an item without a reorder point has shopPoint. Grams, or mL for resin.",
+ "now": 1798200000000,
+ "shopPoint": 200,
+ "cases": [
+  {
+   "name": "below its reorder point: up to twice the point",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 210,
+     "reorderPoint": 300
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 300,
+     "shortG": 0,
+     "aboutG": 390,
+     "orderG": 1000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "exactly at the point is low",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 300,
+     "reorderPoint": 300
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 300,
+     "shortG": 0,
+     "aboutG": 300,
+     "orderG": 1000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "enough, and nothing asks for it",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 640,
+     "reorderPoint": 400
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": []
+  },
+  {
+   "name": "no point of its own: the shop's",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 150
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 200,
+     "shortG": 0,
+     "aboutG": 250,
+     "orderG": 1000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "open jobs need more than there is, though it is not low",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 840,
+     "reorderPoint": 500
+    }
+   ],
+   "orders": [
+    {
+     "id": 1,
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 1200,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": false,
+     "daysLeft": 0,
+     "committedG": 1200,
+     "pointG": 500,
+     "shortG": 360,
+     "aboutG": 1360,
+     "orderG": 2000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "open jobs need exactly what is there",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 840,
+     "reorderPoint": 500
+    }
+   ],
+   "orders": [
+    {
+     "id": 1,
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 840,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "purchaseOrders": [],
+   "expect": []
+  },
+  {
+   "name": "low, and promised as well",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 210,
+     "reorderPoint": 300
+    }
+   ],
+   "orders": [
+    {
+     "id": 1,
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 150,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 150,
+     "pointG": 300,
+     "shortG": 0,
+     "aboutG": 540,
+     "orderG": 1000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "empty within two weeks at this month's pace",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 900,
+     "reorderPoint": 200
+    }
+   ],
+   "orders": [
+    {
+     "id": 1,
+     "status": "completed",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 3000,
+       "qty": 1
+      }
+     ],
+     "completedAt": "2026-12-20T12:00:00Z",
+     "materialDeducted": true
+    }
+   ],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": false,
+     "daysLeft": 9,
+     "committedG": 0,
+     "pointG": 200,
+     "shortG": 0,
+     "aboutG": 3600,
+     "orderG": 4000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "more than a spool: whole spools",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 100,
+     "reorderPoint": 800
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 800,
+     "shortG": 0,
+     "aboutG": 1500,
+     "orderG": 2000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "its own order size",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 100,
+     "reorderPoint": 800,
+     "reorderQty": 750
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 800,
+     "shortG": 0,
+     "aboutG": 1500,
+     "orderG": 1500,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "a point of zero: one spool once it is empty",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 0,
+     "reorderPoint": 0
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 0,
+     "shortG": 0,
+     "aboutG": 0,
+     "orderG": 1000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "below zero counts as empty",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": -40,
+     "reorderPoint": 200
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": 0,
+     "committedG": 0,
+     "pointG": 200,
+     "shortG": 0,
+     "aboutG": 400,
+     "orderG": 1000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "already on order stays in the list and says so",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 100,
+     "reorderPoint": 200
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [
+    {
+     "itemId": "A",
+     "status": "draft"
+    }
+   ],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 200,
+     "shortG": 0,
+     "aboutG": 300,
+     "orderG": 1000,
+     "ordered": true
+    }
+   ]
+  },
+  {
+   "name": "a received or cancelled order is no order",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 100,
+     "reorderPoint": 200
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [
+    {
+     "itemId": "A",
+     "status": "received"
+    },
+    {
+     "itemId": "A",
+     "status": "cancelled"
+    }
+   ],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 200,
+     "shortG": 0,
+     "aboutG": 300,
+     "orderG": 1000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "the most urgent first",
+   "inventory": [
+    {
+     "id": "B",
+     "material": "PLA B",
+     "weight": 100,
+     "reorderPoint": 200
+    },
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 500,
+     "reorderPoint": 200
+    }
+   ],
+   "orders": [
+    {
+     "id": 1,
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 900,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": false,
+     "daysLeft": 0,
+     "committedG": 900,
+     "pointG": 200,
+     "shortG": 400,
+     "aboutG": 800,
+     "orderG": 1000,
+     "ordered": false
+    },
+    {
+     "id": "B",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 200,
+     "shortG": 0,
+     "aboutG": 300,
+     "orderG": 1000,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "an empty shelf",
+   "inventory": [],
+   "orders": [
+    {
+     "id": 1,
+     "status": "pending",
+     "parts": [
+      {
+       "filamentId": "A",
+       "printWeight": 10,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "purchaseOrders": [],
+   "expect": []
+  }
+ ]
+}

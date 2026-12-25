@@ -1636,6 +1636,17 @@ function renderInventoryLocationScopeBanner(activeLoc, shownCount, totalCount) {
 }
 
 function renderInventory() {
+  const View = window.KhaytInventoryView;
+  if (View && View.here()) {   // Khayt's own page (refined look); below is Bed Ready's
+    const loc = (typeof activeLocation !== 'undefined') ? activeLocation : null;
+    renderInventoryLocationScopeBanner(loc, filterInventoryByLocation(inventory, loc).length, inventory.length);
+    renderMaterialCostCard();
+    View.draw(invSearchTerm);
+    populateFilamentDropdown();
+    populateInvLocationField();
+    updateNotifBadge();
+    return;
+  }
   window.KhaytBedReadyUI?.renderInventoryStudioStats?.();
   renderReorderAlerts();
   renderSupplierReorderList();
@@ -2440,6 +2451,7 @@ function renderConsCategoryFilter() {
 function renderConsumables() {
   const el = $('#consumablesTable tbody');
   if (!el) return;
+  window.KhaytInventoryView?.folds?.();
   renderConsCategoryFilter();
   if (consumables.length === 0) {
     el.innerHTML = html`<tr><td colspan="5" class="empty-state">${t('cons.empty')}</td></tr>`;
@@ -2664,6 +2676,7 @@ function renderSupplierReorderList() {
 function renderSuppliers() {
   const tbody = $('#suppliersTable tbody');
   if (!tbody) return;
+  window.KhaytInventoryView?.folds?.();
   const filtered = supplierSearchTerm
     ? suppliers.filter(s => {
         const term = supplierSearchTerm.toLowerCase();
@@ -4563,18 +4576,22 @@ function renderProductTierChips(product) {
 /* ============================================================
    Reorder reminder (inventory low-stock)
    ============================================================ */
-async function batchGenPOs() {
+/** `rows`: Khayt's Running short list (lib/reorder.js runningShort), each with its amount; what is already on order is left out. */
+async function batchGenPOs(rows) {
   // Scope reorder generation to the active location (+ unassigned stock).
   const activeLoc = (typeof activeLocation !== 'undefined') ? activeLocation : null;
-  const lowStockItems = filterInventoryByLocation(inventory, activeLoc).filter(isLowStock);
+  const amounts = new Map((rows || []).map((r) => [r.item.id, r.orderG]));
+  const lowStockItems = rows ? rows.filter((r) => !r.ordered).map((r) => r.item)
+    : filterInventoryByLocation(inventory, activeLoc).filter(isLowStock);
   if (lowStockItems.length === 0) {
-    toast(t('po.none_needed'), 'info');
+    toast(t(rows && rows.length ? 'inv.all_on_order' : 'po.none_needed'), 'info');
     return;
   }
+  const amountOf = (item) => amounts.get(item.id) || item.reorderQty || 1000;
   // Group by supplier
   const bySupplier = {};
   for (const item of lowStockItems) {
-    const key = item.supplier || '—';
+    const key = (suppliers.find((s) => s.id === item.supplierId) || {}).name || item.supplier || '—';
     if (!bySupplier[key]) bySupplier[key] = [];
     bySupplier[key].push(item);
   }
@@ -4584,7 +4601,7 @@ async function batchGenPOs() {
         <td>${sup}</td>
         <td>${item.material}</td>
         <td>${Math.round(item.weight || 0)}g</td>
-        <td>${Math.round(item.reorderQty || 1000)}g</td>
+        <td>${Math.round(amountOf(item))}g</td>
       </tr>`)
   );
   const confirmed = await new Promise(resolve => {
@@ -4614,9 +4631,10 @@ async function batchGenPOs() {
   });
   if (!confirmed) return;
   for (const item of lowStockItems) {
-    createPurchaseOrder(item);
+    if (rows) createPurchaseOrder(item, { qty: amountOf(item), silent: true }); else createPurchaseOrder(item);
   }
   saveAll();
+  if (rows) renderInventory();
   renderPurchaseOrders();
   toast(t('po.batch_done', { n: lowStockItems.length }), 'success');
 }
@@ -4640,6 +4658,7 @@ function createPurchaseOrder(item, opts) {
   purchaseOrders.unshift(po);
   if (opts && opts.silent) return po; // caller batches save/render/toast
   saveAll();
+  if (window.KhaytInventoryView?.here?.()) renderInventory();   // the row says "On order"
   renderPurchaseOrders();
   toast(t('po.created_toast'), 'success');
   return po;
@@ -4684,6 +4703,7 @@ function poSuspectBannerHtml() {
 function renderPurchaseOrders() {
   const sec = $('#poSection');
   if (!sec) return;
+  window.KhaytInventoryView?.folds?.();
   const relevant = purchaseOrders.filter(po => {
     if (poStatusFilter && po.status !== poStatusFilter) return false;
     if (poSearchTerm) {
@@ -4800,10 +4820,10 @@ function renderPurchaseOrders() {
   if (poStatusSelEl) poStatusSelEl.addEventListener('change', (e) => { poStatusFilter = e.target.value; renderPurchaseOrders(); });
 }
 
-function openReorderModal(itemId) {
+function openReorderModal(itemId, qty) {
   const item = inventory.find(i => i.id === itemId);
   if (!item) return;
-  const orderQty = item.reorderQty || 1000;
+  const orderQty = qty > 0 ? qty : item.reorderQty || 1000;
   const defaultMsg = t('inv.reorder_msg', { material: item.material, weight: Math.round(item.weight) })
     .replace(/\.$/, '') + `. Please send ${orderQty}g. Thank you!`;
   const supplierOptions = suppliers.map(s =>

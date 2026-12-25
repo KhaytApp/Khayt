@@ -21,6 +21,7 @@
  "renderer/integrations.js": 7,
  "renderer/internet-use.js": 2,
  "renderer/inventory-list-ui.js": 2,
+ "renderer/inventory-view.js": 4,
  "renderer/inventory.js": 15,
  "renderer/invoicing.js": 6,
  "renderer/job-page-cards.js": 3,

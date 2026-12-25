@@ -26,6 +26,16 @@ if (typeof document !== 'undefined') {
     const menu = hit.closest('details.ovf');
     if (menu) menu.removeAttribute('open');
   }, true);
+  // One open menu at a time: a press elsewhere, or Escape, closes the others. (<details> does neither by itself.)
+  const shut = (but) => document.querySelectorAll('details.ovf[open]').forEach((d) => { if (d !== but) d.removeAttribute('open'); });
+  document.addEventListener('click', (e) => shut(e.target && e.target.closest ? e.target.closest('details.ovf') : null), true);
+  document.addEventListener('keydown', (e) => {
+    const open = e.key === 'Escape' && document.querySelector('details.ovf[open]');
+    if (!open) return;
+    e.stopPropagation();
+    shut(null);
+    open.querySelector('summary').focus();
+  }, true);
 }
 
 const FOCUSABLE_SEL = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -1055,6 +1065,7 @@ function renderGlobalResults(term) {
           renderSuppliers();
           const row = document.querySelector(`[data-supplier-id="${CSS.escape(id)}"]`);
           if (row) {
+            row.closest('details')?.setAttribute('open', '');   // the list is folded on Inventory
             row.scrollIntoView({ behavior: 'smooth', block: 'center' });
             row.classList.add('highlight-flash');
             setTimeout(() => row.classList.remove('highlight-flash'), 1500);

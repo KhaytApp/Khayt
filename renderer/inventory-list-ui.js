@@ -4,16 +4,18 @@
  *
  * - The search finds material, colour, brand, location, lot and notes, and says how many match.
  * - Sort is remembered on this computer (localStorage).
- * - A checkbox per row; "Select N shown" ticks the rows the search shows, no others.
- * - With anything ticked, the bulk bar: Move to location (each spool moved whole, through the rule
- *   the row's Transfer uses), Print labels (one document), Set reorder point, Delete — which leaves a
- *   spool a job has reserved out unless "Also delete reserved spools" is ticked, and offers one Undo
- *   for the batch. One spool's Delete is unchanged.
+ * - "⋯ › Select spools" puts a checkbox on every row (refined look, Dec 25); "Select N shown" ticks the
+ *   rows the search shows, no others.
+ * - Meanwhile the bulk bar stands where the totals do: Print labels (one document), Set reorder point,
+ *   Move to location (each spool moved whole, through the rule the row's Move uses), Delete — which
+ *   leaves a spool a job has reserved out unless "Also delete reserved spools" is ticked, and offers one
+ *   Undo for the batch — and Clear, which puts the checkboxes away. One spool's Delete is unchanged.
  */
 (function (global) {
   const LIST = () => global.KhaytInventoryList;
   const SORT_KEY = 'khayt.inventory.sort';
   const selected = new Set();
+  let picking = false;
   let lastShown = [];
   let lastTerm = null;
 
@@ -84,14 +86,25 @@
     // Spools that are gone (deleted elsewhere, a sync) leave the selection.
     const have = new Set((typeof inventory !== 'undefined' ? inventory : []).map((i) => i && i.id));
     for (const id of Array.from(selected)) if (!have.has(id)) selected.delete(id);
-    if (!selected.size) { bar.hidden = true; bar.innerHTML = ''; return; }
-    bar.hidden = false;
-    bar.innerHTML = `<span class="inv-bulk-count">${esc(tr('inv.bulk_selected', { n: selected.size }))}</span>
-      <button type="button" class="btn small" data-inv-bulk="move">${esc(tr('inv.bulk_move'))}</button>
-      <button type="button" class="btn small" data-inv-bulk="labels">${esc(tr('inv.bulk_labels'))}</button>
-      <button type="button" class="btn small" data-inv-bulk="reorder">${esc(tr('inv.bulk_reorder'))}</button>
-      <button type="button" class="btn small" data-inv-bulk="delete">${esc(tr('inv.bulk_delete'))}</button>
-      <button type="button" class="btn small ghost" data-inv-bulk="clear">${esc(tr('inv.bulk_clear'))}</button>`;
+    const on = picking || selected.size > 0;
+    const table = document.getElementById('inventoryTable'), totals = document.getElementById('invValuationSummary');
+    if (table) table.classList.toggle('is-picking', on);
+    if (totals) totals.hidden = on;
+    bar.hidden = !on;
+    if (!on) { bar.innerHTML = ''; return; }
+    const { html } = global.KhaytHtml;
+    const press = (act, key, cls) => html`<button type="button" class="iv-link ${cls || ''}" data-inv-bulk="${act}" ${selected.size || act === 'clear' ? '' : 'disabled'}>${tr(key)}</button>`;
+    bar.innerHTML = html`<b class="inv-bulk-count" aria-live="polite">${tr('inv.bulk_selected', { n: selected.size })}</b>
+      ${press('labels', 'inv.bulk_labels')}${press('reorder', 'inv.bulk_reorder')}${press('move', 'inv.bulk_move')}${press('delete', 'inv.bulk_delete', 'is-danger')}${press('clear', 'inv.bulk_clear', 'is-quiet')}`;
+  }
+
+  /** "Select spools": the checkboxes appear; Clear and Escape put them away. */
+  function pick(on) {
+    picking = !!on;
+    if (!on) selected.clear();
+    redraw();
+    const first = on && document.querySelector('#inventoryTable [data-inv-check]');
+    if (first) first.focus();
   }
 
   function redraw() { if (typeof renderInventory === 'function') renderInventory(); }
@@ -221,20 +234,19 @@
     const b = e.target.closest && e.target.closest('#invBulkBar [data-inv-bulk]');
     if (!b) return;
     const act = b.getAttribute('data-inv-bulk');
-    if (act === 'clear') { selected.clear(); redraw(); }
+    if (act === 'clear') pick(false);
     else if (act === 'move') bulkMove();
     else if (act === 'labels') { if (typeof printSpoolLabels === 'function') printSpoolLabels(ids()); }
     else if (act === 'reorder') bulkReorder();
     else if (act === 'delete') bulkDelete();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !selected.size) return;
-    const tab = document.getElementById('inventory');
+    if (e.key !== 'Escape' || !(picking || selected.size)) return;
+    const tab = document.getElementById('inventory-tab');
     if (tab && tab.offsetParent === null) return;   // the Inventory tab is not on screen
     if (document.querySelector('.modal-backdrop')) return;   // a dialog's own Escape
-    selected.clear();
-    redraw();
+    pick(false);
   });
 
-  global.KhaytInventoryListUI = { visible, checkCell, paintChrome, heldBy, selected, _lastShown: () => lastShown.slice() };
+  global.KhaytInventoryListUI = { visible, checkCell, paintChrome, pick, heldBy, selected, _lastShown: () => lastShown.slice() };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

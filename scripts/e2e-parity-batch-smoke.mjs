@@ -118,6 +118,7 @@ try {
 
   // ---- 3. Spoolman import ----
   await switchTab(window, 'inventory-tab');
+  await window.evaluate(() => { document.getElementById('invListMenu').open = true; });
   await window.click('#btnImportSpoolman');
   await window.waitForSelector('#smAddress', { timeout: 10_000 });
   await window.fill('#smAddress', '192.168.1.20:7912');
@@ -131,6 +132,7 @@ try {
   if (!added.some((a) => a.m === 'Sunlu PLA' && a.w === 640 && a.c === '#111111')) fail(`Spoolman spool mapped wrong: ${JSON.stringify(added)}`);
   if ((await window.evaluate(() => inventory.length)) !== before + 2) fail('inventory did not grow by two');
   // Again: everything is already on the shelf.
+  await window.evaluate(() => { document.getElementById('invListMenu').open = true; });
   await window.click('#btnImportSpoolman');
   await window.waitForSelector('#smAddress', { timeout: 10_000 });
   await window.click('#modalMount [data-act="save"]');

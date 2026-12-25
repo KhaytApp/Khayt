@@ -140,6 +140,7 @@ try {
   });
   await switchTab(window, 'inventory-tab');
   await window.waitForTimeout(200);
+  await window.evaluate(() => { document.getElementById('invFoldOrders').open = true; });   // folded below the stock list
   const recvBtn = await window.$(`[data-act="po-receive"]`);
   ok(!!recvBtn, 'the receive button is present on the drafted order');
   await recvBtn.click();

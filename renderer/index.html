@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="css/design-scale.css" />
   <link rel="stylesheet" href="css/ends-at.css" />
   <link rel="stylesheet" href="css/group-pictures.css" />
-  <link rel="stylesheet" href="css/inventory-list.css" />
+  <link rel="stylesheet" href="css/inventory.css" />
   <link rel="stylesheet" href="css/invoice-adopt.css" />
   <link rel="stylesheet" href="css/job-money.css" />
   <link rel="stylesheet" href="css/jobs-views.css" />
@@ -28,7 +28,6 @@
   <link rel="stylesheet" href="css/new-jobs-preset.css" />
   <link rel="stylesheet" href="css/overpaid.css" />
   <link rel="stylesheet" href="css/phone-grant.css" />
-  <link rel="stylesheet" href="css/pipeline-demand.css" />
   <link rel="stylesheet" href="css/quote-form-materials.css" />
   <link rel="stylesheet" href="css/slice-questions.css" />
   <link rel="stylesheet" href="css/today.css" />
@@ -1185,25 +1184,20 @@
     </section>
 
     <!-- ===================== INVENTORY ===================== -->
+    <!-- Drawn by renderer/inventory-view.js (refined look, Figma 442:151): the stock list, what runs short, the rest folded. -->
     <section id="inventory-tab" class="tab-content khayt-inventory" role="tabpanel" aria-labelledby="tabbtn-inventory-tab" aria-hidden="true" tabindex="-1">
-      <div id="invStudioStats" class="khayt-inv-stats" style="display:none" aria-hidden="true"></div>
-      <div id="invLocationScopeBanner" style="display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:8px 12px;background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius);"></div>
-      <div id="reorderAlertsSection" style="display:none;"></div>
-      <div id="supplierReorderList" data-simple-pro="inventory" style="margin-bottom:12px;"></div>
-      <div id="pipelineDemand"></div>
-      <!-- What each material costs on the shelf (lib/material-cost.js), as the Mac's MaterialCostCard. -->
-      <div id="materialCostCard"></div>
-      <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
-        <label class="btn ghost small pro-only" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" data-i18n-title="reorder.auto_hint" title="Automatically create draft purchase orders when stock hits its reorder point"><input type="checkbox" id="chkAutoDraftPo" style="width:auto;margin:0;"> <span data-i18n="reorder.auto_toggle">Auto-draft POs</span></label>
-        <button class="btn ghost small" id="btnExportInventoryCsv" title="Export inventory to CSV"><span aria-hidden="true" data-khayt-icon="download" data-icon-size="16"></span> <span data-i18n="common.export_csv">CSV</span></button>
-        <button class="btn ghost small" id="btnSpoolLabels" title="Print QR labels for spools"><span aria-hidden="true" data-khayt-icon="tag" data-icon-size="16"></span> <span data-i18n="lbl.print_spools">Labels</span></button>
-        <button id="btnImportSpoolsCsv" class="btn small ghost" data-i18n="csv.import_spools_btn">Import CSV</button>
-        <button id="btnImportSpoolman" type="button" class="btn small ghost" data-i18n="inv.spoolman_import">Import from Spoolman</button>
-      </div>
-      <div class="grid inv-grid">
-        <div class="card warn">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="inv.add_title">Add filament spool</span></h3>
+      <div id="invLocationScopeBanner" class="iv-scope" style="display:none;"></div>
+      <p id="invShortLine" class="iv-line iv-alert" hidden></p>
 
+      <div id="invAddPanel" class="card iv-add" role="group" aria-labelledby="invAddTitle" hidden>
+        <div class="iv-head">
+          <h3 class="iv-title" id="invAddTitle" data-i18n="inv.add_title">Add filament spool</h3>
+          <button type="button" class="btn ghost small" id="btnInvAddClose" data-i18n="common.close">Close</button>
+        </div>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span> <span data-i18n="inv.browse_catalog">Browse Catalog</span></button>
+            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="camera" data-icon-size="16"></span> <span data-i18n="inv.scan_label">Scan Label</span></button>
+          </div>
           <div class="inline-pair" style="align-items:end;">
             <div>
               <label data-i18n="inv.material" for="invMaterial">Brand & material</label>
@@ -1218,10 +1212,6 @@
                   oninput="var v=this.value.trim(); if(/^#?[0-9a-fA-F]{6}$/.test(v)){ if(v[0]!=='#') v='#'+v; document.getElementById('invColor').value=v; }">
               </div>
             </div>
-          </div>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span> <span data-i18n="inv.browse_catalog">Browse Catalog</span></button>
-            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="camera" data-icon-size="16"></span> <span data-i18n="inv.scan_label">Scan Label</span></button>
           </div>
 
           <div class="inline-pair">
@@ -1253,47 +1243,78 @@
             <select id="invLocation"></select>
           </div>
 
-          <button class="btn primary full" id="btnAddInv" style="margin-top: 12px;" data-i18n="inv.save">Save to inventory</button>
-        </div>
-
-        <div class="card">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
-            <h3 class="card-head" style="margin:0;flex:1 0 auto;"><span class="swatch"></span><span data-i18n="inv.stock">Stock list</span></h3>
-            <button type="button" class="btn small ghost" id="btnLotRecall" data-i18n="inv.lot_recall_open">Lot recall</button>
-            <input type="search" id="invSearch" aria-label="Search inventory" data-i18n-aria="a11y.search_inventory" class="toolbar-search" style="max-width:280px;" data-i18n-placeholder="inv.search_ph">
-            <span id="invSearchCount" class="inv-search-count" aria-live="polite"></span>
-            <select id="invSort" class="toolbar-select" style="flex:none;" aria-label="Sort" data-i18n-aria="inv.sort_label"></select>
-          </div>
-          <!-- Bulk actions while any spool is ticked (renderer/inventory-list-ui.js; Figma 213:151). -->
-          <div id="invBulkBar" class="inv-bulk" hidden></div>
-          <!-- Inventory valuation summary -->
-          <div id="invValuationSummary" style="display:none; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--text-muted); padding:8px 12px; background:var(--surface-2); border-radius:var(--radius); margin-bottom:12px;"></div>
-          <div class="table-wrap">
-            <table id="inventoryTable">
-              <thead>
-                <tr>
-                  <th class="inv-check"><input type="checkbox" id="invSelectAll"></th>
-                  <th data-i18n="inv.material">Material</th>
-                  <th data-i18n="inv.cost">Cost</th>
-                  <th data-i18n="inv.weight">Weight</th>
-                  <th data-i18n="inv.col_queued">Queued</th>
-                  <th data-i18n="common.actions">Actions</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
+          <button class="btn primary" id="btnAddInv" style="margin-top: 12px;" data-i18n="inv.save">Save to inventory</button>
       </div>
-      <!-- Consumables section -->
-      <div class="card" style="margin-top:16px;">
-        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-          <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="cons.title">Other consumables</span></h3>
-          <select id="consCategoryFilter" class="toolbar-select" style="max-width:170px;" aria-label="Filter by category"></select>
-          <button class="btn small primary" id="btnAddConsumable" data-i18n="cons.add">+ Add Consumable</button>
+
+      <div class="card iv-stock">
+        <div class="iv-head">
+          <h3 class="iv-title" data-i18n="inv.stock">Stock list</h3>
+          <span id="invSearchCount" class="inv-search-count" aria-live="polite"></span>
+          <input type="search" id="invSearch" aria-label="Search inventory" data-i18n-aria="a11y.search_inventory" class="toolbar-search" data-i18n-placeholder="inv.search_ph">
+          <select id="invSort" class="toolbar-select" aria-label="Sort" data-i18n-aria="inv.sort_label"></select>
+          <details class="ovf act-end" id="invListMenu">
+            <summary class="iv-more" role="button" aria-label="More actions" data-i18n-aria="common.more" data-i18n-title="common.more" title="More actions"><span data-khayt-icon="more" data-icon-size="16"></span></summary>
+            <div class="ovf-menu">
+              <button type="button" id="btnInvSelect" data-i18n="inv.select_spools">Select spools</button>
+              <div class="ovf-sep"></div>
+              <button type="button" id="btnSpoolLabels" data-i18n="inv.bulk_labels">Print labels</button>
+              <button type="button" id="btnLotRecall" data-i18n="inv.lot_recall_open">Lot recall</button>
+              <div class="ovf-sep"></div>
+              <button type="button" id="btnImportSpoolsCsv" data-i18n="csv.import_spools_btn">Import CSV</button>
+              <button type="button" id="btnImportSpoolman" data-i18n="inv.spoolman_import">Import from Spoolman</button>
+              <button type="button" id="btnExportInventoryCsv" data-i18n="inv.export_csv">Export CSV</button>
+              <div class="ovf-sep pro-only"></div>
+              <label class="pro-only" data-i18n-title="reorder.auto_hint" title="Automatically create draft purchase orders when stock hits its reorder point"><span data-i18n="inv.auto_orders">Draft orders automatically</span><input type="checkbox" id="chkAutoDraftPo"></label>
+            </div>
+          </details>
+          <button type="button" class="btn primary" id="btnInvAdd" aria-expanded="false" aria-controls="invAddPanel" data-i18n="inv.add_spool">Add spool</button>
         </div>
-        <div class="table-wrap">
-          <table id="consumablesTable">
+        <div id="invValuationSummary" class="iv-line"></div>
+        <!-- While spools are being ticked its actions stand where the totals do (renderer/inventory-list-ui.js). -->
+        <div id="invBulkBar" class="iv-line iv-bulk" hidden></div>
+        <table id="inventoryTable">
+          <thead>
+            <tr>
+              <th class="inv-check"><input type="checkbox" id="invSelectAll"></th>
+              <th data-i18n="dry.f_material">Material</th>
+              <th data-i18n="inv.left">Left</th>
+              <th class="iv-r" data-i18n="inv.open_jobs">For open jobs</th>
+              <th class="iv-r iv-opt" data-i18n="inv.point">Reorder point</th>
+              <th class="iv-r" data-i18n="inv.cost">Spool cost</th>
+              <th aria-label="Actions" data-i18n-aria="common.actions"></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="invUnchosen" class="iv-line iv-sub" hidden></p>
+      </div>
+
+      <div id="invRunningShort" class="card iv-shorts" hidden>
+        <div class="iv-head">
+          <h3 class="iv-title"><span data-i18n="inv.running_short">Running short</span> <span id="invShortCount" class="iv-count"></span></h3>
+          <button type="button" class="iv-link pro-only" id="btnInvDraftAll" data-i18n="inv.draft_orders">Draft orders</button>
+        </div>
+        <ul id="invShortRows" class="iv-rows"></ul>
+      </div>
+
+      <div class="card iv-folds">
+        <!-- What each material costs on the shelf (lib/material-cost.js), as the Mac's MaterialCostCard. -->
+        <details class="iv-fold" id="invFoldPrice">
+          <summary><span class="iv-fold-title" data-i18n="mcost.title">Price on the shelf</span> <span class="iv-state"></span></summary>
+          <div id="materialCostCard"></div>
+        </details>
+        <details class="iv-fold pro-only" id="invFoldOrders">
+          <summary><span class="iv-fold-title" data-i18n="po.title">Purchase Orders</span> <span class="iv-state"></span></summary>
+          <div id="poSection"></div>
+        </details>
+        <details class="iv-fold" id="invFoldConsumables">
+          <summary><span class="iv-fold-title" data-i18n="cons.title">Other consumables</span> <span class="iv-state"></span></summary>
+          <div class="iv-tools">
+            <select id="consCategoryFilter" class="toolbar-select" aria-label="Filter by category"></select>
+            <button class="btn small" id="btnAddConsumable" data-i18n="cons.add">+ Add Consumable</button>
+          </div>
+          <div class="table-wrap">
+            <table id="consumablesTable">
             <thead>
               <tr>
                 <th data-i18n="cons.name">Name</th>
@@ -1305,18 +1326,16 @@
             </thead>
             <tbody></tbody>
           </table>
-        </div>
-      </div>
-
-      <!-- Supplier / vendor database -->
-      <div class="card pro-only" style="margin-top:16px;">
-        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-          <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="sup.title">Suppliers / vendors</span></h3>
-          <input type="search" id="supplierSearch" aria-label="Search suppliers" data-i18n-aria="a11y.search_suppliers" class="search-input" data-i18n-placeholder="sup.search_ph" placeholder="Search suppliers…" style="max-width:200px;">
-          <button class="btn small primary" id="btnAddSupplier" data-i18n="sup.add">+ Add Supplier</button>
-        </div>
-        <div class="table-wrap">
-          <table id="suppliersTable">
+          </div>
+        </details>
+        <details class="iv-fold pro-only" id="invFoldSuppliers">
+          <summary><span class="iv-fold-title" data-i18n="sup.title">Suppliers / vendors</span> <span class="iv-state"></span></summary>
+          <div class="iv-tools">
+            <input type="search" id="supplierSearch" aria-label="Search suppliers" data-i18n-aria="a11y.search_suppliers" class="search-input" data-i18n-placeholder="sup.search_ph" placeholder="Search suppliers…" style="max-width:200px;">
+            <button class="btn small" id="btnAddSupplier" data-i18n="sup.add">+ Add Supplier</button>
+          </div>
+          <div class="table-wrap">
+            <table id="suppliersTable">
             <thead>
               <tr>
                 <th data-i18n="sup.name">Name</th>
@@ -1329,12 +1348,10 @@
             </thead>
             <tbody></tbody>
           </table>
-        </div>
+          </div>
+          <div id="supplierPriceHistoryChart"></div>
+        </details>
       </div>
-      <!-- Purchase Orders (Feature 3) -->
-      <div id="poSection" class="card pro-only" style="margin-top:16px;"></div>
-
-              <div id="supplierPriceHistoryChart" style="margin-top:20px;"></div>
     </section>
 
     <!-- ===================== CLIENTS ===================== -->
@@ -3302,6 +3319,7 @@
 <script src="../lib/inventory-list.js"></script>
 <script src="inventory.js"></script>
 <script src="inventory-list-ui.js"></script>
+<script src="inventory-view.js"></script>
 <!-- USB printers (item 103, a preview): read-only Marlin over Web Serial; machines.js draws them. -->
 <script src="../lib/marlin-read.js"></script>
 <script src="../lib/marlin-session.js"></script>

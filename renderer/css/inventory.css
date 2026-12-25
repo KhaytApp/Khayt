@@ -1,0 +1,106 @@
+/* Inventory (refined look, Figma 442:151, approved Dec 25): the stock list, what runs short, the rest
+   folded. Drawn by renderer/inventory-view.js; search, sort and ticking by inventory-list-ui.js.
+   Type on the C2 scale: 11 table heads, 12 meta, 14 body, 16 card titles. */
+.khayt-inventory [hidden] { display: none !important; }
+.khayt-inventory { font-size: var(--fs-body); }
+.khayt-inventory > .card { margin: 0 0 24px; padding: 18px 16px 12px; overflow: visible; }
+.iv-scope { align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+
+.iv-head { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.iv-title { margin: 0; margin-inline-end: auto; font-family: var(--font-display, inherit); font-size: var(--fs-head); font-weight: 600; }
+.iv-count { margin-inline-start: 4px; font-size: var(--fs-body); font-weight: 400; color: var(--text-muted); }
+.iv-stock #invSearch { flex: 0 1 280px; min-inline-size: 160px; }
+.iv-stock #invSort { flex: none; inline-size: auto; border-color: transparent; background-color: transparent; box-shadow: none; }
+.iv-stock #invSearch { border-radius: 999px; padding-inline: 16px; }
+.iv-stock #invSort:hover { border-color: var(--border); }
+.inv-search-count { font-size: var(--fs-meta); color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.iv-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-block-size: 24px; margin: 10px 0 14px; }
+.iv-alert { align-items: center; margin: 0 0 16px; }
+.iv-alert .khayt-ico { flex: none; color: var(--low-stock); }
+.iv-bulk { gap: 4px 24px; }
+.iv-num { white-space: nowrap; unicode-bidi: isolate; }
+.iv-num b { font-family: var(--font-mono, ui-monospace, monospace); font-weight: 500; font-variant-numeric: tabular-nums; }
+.iv-num small { font-size: var(--fs-meta); color: var(--text-muted); }
+.iv-sub, .iv-sep { color: var(--text-muted); }
+.iv-sub { font-size: var(--fs-meta); font-weight: 400; }
+.iv-sub a { color: inherit; }
+.iv-warn, .iv-warn b { color: var(--st-move-ink); }
+
+.iv-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+.iv-link:hover:not(:disabled) { text-decoration: underline; }
+.iv-link:disabled { opacity: .5; cursor: default; }
+.iv-link.is-danger { color: var(--st-late-ink); }
+.iv-link.is-quiet { font-weight: 400; color: var(--text-muted); }
+.iv-link:focus-visible, .iv-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* The stock list */
+#inventoryTable { inline-size: 100%; border-collapse: collapse; font-size: var(--fs-body); }
+#inventoryTable th, #inventoryTable td { padding: 10px 8px; border: 0; border-block-start: 1px solid var(--border); background: none; text-align: start; vertical-align: middle; }
+#inventoryTable th { font-size: var(--fs-meta); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-muted); white-space: nowrap; }
+#inventoryTable :is(th, td):first-child, #inventoryTable:not(.is-picking) :is(th, td):nth-child(2) { padding-inline-start: 0; }
+#inventoryTable :is(th, td):last-child { padding-inline-end: 0; inline-size: 40px; }
+#inventoryTable :is(th, td).iv-r { text-align: end; }
+#inventoryTable .inv-check { inline-size: 28px; }
+#inventoryTable:not(.is-picking) .inv-check { display: none; }
+#inventoryTable tr.is-selected td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+#inventoryTable td.empty-state { padding-block: 28px; text-align: center; }
+.iv-name { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
+.iv-name strong { font-weight: 600; overflow-wrap: anywhere; }
+.iv-left { display: flex; align-items: center; gap: 16px; }
+.iv-left .iv-num { min-inline-size: 72px; text-align: end; }
+.iv-bar { flex: none; inline-size: 96px; block-size: 4px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.iv-bar > i { display: block; block-size: 100%; border-radius: inherit; background: var(--text-muted); }
+.iv-left.is-low .iv-bar > i { background: var(--low-stock); }
+
+/* The "⋯" menus */
+.iv-more { display: inline-flex; align-items: center; justify-content: center; inline-size: 32px; block-size: 32px; border-radius: 8px; color: var(--text); }
+.iv-more:hover { background: var(--surface-2); }
+.iv-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.khayt-inventory .ovf-menu { min-inline-size: 230px; }
+.khayt-inventory .ovf-menu :is(button, label) { justify-content: space-between; font-family: inherit; font-size: var(--fs-body); }
+.khayt-inventory .ovf-menu small { font-size: var(--fs-meta); color: var(--text-muted); }
+.khayt-inventory .ovf-menu input { inline-size: auto; margin: 0; }
+.khayt-inventory .ovf-menu button.danger { color: var(--st-late-ink); }
+
+/* Running short */
+.iv-rows { list-style: none; margin: 12px 0 0; padding: 0; }
+.iv-short { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 32px; padding-block: 10px; border-block-start: 1px solid var(--border); }
+.iv-short .iv-name { flex: 1 1 260px; }
+.iv-fact { font-size: var(--fs-meta); color: var(--text-muted); white-space: nowrap; }
+.iv-fact .iv-num { font-size: var(--fs-body); color: var(--text); }
+.iv-fact .iv-num.iv-warn { color: var(--st-move-ink); }
+
+/* Folded below */
+.khayt-inventory > .iv-folds { padding-block: 0; }
+.iv-fold + .iv-fold { border-block-start: 1px solid var(--border); }
+.iv-fold > summary { display: flex; align-items: baseline; gap: 8px; padding-block: 14px; list-style: none; cursor: pointer; }
+.iv-fold > summary::-webkit-details-marker { display: none; }
+.iv-fold > summary::before {
+  content: ''; flex: none; align-self: center; inline-size: 7px; block-size: 7px; margin-inline: 4px 6px;
+  border-block-end: 1.5px solid var(--text-muted); border-inline-end: 1.5px solid var(--text-muted); transform: rotate(-45deg);
+}
+[dir="rtl"] .iv-fold > summary::before { transform: rotate(45deg); }
+.iv-fold[open] > summary::before { transform: rotate(45deg); }
+[dir="rtl"] .iv-fold[open] > summary::before { transform: rotate(-45deg); }
+.iv-fold-title { font-weight: 600; }
+.iv-state { font-size: var(--fs-meta); color: var(--text-muted); }
+.iv-state.iv-warn { color: var(--st-move-ink); }
+.iv-fold[open] { padding-block-end: 16px; }
+.iv-tools { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.iv-fold :is(select, input) { flex: none; inline-size: auto; max-inline-size: 220px; margin: 0; padding: 7px 12px !important; }
+.iv-add .iv-head { margin-bottom: 14px; }
+.iv-add .inline-pair { margin-top: 12px; }
+/* Each list keeps its own title for Bed Ready; here the folded line already says it, and drafting is in Running short. */
+.iv-fold #materialCostCard > .card { padding: 0 !important; margin: 0 !important; border: 0; box-shadow: none; background: none; }
+.iv-fold :is(#materialCostCard, #poSection) .card-head, .iv-fold [data-act="batch-gen-pos"] { display: none; }
+
+.inv-del-kept { color: var(--text-muted); }
+.inv-del-also { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); margin-top: 8px; }
+
+@media (max-width: 1050px) {
+  #inventoryTable .iv-opt { display: none; }
+  .iv-bar { inline-size: 56px; }
+  .iv-short { column-gap: 16px; }
+  .iv-short .iv-name { flex-basis: 150px; }
+}

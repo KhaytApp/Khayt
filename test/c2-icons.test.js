@@ -113,7 +113,7 @@ test('the ceilings are tight: a file that dropped emoji has its ceiling lowered 
 test('the top bar, the sidebar collapse and the toolbars in this step draw line icons, not emoji', () => {
   const html = read('renderer/index.html');
   for (const id of ['btnGlobalSearch', 'btnNotifBell', 'btnNavSwitchOp', 'btnSidebarCollapse', 'btnExecSummary', 'btnReportBuilder',
-    'btnAnPnlCsv', 'btnAnOrdersCsv', 'btnAnExpensesCsv', 'btnExportInventoryCsv', 'btnSpoolLabels', 'btnBrowseCatalog', 'btnScanLabel']) {
+    'btnAnPnlCsv', 'btnAnOrdersCsv', 'btnAnExpensesCsv', 'btnBrowseCatalog', 'btnScanLabel']) {
     const m = html.match(new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)</button>`));
     assert.ok(m, id);
     assert.doesNotMatch(m[1], /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}‹›]/u, `${id} still has an emoji or typed glyph`);
