@@ -1921,9 +1921,10 @@ function wireEvents() {
           ? t('op.deactivate_confirm', { name: op?.name || '', jobs: refs.jobs, entries: refs.timeEntries })
           : t('op.delete_confirm', { name: op?.name || '' }),
         { danger: true, okText: keeps ? t('op.deactivate') : t('common.delete') },
-      ).then((ok) => {
-        if (!ok) return;
-        operators = KhaytOperators.remove({ operators, printLog, timeEntries }, btn.dataset.id).operators;
+      ).then(async (ok) => {
+        const without = () => KhaytOperators.remove({ operators, printLog, timeEntries }, btn.dataset.id).operators;
+        if (!ok || !(await ownerAgrees(without()))) return;
+        operators = without();
         saveAll();
         renderOperatorsList();
       });

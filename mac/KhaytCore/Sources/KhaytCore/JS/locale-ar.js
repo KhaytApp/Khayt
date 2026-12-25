@@ -596,6 +596,7 @@
   "sec.enable": "تفعيل رمز المسؤول",
   "sec.owner_pin": "رمز PIN الخاص بالمالك {name}",
   "sec.owner_pin_wrong": "هذا ليس رمز PIN الخاص بالمالك.",
+  "sec.people_owner": "يصل الأشخاص ورموز PIN ومستويات الوصول إلى كل أجهزة الورشة. أدخل رمز PIN لأحد المالكين لتغييرها.",
   "sec.enabled_toast": "تم تفعيل رمز المسؤول",
   "sec.pin_changed": "تم تحديث الرمز",
   "sec.pin_confirm": "تأكيد الرمز",

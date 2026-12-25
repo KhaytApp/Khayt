@@ -3924,6 +3924,7 @@
   "sec.enable": "管理PINを有効化",
   "sec.owner_pin": "オーナー {name} の PIN",
   "sec.owner_pin_wrong": "オーナーの PIN ではありません。",
+  "sec.people_owner": "担当者、PIN、アクセス権限は工房のすべてのデバイスに反映されます。変更するにはオーナーの PIN を入力してください。",
   "sec.disable": "セキュリティを無効化",
   "sec.disable_q": "アプリのセキュリティを無効にするにはPINまたはリカバリーコードを入力してください。",
   "sec.change_pin": "PINを変更",

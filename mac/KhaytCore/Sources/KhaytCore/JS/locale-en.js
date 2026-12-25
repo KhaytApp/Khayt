@@ -3925,6 +3925,7 @@
   "sec.enable": "Enable admin PIN",
   "sec.owner_pin": "PIN of {name}, the owner",
   "sec.owner_pin_wrong": "That isn’t the owner’s PIN.",
+  "sec.people_owner": "The people, their PINs and access levels go to every device of the shop. Enter an owner’s PIN to change them.",
   "sec.disable": "Disable security",
   "sec.disable_q": "Enter PIN or recovery code to disable app security.",
   "sec.change_pin": "Change PIN",

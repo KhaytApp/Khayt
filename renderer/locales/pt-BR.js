@@ -3925,6 +3925,7 @@
   "sec.enable": "Ativar PIN de administrador",
   "sec.owner_pin": "PIN de {name} (proprietário)",
   "sec.owner_pin_wrong": "Esse não é o PIN do proprietário.",
+  "sec.people_owner": "As pessoas, os PINs e os níveis de acesso chegam a todos os dispositivos da oficina. Informe o PIN de um proprietário para alterá-los.",
   "sec.disable": "Desativar segurança",
   "sec.disable_q": "Informe o PIN ou o código de recuperação para desativar a segurança do aplicativo.",
   "sec.change_pin": "Alterar PIN",

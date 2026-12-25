@@ -4550,18 +4550,17 @@ function renderOperatorLockSettings() {
       const opId = btn.dataset.opId;
       const pinInput = el.querySelector(`.op-pin-input[data-op-id="${opId}"]`);
       const pin = pinInput?.value?.trim() || '';
-      const op = operators.find(o => o.id === opId);
+      if (pin === '****' || !operators.some(o => o.id === opId)) return;
+      const hash = pin ? await hashPin(pin) : '';
+      // A PIN is the owner's to change, with the lock off too: it goes to every device (renderer/app-security.js ownerAgrees).
+      if (!(await ownerAgrees(operators.map(o => (o.id === opId ? { ...o, pinHash: hash } : o))))) { renderOperatorLockSettings(); return; }
+      const op = operators.find(o => o.id === opId);   // read again: a pull may have replaced the list meanwhile
       if (!op) return;
-      if (pin && pin !== '****') {
-        op.pinHash = await hashPin(pin); // SHA-256 hex, not btoa
-        saveAll();
-        toast(t('op.pin_set') || 'PIN saved', 'success', 1800);
-        if (pinInput) pinInput.value = '****';
-      } else if (!pin) {
-        op.pinHash = '';
-        saveAll();
-        toast(t('ops.pin_cleared'), 'info', 1800);
-      }
+      op.pinHash = hash;
+      saveAll();
+      if (pin) toast(t('op.pin_set') || 'PIN saved', 'success', 1800);
+      else toast(t('ops.pin_cleared'), 'info', 1800);
+      if (pinInput) pinInput.value = pin ? '****' : '';
     });
   });
 }
@@ -7889,7 +7888,7 @@ function openEnableSecurityModal() {
   const fields = () => html`
       ${recover ? html`<label>${t('pin.recovery_label')}</label>
       <input type="text" id="enableSecCode" class="form-control" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="${t('sec.recovery_ph')}" style="margin-bottom:10px;">` : ''}
-      <label>${!owner ? t('sec.pin_label') : recover ? t('pin.new_label') : t('sec.owner_pin', { name: owner.name || t('sec.default_admin_name') })}</label>
+      <label>${!owner ? t('sec.pin_label') : recover ? t('pin.new_label') : t('sec.owner_pin', { name: ownersWithPin().map((o) => o.name).filter(Boolean).join(' / ') || t('sec.default_admin_name') })}</label>
       <input type="password" id="enableSecPin" inputmode="numeric" maxlength="8" class="form-control">
       ${chooses() ? html`<label style="margin-top:10px;">${t('sec.pin_confirm')}</label>
       <input type="password" id="enableSecPin2" inputmode="numeric" maxlength="8" class="form-control">` : ''}
@@ -7990,7 +7989,7 @@ async function openChangePinModal() {
         toast(t('sec.pin_invalid_format'), 'error');
         return false;
       }
-      const admin = getAdminOperator();
+      const admin = operators.find((o) => o && o.id === verified) || getAdminOperator();   // whose PIN was given
       if (!admin) return false;
       admin.pinHash = await hashSecret(pin);
       saveAll();

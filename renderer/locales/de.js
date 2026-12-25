@@ -3924,6 +3924,7 @@
   "sec.enable": "Admin-PIN aktivieren",
   "sec.owner_pin": "PIN von {name} (Inhaber)",
   "sec.owner_pin_wrong": "Das ist nicht die Inhaber-PIN.",
+  "sec.people_owner": "Personen, PINs und Zugriffsebenen gehen an jedes Gerät der Werkstatt. Geben Sie die PIN eines Inhabers ein, um sie zu ändern.",
   "sec.disable": "Sicherheit deaktivieren",
   "sec.disable_q": "Geben Sie PIN oder Wiederherstellungscode ein, um die App-Sicherheit zu deaktivieren.",
   "sec.change_pin": "PIN ändern",

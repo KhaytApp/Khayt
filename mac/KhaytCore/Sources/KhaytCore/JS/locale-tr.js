@@ -3924,6 +3924,7 @@
   "sec.enable": "Yönetici PIN'ini etkinleştir",
   "sec.owner_pin": "{name} (sahip) PIN’i",
   "sec.owner_pin_wrong": "Bu, sahibin PIN’i değil.",
+  "sec.people_owner": "Kişiler, PIN’leri ve erişim düzeyleri atölyenin tüm cihazlarına gider. Değiştirmek için bir sahibin PIN’ini girin.",
   "sec.disable": "Güvenliği devre dışı bırak",
   "sec.disable_q": "Uygulama güvenliğini devre dışı bırakmak için PIN veya kurtarma kodu girin.",
   "sec.change_pin": "PIN'i değiştir",

@@ -3924,6 +3924,7 @@
   "sec.enable": "启用管理 PIN",
   "sec.owner_pin": "所有者 {name} 的 PIN",
   "sec.owner_pin_wrong": "这不是所有者的 PIN。",
+  "sec.people_owner": "人员、PIN 和访问级别会同步到店铺的所有设备。如需更改，请输入一位所有者的 PIN。",
   "sec.disable": "禁用安全保护",
   "sec.disable_q": "输入 PIN 或恢复码以禁用应用安全保护。",
   "sec.change_pin": "更改 PIN",

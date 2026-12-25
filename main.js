@@ -6418,8 +6418,11 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
   // The same lock as the pad: the admin PIN and the recovery code count with it.
   const cooling = pinLockout().coolingUntil();
   if (cooling) return { ok: false, error: 'cooling_down', until: cooling };
-  const ok = verifyPin(String(plain ?? ''), stored);
-  if (ok) pinLockout().right();
+  // Several owners: `stored` is `[{ id, hash }]`, one try whoever's it is. `by` says whose it was.
+  const hit = (Array.isArray(stored) ? stored.slice(0, 50) : [{ id: forOperatorId, hash: stored }])
+    .find((o) => o && verifyPin(String(plain ?? ''), o.hash));
+  const ok = !!hit;
+  if (ok) { stored = hit.hash; forOperatorId = hit.id; pinLockout().right(); }
   else {
     const until = pinLockout().wrong();
     if (until) return { ok: false, error: 'cooling_down', until };
@@ -6443,7 +6446,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
       }
     } catch (_) { /* nothing noted: a later sign-in save is refused, not allowed */ }
   }
-  return { ok, upgraded: ok && needsUpgrade(stored) ? hashPinSalted(String(plain ?? '')) : null };
+  return { ok, by: hit && hit.id, upgraded: ok && needsUpgrade(stored) ? hashPinSalted(String(plain ?? '')) : null };
 });
 
 ipcMain.handle('hub:write-status-page', async (_event, { html, orderId }) => {
