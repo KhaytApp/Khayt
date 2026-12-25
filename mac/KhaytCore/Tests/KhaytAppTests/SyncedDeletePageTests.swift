@@ -70,4 +70,76 @@ extension SendMergesFirstTests {
             #expect(try PagesToTakeDown.load(beside: StoreReader.Build.shipped.storeURL).map(\.token) == ["tokP-WIFI"])
         }
     }
+
+    @MainActor private final class Taken { var tokens: [String] = [] }
+
+    static func onList() throws -> [PagesToTakeDown.Entry] {
+        try PagesToTakeDown.load(beside: StoreReader.Build.shipped.storeURL)
+    }
+
+    /// One turn of the ten-minute loop, with the cloud's two answers made up. Returns what it took down.
+    static func turn(_ b: Bench) async -> [String] {
+        let taken = Taken()
+        await b.shop.takeDownDeletedPages(look: { .array([]) }, unpublish: { token in taken.tokens.append(token); return nil })
+        return taken.tokens
+    }
+
+    /// Deleted on the other computer, the delete is here, its page is on the list.
+    static func deletedThere(_ id: String, _ b: Bench) async throws {
+        let a = try await b.other()
+        a.delete(id)
+        try await a.send()
+        #expect(await b.sync() == nil)
+        #expect(try onList().map(\.token) == ["tok" + id])
+    }
+
+    @Test("the job is back before the ten minutes are over, by an Undo or a restore: its page stays",
+          arguments: ["P-BACK", "P-another-id"])
+    func syncedDelete_backInTime(as id: String) async throws {
+        let mine = Self.paged("P-BACK", by: Shop.linkedComputerId())
+        try await Self.bench(adding: [.object(mine)]) { b in
+            try await Self.deletedThere("P-BACK", b)
+            // An Undo brings the id back, a restore the same job under a new one.
+            try await StoreWriter.updateOffMain(.shipped) { root in
+                var back = mine
+                back["id"] = .string(id)
+                back["rev"] = .number(9)
+                root["printLog"] = .array(Self.rows(root).map(JSONValue.object) + [.object(back)])
+            }
+            await b.shop.load(b.shop.source)
+            #expect(await Self.turn(b).isEmpty)
+            #expect(try Self.onList().isEmpty, "and it is not taken down later either")
+        }
+    }
+
+    @Test("signed in to a branch, with a copy of the book: the main shop's page is left alone, and waits for the main shop")
+    func syncedDelete_otherShop() async throws {
+        try await Self.bench(adding: [.object(Self.paged("P-MAIN", by: Shop.linkedComputerId()))]) { b in
+            try await Self.deletedThere("P-MAIN", b)
+            let main = b.shop.pagesShop
+            let entry = try Self.onList()
+            #expect(entry.map(\.shop) == [main])
+            guard case .string(let shopId)? = Restore.value(at: ["settings", "cloud", "shopId"], in: await b.book) else {
+                Issue.record("no shop"); return
+            }
+            try await Self.signedIn(to: "shop_branch", b)
+            #expect(b.shop.pagesShop != main)
+            #expect(await Self.turn(b).isEmpty)
+            #expect(try Self.onList() == entry)
+            // The control: back in the main shop, it comes down.
+            try await Self.signedIn(to: shopId, b)
+            #expect(await Self.turn(b) == ["tokP-MAIN"])
+            #expect(try Self.onList().isEmpty)
+        }
+    }
+
+    static func signedIn(to shopId: String, _ b: Bench) async throws {
+        try await StoreWriter.updateOffMain(.shipped) { root in
+            guard case .object(var settings)? = root["settings"], case .object(var cloud)? = settings["cloud"] else { return }
+            cloud["shopId"] = .string(shopId)
+            settings["cloud"] = .object(cloud)
+            root["settings"] = .object(settings)
+        }
+        await b.shop.load(b.shop.source)
+    }
 }
