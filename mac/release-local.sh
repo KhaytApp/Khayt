@@ -138,6 +138,15 @@ TAG="v$V"
 echo "  Khayt for macOS $V (build $B), from $(git rev-parse --short HEAD)"
 DRAFT="$(gh release view "$TAG" -R KhaytApp/khayt-mac --json isDraft --jq .isDraft 2>/dev/null || true)"
 [ "$DRAFT" = "false" ] && fail "$TAG is already published — cut the next version before releasing"
+# Sparkle offers an update by its build number alone, so one that isn't higher than what is out
+# reaches nobody. MAIN's copy of the check, as above; anything it can't read stops the release.
+JUDGE="$(mktemp -d)"
+git show origin/main:scripts/check-mac-build-number.js > "$JUDGE/check-mac-build-number.js" 2>/dev/null \
+  || fail "origin/main has no scripts/check-mac-build-number.js"
+SAID="$(node "$JUDGE/check-mac-build-number.js" "$V" "$B" 2>&1 || true)"
+rm -rf "$JUDGE"
+[ "${SAID%%$'\n'*}" = "the build number may go out" ] || fail "${SAID:-the build number could not be checked}"
+echo "  ${SAID#*$'\n'}"
 node scripts/changelog-section.js "$V" >/dev/null 2>&1 \
   || fail "CHANGELOG.md has no section for $V — the release would ship without notes"
 node scripts/changelog-fold.js --check >/dev/null 2>&1 \
