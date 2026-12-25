@@ -148,6 +148,42 @@ struct ForeignPrinterTests {
         }
     }
 
+    /// A stand-in named as Bambu Studio is; the real one is never started by a test.
+    @Test("a project of several filaments without the lists Bambu Studio reads unchecked never starts it, nor for a quote")
+    func shortLists() async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let own = try #require(b.shop.defaultSlicer), studio = b.dir.appending(path: "BambuStudio")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: own.path), to: studio)
+        let lists = ["filament_prime_volume", "filament_prime_volume_nc", "filament_change_length",
+                     "filament_change_length_nc", "filament_adhesiveness_category"]
+        func config(_ filaments: Int, _ lengths: [Int?]) -> String {
+            let values = zip(lists, lengths).compactMap { key, n in n.map { "\"\(key)\":[" + Array(repeating: "\"45\"", count: $0).joined(separator: ",") + "]" } }
+            let colours = Array(repeating: "\"#FF0000\"", count: filaments).joined(separator: ",")
+            return "{" + (["\"printer_model\":\"Snapmaker U1\"", "\"filament_colour\":[\(colours)]"] + values).joined(separator: ",") + "}"
+        }
+        let out = b.dir.appending(path: "q.gcode")
+        func started(_ path: String, _ config: String) throws -> Bool {
+            try? FileManager.default.removeItem(at: out)
+            let slicer = KhaytEngine.Slicer(id: "b", name: "Bambu Studio", path: path, args: "")
+            do { try SlicerRun.slice(try Self.project(b.dir, config), with: slicer, argv: [out.path], allowed: true, figuresOnly: true) }
+            catch SlicerRun.Failure.shortLists {}
+            return FileManager.default.fileExists(atPath: out.path)
+        }
+        let none: [Int?] = [nil, nil, nil, nil, nil], full: [Int?] = [2, 2, 2, 2, 2]
+        #expect(try !started(studio.path, config(2, none)))
+        for i in lists.indices {
+            for short in [nil, 1] as [Int?] {
+                var lengths = full
+                lengths[i] = short
+                #expect(try !started(studio.path, config(2, lengths)), Comment(rawValue: lists[i]))
+            }
+        }
+        #expect(try started(studio.path, config(2, full)))
+        #expect(try started(studio.path, config(1, none)), "one filament has no prime tower")
+        #expect(try started(own.path, config(2, none)), "another slicer")
+    }
+
     @Test("a customer's quote is still sliced: its settings are gone, and only its figures are kept")
     func quoteStillSliced() async throws {
         let b = try await Self.bench("; filament used [g] = 57.18\n; estimated printing time (normal mode) = 2h 5m 0s\n")

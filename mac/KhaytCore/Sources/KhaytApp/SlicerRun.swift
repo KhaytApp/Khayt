@@ -64,6 +64,8 @@ enum SlicerRun {
         case objectsLeftOut(Int, [String])
         /// PrusaSlicer (its name, here) would slice with its bare defaults (`StartCode.bareDefaults`).
         case noSettings(String)
+        /// Bambu Studio would slice it with a prime tower of any size (`BambuShortLists`).
+        case shortLists
 
         var description: String {
             switch self {
@@ -80,6 +82,7 @@ enum SlicerRun {
             case .objectsLeftOut(let n, let names): "The slicer left out \(n) object(s): \(names.joined(separator: ", "))"
             case .unreadSlice: "The finished slice could not be read."
             case .noSettings(let name): "\(name) has no printer settings to slice with."
+            case .shortLists: "The project lacks filament settings Bambu Studio needs."
             }
         }
 
@@ -103,6 +106,7 @@ enum SlicerRun {
                 ([words.callIt("slicer.objects_left_out", ["n": .string(words.numeral(n))])] + Self.few(names)).joined(separator: " ")
             case .unreadSlice: words.callIt("mac.sf_unread_slice")
             case .noSettings(let name): words.callIt("mac.sf_no_settings", ["slicer": .string(name)])
+            case .shortLists: words.callIt("slicer.short_lists")   // PLACEHOLDER: the desktop's key
             }
         }
 
@@ -156,11 +160,13 @@ enum SlicerRun {
         guard FileManager.default.fileExists(atPath: model.path) else { throw Failure.missingModel }
         // THE LAST LOOK, at the very file the slicer is given, whoever asks for the slice.
         // `figuresOnly`: a customer's quote, whose G-code is weighed and thrown away.
+        let project = model.pathExtension.lowercased() == "3mf"
+        let entries = project ? try? Zip.entries(of: model) : nil
+        let config = project ? projectConfig(model, entries: entries) : nil
+        // A quote too: the weight is what comes out wrong.
+        if !BambuShortLists.missing(config, slicer: slicer.path).isEmpty { throw Failure.shortLists }
         if !figuresOnly {
-            let project = model.pathExtension.lowercased() == "3mf"
-            let entries = project ? try? Zip.entries(of: model) : nil
             let prusa = entries?.contains { $0.name.wholeMatch(of: /(?i)(?:.*\/)?Metadata\/Slic3r_PE\.config/) != nil } == true
-            let config = project ? projectConfig(model, entries: entries) : nil
             if let problem = StartCode.problem(config, slicer: slicer.path, args: slicer.args, prusa: prusa) {
                 throw Failure.startCode(problem)
             }
