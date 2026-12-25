@@ -5340,6 +5340,8 @@ final class Words {
             "ar": "تحقّق من أوزان البكرات بعد ذلك."],
         "mac.restore_people_levels": ["en": "Levels and the recovery code come from the backup.",
             "ar": "مستويات الوصول ورمز الاسترداد تأتي من النسخة الاحتياطية."],
+        "mac.restore_people_pins": ["en": "PINs, levels and the recovery code come from the backup.",
+            "ar": "رموز PIN ومستويات الوصول ورمز الاسترداد تأتي من النسخة الاحتياطية."],
         "mac.restore_viewer": ["en": "This Mac’s Khayt Cloud account is view-only, so this backup can’t be sent to your other devices. If you go on, changes from those devices may win over it later.",
             "ar": "حساب سحابة خيط على هذا الماك للعرض فقط، لذلك لا يمكن إرسال هذه النسخة إلى أجهزتك الأخرى. إذا تابعت، فقد تحلّ تغييرات تلك الأجهزة محلّها لاحقًا."],
         "mac.restore_shop_deleting": ["en": "This shop is waiting to be deleted, so nothing is sent to Khayt Cloud. If you go on, this backup stays on this Mac, and changes from other devices may win over it later.",

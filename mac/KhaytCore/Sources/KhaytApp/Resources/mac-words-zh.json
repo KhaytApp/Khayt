@@ -2856,6 +2856,7 @@
  "mac.restore_what_here": "这只会在此 Mac 上，把自 {date} 以来删除或更改的订单、客户和其他记录恢复原样。之后新增的记录会保留。设置和产品的货架数量会恢复为此备份中的内容。",
  "mac.restore_spools": "恢复后请检查料盘的重量。",
  "mac.restore_people_levels": "访问级别和恢复码来自备份。",
+ "mac.restore_people_pins": "PIN、访问级别和恢复码来自备份。",
  "mac.restore_no_cloud": "无法连接 Khayt Cloud。如果继续，其他设备上的更改以后可能会覆盖此备份。",
  "mac.restore_viewer": "此 Mac 的 Khayt Cloud 账户只能查看，因此无法将此备份发送到你的其他设备。如果继续，其他设备上的更改以后可能会覆盖它。",
  "mac.restore_shop_deleting": "此店铺正在等待删除，因此不会向 Khayt Cloud 发送任何内容。如果继续，此备份只保留在此 Mac 上，其他设备上的更改以后可能会覆盖它。",

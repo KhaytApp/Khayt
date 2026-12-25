@@ -2856,6 +2856,7 @@
  "mac.restore_what_here": "Esto restaura, solo en este Mac, los trabajos, clientes y otros registros que se eliminaron o cambiaron desde el {date}. Los registros añadidos después se conservan. Los ajustes y las existencias de productos en el estante vuelven a los de esta copia.",
  "mac.restore_spools": "Comprueba después el peso de tus carretes.",
  "mac.restore_people_levels": "Los niveles de acceso y el código de recuperación vienen de la copia de seguridad.",
+ "mac.restore_people_pins": "Los PIN, los niveles de acceso y el código de recuperación vienen de la copia de seguridad.",
  "mac.restore_no_cloud": "No se pudo conectar con Khayt Cloud. Si continúas, los cambios de otros dispositivos pueden imponerse más tarde a esta copia.",
  "mac.restore_viewer": "La cuenta de Khayt Cloud de este Mac es de solo lectura, así que esta copia no se puede enviar a tus otros dispositivos. Si continúas, los cambios de esos dispositivos pueden imponerse más tarde a ella.",
  "mac.restore_shop_deleting": "Este taller está esperando su eliminación, así que no se envía nada a Khayt Cloud. Si continúas, esta copia se queda en este Mac y los cambios de otros dispositivos pueden imponerse más tarde a ella.",

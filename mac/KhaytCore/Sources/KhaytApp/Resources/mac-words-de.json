@@ -2856,6 +2856,7 @@
  "mac.restore_what_here": "Damit werden Aufträge, Kunden und andere Datensätze, die seit dem {date} gelöscht oder geändert wurden, nur auf diesem Mac wiederhergestellt. Seitdem hinzugefügte Datensätze bleiben. Einstellungen und Regalbestände der Produkte gehen auf den Stand dieser Sicherung zurück.",
  "mac.restore_spools": "Prüfen Sie danach die Gewichte Ihrer Spulen.",
  "mac.restore_people_levels": "Zugriffsebenen und Wiederherstellungscode kommen aus der Sicherung.",
+ "mac.restore_people_pins": "PINs, Zugriffsebenen und Wiederherstellungscode kommen aus der Sicherung.",
  "mac.restore_no_cloud": "Khayt Cloud war nicht erreichbar. Wenn Sie fortfahren, können Änderungen von anderen Geräten diese Sicherung später überschreiben.",
  "mac.restore_viewer": "Das Khayt-Cloud-Konto dieses Mac darf nur lesen. Diese Sicherung kann deshalb nicht an Ihre anderen Geräte gesendet werden. Wenn Sie fortfahren, können deren Änderungen sie später überschreiben.",
  "mac.restore_shop_deleting": "Diese Werkstatt wartet auf ihre Löschung, daher wird nichts an Khayt Cloud gesendet. Wenn Sie fortfahren, bleibt diese Sicherung auf diesem Mac, und Änderungen von anderen Geräten können sie später überschreiben.",

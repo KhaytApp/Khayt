@@ -92,8 +92,8 @@ struct RestoreAsk: View {
                 if ask.owner {
                     Label(words.callIt("mac.restore_people"), systemImage: "lock")
                         .fixedSize(horizontal: false, vertical: true)
-                    // The PIN just given stays; the level may not.
-                    Text(words.callIt("mac.restore_people_levels"))
+                    // The PIN just given stays; the level may not. The recovery code is no one person's: every PIN goes back.
+                    Text(words.callIt(entry.recovery ? "mac.restore_people_pins" : "mac.restore_people_levels"))
                         .fixedSize(horizontal: false, vertical: true)
                     if shop.hasRecoveryCode {
                         Picker("", selection: $entry.recovery) {

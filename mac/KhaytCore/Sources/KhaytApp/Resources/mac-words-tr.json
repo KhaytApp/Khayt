@@ -2856,6 +2856,7 @@
  "mac.restore_what_here": "Bu işlem, {date} tarihinden beri silinen veya değiştirilen işleri, müşterileri ve diğer kayıtları yalnızca bu Mac’te eski hâline getirir. O zamandan beri eklenen kayıtlar kalır. Ayarlar ve raftaki ürün sayıları bu yedekteki hâline döner.",
  "mac.restore_spools": "Sonrasında makaralarınızın ağırlıklarını kontrol edin.",
  "mac.restore_people_levels": "Erişim düzeyleri ve kurtarma kodu yedekten gelir.",
+ "mac.restore_people_pins": "PIN’ler, erişim düzeyleri ve kurtarma kodu yedekten gelir.",
  "mac.restore_no_cloud": "Khayt Cloud’a ulaşılamadı. Devam ederseniz diğer cihazlardaki değişiklikler daha sonra bu yedeğin yerine geçebilir.",
  "mac.restore_viewer": "Bu Mac’in Khayt Cloud hesabı yalnızca görüntüleyebilir, bu yüzden bu yedek diğer cihazlarınıza gönderilemez. Devam ederseniz o cihazlardaki değişiklikler daha sonra bu yedeğin yerine geçebilir.",
  "mac.restore_shop_deleting": "Bu atölye silinmeyi bekliyor, bu yüzden Khayt Cloud’a hiçbir şey gönderilmez. Devam ederseniz bu yedek bu Mac’te kalır ve diğer cihazlardaki değişiklikler daha sonra onun yerine geçebilir.",
