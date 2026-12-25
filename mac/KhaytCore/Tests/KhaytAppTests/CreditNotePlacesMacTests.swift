@@ -96,12 +96,13 @@ struct CreditNotePlacesMacTests {
     func paper() async throws {
         let engine = try KhaytEngine()
         let book = Self.book()
+        // From 21 Dec 2026 on: an older note kept two decimals (`noteFromBeforePlaces`).
         let note: JSONValue = .object(["id": .string("a"), "amount": .number(1.234), "reason": .string(""),
-                                       "issuedAt": .string("2026-12-02T09:00:00.000Z")])
+                                       "issuedAt": .string("2026-12-22T09:00:00.000Z")])
         let doc = try await engine.creditNoteHtml(
             order: Shop.rows(book, "printLog")[0], note: note, settings: Shop.settings(book), language: "en",
             shopName: "Example", currencySymbol: "KWD", invoiceNumber: "INV-1", jobRef: "J1", clientName: "Example",
-            clientSub: "", today: "2026-12-02", clients: Shop.rows(book, "clients"))
+            clientSub: "", today: "2026-12-22", clients: Shop.rows(book, "clients"))
         #expect(doc.html.contains("1.234"))
     }
 }
