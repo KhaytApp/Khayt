@@ -409,8 +409,9 @@
 "cloud.via_mac" = "%@ via Mac";
 "cloud.footer.off" = "Mantém este iPhone atualizado quando o Mac não está na mesma rede Wi‑Fi. As alterações continuam indo direto ao Mac sempre que ele responde.";
 "cloud.footer.on" = "O iPhone lê a oficina do Khayt Cloud e envia as alterações ao Mac quando ele responde, ou pela nuvem quando não responde.";
-"cloud.needs_mac" = "O Khayt Cloud não pode recebê-las agora. Abra o Khayt em um computador e deixe sincronizar. Depois disso, este iPhone as envia sozinho.";
+"cloud.needs_mac" = "O Khayt Cloud não pode receber as alterações deste iPhone agora. Abra o Khayt em um computador e deixe sincronizar. Depois disso, este iPhone as envia sozinho.";
 "cloud.needs_mac.title" = "Suas alterações estão esperando neste iPhone";
+"cloud.too_large" = "Há alterações demais esperando para o Khayt Cloud receber de uma vez. Elas ficam neste iPhone e nada se perde. No Wi-Fi da oficina, com o Khayt aberto no computador da oficina, este iPhone as envia em partes.";
 "cloud.signin.email" = "E-mail";
 "cloud.signin.password" = "Senha";
 "cloud.signin.account_footer" = "A conta que a oficina usa no Khayt Cloud. Este iPhone recebe um login próprio, que pode ser encerrado separadamente.";

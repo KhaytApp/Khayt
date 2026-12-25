@@ -1,5 +1,6 @@
 import Foundation
 import KhaytCore
+import os
 
 /**
  * Reading the shop's own records, on the phone, with nothing to ask.
@@ -1122,9 +1123,25 @@ actor BookReader {
     /// Collections the phone READS and never sends. The catalogue reaches
     /// the phone without the Mac's file paths and documents (`BookScope.trimmed`),
     /// and sync replaces whole records: a product sent back from here would
-    /// wipe them on the Mac. So they are left out of every outbox, whatever
+    /// wipe them on the Mac. The library the same: the phone's copy is slimmed
+    /// (`LibraryCopy`), and a model joined from several would come back without
+    /// its parts. So they are left out of every outbox, whatever
     /// happened to them on the phone.
-    nonisolated static let neverSent: Set<String> = ["products"]
+    ///
+    /// BEFORE the phone can edit a model (favourite, tag, file it; planned for
+    /// January): such an edit is dropped HERE without a word. It needs a route
+    /// of its own first, that sends the one field and never the slimmed record.
+    nonisolated static let neverSent: Set<String> = ["products", "printFiles"]
+
+    /// The never-sent collections whose rows differ from what the shop sent:
+    /// something on the phone edited them, and that edit goes nowhere.
+    nonisolated static func neverSentEdits(local: [String: JSONValue], server: [String: JSONValue]) -> [String] {
+        func rows(_ store: [String: JSONValue], _ c: String) -> [JSONValue] {
+            if case .array(let list)? = store[c] { return list }
+            return []
+        }
+        return neverSent.filter { rows(local, $0) != rows(server, $0) }.sorted()
+    }
 
     /// What this phone sends: `changesToSend` over everything but `neverSent`.
     /// Every outbox on the phone is built here.
@@ -1144,6 +1161,14 @@ actor BookReader {
             }
             return out
         }
+        #if DEBUG
+        // Said to whoever builds that screen, not a stop: tests do this on purpose.
+        let lost = neverSentEdits(local: local, server: server)
+        if !lost.isEmpty {
+            Logger(subsystem: "com.khaytapp.companion", category: "outbox")
+                .fault("edited on this phone and never sent: \(lost.joined(separator: ", "), privacy: .public)")
+        }
+        #endif
         return try await engine.changesToSend(local: without(local), server: without(server))
     }
 

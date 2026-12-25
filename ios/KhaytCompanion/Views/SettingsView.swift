@@ -924,7 +924,7 @@ struct SettingsCloudPage: View {
                     Button {
                         Task {
                             cloudSyncing = true
-                            await api.syncThroughCloud()
+                            await api.syncThroughCloud(byHand: true)
                             cloudSyncing = false
                         }
                     } label: {

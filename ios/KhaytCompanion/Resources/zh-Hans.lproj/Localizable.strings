@@ -409,8 +409,9 @@
 "cloud.via_mac" = "%@（经由 Mac）";
 "cloud.footer.off" = "当 Mac 不在同一 Wi-Fi 下时，保持此 iPhone 的数据同步。只要 Mac 有响应，更改仍会直接发送到 Mac。";
 "cloud.footer.on" = "iPhone 从 Khayt Cloud 读取店铺数据；Mac 有响应时将更改发送到 Mac，否则通过云端发送。";
-"cloud.needs_mac" = "Khayt Cloud 目前无法接收这些更改。请在电脑上打开 Khayt 并让它同步，之后此 iPhone 会自动发送。";
+"cloud.needs_mac" = "Khayt Cloud 目前无法接收此 iPhone 的更改。请在电脑上打开 Khayt 并让它同步，之后此 iPhone 会自动发送。";
 "cloud.needs_mac.title" = "你的更改正在此 iPhone 上等待";
+"cloud.too_large" = "等待发送的更改太多，Khayt Cloud 无法一次接收。它们会留在此 iPhone 上，不会丢失。连接店铺 Wi-Fi 并在店铺的电脑上打开 Khayt 后，此 iPhone 会分批发送。";
 "cloud.signin.email" = "邮箱";
 "cloud.signin.password" = "密码";
 "cloud.signin.account_footer" = "店铺用于 Khayt Cloud 的账户。此 iPhone 会获得独立的登录，可单独退出。";

@@ -409,8 +409,9 @@
 "cloud.via_mac" = "%@ via le Mac";
 "cloud.footer.off" = "Garde cet iPhone à jour quand le Mac n’est pas sur le même Wi‑Fi. Les modifications vont toujours directement au Mac dès qu’il répond.";
 "cloud.footer.on" = "L’iPhone lit l’atelier depuis Khayt Cloud et envoie les modifications au Mac quand il répond, via le cloud sinon.";
-"cloud.needs_mac" = "Khayt Cloud ne peut pas les recevoir pour le moment. Ouvrez Khayt sur un ordinateur et laissez-le se synchroniser. Cet iPhone les envoie ensuite tout seul.";
+"cloud.needs_mac" = "Khayt Cloud ne peut pas recevoir les modifications de cet iPhone pour le moment. Ouvrez Khayt sur un ordinateur et laissez-le se synchroniser. Cet iPhone les envoie ensuite tout seul.";
 "cloud.needs_mac.title" = "Vos modifications attendent sur cet iPhone";
+"cloud.too_large" = "Trop de modifications attendent pour que Khayt Cloud les reçoive en une fois. Elles restent sur cet iPhone et rien n’est perdu. Sur le Wi-Fi de l’atelier, avec Khayt ouvert sur l’ordinateur de l’atelier, cet iPhone les envoie par parties.";
 "cloud.signin.email" = "E-mail";
 "cloud.signin.password" = "Mot de passe";
 "cloud.signin.account_footer" = "Le compte que l’atelier utilise pour Khayt Cloud. Cet iPhone reçoit une connexion à part, qui peut être déconnectée séparément.";
