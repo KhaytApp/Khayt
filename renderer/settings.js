@@ -2616,6 +2616,7 @@ function cloudSyncDeps() {
     // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
     commitView: (pullId) => commitOrDiscardPull(pullId),
     windowOpen: () => !!document.querySelector('#modalMount .modal'),
+    onWindowWait: sayNewerWaits,
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportCopiesNotKept(conflicts); reportReplacedByOurs(conflicts); reportDuplicateNumbers(); },
     told: toldReplaced,
     // Stock records from another device the ledger left out (Mac audit M3): said once per record per
@@ -2918,6 +2919,18 @@ function wireCloudSyncStatusOnce() {
   if (_cloudStatusWired || !window.KhaytCloudSync) return;
   _cloudStatusWired = true;
   KhaytCloudSync.onStatus(paintCloudSyncStatus);
+}
+/** The open window has held back another device's changes for ten minutes: said once, at its top. */
+function sayNewerWaits() {
+  const windows = document.querySelectorAll('#modalMount .modal'), top = windows[windows.length - 1];
+  if (!top || top.querySelector('.newer-waits')) return;
+  const line = document.createElement('p');
+  line.className = 'newer-waits';
+  line.setAttribute('role', 'status');
+  const at = top.querySelector('.modal-body') || top;
+  at.prepend(line);
+  line.textContent = t('cloud.newer_waits');   // after it stands in the page, so a screen reader says it
+  if (at.scrollTop > 0 && typeof toast === 'function') toast(t('cloud.newer_waits'), 'warning', 12000);   // scrolled down: the line is out of sight
 }
 /** Why a round failed, in the shop's language when Khayt knows the reason. */
 function syncWhy(r) {

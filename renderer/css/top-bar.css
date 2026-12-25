@@ -78,3 +78,6 @@ body.khayt-workbench .khayt-top .topbar-actions { margin-inline-start: 0; }
 .help-lang[aria-pressed="true"] { font-weight: 600; }
 
 .log-owed-line { margin: 0 0 10px; font-size: var(--fs-body, 14px); font-weight: 600; }
+
+/* In an open window: another device's newer changes wait until it is closed (settings.js sayNewerWaits). */
+.newer-waits { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: var(--bg-2, var(--surface-2, transparent)); border-inline-start: 3px solid var(--warning, #d97706); font-size: var(--fs-body, 14px); }

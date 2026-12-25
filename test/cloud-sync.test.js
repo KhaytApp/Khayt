@@ -614,3 +614,18 @@ test('sent, not fetched: tried once more by itself, and no send says "synced" un
   sync.configure(no); await sync.syncBoth(); await new Promise((d) => setTimeout(d, 60));
   assert.equal(pulls, 1);
 });
+
+test('a window left open says once that newer changes wait, and only when the cloud is known to be newer', async () => {
+  for (const [newer, want] of [[true, 1], [false, 0]]) {
+    sync.stop();
+    let said = 0;
+    const { deps } = makeDeps({ push: async () => (newer ? { conflict: true } : { ok: true, rev: 1 }) });
+    Object.assign(deps, { windowOpen: () => true, windowPollMs: 5, windowSayMs: 20, onWindowWait: () => { said++; } });
+    sync.configure(deps);
+    await (newer ? sync.syncNow() : sync.syncBoth());
+    assert.equal(said, 0);
+    await new Promise((d) => setTimeout(d, 120));
+    assert.equal(said, want);
+  }
+  sync.stop();
+});

@@ -197,6 +197,7 @@
     clearRetry();
     clearResume();
     if (windowTimer) { clearTimeout(windowTimer); windowTimer = null; }
+    newerSince = 0;
     if (fetchTimer) { clearTimeout(fetchTimer); fetchTimer = null; }
     owesFetch = null;
     deps = null; pulledNow = false; inFlight = false; pendingAfter = false; retryAttempt = 0;
@@ -290,11 +291,11 @@
       if (unwritten.length) await writeOwed();
       if (over()) return { ok: false, error: 'off' };
       // A newer copy waits for ours to be written down: only a pull brings it again.
-      let r = needsPull || [...heldBack.values()].some((h) => h.own) ? { conflict: true } : await deps.push(snapshotToSend());
+      let r = needsPull || [...heldBack.values()].some((h) => h.own) ? { conflict: true, newer: false } : await deps.push(snapshotToSend());
       if (r && r.conflict) {
         const merged = over() ? null : await pullMerge();
         if (over()) return { ok: false, error: 'off' };
-        if (merged.code === 'WINDOW_OPEN') { setStatus('window'); return merged; }
+        if (merged.code === 'WINDOW_OPEN') { if (r.newer !== false && !newerSince) newerSince = Date.now(); setStatus('window'); return merged; }
         if (!merged.ok) {
           // A cloud that went backwards is a refusal too: retrying would only
           // be refused again until the shop decides (lib/cloud-revision-memory.js).
@@ -595,9 +596,17 @@
    * others in their place: Save then wrote into a copy nobody reads, said "Saved", and what was typed was gone. So the
    * merge waits until the last window is closed; what was saved in it then meets the other copy like any edit. */
   let windowTimer = null;
+  // Something newer is known to be in the cloud since then: after ten minutes the open window says so, once (deps.onWindowWait).
+  let newerSince = 0;
+  const WINDOW_SAY_MS = 10 * 60 * 1000;
+  function sayInWindow() {
+    if (!(newerSince > 0) || Date.now() - newerSince < (deps.windowSayMs || WINDOW_SAY_MS)) return;
+    newerSince = -1;
+    if (typeof deps.onWindowWait === 'function') { try { deps.onWindowWait(); } catch (e) { /* a notice, never a failure */ } }
+  }
   const windowOpen = () => { try { return !!(deps && typeof deps.windowOpen === 'function' && deps.windowOpen()); } catch (e) { return false; } };
   function waitForWindow() {
-    if (!windowTimer && deps) windowTimer = setTimeout(() => { windowTimer = null; if (windowOpen()) waitForWindow(); else if (deps) syncBoth(); }, deps.windowPollMs || 1000);
+    if (!windowTimer && deps) windowTimer = setTimeout(() => { windowTimer = null; if (windowOpen()) { sayInWindow(); waitForWindow(); } else if (deps) { newerSince = 0; syncBoth(); } }, deps.windowPollMs || 1000);
     return { ok: false, error: 'window-open', code: 'WINDOW_OPEN' };
   }
   async function pullAndMerge(at) {
