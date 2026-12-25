@@ -40,6 +40,35 @@ final class DesignV2FoundationTests: XCTestCase {
         XCTAssertEqual(hex(KhaytDesign.thread, .light), "F2A541")
     }
 
+    /// Turki, Dec 25 2026: lighter small text and lines in dark, on every
+    /// screen at once, the widgets too. Light mode did not change.
+    func testSmallTextAndLinesAreEasyToSeeInDark() {
+        for c in [KhaytDesign.note, KhaytDesign.textMuted, PrintActivityLook.note] { XCTAssertEqual(hex(c, .dark), "A7BCD4") }
+        for c in [KhaytDesign.hairline, PrintActivityLook.track] { XCTAssertEqual(hex(c, .dark), "3D5069") }
+        XCTAssertEqual(hex(KhaytDesign.note, .light), "5A636D")
+        XCTAssertEqual(hex(KhaytDesign.textMuted, .light), "606872")
+        XCTAssertEqual(hex(KhaytDesign.hairline, .light), "E3E6E8")
+        for paper in [KhaytDesign.ground, KhaytDesign.surface, KhaytDesign.sunk, KhaytDesign.well] {
+            XCTAssertGreaterThan(contrast(KhaytDesign.note, paper), 4.5, hex(paper, .dark))
+        }
+        XCTAssertGreaterThan(contrast(KhaytDesign.hairline, KhaytDesign.surface), 1.8)
+        XCTAssertGreaterThan(contrast(KhaytDesign.text, KhaytDesign.note), 1.1, "a title is still the brighter one")
+    }
+
+    /// WCAG contrast of two colours in dark.
+    private func contrast(_ a: Color, _ b: Color) -> Double {
+        func light(_ c: Color) -> Double {
+            let n = UInt32(hex(c, .dark), radix: 16) ?? 0
+            let p = [16, 8, 0].map { s -> Double in
+                let v = Double((n >> UInt32(s)) & 0xFF) / 255
+                return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+        }
+        let x = light(a), y = light(b)
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
     func testStagesTakeTheSharedColours() {
         // Turki, Nov 11, every app: printing AMBER (warn amber as ink, on the
         // amber wash), QC and hold violet, done and paid GREEN, pending and

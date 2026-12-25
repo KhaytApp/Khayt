@@ -1,0 +1,1 @@
+- **iPhone: small text and lines are easier to see in dark mode**, on every screen and in the widgets.
