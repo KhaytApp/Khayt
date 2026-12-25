@@ -26,10 +26,9 @@ test('a note issued in dinars reprints three decimals after its customer moved t
   assert.match(html, /1\.234/);
 });
 
-test('an old note for a customer in dinars prints again as it was issued: 25.00, not 25.000', () => {
-  const note = { id: 'CN1', number: 'CN-1', amount: 25, issuedAt: '2026-12-23T10:00:00Z', issued: { currencySymbol: 'KWD' } };
-  const html = R.creditNoteHtml({ id: 'J', price: 25, clientId: 'C', creditNotes: [note] }, note, { t: (k) => k, settings: { currency: 'SAR' },
-    clients: [{ id: 'C', currency: 'KWD' }], fmtMoney: (n) => (+n).toFixed(2), digits: 2, reprint: true }).html;
-  assert.match(html, /25\.00\b/);
-  assert.doesNotMatch(html, /25\.000/);
+for (const v of V.paper) test('the paper of a note for a customer with a currency of their own: ' + v.why, () => {
+  const note = { id: 'CN1', number: 'CN-1', amount: v.amount, issuedAt: v.issuedAt, issued: { currencySymbol: v.customer, ...(v.digits ? { digits: v.digits } : {}) } };
+  const html = R.creditNoteHtml({ id: 'J', price: 50, clientId: 'C', ...(v.job ? { currency: v.job } : {}), creditNotes: [note] }, note, { t: (k) => k, settings: { currency: v.shop },
+    clients: [{ id: 'C', currency: v.customer }], fmtMoney: (n) => (+n).toFixed(2), digits: 2, reprint: true }).html;
+  assert.match(html, new RegExp('−' + v.amount.toFixed(v.want).replace('.', '\\.') + '<'));
 });
