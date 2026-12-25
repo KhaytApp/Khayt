@@ -329,6 +329,11 @@ extension Shop {
                         outcome.notUndone.append(label(change.id, "creditNotes"))
                         continue
                     }
+                    // AN INVOICE NUMBER STAYS where it was given, whoever gave it and when: taken off again, the
+                    // counter has a gap and the job takes a second one. With its date, computer and stamp.
+                    if collection == undoJobsCollection {
+                        next = InvoiceNumberOwed.keepIssuedFromDisk(next, disk: current)
+                    }
                     // `rev` carries on from where the record is NOW: a revision
                     // that went backwards would read to the next sync as the
                     // change never having happened.

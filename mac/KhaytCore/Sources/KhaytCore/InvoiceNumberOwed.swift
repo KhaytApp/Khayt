@@ -789,6 +789,13 @@ public enum InvoiceNumberOwed {
         JSSemantics.text(JSSemantics.truthy(o["invoiceNumber"]) ? o["invoiceNumber"] : o["invoiceNum"])
     }
 
+    /// `keepIssuedFromDisk` as lib/order-new.js asks it: a copy WITHOUT a number, put over a job of the book
+    /// that has one, keeps the book's; any other copy is left as it is. An undo is such a copy.
+    /// test/fixtures/issue-stamp-vectors.json, op "disk".
+    public static func keepIssuedFromDisk(_ job: [String: JSONValue], disk: [String: JSONValue]) -> [String: JSONValue] {
+        hasNumber(job) || !hasNumber(disk) ? job : keepIssued(job, from: disk)
+    }
+
     /// `keepIssuedFromDisk`: the copy with the book's number, both spellings, and the
     /// book's issue stamp WHOLE (a field the book does not have is dropped).
     static func keepIssued(_ job: [String: JSONValue], from disk: [String: JSONValue]) -> [String: JSONValue] {

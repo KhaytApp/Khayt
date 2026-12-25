@@ -89,6 +89,26 @@ extension LibraryEditPerfTests {
         }
     }
 
+    /// Undo is a copy of the job from before: what the shared rule says of such a copy.
+    @Test("an undone move leaves a number that came in meanwhile, from a sync or the timer")
+    @MainActor func numberFromElsewhereStaysThroughUndo() throws {
+        let was: [String: JSONValue] = ["id": .string("Q1"), "status": .string("quote"), "rev": .number(1)]
+        var now = was
+        now["status"] = .string("pending"); now["pendingNumber"] = .bool(true); now["rev"] = .number(2)
+        var current = now
+        current["pendingNumber"] = nil
+        current["invoiceNumber"] = .string("INV-2026-0012"); current["invoiceNum"] = .string("INV-2026-0012")
+        current["issuedAt"] = .string("2026-12-24T09:00:00.000Z"); current["numberedBy"] = .string("PC-2")
+        var root: [String: JSONValue] = ["printLog": .array([.object(current)])]
+        _ = Shop.undoing([Shop.ChangedRecord(collection: "printLog", id: "Q1", was: was, now: now)], in: &root)
+        let job = try #require(Self.filedJob(root))
+        #expect(job["status"] == .string("quote"))
+        #expect(job["invoiceNumber"] == .string("INV-2026-0012"))
+        #expect(job["issuedAt"] == current["issuedAt"])
+        #expect(job["numberedBy"] == .string("PC-2"))
+        #expect(job["pendingNumber"] == nil)
+    }
+
     @Test("money on an ordinary quote is a deposit: it stays a quote and takes no number")
     @MainActor func ordinaryQuoteStays() async throws {
         try await withPerfBook(Self.storeQuoteBook(["storePaidUnknown": .null, "source": .null])) { shop, url in
