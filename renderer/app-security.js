@@ -240,7 +240,8 @@
   /** Would this book, put in place of the one here, change what only an owner may (lib/operators.js ownerOnlyInBook)? */
   function bookAsksOwner(book) {
     if (typeof KhaytOperators === 'undefined') return false;   // main asks the same again
-    return KhaytOperators.ownerOnlyInBook({ operators, settings }, book, { levelOf: ownerLevels() }).length > 0;
+    const here = { operators, settings }, deps = { levelOf: ownerLevels() };
+    return KhaytOperators.ownerOnlyInBook(here, book, deps).length > 0 || KhaytOperators.copyUnlocks(here, book, deps);
   }
 
   /** Before that book replaces this one: true or false, the PIN given or the people left as they are; null, nothing is restored. */

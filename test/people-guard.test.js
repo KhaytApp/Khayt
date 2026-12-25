@@ -130,12 +130,22 @@ test('a restore: the people and the code of the book here stay without an owner\
   assert.deepEqual(kept.store.tombstones, [{ collection: 'clients', id: 'C' }, { collection: 'operators', id: 'Z' }]);
   assert.deepEqual(kept.store.printLog, [{ id: 'J9' }]);
   const given = P.restorePeople(clone(copy), disk, { proven: true });
-  assert.deepEqual([given.kept, given.store], [false, copy]);
+  assert.deepEqual([given.kept, given.store], [false, { ...copy, settings: { ...copy.settings, activeOperatorId: null } }], 'the lock comes on with nobody signed in');
   // The same people: nothing to ask, and the copy's own names. But its lock signs nobody in.
   const same = P.restorePeople(book([own, { ...sam, name: 'Then' }, ali], { settings: { operatorLockEnabled: true, activeOperatorId: 'O' } }), book(), {});
   assert.deepEqual([same.asks, same.kept, same.store.operators[1].name, same.store.settings.activeOperatorId], [false, false, 'Then', null]);
   // No book here yet, or no owner with a PIN: the copy as it is.
-  for (const d of [null, {}, { settings: {} }, book([ali])]) assert.deepEqual(P.restorePeople(copy, d, {}).store, copy);
+  for (const d of [null, {}, { settings: {} }, book([ali])]) assert.deepEqual(P.restorePeople(copy, d, {}).store, { ...copy, settings: { ...copy.settings, activeOperatorId: null } });
+});
+
+test('a copy never takes the lock off without an owner\'s PIN, nor signs anybody in (shared cases)', () => {
+  const { restores } = require('./fixtures/people-owner-vectors.json');
+  assert.ok(restores.length >= 15);
+  for (const x of restores) {
+    const r = P.restorePeople(clone(x.copy), clone(x.here), { proven: x.proven });
+    assert.deepEqual({ asks: r.asks, kept: r.kept, lock: !!r.store.settings.operatorLockEnabled, signedIn: r.store.settings.activeOperatorId || null }, x.expect, x.name);
+    if (r.kept) assert.deepEqual(r.store.operators, x.here.operators, x.name);
+  }
 });
 
 test('a copy with the PINs left out takes them from the book here, and asks nothing for that', () => {

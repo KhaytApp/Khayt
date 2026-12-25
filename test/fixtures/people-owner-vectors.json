@@ -1,5 +1,5 @@
 {
- "about": "Changes to the people that need an owner's PIN or the recovery code, with the PIN lock on or off: lib/operators.js ownerOnly(). `books`: the same of whole books, before a save, a restore or an import; `before` is the book this computer holds: ownerOnlyInBook().",
+ "about": "Changes to the people that need an owner's PIN or the recovery code, with the PIN lock on or off: lib/operators.js ownerOnly(). `books`: the same of whole books, before a save, a restore or an import; `before` is the book this computer holds: ownerOnlyInBook(). `restores`: `copy` takes the place of `here`, `proven`: an owner's PIN was given; `kept`: people, lock and recovery code are those of here: lib/main/printer-permission.js restorePeople().",
  "cases": [
   {
    "name": "nothing changed",
@@ -3039,6 +3039,1099 @@
     ]
    },
    "expect": []
+  }
+ ],
+ "restores": [
+  {
+   "name": "the same people, the lock off in the copy",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": true,
+    "kept": true,
+    "lock": true,
+    "signedIn": "S"
+   }
+  },
+  {
+   "name": "the same people, the copy says nothing of a lock",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": true,
+    "kept": true,
+    "lock": true,
+    "signedIn": "S"
+   }
+  },
+  {
+   "name": "the same, with an owner's PIN: it comes off",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": true,
+   "expect": {
+    "asks": true,
+    "kept": false,
+    "lock": false,
+    "signedIn": "S"
+   }
+  },
+  {
+   "name": "the same people, both locked: who is signed in here stays",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": false,
+    "kept": false,
+    "lock": true,
+    "signedIn": "S"
+   }
+  },
+  {
+   "name": "the copy brings the lock on: nobody is signed in",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": false,
+    "kept": false,
+    "lock": true,
+    "signedIn": null
+   }
+  },
+  {
+   "name": "the same, with an owner's PIN",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": true,
+   "expect": {
+    "asks": false,
+    "kept": false,
+    "lock": true,
+    "signedIn": null
+   }
+  },
+  {
+   "name": "no lock on either side",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": false,
+    "kept": false,
+    "lock": false,
+    "signedIn": "S"
+   }
+  },
+  {
+   "name": "other people, no PIN given: people and lock as here",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "then"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": true,
+    "kept": true,
+    "lock": true,
+    "signedIn": "S"
+   }
+  },
+  {
+   "name": "other people, no PIN given, no lock here: it stays off",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": null
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "then"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": true,
+    "kept": true,
+    "lock": false,
+    "signedIn": null
+   }
+  },
+  {
+   "name": "other people, the PIN given: who is signed in here is in the copy",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "then"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": true,
+   "expect": {
+    "asks": true,
+    "kept": false,
+    "lock": true,
+    "signedIn": "S"
+   }
+  },
+  {
+   "name": "and is not in the copy: the PIN screen",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     }
+    ]
+   },
+   "proven": true,
+   "expect": {
+    "asks": true,
+    "kept": false,
+    "lock": true,
+    "signedIn": null
+   }
+  },
+  {
+   "name": "or is switched off there",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": false,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": true,
+   "expect": {
+    "asks": true,
+    "kept": false,
+    "lock": true,
+    "signedIn": null
+   }
+  },
+  {
+   "name": "an export without PINs, the same people: the PINs of here",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "__KHAYT_MASKED__"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "__KHAYT_MASKED__"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": false,
+    "kept": false,
+    "lock": true,
+    "signedIn": "O"
+   }
+  },
+  {
+   "name": "no owner with a PIN here: the copy as it is, and nobody signed in through it",
+   "here": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "S"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": ""
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": false,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": false,
+    "kept": false,
+    "lock": false,
+    "signedIn": "S"
+   }
+  },
+  {
+   "name": "a computer with no book yet",
+   "here": {},
+   "copy": {
+    "settings": {
+     "operatorLockEnabled": true,
+     "activeOperatorId": "O"
+    },
+    "operators": [
+     {
+      "id": "O",
+      "name": "Noor",
+      "role": "Owner",
+      "roleKey": "owner",
+      "active": true,
+      "hourlyRate": 0,
+      "pinHash": "h-own"
+     },
+     {
+      "id": "S",
+      "name": "Sam",
+      "role": "Technician",
+      "roleKey": "operator",
+      "active": true,
+      "hourlyRate": 20,
+      "pinHash": "h-sam"
+     },
+     {
+      "id": "A",
+      "name": "Ali",
+      "role": "",
+      "roleKey": "viewer",
+      "active": true
+     }
+    ]
+   },
+   "proven": false,
+   "expect": {
+    "asks": false,
+    "kept": false,
+    "lock": true,
+    "signedIn": null
+   }
   }
  ]
 }

@@ -71,8 +71,29 @@ const books = [
   ['no owner with a PIN here: nobody to ask', at(but('O', { pinHash: '' }), { recoveryCodeHash: 'c1' }), at(shop, { recoveryCodeHash: 'c2' }), []],
   ['a computer with no book yet', {}, at(shop, { recoveryCodeHash: 'c1' }), []],
 ].map(([name, before, after, expect]) => ({ name, before, after, expect }));
+// A copy takes the place of the whole book: what stands after it (lib/main/printer-permission.js restorePeople). `people` and
+// `lock`: whose they are afterwards. `signedIn`: never through the copy. `asks`: an owner's PIN is asked for first.
+const lock = (on, who, more) => ({ ...(on === null ? {} : { operatorLockEnabled: on }), activeOperatorId: who, ...more });
+const older = but('S', { pinHash: 'then' }), M = '__KHAYT_MASKED__', noPins = shop.map((o) => (o.pinHash ? { ...o, pinHash: M } : o));
+const restores = [
+  ['the same people, the lock off in the copy', at(shop, lock(true, 'S')), at(shop, lock(false, 'O')), false, { asks: true, kept: true, lock: true, signedIn: 'S' }],
+  ['the same people, the copy says nothing of a lock', at(shop, lock(true, 'S')), at(shop, lock(null, 'O')), false, { asks: true, kept: true, lock: true, signedIn: 'S' }],
+  ['the same, with an owner\'s PIN: it comes off', at(shop, lock(true, 'S')), at(shop, lock(false, 'O')), true, { asks: true, kept: false, lock: false, signedIn: 'S' }],
+  ['the same people, both locked: who is signed in here stays', at(shop, lock(true, 'S')), at(shop, lock(true, 'O')), false, { asks: false, kept: false, lock: true, signedIn: 'S' }],
+  ['the copy brings the lock on: nobody is signed in', at(shop, lock(false, 'S')), at(shop, lock(true, 'O')), false, { asks: false, kept: false, lock: true, signedIn: null }],
+  ['the same, with an owner\'s PIN', at(shop, lock(false, 'S')), at(shop, lock(true, 'O')), true, { asks: false, kept: false, lock: true, signedIn: null }],
+  ['no lock on either side', at(shop, lock(false, 'S')), at(shop, lock(false, 'O')), false, { asks: false, kept: false, lock: false, signedIn: 'S' }],
+  ['other people, no PIN given: people and lock as here', at(shop, lock(true, 'S')), at(older, lock(false, 'O')), false, { asks: true, kept: true, lock: true, signedIn: 'S' }],
+  ['other people, no PIN given, no lock here: it stays off', at(shop, lock(false, null)), at(older, lock(true, 'O')), false, { asks: true, kept: true, lock: false, signedIn: null }],
+  ['other people, the PIN given: who is signed in here is in the copy', at(shop, lock(true, 'S')), at(older, lock(true, 'O')), true, { asks: true, kept: false, lock: true, signedIn: 'S' }],
+  ['and is not in the copy: the PIN screen', at(shop, lock(true, 'S')), at([own], lock(true, 'O')), true, { asks: true, kept: false, lock: true, signedIn: null }],
+  ['or is switched off there', at(shop, lock(true, 'S')), at(but('S', { active: false }), lock(true, 'O')), true, { asks: true, kept: false, lock: true, signedIn: null }],
+  ['an export without PINs, the same people: the PINs of here', at(shop, lock(true, 'O')), at(noPins, lock(true, 'S')), false, { asks: false, kept: false, lock: true, signedIn: 'O' }],
+  ['no owner with a PIN here: the copy as it is, and nobody signed in through it', at(but('O', { pinHash: '' }), lock(true, 'S')), at(shop, lock(false, 'O')), false, { asks: false, kept: false, lock: false, signedIn: 'S' }],
+  ['a computer with no book yet', {}, at(shop, lock(true, 'O')), false, { asks: false, kept: false, lock: true, signedIn: null }],
+].map(([name, here, copy, proven, expect]) => ({ name, here, copy, proven, expect }));
 const cases = CASES.map(([name, before, after, self]) => ({ name, before, after, ...(self ? { self } : {}), expect: ownerOnly(before, after, { levelOf, self }) }));
-const text = JSON.stringify({ about: 'Changes to the people that need an owner\'s PIN or the recovery code, with the PIN lock on or off: lib/operators.js ownerOnly(). `books`: the same of whole books, before a save, a restore or an import; `before` is the book this computer holds: ownerOnlyInBook().', cases, books }, null, 1) + '\n';
+const text = JSON.stringify({ about: 'Changes to the people that need an owner\'s PIN or the recovery code, with the PIN lock on or off: lib/operators.js ownerOnly(). `books`: the same of whole books, before a save, a restore or an import; `before` is the book this computer holds: ownerOnlyInBook(). `restores`: `copy` takes the place of `here`, `proven`: an owner\'s PIN was given; `kept`: people, lock and recovery code are those of here: lib/main/printer-permission.js restorePeople().', cases, books, restores }, null, 1) + '\n';
 const file = path.join(__dirname, '..', 'test', 'fixtures', 'people-owner-vectors.json');
 if (require.main === module) { fs.writeFileSync(file, text); console.log(`${cases.length} cases`); }
 module.exports = { text, file, levelOf };

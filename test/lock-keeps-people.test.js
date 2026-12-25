@@ -121,6 +121,11 @@ test('lock off: an owner\'s PIN is asked before a PIN, a level or a person chang
   assert.equal(w.bookAsksOwner({ settings: { ...w.settings }, operators: but({ name: 'Then' }) }), false);
   assert.equal(w.bookAsksOwner({ settings: { ...w.settings, recoveryCodeHash: 'other' }, operators: people }), true);
   assert.equal(w.bookAsksOwner({ settings: { ...w.settings }, operators: but({ pinHash: 'then' }) }), true);
+  const was = w.settings.operatorLockEnabled;
+  w.settings.operatorLockEnabled = true;
+  for (const off of [false, undefined]) assert.equal(w.bookAsksOwner({ settings: { ...w.settings, operatorLockEnabled: off }, operators: people }), true, 'the lock would come off');
+  assert.equal(w.bookAsksOwner({ settings: { ...w.settings }, operators: people }), false);
+  w.settings.operatorLockEnabled = was;
   for (const [said, want] of [['O1', true], [true, true], [false, false], [null, null]]) {
     let q; w.pinOrRecoveryModal = async (o) => { q = o; return said; };
     w.settings.recoveryCodeHash = said ? 'c' : '';
