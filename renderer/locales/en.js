@@ -4984,6 +4984,7 @@
   "cloud.portal_need_connect": "Connect Khayt Cloud first (Settings)",
   "cloud.portal_no_token": "This order has no tracking token yet",
   "cloud.portal_takedown_pending": "This page is still being taken down, so it can’t be published again yet.",
+  "cloud.portal_other_shop": "This page belongs to another Khayt Cloud account and is still online: {page} Sign in to that account to take it down.",
   "cloud.portal_published_title": "Public status link",
   "cloud.portal_shared_note": "Shares only: shop name, order #, status, due date. Updates when you re-publish.",
   "cloud.portal_unpublish": "Unpublish",

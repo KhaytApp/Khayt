@@ -4978,6 +4978,7 @@
   "cloud.portal_need_connect": "Conecta primero Khayt Cloud (Ajustes)",
   "cloud.portal_no_token": "Este pedido aún no tiene token de seguimiento",
   "cloud.portal_takedown_pending": "Esta página aún se está retirando, así que todavía no se puede volver a publicar.",
+  "cloud.portal_other_shop": "Esta página pertenece a otra cuenta de Khayt Cloud y sigue en línea: {page} Inicia sesión en esa cuenta para retirarla.",
   "cloud.portal_published_title": "Enlace público de estado",
   "cloud.portal_shared_note": "Solo comparte: nombre de la tienda, n.º de pedido, estado, fecha de entrega. Se actualiza al volver a publicar.",
   "cloud.portal_unpublish": "Despublicar",

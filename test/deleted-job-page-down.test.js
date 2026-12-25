@@ -23,7 +23,7 @@ function shop({ orders, disk = {}, cloud, answer = async () => ({ ok: true }) })
   const w = {
     printLog: orders, inventory: [], expenses: [], wasteLog: [], timeEntries: [], loyaltyLedger: [], giftCards: [], clients: [], products: [],
     settings: { cloud: cloud || { enabled: true, url: 'https://c', shopId: 's1', token: 'tk' } },
-    KhaytRecordDelete: R, console, setTimeout, Object, Set, JSON,
+    KhaytRecordDelete: R, KhaytPortalOwner: { portalUrl: (u, k) => u + '/p/' + k }, console, setTimeout, Object, Set, JSON,
     localStorage: { getItem: (k) => (k in disk ? disk[k] : null), setItem: (k, v) => { disk[k] = String(v); } },
     hubAPI: { cloudUnpublish: async (o) => { asked.push(plain(o)); return answer(o); } },
     saves: 0, saveAll() { w.saves += 1; }, confirmModal: async () => true, t: (k) => k,
@@ -452,9 +452,55 @@ test('a job still in the book takes the answer in: undone, unpublished by hand; 
 test('the client hands `held` on, and only an object', async () => {
   const http = require('node:http');
   const C = require('../lib/cloud-client.js');
-  for (const [body, want] of [[{ ok: true, held: held({ payment: PAID }) }, { ok: true, held: held({ payment: PAID }) }], [{ ok: true }, { ok: true }], [{ ok: true, held: 'x' }, { ok: true }], [{ ok: true, held: [1] }, { ok: true }]]) {
+  for (const [body, want] of [[{ ok: true, held: held({ payment: PAID }) }, { ok: true, held: held({ payment: PAID }) }], [{ ok: true }, { ok: true }], [{ ok: true, held: 'x' }, { ok: true }], [{ ok: true, held: [1] }, { ok: true }],
+    [{ ok: true, removed: true }, { ok: true, removed: true }], [{ ok: true, removed: false }, { ok: true, removed: false }], [{ ok: true, removed: false, reason: 'other-shop' }, { ok: true, removed: false, reason: 'other-shop' }], [{ ok: true, removed: 'no', reason: 1 }, { ok: true }]]) {
     const server = http.createServer((q, r) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(body)); });
     await new Promise((done) => server.listen(0, '127.0.0.1', done));
     try { assert.deepEqual(await C.unpublishPortal(`http://127.0.0.1:${server.address().port}`, 's1', 'tk', 'tok'), want); } finally { server.close(); }
   }
+});
+
+const ELSEWHERE = { ok: true, removed: false, reason: 'other-shop' };
+test('a page of another account: said once with its address, the mark stays, and it is not asked for again', async () => {
+  const jobs = () => [quote({ cloudPublished: false, portalTakedownPending: true, clientErasedAt: '2026-12-25' })];
+  const s = shop({ orders: jobs(), answer: async () => ELSEWHERE });
+  const log = [], says = [];
+  s.w.logActivity = (kind, text, id) => log.push([kind, id]); s.w.t = (k, v) => { if (k === 'cloud.portal_other_shop') says.push(v.page.replace(/[\u2068\u2069]/g, '')); return k; };
+  await s.w.runPortalTakedowns(); await s.w.runPortalTakedowns();
+  assert.equal(s.asked.length, 1);
+  assert.deepEqual(says, ['https://c/p/tokQ1'], 'an erased customer: the page is named by its address');
+  assert.deepEqual(log, [['portal', 'Q1']]);
+  assert.equal(s.w.printLog[0].portalTakedownPending, true);
+  assert.equal(s.w.saves, 1);
+  // Signed in to the account it belongs to: asked again, and taken down there.
+  s.w.settings.cloud = { ...s.w.settings.cloud, shopId: 's2' };
+  s.w.hubAPI.cloudUnpublish = async (o) => { s.asked.push(plain(o)); return { ok: true, removed: true }; };
+  await s.w.runPortalTakedowns();
+  assert.equal(s.asked[1].shopId, 's2');
+  assert.deepEqual(['portalTakedownPending' in s.w.printLog[0], 'portalTakedownElsewhere' in s.w.printLog[0]], [false, false]);
+});
+
+test('the same for a job that was deleted, and for its undo', async () => {
+  const s = shop({ orders: [quote()], answer: async () => ELSEWHERE });
+  await s.w.deleteLog('Q1'); await tick();
+  await s.w.runPortalTakedowns();
+  assert.equal(s.asked.length, 1);
+  assert.deepEqual(entries(s).map((e) => e.elsewhere), [true]);
+  assert.ok(s.said.includes('cloud.portal_other_shop'));
+  const back = { order: quote() };
+  s.w.unpublishRestored([back]);
+  assert.deepEqual([back.order.portalTakedownPending, back.order.portalTakedownElsewhere], [true, 'https://c|s1']);
+});
+
+test('an answer that says no more than before means what it did; no such page is finished too', async () => {
+  for (const answer of [{ ok: true }, { ok: true, removed: true }, { ok: true, removed: false }]) {
+    const s = shop({ orders: [quote({ cloudPublished: false, portalTakedownPending: true })], answer: async () => answer });
+    await s.w.runPortalTakedowns();
+    assert.equal('portalTakedownPending' in s.w.printLog[0], false, JSON.stringify(answer));
+    assert.deepEqual(s.said, []);
+  }
+});
+
+test('"Unpublish" on such a page: the job stays published, and says why', () => {
+  assert.match(read('renderer/integrations.js'), /if \(pageOfAnotherShop\(u\)\) sayPageElsewhere\(pubToken, order\.id\);[^\n]*\n\s*else if \(u\.ok\) \{ order\.cloudPublished = false;/);
 });

@@ -4978,6 +4978,7 @@
   "cloud.portal_need_connect": "Önce Khayt Cloud'a bağlanın (Ayarlar)",
   "cloud.portal_no_token": "Bu siparişin henüz takip belirteci yok",
   "cloud.portal_takedown_pending": "Bu sayfa hâlâ kaldırılıyor, bu yüzden henüz yeniden yayınlanamaz.",
+  "cloud.portal_other_shop": "Bu sayfa başka bir Khayt Cloud hesabına ait ve hâlâ yayında: {page} Kaldırmak için o hesapta oturum açın.",
   "cloud.portal_published_title": "Genel durum bağlantısı",
   "cloud.portal_shared_note": "Yalnızca şunları paylaşır: dükkân adı, sipariş no, durum, termin. Yeniden yayınladığınızda güncellenir.",
   "cloud.portal_unpublish": "Yayından kaldır",

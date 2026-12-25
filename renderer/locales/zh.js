@@ -4978,6 +4978,7 @@
   "cloud.portal_need_connect": "请先连接 Khayt Cloud（设置）",
   "cloud.portal_no_token": "此订单尚无跟踪令牌",
   "cloud.portal_takedown_pending": "该页面仍在撤下中，因此暂时无法再次发布。",
+  "cloud.portal_other_shop": "此页面属于另一个 Khayt Cloud 账户，目前仍在线：{page} 请登录那个账户将其下线。",
   "cloud.portal_published_title": "公开状态链接",
   "cloud.portal_shared_note": "仅共享：店铺名称、订单号、状态、交付日期。重新发布时更新。",
   "cloud.portal_unpublish": "取消发布",

@@ -6,3 +6,6 @@
 - The app checks the same again when it saves, and puts back what an owner's PIN was not given for. What another device of the shop changed is taken as it is.
 - "Reset all data" now clears every list on this computer, also the library, the activity log, maintenance, loyalty and stock movements, which used to stay. Its question names them, and says that model files stay and that invoice numbers start again at 1.
 - After Khayt Cloud refuses a customer page, Khayt no longer tries one more page after every sync.
+- When a customer page belongs to another Khayt Cloud account, Khayt says so, with the page's address, instead of calling it taken down.
+- An older credit note for a customer in a three-decimal currency prints again with the decimals it was issued with.
+- A large model split over several files is centred on the new bed when it's converted.

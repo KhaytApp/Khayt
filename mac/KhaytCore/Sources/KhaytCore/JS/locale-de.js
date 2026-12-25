@@ -4978,6 +4978,7 @@
   "cloud.portal_need_connect": "Zuerst Khayt Cloud verbinden (Einstellungen)",
   "cloud.portal_no_token": "Dieser Auftrag hat noch kein Tracking-Token",
   "cloud.portal_takedown_pending": "Diese Seite wird noch entfernt und kann daher noch nicht erneut veröffentlicht werden.",
+  "cloud.portal_other_shop": "Diese Seite gehört zu einem anderen Khayt-Cloud-Konto und ist weiterhin online: {page} Melden Sie sich bei jenem Konto an, um sie offline zu nehmen.",
   "cloud.portal_published_title": "Öffentlicher Status-Link",
   "cloud.portal_shared_note": "Teilt nur: Shopname, Auftragsnr., Status, Fälligkeitsdatum. Aktualisiert sich beim erneuten Veröffentlichen.",
   "cloud.portal_unpublish": "Veröffentlichung aufheben",

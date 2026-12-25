@@ -4979,6 +4979,7 @@
   "cloud.portal_need_connect": "Conecte primeiro o Khayt Cloud (Configurações)",
   "cloud.portal_no_token": "Este pedido ainda não tem um token de acompanhamento",
   "cloud.portal_takedown_pending": "Esta página ainda está sendo retirada, então ainda não pode ser publicada de novo.",
+  "cloud.portal_other_shop": "Esta página pertence a outra conta do Khayt Cloud e continua no ar: {page} Entre nessa conta para tirá-la do ar.",
   "cloud.portal_published_title": "Link público de acompanhamento",
   "cloud.portal_shared_note": "Compartilha apenas: nome da oficina, nº do pedido, situação e data de entrega. Atualiza quando você publica novamente.",
   "cloud.portal_unpublish": "Despublicar",

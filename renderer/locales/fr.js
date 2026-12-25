@@ -4978,6 +4978,7 @@
   "cloud.portal_need_connect": "Connectez d'abord Khayt Cloud (Paramètres)",
   "cloud.portal_no_token": "Cette commande n'a pas encore de jeton de suivi",
   "cloud.portal_takedown_pending": "Cette page est encore en cours de retrait : elle ne peut pas encore être republiée.",
+  "cloud.portal_other_shop": "Cette page appartient à un autre compte Khayt Cloud et reste en ligne : {page} Connectez-vous à ce compte pour la retirer.",
   "cloud.portal_published_title": "Lien de statut public",
   "cloud.portal_shared_note": "Partage uniquement : nom de l'atelier, n° de commande, statut, date d'échéance. Mis à jour à chaque republication.",
   "cloud.portal_unpublish": "Dépublier",

@@ -4978,6 +4978,7 @@
   "cloud.portal_need_connect": "先にKhayt Cloudに接続してください（設定）",
   "cloud.portal_no_token": "この注文にはまだ追跡トークンがありません",
   "cloud.portal_takedown_pending": "このページはまだ取り下げ中のため、今は再公開できません。",
+  "cloud.portal_other_shop": "このページは別の Khayt Cloud アカウントのもので、まだ公開されています: {page} 取り下げるには、そのアカウントでサインインしてください。",
   "cloud.portal_published_title": "公開ステータスリンク",
   "cloud.portal_shared_note": "共有されるのは、ショップ名、注文番号、ステータス、納期のみです。再発行すると更新されます。",
   "cloud.portal_unpublish": "公開を取り消す",
