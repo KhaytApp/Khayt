@@ -146,4 +146,111 @@ extension LibraryEditPerfTests {
         #expect(said["status"] == .string("pending"))
         #expect(said["invoiceNumber"] == (syncs ? .null : job["invoiceNumber"]))
     }
+
+    /// Dev Hub, Dec 25: a number the door never gave must not stand.
+    @Test("the two passes disagree: the first one's number and its counter go back out, and the job asks the door",
+          arguments: [false, true])
+    @MainActor func passesDisagree(syncs: Bool) async throws {
+        let engine = try KhaytEngine()
+        // No store order any more, so the payment made here leaves it a quote.
+        var root = Self.storeQuoteBook(["storePaidUnknown": .null, "source": .null], settings: syncs ? Self.synced : [:])
+        let settings = Shop.settings(root)
+        let before = try #require(MoveJobTests.rowValues(root, "printLog").first)
+        var given = try #require(Shop.asObject(before))
+        given["status"] = .string("pending"); given["quoteAcceptedAt"] = .string("2026-12-25")
+        given["paidAmount"] = .number(100); given["paymentStatus"] = .string("paid")
+        given["invoiceNumber"] = .string("INV-2026-0999"); given["invoiceNum"] = .string("INV-2026-0999")
+        given["issuedAt"] = .string("2026-12-25T09:00:00.000Z"); given["numberedBy"] = .string("PC-2")
+        root["printLog"] = .array([.object(given)])
+        var moved = settings
+        moved["invNumNext"] = .number(1000); moved["shopNote"] = .string("written by the same request")
+        root["settings"] = .object(moved)
+        let args: [JSONValue] = [.string("QUO-2026-0007"), .object(["amount": .number(100), "method": .string("cash")])]
+        let out = try await Shop.filedOverWifi(before: before, after: .object(given), args: args, settings: settings,
+                                               root: &root, engine: engine)
+        let job = try #require(Self.filedJob(root))
+        #expect(out == .object(job))
+        #expect(job["status"] == .string("pending") && job["paidAmount"] == .number(100), "the payment stands")
+        #expect(Self.numberOf(job) != "INV-2026-0999" && job["invoiceNum"] != .string("INV-2026-0999"))
+        #expect(job["numberedBy"] != .string("PC-2"))
+        #expect(Self.numberOf(job).isEmpty == syncs)
+        #expect(job["pendingNumber"] == (syncs ? .bool(true) : nil))
+        #expect(Self.nextNumber(root) == .number(syncs ? 12 : 13))
+        #expect(Shop.settings(root)["shopNote"] == .string("written by the same request"))
+    }
+
+    @Test("the payment made here writes every field the phone's request does")
+    @MainActor func passesWriteTheSame() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        var phone = Self.storeQuoteBook(), here = phone
+        let args: [JSONValue] = [.string("QUO-2026-0007"),
+                                 .object(["amount": .number(100), "method": .string("cash")]), Self.lanCtx("ab12")]
+        _ = try await Shop.applyLanRest(into: &phone, engine: engine, op: "orderPayment", args: args)
+        _ = try await Shop.applyLanOwedWrite(into: &here, engine: engine, words: words, op: "orderPayment", args: args)
+        let theirs = try #require(Self.filedJob(phone)), ours = try #require(Self.filedJob(here))
+        #expect(theirs["status"] == .string("pending"))
+        #expect(Set(theirs.keys).subtracting(ours.keys).isEmpty)
+        for k in ["status", "price", "paidAmount", "paymentStatus", "paymentMethod", "paidAt", "quoteAcceptedAt", "invoiceNumber"] {
+            #expect(ours[k] == theirs[k], "\(k)")
+        }
+    }
+
+    // MARK: - A quote that keeps its invoice number (Dev Hub, Dec 25: after an Undo it is a quote again)
+
+    static func numberedQuote(_ more: [String: JSONValue] = [:]) -> [String: JSONValue] {
+        storeQuoteBook(["invoiceNumber": .string("INV-2026-0011"), "invoiceNum": .string("INV-2026-0011"),
+                        "issuedAt": .string("2026-12-24T09:00:00.000Z"), "numberedBy": .string("PC-2"),
+                        "storePaidUnknown": .null, "source": .null].merging(more) { $1 })
+    }
+
+    @Test("a quote with an invoice number is not deleted; one without is")
+    @MainActor func numberedQuoteStays() async throws {
+        let engine = try KhaytEngine()
+        var root = Self.numberedQuote()
+        let refused = try await Shop.applyJobDeletes(to: &root, ids: ["QUO-2026-0007"], engine: engine)
+        #expect(refused.deletedIds.isEmpty && refused.skipped.first?.reason == "invoiced")
+        #expect(Self.filedJob(root) != nil)
+        var plain = Self.storeQuoteBook(["storePaidUnknown": .null, "source": .null])
+        let gone = try await Shop.applyJobDeletes(to: &plain, ids: ["QUO-2026-0007"], engine: engine)
+        #expect(gone.deletedIds == ["QUO-2026-0007"])
+    }
+
+    @Test("declined it keeps its number and record; approved again it takes no second number", arguments: [false, true])
+    @MainActor func numberedQuoteMoves(approved: Bool) async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        var root = Self.numberedQuote()
+        _ = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: approved ? .pending : .cancelled,
+                                     engine: engine, words: words)
+        let job = try #require(Self.filedJob(root))
+        #expect(job["status"] == .string(approved ? "pending" : "cancelled"))
+        #expect(job["invoiceNumber"] == .string("INV-2026-0011") && job["invoiceNum"] == .string("INV-2026-0011"))
+        #expect(job["issuedAt"] == .string("2026-12-24T09:00:00.000Z") && job["numberedBy"] == .string("PC-2"))
+        #expect(Self.nextNumber(root) == .number(12))
+    }
+
+    @Test("it prints as a quotation under the quote's own number")
+    @MainActor func numberedQuotePaper() async throws {
+        try await withPerfBook(Self.numberedQuote()) { shop, _ in
+            guard case .paper(let doc, _) = await shop.invoiceDocument(for: "QUO-2026-0007") else {
+                Issue.record("no paper"); return
+            }
+            #expect(doc.html.contains("QUO-2026-0007"))
+            #expect(!doc.html.contains("INV-2026-0011"))
+        }
+    }
+
+    @Test("its last day passing changes nothing in the book")
+    @MainActor func numberedQuoteDoesNotExpire() async throws {
+        try await withPerfBook(Self.numberedQuote(["quoteExpiresAt": .string("2026-12-01")])) { shop, url in
+            Self.offline(shop)
+            await shop.load(shop.source)
+            await shop.settleLibraryWrites()
+            let job = try #require(Self.filedJob(try StoreWriter.readBook(url).1))
+            #expect(job["status"] == .string("quote") && job["invoiceNumber"] == .string("INV-2026-0011"))
+        }
+    }
 }

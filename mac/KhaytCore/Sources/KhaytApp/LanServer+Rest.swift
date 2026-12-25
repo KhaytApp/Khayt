@@ -684,6 +684,12 @@ extension Shop {
     /// the one door gives a number, and a phone's payment is nobody at this Mac: in a shop that syncs it waits
     /// its turn. So the job is written again from the payment alone, with the counter as it was, and asks there.
     /// Nil for any other payment.
+    ///
+    /// When the payment made here doesn't file it as well, what the phone's request wrote stands, but NOT its
+    /// number: that one the door never gave. It is taken out again with the counter, and the job asks the door.
+    ///
+    /// Of what `lib/lan-rest.js` writes on the job, only `paymentAudit` isn't written by the payment here:
+    /// a field it writes from now on has to be carried over too (`StorePaidJobTests` compares the two).
     static func filedOverWifi(before: JSONValue, after: JSONValue, args: [JSONValue], settings: [String: JSONValue],
                               root: inout [String: JSONValue], engine: KhaytEngine) async throws -> JSONValue? {
         guard let was = asObject(before), let given = asObject(after),
@@ -698,9 +704,18 @@ extension Shop {
         let done = try await engine.recordPayment(
             order: before, amount: total, method: method, paidAt: keptDay(given) ?? localDay(), today: localDay(),
             settings: settings, orders: log, clients: rows(root, "clients"), now: now, computer: linkedComputerId())
-        guard done.filed == true, case .object(var job) = done.order else { return nil }
-        root["settings"] = .object(settings)
-        job["paymentAudit"] = given["paymentAudit"]
+        var job = given
+        if done.filed == true, case .object(let filed) = done.order {
+            job = filed
+            job["paymentAudit"] = given["paymentAudit"]
+        } else if !InvoiceNumberOwed.hasNumber(was) {
+            for k in InvoiceNumberOwed.numberingWrites where k != "rev" && k != "updatedAt" { job[k] = was[k] }
+            NumberWait.mark(&job, at: StoreWriter.iso(now), computer: linkedComputerId())
+        }
+        // The counter alone goes back: anything else the request changed in Settings stays.
+        var counted = Self.settings(root)
+        for k in ["invNumNext", "invNumYear"] { counted[k] = settings[k] }
+        if counted != Self.settings(root) { root["settings"] = .object(counted) }
         log[at] = .object(job)
         root["printLog"] = .array(log)
         let numbered = await numberFiled(.movedOverWifi, .object(job), in: root, engine: engine, now: now)
