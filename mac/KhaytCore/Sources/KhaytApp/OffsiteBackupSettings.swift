@@ -175,7 +175,8 @@ struct OffsiteRestoreSheet: View {
     @State private var chosen: OffsiteBackup.Entry.ID?
     @State private var problem: String?
     @State private var working = false
-    @State private var ask: [String] = []
+    @State private var ask = RestoreQuestion.none
+    @State private var entry = RestoreOwnerEntry()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -219,31 +220,18 @@ struct OffsiteRestoreSheet: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            RestoreAsk(lines: ask)
-
-            HStack {
-                if working { ProgressView().controlSize(.small) }
-                Spacer()
-                Button(shop.words.callIt("common.cancel")) { dismiss() }
-                    .keyboardShortcut(ask.isEmpty ? .cancelAction : .defaultAction)
-                Button(shop.words.callIt(ask.isEmpty ? "mac.restore_do" : "mac.restore_anyway"), role: .destructive) {
-                    guard let entry = entries.first(where: { $0.id == chosen }) else { return }
-                    working = true
-                    Task {
-                        var asked: [String] = []
-                        if await shop.restoreOffsite(entry, goOn: !ask.isEmpty, asked: &asked) { dismiss() }
-                        ask = asked
-                        problem = shop.offsite.problem
-                        working = false
-                    }
-                }
-                .keyboardShortcut(ask.isEmpty ? .defaultAction : nil)
-                .disabled(working || chosen == nil)
+            RestoreAsk(shop: shop, ask: ask, entry: $entry)
+            RestoreButtons(shop: shop, ask: ask, entry: $entry, working: $working, ready: chosen != nil) { proof in
+                guard let one = entries.first(where: { $0.id == chosen }) else { return }
+                var asked = RestoreQuestion.none
+                if await shop.restoreOffsite(one, goOn: !ask.isEmpty, owner: proof, asked: &asked) { dismiss() }
+                ask = asked
+                problem = shop.offsite.problem
             }
         }
         .padding(20)
         .frame(width: 460)
-        .onChange(of: chosen) { ask = [] }
+        .onChange(of: chosen) { ask = .none; entry = RestoreOwnerEntry() }
         .task { await load() }
     }
 

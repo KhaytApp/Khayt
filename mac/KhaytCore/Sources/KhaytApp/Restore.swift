@@ -135,13 +135,14 @@ enum Restore {
     /// a book to copy.
     @discardableResult
     static func restore(_ filename: String, for build: StoreReader.Build,
-                        engine: KhaytEngine?, now: Date = Date()) async throws -> URL? {
+                        engine: KhaytEngine?, now: Date = Date(), owner: OwnerProof? = nil,
+                        people: (Bool) -> Void = { _ in }) async throws -> URL? {
         let directory = Backups.directory(for: build)
         let source = backupURL(named: filename, in: directory)
         guard FileManager.default.fileExists(atPath: source.path) else {
             throw Refusal.noSuchBackup(source.lastPathComponent)
         }
-        return try await restore(backup: source, for: build, engine: engine, now: now)
+        return try await restore(backup: source, for: build, engine: engine, now: now, owner: owner, people: people)
     }
 
     /// Put back a backup that is not on the shelf — one brought down from
@@ -149,7 +150,8 @@ enum Restore {
     /// the same safety copy, the same carrying forward: there is one restore.
     @discardableResult
     static func restore(backup source: URL, for build: StoreReader.Build,
-                        engine: KhaytEngine?, now: Date = Date()) async throws -> URL? {
+                        engine: KhaytEngine?, now: Date = Date(), owner: OwnerProof? = nil,
+                        people: (Bool) -> Void = { _ in }) async throws -> URL? {
         try await restore(backup: source, storeURL: build.storeURL,
                                  owns: { StoreLock.weOwnIt(build) },
                                  whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) },
@@ -160,7 +162,7 @@ enum Restore {
                                                                     except: [source.lastPathComponent])
                                  },
                                  forgetCloudView: { forgetCloudView(for: build) },
-                                 engine: engine)
+                                 engine: engine, owner: owner, people: people)
     }
 
     /// The same, addressed by path — the seam the tests use, so that no test of
@@ -171,7 +173,8 @@ enum Restore {
                         owns: () -> Bool, whoHasIt: () -> String?,
                         protect: () async throws -> Void,
                         forgetCloudView: () -> Void,
-                        engine: KhaytEngine?) async throws -> URL? {
+                        engine: KhaytEngine?, owner: OwnerProof? = nil,
+                        people: (Bool) -> Void = { _ in }) async throws -> URL? {
         guard owns() else { throw Refusal.notOurs(whoHasIt() ?? "Another app owns this book") }
 
         let name = source.lastPathComponent
@@ -232,6 +235,11 @@ enum Restore {
 
         snapshot = keepCustomerRecordsSwitch(snapshot, from: current)
 
+        // THE PEOPLE COME BACK ONLY WITH AN OWNER'S PIN (`PeopleOwner`), asked of the book as it is now: they go to
+        // every device of the shop. `owner` nil: everything else is restored, and `people` hears that they stayed.
+        let took = PeopleOwner.restore(snapshot, over: current, proven: owner != nil)
+        snapshot = took.book
+
         // ERASED STAYS ERASED, before anything of the backup is written. Refused outright if the rule cannot run.
         if let engine, let current { try await RestoreErased.apply(to: &snapshot, book: current, engine: engine) }
 
@@ -279,6 +287,7 @@ enum Restore {
         catch { RestoreGuard.clear(for: storeURL); throw error }
 
         forgetCloudView()
+        people(took.kept)
         return current == nil ? nil : storeURL
     }
 
@@ -323,7 +332,8 @@ enum Restore {
     /// Blank every `__KHAYT_MASKED__` left in a book, anywhere, and say where
     /// each was: `settings.bnpl.tabby.apiKey`, or `machines[M-1].printerApi.accessCode`
     /// (array elements named by their `id`, else their index). The mask is
-    /// never a real value, so nothing else is touched.
+    /// never a real value, so nothing else is touched. A person's PIN stays
+    /// masked: blank, they would be somebody without one, free to be picked.
     static func dropMasks(_ snapshot: [String: JSONValue]) -> (snapshot: [String: JSONValue], dropped: [String]) {
         var dropped: [String] = []
         func clean(_ value: JSONValue, _ path: String) -> JSONValue? {
@@ -334,6 +344,7 @@ enum Restore {
             case .object(let o):
                 var out: [String: JSONValue] = [:]
                 for key in o.keys.sorted() {
+                    if key == "pinHash", path.hasPrefix("operators[") { out[key] = o[key]; continue }
                     if let kept = clean(o[key]!, path.isEmpty ? key : path + "." + key) { out[key] = kept }
                 }
                 return .object(out)

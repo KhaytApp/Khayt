@@ -221,7 +221,7 @@ extension SendMergesFirstTests {
             if case .array(let log)? = a.book["printLog"] { a.book["printLog"] = .array(log + [bare("ORD-b", "Shelf")]) }
             try await a.send()
             #expect(await b.sync() == nil)
-            #expect(await b.shop.beforeRestore(held, build: .shipped) == [b.shop.words.counting(1, "mac.restore_maybe_twice")])
+            #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [b.shop.words.counting(1, "mac.restore_maybe_twice")])
             try await Self.putBack(url, b)
             #expect(await b.sync() == nil)
             for book in [await b.book, try await b.cloud.book(b.engine)] {
@@ -354,7 +354,7 @@ extension SendMergesFirstTests {
             }
             await b.shop.load(b.shop.source)
             #expect(await b.sync() == nil)
-            let ask = await b.shop.beforeRestore(held, build: .shipped)
+            let ask = await b.shop.beforeRestore(held, build: .shipped).lines
             #expect(ask == [b.shop.words.counting(1, "mac.restore_deleted_customers")])
         }
     }
@@ -372,7 +372,7 @@ extension SendMergesFirstTests {
             a.delete("INV-2026-0043")
             try await a.send()
             // Not here yet, and nobody pressed Sync.
-            let ask = await b.shop.beforeRestore(held, build: .shipped)
+            let ask = await b.shop.beforeRestore(held, build: .shipped).lines
             #expect(ask.isEmpty)
             let gone = !Self.rows(await b.book).contains { $0["project"] == .string("Lamp") }
             #expect(gone, "the delete is here before the restore")
@@ -392,11 +392,11 @@ extension SendMergesFirstTests {
             let say = b.shop.words.callIt("mac.restore_no_cloud")
             let answer = b.shop.cloudFetchForTests
             b.shop.cloudFetchForTests = { _ in throw URLError(.notConnectedToInternet) }
-            #expect(await b.shop.beforeRestore(held, build: .shipped) == [say])
+            #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [say])
             b.shop.cloudFetchForTests = answer
             #expect(await b.shop.beforeRestore(held, build: .shipped).isEmpty)
             b.shop.cloudDek = nil
-            #expect(await b.shop.beforeRestore(held, build: .shipped) == [say])
+            #expect(await b.shop.beforeRestore(held, build: .shipped).lines == [say])
 
             // Through the button: asked, and the book is untouched.
             let shelf = Backups.directory(for: .shipped)
@@ -405,9 +405,99 @@ extension SendMergesFirstTests {
             older["printLog"] = .array([])
             try JSONEncoder().encode(older).write(to: shelf.appending(path: "2026-12-01.json"))
             let candidate = Restore.Candidate(filename: "2026-12-01.json", written: Date(), bytes: 1, insurance: nil)
-            #expect(await b.shop.restore(candidate) == [say])
+            #expect(await b.shop.restore(candidate).lines == [say])
             let jobs = Self.rows(await b.book).count
             #expect(jobs == 2)
+        }
+    }
+
+    // MARK: - The people of a backup
+
+    /// Noura owns the shop (PIN 1111), Reem works in it (3333). The lock is off: the PIN is asked all the same.
+    static func withPeople(_ book: inout Book) {
+        book["operators"] = .array([OperatorLockTests.op("OP-o", "Noura", roleKey: "owner", pin: "1111"),
+                                    OperatorLockTests.op("OP-x", "Reem", roleKey: "operator", pin: "3333")])
+    }
+
+    /// The book as it was when Noura's PIN was 9999, on the shelf.
+    static func shelved(_ book: Book, _ change: (inout Book) -> Void) throws -> Restore.Candidate {
+        var old = book
+        change(&old)
+        let shelf = Backups.directory(for: .shipped)
+        try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
+        try JSONEncoder().encode(old).write(to: shelf.appending(path: "2026-12-01.json"))
+        return Restore.Candidate(filename: "2026-12-01.json", written: Date(), bytes: 1, insurance: nil)
+    }
+
+    static func otherPin(_ book: inout Book) {
+        book["operators"] = .array([OperatorLockTests.op("OP-o", "Noura", roleKey: "owner", pin: "9999")])
+    }
+
+    @Test("a backup with other PINs: an owner's PIN of today, or everything but the people")
+    func peopleAskOwner() async throws {
+        try await Self.bench({ Self.withPeople(&$0) }) { b in
+            b.shop.lockDefaults = UserDefaults(suiteName: "khayt.lock.test.\(UUID().uuidString)")!
+            let held = await b.book
+            let old = try Self.shelved(held, Self.otherPin)
+            try await b.edit("after the backup")
+
+            let ask = await b.shop.restore(old)
+            #expect(ask.owner && ask.lines.isEmpty)
+            #expect(Self.job(await b.book)["notes"] == .string("after the backup"), "asked, and nothing restored")
+
+            // Without a PIN: the jobs come back, the people stay, and it is said.
+            #expect(await b.shop.restore(old, goOn: true).isEmpty)
+            var now = await b.book
+            #expect(Self.job(now)["notes"] != .string("after the backup"))
+            #expect(now["operators"] == held["operators"])
+            #expect((b.shop.spendNote ?? "").contains(b.shop.words.callIt("mac.restore_people_kept")))
+
+            // The PIN of the backup opens nothing, nor does somebody who isn't an owner.
+            for typed in ["9999", "3333", ""] {
+                let (result, proof) = await b.shop.proveOwner(typed, recovery: false)
+                #expect(result == .wrong && proof == nil)
+            }
+            let (result, proof) = await b.shop.proveOwner("1111", recovery: false)
+            #expect(result == .ok)
+            let given = try #require(proof)
+            #expect(await b.shop.restore(old, goOn: true, owner: given).isEmpty)
+            now = await b.book
+            let people = Shop.rows(now, "operators")
+            #expect(people.count == 1)
+            guard case .object(let noura)? = people.first, case .string(let hash)? = noura["pinHash"] else { Issue.record("no PIN"); return }
+            #expect(PinHash.verify("9999", hash))
+            #expect(!(b.shop.spendNote ?? "").contains(b.shop.words.callIt("mac.restore_people_kept")))
+        }
+    }
+
+    @Test("the restore itself keeps the people, whoever calls it without a proof")
+    func peopleStayByDefault() async throws {
+        try await Self.bench({ Self.withPeople(&$0) }) { b in
+            let held = await b.book
+            var old = held
+            Self.otherPin(&old)
+            var kept = false
+            _ = try await Restore.restore(backup: try Self.backup(old), for: .shipped, engine: b.engine) { kept = $0 }
+            await b.shop.load(b.shop.source)
+            #expect(kept)
+            let now = await b.book
+            #expect(now["operators"] == held["operators"])
+        }
+    }
+
+    @Test("the same people, and the lock was on: nothing is asked, and it starts at the PIN screen")
+    func lockComesBack() async throws {
+        try await Self.bench({ Self.withPeople(&$0) }) { b in
+            let old = try Self.shelved(await b.book) { book in
+                guard case .object(var settings)? = book["settings"] else { return }
+                settings["operatorLockEnabled"] = .bool(true)
+                settings["activeOperatorId"] = .string("OP-o")
+                book["settings"] = .object(settings)
+            }
+            #expect(await b.shop.restore(old).isEmpty)
+            #expect(b.shop.lockSwitchedOn && b.shop.signedIn == nil)
+            let now = await b.book
+            #expect(Restore.value(at: ["settings", "activeOperatorId"], in: now) == .null)
         }
     }
 }

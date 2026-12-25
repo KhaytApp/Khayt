@@ -5350,6 +5350,13 @@ final class Words {
             "ar": "قد يكون طلبان محذوفان في هذه النسخة قد عادا إلى الدفتر من قبل. ستبقى نسختا كل طلب؛ راجعها بعد الاستعادة واحذف الزائد."],
         "mac.restore_maybe_twice_few": ["en": "{n} deleted jobs in this backup may already be back in the book. Both copies are kept; check them after the restore and delete the extra one.",
             "ar": "قد تكون {n} طلبات محذوفة في هذه النسخة قد عادت إلى الدفتر من قبل. ستبقى نسختا كل طلب؛ راجعها بعد الاستعادة واحذف الزائد."],
+        // The desktop's own sentences (sec.restore_people, sec.restore_skip, set.restore_people_kept).
+        "mac.restore_people": ["en": "This copy changes your operators, their PINs, access levels, the operator lock or the recovery code. To take them from the copy, enter an owner’s current PIN.",
+            "ar": "تغيّر هذه النسخة المشغلين أو رموز PIN الخاصة بهم أو مستويات الوصول أو قفل المشغلين أو رمز الاسترداد. لأخذها من النسخة، أدخل رمز PIN الحالي لأحد المالكين."],
+        "mac.restore_people_skip": ["en": "Keep operators as they are",
+            "ar": "إبقاء المشغلين كما هم"],
+        "mac.restore_people_kept": ["en": "Restored, except the operators, their PINs, access levels, the operator lock and the recovery code: they stay as they were, because no owner’s PIN was entered.",
+            "ar": "تمت الاستعادة ما عدا المشغلين ورموز PIN الخاصة بهم ومستويات الوصول وقفل المشغلين ورمز الاسترداد: بقيت كما كانت لأنه لم يُدخَل رمز PIN لأحد المالكين."],
         "mac.restore_anyway": ["en": "Restore Anyway",
             "ar": "الاستعادة على أي حال"],
         "mac.restore_safety": ["en": "A copy of the book as it is now is taken first.",
@@ -7756,6 +7763,8 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // An owner's PIN before a restore changes the people (Dec 25), in the desktop's words.
+        "sec.use_pin", "sec.use_recovery", "sec.pin_ph", "sec.recovery_ph",
         // A Salla or Zid order that may be billed with the tax twice (Dec 25), in the desktop's words.
         "store.over_line", "store.over_check", "store.over_invoiced", "dash.attn_store_over", "dash.attn_store_over_inv",
         "secret.area.salla", "secret.area.zid", "bnpl.checked",

@@ -13,7 +13,8 @@ struct RestoreSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var working = false
     /// What has to be known before going on; asked once, then the button says "Restore Anyway".
-    @State private var ask: [String] = []
+    @State private var ask = RestoreQuestion.none
+    @State private var entry = RestoreOwnerEntry()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -37,23 +38,10 @@ struct RestoreSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("mac.restore_safety"))
                 .font(.callout).foregroundStyle(.secondary)
-            RestoreAsk(lines: ask)
-
-            HStack {
-                if working { ProgressView().controlSize(.small) }
-                Spacer()
-                Button(shop.words.callIt("common.cancel")) { dismiss() }
-                    .keyboardShortcut(ask.isEmpty ? .cancelAction : .defaultAction)
-                Button(shop.words.callIt(ask.isEmpty ? "mac.restore_do" : "mac.restore_anyway"), role: .destructive) {
-                    working = true
-                    Task {
-                        let now = await shop.restore(subject, goOn: !ask.isEmpty)
-                        working = false
-                        if now.isEmpty { dismiss() } else { ask = now }
-                    }
-                }
-                .keyboardShortcut(ask.isEmpty ? .defaultAction : nil)
-                .disabled(working)
+            RestoreAsk(shop: shop, ask: ask, entry: $entry)
+            RestoreButtons(shop: shop, ask: ask, entry: $entry, working: $working, ready: true) { proof in
+                let now = await shop.restore(subject, goOn: !ask.isEmpty, owner: proof)
+                if now.isEmpty { dismiss() } else { ask = now }
             }
         }
         .padding(20)
@@ -67,18 +55,110 @@ struct RestoreSheet: View {
     }
 }
 
-/// What the shop has to decide on before a restore goes on, in both restore sheets.
+/// What the shop has to decide on before a restore goes on. Empty: nothing.
+struct RestoreQuestion: Equatable {
+    var lines: [String] = []
+    /// The backup changes the people: with an owner's PIN, or everything but them.
+    var owner = false
+    var isEmpty: Bool { lines.isEmpty && !owner }
+    static let none = RestoreQuestion()
+}
+
+/// What is typed as an owner's PIN, or as the recovery code.
+struct RestoreOwnerEntry {
+    var typed = ""
+    var recovery = false
+    var problem: String?
+}
+
+/// The questions, in both restore sheets.
 struct RestoreAsk: View {
-    let lines: [String]
+    let shop: Shop
+    let ask: RestoreQuestion
+    @Binding var entry: RestoreOwnerEntry
+
     var body: some View {
-        if !lines.isEmpty {
+        let words = shop.words
+        if !ask.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(lines, id: \.self) { line in
+                ForEach(ask.lines, id: \.self) { line in
                     Label(line, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if ask.owner {
+                    Label(words.callIt("mac.restore_people"), systemImage: "lock")
+                        .fixedSize(horizontal: false, vertical: true)
+                    if shop.hasRecoveryCode {
+                        Picker("", selection: $entry.recovery) {
+                            Text(words.callIt("sec.use_pin")).tag(false)
+                            Text(words.callIt("sec.use_recovery")).tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .onChange(of: entry.recovery) { entry.typed = ""; entry.problem = nil }
+                    }
+                    if entry.recovery {
+                        TextField(words.callIt("sec.recovery_ph"), text: $entry.typed)
+                            .textFieldStyle(.roundedBorder)
+                            .environment(\.layoutDirection, .leftToRight)
+                    } else {
+                        SecureField(words.callIt("sec.pin_ph"), text: $entry.typed)
+                            .textFieldStyle(.roundedBorder)
+                    }
+                    if let problem = entry.problem {
+                        Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.late)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
+        }
+    }
+}
+
+/// Cancel, going on with the people as they are here, and going on. Something to decide: Return is Cancel.
+struct RestoreButtons: View {
+    let shop: Shop
+    let ask: RestoreQuestion
+    @Binding var entry: RestoreOwnerEntry
+    @Binding var working: Bool
+    let ready: Bool
+    let go: @MainActor (OwnerProof?) async -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let words = shop.words
+        HStack {
+            if working { ProgressView().controlSize(.small) }
+            Spacer()
+            Button(words.callIt("common.cancel")) { dismiss() }
+                .keyboardShortcut(ask.isEmpty ? .cancelAction : .defaultAction)
+            if ask.owner {
+                Button(words.callIt("mac.restore_people_skip")) { run(asking: false) }
+                    .disabled(working || !ready)
+            }
+            Button(words.callIt(ask.lines.isEmpty ? "mac.restore_do" : "mac.restore_anyway"), role: .destructive) {
+                run(asking: ask.owner)
+            }
+            .keyboardShortcut(ask.isEmpty ? .defaultAction : nil)
+            .disabled(working || !ready || (ask.owner && entry.typed.isEmpty))
+        }
+    }
+
+    private func run(asking: Bool) {
+        guard !working else { return }
+        working = true
+        entry.problem = nil
+        Task {
+            defer { working = false }
+            guard asking else { entry.typed = ""; await go(nil); return }
+            let (result, proof) = await shop.proveOwner(entry.typed, recovery: entry.recovery)
+            entry.typed = ""
+            guard let proof else {
+                entry.problem = LockScreen.say(result, shop.words)
+                return
+            }
+            await go(proof)
         }
     }
 }

@@ -1693,12 +1693,12 @@ extension Shop {
     /// Returns what the shop has to know before it goes on, and then nothing was restored: it is asked again
     /// with `goOn`. Empty: it is done, or refused (`spendProblem`).
     @discardableResult
-    func restore(_ candidate: Restore.Candidate, goOn: Bool = false) async -> [String] {
-        guard permitted("destructive", "create") else { return [] }
+    func restore(_ candidate: Restore.Candidate, goOn: Bool = false, owner: OwnerProof? = nil) async -> RestoreQuestion {
+        guard permitted("destructive", "create") else { return .none }
         spendProblem = nil
         spendNote = nil
         guard let build = source.build else {
-            spendProblem = words.callIt("mac.move_sample"); return []
+            spendProblem = words.callIt("mac.move_sample"); return .none
         }
         if !goOn {
             let file = Restore.backupURL(named: candidate.filename, in: Backups.directory(for: build))
@@ -1706,19 +1706,28 @@ extension Shop {
             if !ask.isEmpty { return ask }
         }
         guard await pauseSyncForRestore() else {
-            spendProblem = words.callIt("mac.restore_wait_sync"); return []
+            spendProblem = words.callIt("mac.restore_wait_sync"); return .none
         }
         defer { resumeSyncAfterRestore() }
         do {
-            try await Restore.restore(candidate.filename, for: build, engine: engine)
+            var kept = false
+            let wasLocked = lockSwitchedOn
+            try await Restore.restore(candidate.filename, for: build, engine: engine, owner: owner) { kept = $0 }
             importPruneDue = true   // a restore may have lost a phone's taken changes
             lastBackup = Backups.lastBackupDay(in: Backups.directory(for: build))
             spendNote = words.callIt("mac.restored") + " " + candidate.filename
+                + (kept ? "\n" + words.callIt("mac.restore_people_kept") : "")
             await load(source)
+            lockAfterRestore(wasLocked: wasLocked)
         } catch {
             spendProblem = words.callIt("mac.restore_failed") + " " + self.said(error)
         }
-        return []
+        return .none
+    }
+
+    /// The backup brought the lock on: it starts at the PIN screen, whoever had signed in here before it went off.
+    func lockAfterRestore(wasLocked: Bool) {
+        if !wasLocked, lockSwitchedOn { lockNow() }
     }
 
     /// A RESTORE WINS ONLY OVER WHAT THIS MAC HAS HEARD OF (Dec 25 2026). A delete made on another computer and
@@ -1727,7 +1736,8 @@ extension Shop {
     ///
     /// Says what the shop has to decide on: the cloud could not be asked, or customers deleted since come back
     /// and nothing in the book says whether they had asked to be erased.
-    func beforeRestore(_ backup: [String: JSONValue], build: StoreReader.Build) async -> [String] {
+    /// `owner`: the backup would change the people, and that takes an owner's PIN (`PeopleOwner`).
+    func beforeRestore(_ backup: [String: JSONValue], build: StoreReader.Build) async -> RestoreQuestion {
         var ask: [String] = []
         if Self.cloudConnected(settingsDict), !(await syncedForRestore()) {
             ask.append(words.callIt("mac.restore_no_cloud"))
@@ -1739,7 +1749,7 @@ extension Shop {
         }
         let twice = RestoreGuard.maybeTwice(backup: backup, book: book)
         if twice > 0 { ask.append(words.counting(twice, "mac.restore_maybe_twice")) }
-        return ask
+        return RestoreQuestion(lines: ask, owner: PeopleOwner.restore(backup, over: book, proven: false).asks)
     }
 
     /// One whole sync, both ways, that really went through.

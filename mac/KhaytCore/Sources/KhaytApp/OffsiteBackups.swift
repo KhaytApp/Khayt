@@ -269,7 +269,8 @@ extension Shop {
     /// validates it and copies the book as it stands before replacing it.
     /// True when the book was replaced.
     /// `asked` gets what the shop has to know first, and then nothing was restored: called again with `goOn`.
-    func restoreOffsite(_ entry: OffsiteBackup.Entry, goOn: Bool = false, asked: inout [String]) async -> Bool {
+    func restoreOffsite(_ entry: OffsiteBackup.Entry, goOn: Bool = false, owner: OwnerProof? = nil,
+                        asked: inout RestoreQuestion) async -> Bool {
         offsite.problem = nil
         offsite.note = nil
         // Replacing the book is the most destructive thing the app does: owner only.
@@ -299,12 +300,16 @@ extension Shop {
         defer { resumeSyncAfterRestore() }
         do {
             let engine = self.engine
+            var kept = false
+            let wasLocked = lockSwitchedOn
             try await OffsiteBackupState.restore(book: book, named: entry.name) { file in
-                try await Restore.restore(backup: file, for: build, engine: engine)
+                try await Restore.restore(backup: file, for: build, engine: engine, owner: owner) { kept = $0 }
             }
             importPruneDue = true   // a restore may have lost a phone's taken changes
             offsite.note = words.callIt("mac.offsite_restored", ["name": .string(entry.name)])
+                + (kept ? "\n" + words.callIt("mac.restore_people_kept") : "")
             await load(source)
+            lockAfterRestore(wasLocked: wasLocked)
             return true
         } catch {
             offsite.problem = words.callIt("mac.restore_failed") + " " + offsiteSay(error)
