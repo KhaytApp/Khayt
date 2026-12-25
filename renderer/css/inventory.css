@@ -89,8 +89,11 @@
 .iv-fold[open] { padding-block-end: 16px; }
 .iv-tools { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .iv-fold :is(select, input) { flex: none; inline-size: auto; max-inline-size: 220px; margin: 0; padding: 7px 12px !important; }
+.iv-fold input[type='search'], .iv-fold #poSearch { inline-size: 220px; }
 .iv-add .iv-head { margin-bottom: 14px; }
 .iv-add .inline-pair { margin-top: 12px; }
+/* Open, the card says it itself. */
+#invFoldPrice[open] .iv-state { display: none; }
 /* Each list keeps its own title for Bed Ready; here the folded line already says it, and drafting is in Running short. */
 .iv-fold #materialCostCard > .card { padding: 0 !important; margin: 0 !important; border: 0; box-shadow: none; background: none; }
 .iv-fold :is(#materialCostCard, #poSection) .card-head, .iv-fold [data-act="batch-gen-pos"] { display: none; }

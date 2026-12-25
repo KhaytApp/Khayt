@@ -193,3 +193,10 @@ on('a name is never markup, and an address that is not a web address is no link'
   assert.doesNotMatch(tab.innerHTML, /&amp;(lt|quot|amp);/, 'escaped once');
   for (const a of doc.querySelectorAll('#invShortRows a')) assert.match(a.getAttribute('href'), /^https:\/\//);
 });
+
+test('a "…" menu with no room below opens upwards, and the opened price card doesn\'t say its state twice', () => {
+  const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+  assert.match(read('renderer/shell.js'), /addEventListener\('toggle'[\s\S]{0,600}classList\.add\('up'\)[\s\S]{0,20}\}, true\)/);
+  assert.match(read('renderer/styles.css'), /\.ovf\.up > \.ovf-menu \{ top: auto; bottom:/);
+  assert.match(read('renderer/css/inventory.css'), /#invFoldPrice\[open\] \.iv-state \{ display: none; \}/);
+});

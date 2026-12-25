@@ -340,9 +340,12 @@ function runningShort(inventory, orders, opts) {
   return reorderSuggestions(inventory, orders, opts).map((s) => {
     const pointG = Math.max(0, +pointOf(s.item) || 0), have = Math.max(0, s.weight);
     const aboutG = Math.max(0, s.suggestG, Math.ceil(2 * pointG + s.committedG - have));
-    const own = typeof opts.sizeOf === 'function' ? +opts.sizeOf(s.item) : +s.item.reorderQty;
+    const own = typeof opts.sizeOf === 'function' ? +opts.sizeOf(s.item) : +s.item.reorderQty || +s.item.spoolWeight;
     const size = own > 0 ? own : 1000;
-    return { ...s, pointG, shortG: Math.max(0, s.committedG - have), aboutG, orderG: size * Math.max(1, Math.ceil(aboutG / size)), ordered: covered.has(s.item.id) };
+    const orderG = size * Math.max(1, Math.ceil(aboutG / size));
+    // As spools only where a full one's weight is known and it comes out whole.
+    const full = +s.item.spoolWeight, spools = full > 0 && orderG % full === 0 ? orderG / full : null;
+    return { ...s, pointG, shortG: Math.max(0, s.committedG - have), aboutG, orderG, spools, ordered: covered.has(s.item.id) };
   });
 }
 

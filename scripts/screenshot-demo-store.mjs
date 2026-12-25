@@ -70,10 +70,10 @@ export function buildScreenshotDemoStore() {
   ];
 
   const inventory = [
-    { id: 'S1', material: 'PLA+ Black', brand: 'Polymaker', weight: 2840, cost: 75, reorderPoint: 500, color: '#1a1a1a' },
-    { id: 'S2', material: 'PETG White', brand: 'eSUN', weight: 640, cost: 82, reorderPoint: 400, color: '#f0f0f0' },
-    { id: 'S3', material: 'PLA Silk Gold', brand: 'SUNLU', weight: 210, cost: 95, reorderPoint: 300, color: '#c9a227' },
-    { id: 'S4', material: 'ASA Black', brand: 'Prusament', weight: 1450, cost: 110, reorderPoint: 400, color: '#222222' },
+    { id: 'S1', material: 'PLA+ Black', brand: 'Polymaker', weight: 2840, spoolWeight: 1000, cost: 75, reorderPoint: 500, color: '#1a1a1a' },
+    { id: 'S2', material: 'PETG White', brand: 'eSUN', weight: 640, spoolWeight: 1000, cost: 82, reorderPoint: 400, color: '#f0f0f0' },
+    { id: 'S3', material: 'PLA Silk Gold', brand: 'SUNLU', weight: 210, spoolWeight: 1000, cost: 95, reorderPoint: 300, color: '#c9a227' },
+    { id: 'S4', material: 'ASA Black', brand: 'Prusament', weight: 1450, spoolWeight: 1000, cost: 110, reorderPoint: 400, color: '#222222' },
     { id: 'S5', material: 'TPU 95A', brand: 'Polymaker', weight: 380, cost: 130, reorderPoint: 250, color: '#2a2a2a' },
     { id: 'S6', material: 'Resin Grey 8K', brand: 'Siraya Tech', weight: 1100, cost: 145, reorderPoint: 500, color: '#8a8f99' },
   ];

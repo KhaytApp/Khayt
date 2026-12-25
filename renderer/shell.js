@@ -29,6 +29,16 @@ if (typeof document !== 'undefined') {
   // One open menu at a time: a press elsewhere, or Escape, closes the others. (<details> does neither by itself.)
   const shut = (but) => document.querySelectorAll('details.ovf[open]').forEach((d) => { if (d !== but) d.removeAttribute('open'); });
   document.addEventListener('click', (e) => shut(e.target && e.target.closest ? e.target.closest('details.ovf') : null), true);
+  // Upwards when it would end below the window and there is more room above. (`toggle` doesn't bubble: capture.)
+  document.addEventListener('toggle', (e) => {
+    const box = e.target;
+    if (!box || !box.matches || !box.matches('details.ovf')) return;
+    box.classList.remove('up');
+    const menu = box.open && box.querySelector('.ovf-menu');
+    if (!menu) return;
+    const at = box.getBoundingClientRect(), end = menu.getBoundingClientRect().bottom, floor = global.innerHeight - 32;
+    if (end > floor && at.top > floor - at.bottom) box.classList.add('up');
+  }, true);
   document.addEventListener('keydown', (e) => {
     const open = e.key === 'Escape' && document.querySelector('details.ovf[open]');
     if (!open) return;

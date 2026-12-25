@@ -177,7 +177,7 @@
       <div class="iv-name">${swatch(item)}<div><strong><bdi>${[nameOf(item), colourOf(item)].filter(Boolean).join(' · ')}</bdi></strong><div class="iv-sub">${bits.map((b, i) => html`${i ? ' · ' : ''}${b}`)}</div></div></div>
       ${fact(t('inv.left'), figure(s.weight, u, 'iv-warn'))}
       ${s.shortG > 0 ? fact(t('inv.open_jobs'), figure(s.committedG, u, 'iv-warn')) : fact(t('inv.point'), figure(s.pointG, u))}
-      ${s.aboutG > 0 ? fact(t('inv.order_about'), figure(s.aboutG, u)) : ''}
+      ${s.aboutG > 0 ? fact(t('inv.order_about'), html`${figure(s.aboutG, u)}${s.spools && u === 'g' ? html` (${countPhrase('mcost.spools', s.spools, fmtCount(s.spools))})` : ''}`) : ''}
       <button type="button" class="btn small" data-iv="reorder" data-id="${item.id}" data-qty="${s.orderG}" data-simple-pro="inventory">${t('inv.reorder')}</button>
     </li>`; // vouched: util.js safeHttpUrl returns the checked http(s) URL already escaped
   }

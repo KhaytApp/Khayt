@@ -18,6 +18,9 @@ const CASES = [
   ['empty within two weeks at this month\'s pace', [spool('A', 900, 200)], [used(1, 3000)]],
   ['more than a spool: whole spools', [spool('A', 100, 800)], []],
   ['its own order size', [spool('A', 100, 800, { reorderQty: 750 })], []],
+  ['a full spool\'s weight is known: said as spools too', [spool('A', 100, 800, { spoolWeight: 750 })], []],
+  ['an order size of several spools', [spool('A', 100, 800, { reorderQty: 3000, spoolWeight: 1000 })], []],
+  ['an order size that is not whole spools: no count', [spool('A', 100, 800, { reorderQty: 500, spoolWeight: 750 })], []],
   ['a point of zero: one spool once it is empty', [spool('A', 0, 0)], []],
   ['below zero counts as empty', [spool('A', -40, 200)], []],
   ['already on order stays in the list and says so', [spool('A', 100, 200)], [], [{ itemId: 'A', status: 'draft' }]],
@@ -30,7 +33,7 @@ const pointOf = (i) => (i.reorderPoint == null ? SHOP_POINT : i.reorderPoint);
 /** One case's answer; test/running-short.test.js asks it again of the file. */
 function run({ inventory, orders, purchaseOrders }) {
   return R.runningShort(inventory, orders, { now: NOW, windowDays: 30, leadDays: 14, targetDays: 45, partGrams: partGramsConsumed, pointOf, isLow: (i) => i.weight <= pointOf(i), purchaseOrders })
-    .map(({ id, low, daysLeft, committedG, pointG, shortG, aboutG, orderG, ordered }) => ({ id, low, daysLeft, committedG, pointG, shortG, aboutG, orderG, ordered }));
+    .map(({ id, low, daysLeft, committedG, pointG, shortG, aboutG, orderG, spools, ordered }) => ({ id, low, daysLeft, committedG, pointG, shortG, aboutG, orderG, spools, ordered }));
 }
 module.exports = { run };
 if (require.main === module) {

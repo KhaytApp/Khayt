@@ -25,6 +25,7 @@
      "shortG": 0,
      "aboutG": 390,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -51,6 +52,7 @@
      "shortG": 0,
      "aboutG": 300,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -90,6 +92,7 @@
      "shortG": 0,
      "aboutG": 250,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -128,6 +131,7 @@
      "shortG": 360,
      "aboutG": 1360,
      "orderG": 2000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -192,6 +196,7 @@
      "shortG": 0,
      "aboutG": 540,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -232,6 +237,7 @@
      "shortG": 0,
      "aboutG": 3600,
      "orderG": 4000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -258,6 +264,7 @@
      "shortG": 0,
      "aboutG": 1500,
      "orderG": 2000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -285,6 +292,93 @@
      "shortG": 0,
      "aboutG": 1500,
      "orderG": 1500,
+     "spools": null,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "a full spool's weight is known: said as spools too",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 100,
+     "reorderPoint": 800,
+     "spoolWeight": 750
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 800,
+     "shortG": 0,
+     "aboutG": 1500,
+     "orderG": 1500,
+     "spools": 2,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "an order size of several spools",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 100,
+     "reorderPoint": 800,
+     "reorderQty": 3000,
+     "spoolWeight": 1000
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 800,
+     "shortG": 0,
+     "aboutG": 1500,
+     "orderG": 3000,
+     "spools": 3,
+     "ordered": false
+    }
+   ]
+  },
+  {
+   "name": "an order size that is not whole spools: no count",
+   "inventory": [
+    {
+     "id": "A",
+     "material": "PLA A",
+     "weight": 100,
+     "reorderPoint": 800,
+     "reorderQty": 500,
+     "spoolWeight": 750
+    }
+   ],
+   "orders": [],
+   "purchaseOrders": [],
+   "expect": [
+    {
+     "id": "A",
+     "low": true,
+     "daysLeft": null,
+     "committedG": 0,
+     "pointG": 800,
+     "shortG": 0,
+     "aboutG": 1500,
+     "orderG": 1500,
+     "spools": 2,
      "ordered": false
     }
    ]
@@ -311,6 +405,7 @@
      "shortG": 0,
      "aboutG": 0,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -337,6 +432,7 @@
      "shortG": 0,
      "aboutG": 400,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -368,6 +464,7 @@
      "shortG": 0,
      "aboutG": 300,
      "orderG": 1000,
+     "spools": null,
      "ordered": true
     }
    ]
@@ -403,6 +500,7 @@
      "shortG": 0,
      "aboutG": 300,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     }
    ]
@@ -447,6 +545,7 @@
      "shortG": 400,
      "aboutG": 800,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     },
     {
@@ -458,6 +557,7 @@
      "shortG": 0,
      "aboutG": 300,
      "orderG": 1000,
+     "spools": null,
      "ordered": false
     }
    ]
