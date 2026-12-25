@@ -615,7 +615,7 @@ struct OrderLogEntry: Codable, Identifiable, Sendable {
     let client: String?
     let status: String
     let material: String?
-    let price: Double?
+    var price: Double?
     let dueDate: String?
     let date: String?
     let paymentStatus: String?
@@ -638,6 +638,12 @@ struct OrderLogEntry: Codable, Identifiable, Sendable {
     /// this phone's own reading of its book (`BookReader.recentOrders`).
     /// Any JSON decodes, as `voidedAt`; only a true `true` counts.
     var priceToSet: Flag? = nil
+    /// What only the online store knows of its payment, and what was recorded
+    /// here (`OrderLogEntry.storeFields`). A computer from before them sends none.
+    var storePaidUnknown: Flag? = nil
+    var storePaidReserved: Flag? = nil
+    var storePaymentState: Word? = nil
+    var paidAmount: Double? = nil
     /// When the job was voided. Any JSON at all, because no screen prints it
     /// and a stamp in an unexpected shape must never empty History (the way a
     /// boolean `priority` once emptied the queue). Only whether it is there
@@ -669,6 +675,22 @@ struct Flag: Codable, Equatable, Sendable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.singleValueContainer()
         try c.encode(on)
+    }
+}
+
+/// A word where any JSON value decodes: nothing, `false`, 0 and "" are none,
+/// and anything else that is no text is a word nobody knows.
+struct Word: Codable, Equatable, Sendable {
+    let text: String
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self) { text = s }
+        else if c.decodeNil() || (try? c.decode(Bool.self)) == false || (try? c.decode(Double.self)) == 0 { text = "" }
+        else { text = "?" }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(text)
     }
 }
 

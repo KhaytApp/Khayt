@@ -5,8 +5,11 @@ import SwiftUI
 struct PortalCard: View {
     let token: String
     /// False while the job's price is still to be set, or not read yet: the
-    /// customer would read 0 there. The messages stay.
+    /// customer would read 0 there; and while only the online store knows what
+    /// was paid, because the page asks for the balance. The messages stay.
     let canShare: Bool
+    /// The store's state in words, said where the link would be.
+    var held: String? = nil
     /// The quote this page is for, when the job is one. Its link carries the
     /// price, so a share the sheet reports done stamps it sent
     /// (`quoteSharedAt`), as Send quote does — else the shared rule
@@ -39,6 +42,10 @@ struct PortalCard: View {
                             .font(.khayt(13, .semibold, relativeTo: .footnote))
                     }
                 }
+            }
+            if !canShare, let held {
+                Text(held).font(.khayt(12.5, relativeTo: .footnote)).foregroundStyle(KhaytDesign.attention)
+                    .accessibilityIdentifier("portal.held")
             }
             if let messages {
                 if messages.isEmpty {

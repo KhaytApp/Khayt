@@ -1250,6 +1250,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "This phone holds only recent work, so older jobs and payments may be missing from this statement. The statement says so too. For a complete one, make it on the Mac or PC.";
 "paper.statement.partial.printed" = "Some older jobs and payments may be missing from this statement: it was made on a phone that holds only recent work.";
+"paper.statement.store" = "The store has the payment details for these orders.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "Discount (%)";
@@ -1435,6 +1436,8 @@
 "store.paid_not" = "It wasn’t paid";
 "store.paid_not_q" = "Say this order wasn’t paid?";
 "store.paid_not_body" = "Khayt will treat the job as unpaid, and offer reminders, the payment link and the invoice again.";
+"store.ask_owner" = "Ask the owner to answer this.";
+"store.on_computer" = "This phone doesn’t have the shop’s book. Do this on the computer.";
 "order.new.hint.client" = "Choose or type a name";
 "order.new.hint.project" = "What is it? e.g. a part name";
 "order.new.hint.material" = "e.g. PLA, black";
