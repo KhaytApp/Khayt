@@ -1666,6 +1666,8 @@
 "mac.js_markup_q" = "The customer has seen this job’s price. Change it to the new markup?";
 "mac.js_markup_change" = "Change the price";
 "mac.js_new_total" = "New total";
+"mac.list_changed" = "Not saved: {what} was also changed on another device. Note down your changes, then close this and open it again.";
+"mac.list_plan" = "the payment plan";
 
 /* Printer states, problems, waiting at the machine, filament per head (signed off by Turki, Nov 22). */
 "machines.state.paused" = "Paused";
@@ -1812,6 +1814,7 @@
 "lock.reason.change" = "Confirm it’s you to change the Khayt lock.";
 "alert.print.a_print" = "A print";
 "intake.remind.alert.hidden" = "A customer request is waiting for your answer.";
+"intake.remind.gone" = "This request is no longer waiting: it was taken or declined on another device. No reminder was set.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Internet use";
 "internet.switch" = "Don’t connect to the internet";

@@ -521,11 +521,11 @@ struct InventorySpool: Codable, Identifiable, Sendable {
     ///
     /// ── THE DESKTOP'S RULE, IN ONE PLACE ─────────────────────────────────
     ///
-    /// `renderer/inventory.js` totals a shop's filament with
-    /// `(+spool.remaining || +spool.weight || 0)` — so a record with no
-    /// `remaining` is not a spool of unknown fullness, it is a spool whose
-    /// remaining grams are in `weight`. Every shop's book written by the
-    /// desktop's own form is that shape: `weight: 860, spoolWeight: 1000`.
+    /// `weight` is what is left, and what every piece of the shop's arithmetic
+    /// reads (`lib/order-deduction.js`, `lib/lan-rest.js inventoryPatch`). A
+    /// record without `remaining` is not a spool of unknown fullness: every
+    /// book written by the desktop's own form is `weight: 860, spoolWeight:
+    /// 1000`. One with both is read by `weight` (see the decoder).
     ///
     /// Two screens had this fallback written out by hand. A third would have
     /// forgotten it, and the symptom is a blank where a number belongs.
@@ -546,7 +546,11 @@ struct InventorySpool: Codable, Identifiable, Sendable {
         barcode = try c.decodeIfPresent(String.self, forKey: .barcode)
         printTemp = try c.decodeIfPresent(Int.self, forKey: .printTemp)
         bedTemp = try c.decodeIfPresent(Int.self, forKey: .bedTemp)
-        remaining = try c.decodeIfPresent(Double.self, forKey: .remaining)
+        // `weight` first: every rule that takes filament lowers `weight` and
+        // only `weight`. `remaining` and `weightRemaining` are written beside
+        // it by a phone, and stay at the old figure after the next print.
+        remaining = try c.decodeIfPresent(Double.self, forKey: .weight)
+            ?? c.decodeIfPresent(Double.self, forKey: .remaining)
             ?? c.decodeIfPresent(Double.self, forKey: .weightRemaining)
         weight = try c.decodeIfPresent(Double.self, forKey: .weight)
             ?? c.decodeIfPresent(Double.self, forKey: .weightTotal)

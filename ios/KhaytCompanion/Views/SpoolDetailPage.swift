@@ -24,15 +24,15 @@ struct SpoolDetailPage: View {
     /// The pending nudge. Tapping +50 three times is ONE write of +150, made
     /// once the taps stop — not three changes queued for the Mac.
     @State private var writeTask: Task<Void, Never>?
-    /// What the book holds now, so leaving the page writes only what is new.
-    @State private var written: Int
+    /// Tapped or typed and not written yet; leaving the page writes it.
+    @State private var unwritten = SpoolWeightEdit()
+    @State private var isWriting = false
 
     init(spool: InventorySpool, onChanged: @escaping () async -> Void = {}) {
         self.spool = spool
         self.onChanged = onChanged
         let grams = Int(held: (spool.remainingGrams ?? 0).rounded())
         _remaining = State(initialValue: grams)
-        _written = State(initialValue: grams)
     }
 
     private var low: Bool { remaining > 0 && remaining <= 200 }
@@ -184,7 +184,7 @@ struct SpoolDetailPage: View {
     }
 
     private func nudge(_ grams: Int) -> some View {
-        Button { set(remaining + grams) } label: {
+        Button { nudged(by: grams) } label: {
             Text((grams < 0 ? "−" : "+") + L10n.grams(abs(grams)))
                 .font(.khayt(15, .semibold, relativeTo: .body))
                 .foregroundStyle(KhaytDesign.ink)
@@ -248,37 +248,75 @@ struct SpoolDetailPage: View {
 
     // MARK: - Writing
 
+    private func onSpool(_ grams: Int) -> Int {
+        max(0, min(spool.initialWeight.map { Int(held: $0.rounded()) } ?? Int.max, grams))
+    }
+
+    /// A typed figure: a weighing, and the total itself.
     private func set(_ grams: Int) {
-        let upper = spool.initialWeight.map { Int(held: $0.rounded()) } ?? Int.max
-        remaining = max(0, min(upper, grams))
+        remaining = onSpool(grams)
+        unwritten.type(remaining)
+        writeSoon()
+    }
+
+    /// ± is a change, written on what the spool holds THEN (`SpoolWeightEdit`):
+    /// a job finished since this page was opened keeps what it took.
+    private func nudged(by grams: Int) {
+        let before = remaining
+        remaining = onSpool(before + grams)
+        unwritten.nudge(from: before, to: remaining)
+        writeSoon()
+    }
+
+    private func writeSoon() {
         writeTask?.cancel()
         writeTask = Task {
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled else { return }
-            await write()
+            // Its own task: the next tap cancels the wait, never a write.
+            Task { await write() }
         }
     }
 
     /// Leaving the page with a nudge not yet written still writes it.
     private func flushIfPending() {
-        let target = remaining
-        guard target != written else { return }
-        Task { await write(target) }
+        guard !unwritten.isEmpty else { return }
+        Task { await write() }
     }
 
-    private func write(_ grams: Int? = nil) async {
-        let target = grams ?? remaining
+    /// One write at a time; what was tapped meanwhile goes next.
+    private func write() async {
+        guard !isWriting else { return }
+        isWriting = true
         isWorking = true
         errorMessage = nil
-        defer { isWorking = false }
-        do {
-            try await api.updateSpoolRemaining(id: spool.id, grams: target)
-            written = target
-            CompanionHaptics.success()
-            await onChanged()
-        } catch {
-            errorMessage = ErrorWords.say(error)
-            CompanionHaptics.warning()
+        defer { isWriting = false; isWorking = false }
+        while !unwritten.isEmpty {
+            var edit = unwritten
+            unwritten = SpoolWeightEdit()
+            do {
+                let now: Int
+                if edit.total == nil, let left = try await api.adjustSpool(id: spool.id, by: edit.delta) {
+                    now = left
+                } else {
+                    if edit.total == nil {
+                        // By the computer's route the total is sent. Worked out
+                        // once: an answer that was lost is tried again as the
+                        // same total, never as the same change twice.
+                        edit.type(try await api.spoolWeightNow(id: spool.id, by: edit.delta))
+                    }
+                    now = edit.total ?? remaining
+                    try await api.updateSpoolRemaining(id: spool.id, grams: now)
+                }
+                if unwritten.total == nil { remaining = onSpool(now + unwritten.delta) }
+                CompanionHaptics.success()
+                await onChanged()
+            } catch {
+                unwritten.putBack(edit)
+                errorMessage = ErrorWords.say(error)
+                CompanionHaptics.warning()
+                return
+            }
         }
     }
 
@@ -304,6 +342,7 @@ struct SpoolDetailPage: View {
         defer { isWorking = false }
         do {
             try await api.deleteSpool(id: spool.id)
+            unwritten = SpoolWeightEdit()
             CompanionHaptics.success()
             await onChanged()
             dismiss()

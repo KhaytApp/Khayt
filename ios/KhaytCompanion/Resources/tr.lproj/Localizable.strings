@@ -1666,6 +1666,8 @@
 "mac.js_markup_q" = "Müşteri bu işin fiyatını gördü. Yeni maliyet üzeri kâra göre değiştirilsin mi?";
 "mac.js_markup_change" = "Fiyatı değiştir";
 "mac.js_new_total" = "Yeni toplam";
+"mac.list_changed" = "Kaydedilmedi: {what} başka bir cihazda da değiştirildi. Değişikliklerinizi not alın, sonra bu ekranı kapatıp yeniden açın.";
+"mac.list_plan" = "ödeme planı";
 
 /* Printer states, problems, waiting at the machine, filament per head (signed off by Turki, Nov 22). */
 "machines.state.paused" = "Duraklatıldı";
@@ -1812,6 +1814,7 @@
 "lock.reason.change" = "Khayt kilidini değiştirmek için kimliğinizi doğrulayın.";
 "alert.print.a_print" = "Bir baskı";
 "intake.remind.alert.hidden" = "Bir müşteri talebi yanıtınızı bekliyor.";
+"intake.remind.gone" = "Bu talep artık beklemiyor: başka bir cihazda kabul edildi veya reddedildi. Hatırlatıcı kurulmadı.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "İnternet kullanımı";
 "internet.switch" = "İnternete bağlanma";

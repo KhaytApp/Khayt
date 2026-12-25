@@ -106,7 +106,7 @@ final class OfflineWriteTests: XCTestCase {
     func testCorrectingASpoolWritesAllThreeNamesForWhatIsLeft() throws {
         // A record carrying the wire's name as well, stale. One name left
         // unwritten is enough to show the old figure: the model reads
-        // `remaining ?? weightRemaining ?? weight`.
+        // `weight`, and another reader may still take one of the others.
         try book.edit(.test) { root in
             guard case .array(var rows)? = root["inventory"],
                   case .object(var spool) = rows[0] else { return }

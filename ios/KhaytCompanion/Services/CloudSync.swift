@@ -568,10 +568,14 @@ struct CloudSync {
             var c = r; c["rev"] = nil; c["updatedAt"] = nil; return c
         }
         var moved = false
-        try book.updateRecord(edit, collection: "printLog", id: id) { record in
-            guard content(record) == content(before) else { moved = true; return }
-            for (key, value) in after where before[key] != value { record[key] = value }
-            for key in before.keys where after[key] == nil { record[key] = nil }
+        do {
+            try book.updateRecord(edit, collection: "printLog", id: id) { record in
+                guard content(record) == content(before) else { moved = true; return }
+                for (key, value) in after where before[key] != value { record[key] = value }
+                for key in before.keys where after[key] == nil { record[key] = nil }
+            }
+        } catch is CompanionBook.RecordGone {
+            // Nobody's edit: a job gone since has nothing left to change.
         }
         return !moved
     }

@@ -1666,6 +1666,8 @@
 "mac.js_markup_q" = "客户已看到此作业的价格。要按新的加价率更改吗？";
 "mac.js_markup_change" = "更改价格";
 "mac.js_new_total" = "新合计";
+"mac.list_changed" = "未保存：{what}在另一台设备上也被更改了。请记下你的更改，然后关闭此页面再重新打开。";
+"mac.list_plan" = "付款计划";
 
 /* Printer states, problems, waiting at the machine, filament per head (signed off by Turki, Nov 22). */
 "machines.state.paused" = "已暂停";
@@ -1812,6 +1814,7 @@
 "lock.reason.change" = "请验证身份以更改 Khayt 锁定。";
 "alert.print.a_print" = "一次打印";
 "intake.remind.alert.hidden" = "有一个客户请求在等待你的答复。";
+"intake.remind.gone" = "此请求已不在等待中：已在另一台设备上被接受或拒绝。未设置提醒。";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "互联网使用";
 "internet.switch" = "不连接互联网";

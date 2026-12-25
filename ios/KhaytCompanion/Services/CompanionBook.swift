@@ -685,6 +685,12 @@ struct CompanionBook {
     /// outranked a real edit made on the Mac, and put the old record back
     /// everywhere. So an unchanged record is neither stamped nor written. Done
     /// here rather than in `StoreWriter.updateRecord`, which the Mac shares.
+    ///
+    /// ── A RECORD THAT IS GONE IS SAID ─────────────────────────────────────
+    ///
+    /// Deleted on another device while a form was open, it used to be treated
+    /// as a change that changed nothing: the form said "saved" and what was
+    /// typed was lost. It throws `RecordGone`, nothing written.
     func updateRecord(_ edit: BookEdit, collection: String, id: String,
                       change: (inout [String: JSONValue]) -> Void) throws {
         try refuseIfReadOnly()
@@ -696,7 +702,7 @@ struct CompanionBook {
                           if case .object(let o) = $0, case .string(let rowId)? = o["id"] { return rowId == id }
                           return false
                       }),
-                      case .object(var record) = rows[index] else { throw Unchanged() }
+                      case .object(var record) = rows[index] else { throw RecordGone(collection: collection) }
                 let before = record
                 change(&record)
                 guard record != before else { throw Unchanged() }
@@ -706,6 +712,22 @@ struct CompanionBook {
             }
         } catch is Unchanged {
             // Nothing to write — and no `.prev` rolled over for it.
+        }
+    }
+
+    /// The record an edit was for is not in this book any more.
+    ///
+    /// Not a `BookWriter.Refusal`: that would send the edit on to the desktop,
+    /// which away from the shop answers "no connection", not what happened.
+    struct RecordGone: Error, LocalizedError, Equatable {
+        let collection: String
+        var errorDescription: String? {
+            switch collection {
+            case "printLog": return L10n.tr("alert.print.no_order")
+            case "inventory": return L10n.tr("error.no_such_spool")
+            case "waitingList": return L10n.tr("intake.remind.gone")
+            default: return L10n.tr("connectors.error.no_record")
+            }
         }
     }
 

@@ -122,6 +122,12 @@ struct IntakeView: View {
             await IntakeReminder.schedule(item, at: when)
             CompanionHaptics.success()
             await load()
+        } catch let gone as CompanionBook.RecordGone {
+            // Answered on another device: an alert set for it before goes too.
+            IntakeReminder.cancel(item.id)
+            await load()
+            errorMessage = ErrorWords.say(gone)
+            CompanionHaptics.warning()
         } catch {
             errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
@@ -285,9 +291,18 @@ enum IntakeReminder {
         return c
     }
 
+    static func alertId(_ id: String) -> String { "intake.remind.\(id)" }
+
+    /// The request is answered: its alert, waiting or shown, goes.
+    static func cancel(_ id: String) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [alertId(id)])
+        center.removeDeliveredNotifications(withIdentifiers: [alertId(id)])
+    }
+
     static func schedule(_ item: WaitingListItem, at date: Date) async {
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-        let request = UNNotificationRequest(identifier: "intake.remind.\(item.id)", content: content(for: item),
+        let request = UNNotificationRequest(identifier: alertId(item.id), content: content(for: item),
                                             trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
         try? await UNUserNotificationCenter.current().add(request)
     }
