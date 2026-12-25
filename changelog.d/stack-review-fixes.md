@@ -1,0 +1,2 @@
+- An order your store partly refunded now says what to record, so the customer isn't asked for the refunded part again.
+- "Pipeline demand" and the reorder suggestions follow the location you have chosen.

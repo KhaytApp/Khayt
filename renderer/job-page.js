@@ -243,10 +243,10 @@
     // Partly paid, refunded, cancelled at the store (storeAsksFirst): the payment that really came
     // (Record payment is in the money block above), or "it wasn't paid".
     const storeState = OP && OP.storeAsksFirst && !storeOffer ? OP.storeAsksFirst(o) : '';
-    const partCame = storeState === 'partly_paid' || storeState === 'partly_refunded';
+    const storeHint = { partly_paid: 'store.check_record', partly_refunded: 'store.check_kept' }[storeState] || 'store.check_first';
     const storeSaid = !storeState ? '' : html`<div class="jp-pav" role="alert">
         <b>${t('pay.store_state_' + storeState)}</b>
-        <span>${t(partCame ? 'store.check_record' : 'store.check_first')}</span>
+        <span>${t(storeHint)}</span>
         ${!ownerHere() || (typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit')) ? ''
       : html`<div class="jp-actions"><button type="button" class="btn small" data-jp="store-paid-not">${t('store.paid_not')}</button></div>`}
       </div>`;
