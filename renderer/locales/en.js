@@ -7217,6 +7217,8 @@
   "op.active_label": "Active operator",
   "op.no_role": "no role",
   "op.none_active": "No operator active — all features accessible.",
+  "op.signed_out": "The lock is on and nobody is signed in. Choose \"Switch operator\" to sign in.",
+  "op.none_yet": "No operators yet.",
   "op.add_hint": "Add operators in the Operators section above, then assign PINs.",
   "op.pins": "Operator PINs",
   "op.pin_set_ph": "(set)",

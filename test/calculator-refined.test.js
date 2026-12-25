@@ -12,7 +12,7 @@ const path = require('node:path');
 const { setupDom } = require('./helpers/dom.js');
 
 const MODULES = ['../lib/html-tag.js', '../renderer/format.js', '../renderer/currency.js', '../renderer/app-helpers.js', '../renderer/icons.js', '../lib/money-rounding.js',
-  '../lib/pricing.js', '../lib/lan-server.js', '../lib/calculator-cost.js', '../lib/inventory-units.js', '../lib/spool-edit.js'].filter((m) => fs.existsSync(path.join(__dirname, m)));
+  '../lib/pricing.js', '../lib/lan-server.js', '../lib/calculator-cost.js', '../lib/depreciation.js', '../lib/pnl-report.js', '../lib/working-week.js', '../lib/overhead-rate.js', '../lib/order-new.js', '../lib/inventory-units.js', '../lib/spool-edit.js'].filter((m) => fs.existsSync(path.join(__dirname, m)));
 const FRESH = ['../renderer/calculator-view.js', '../renderer/machines.js'];
 // build.js keeps the quote in progress in its own top-level lets, which every page script shares: as globals here too.
 const BUILD = fs.readFileSync(path.join(__dirname, '../renderer/build.js'), 'utf8').replace(/^(?:let|const) /gm, 'var ');
@@ -105,7 +105,7 @@ on('the groups say what is in them and what it costs; the price card adds up to 
 on('several: the group counts the whole quantity and says so', {}, {}, ({ set, group, lines }) => {
   set({ partQty: 4 });
   assert.deepEqual(group('calcGMaterial'), ['4 × 128 g at 75.00 for 1,000 g', '38.40 SAR']);
-  assert.deepEqual(group('calcGLabour'), ['Preparation and finishing, 2 hrs', '80.00 SAR']);
+  assert.deepEqual(group('calcGLabour'), ['Preparation and finishing, 1.25 hrs', '50.00 SAR']);
   assert.equal(lines('#calcCosts').Material, '38.40');
 });
 
@@ -132,8 +132,53 @@ on('parts of the job stand above the price, the one in the form last; the cost l
 
 on('an empty form beside added parts costs nothing yet: no amounts on the left', { currentBuild: [part('Lid', 1)] }, {}, ({ set, group, text }) => {
   set({ printWeight: '', supportWeight: '', printTime: '' });
-  assert.deepEqual([group('calcGLabour')[1], group('calcGMaterial')[1]], ['', '']);
+  for (const g of ['calcGMaterial', 'calcGLabour', 'calcGPower', 'calcGFailure', 'calcGColours']) assert.deepEqual(group(g), ['', ''], g);
+  assert.notEqual(group('calcGExtras')[1], '', 'shipping and discount are the job\'s');
+  assert.equal(text('#calcPartsLabel'), 'Parts in this job (1)');
   assert.doesNotMatch(text('#buildTableBody'), /In the form/);
+});
+
+// Money (Dev Hub, Dec 25): the price must not move when the part goes from the form into the job.
+for (const [what, extra] of [['a printer', { partMachineId: 'M1' }], ['no printer', { partMachineId: '' }], ['resin', { filamentSelect: 'R', spoolCost: 120, supportWeight: 6 }], ['no margin', { margin: 0 }]]) {
+  for (const partQty of [1, 2, 7]) {
+    for (const mode of ['', 'after others', 'packaging', 'overhead', 'volume price', 'more colours']) {
+      on(`${partQty} with ${what}${mode ? ', ' + mode : ''}: the same price in the form and once added`, { currentBuild: mode === 'after others' ? [part('Lid', 1), part('Clip', 3)] : [],
+        settings: mode === 'packaging' ? { defaultPackagingCost: 5 } : mode === 'overhead' ? { fixedCosts: [{ name: 'Rent', amount: 900 }], overheadPerHour: { enabled: true, monthlyHours: 100 } } : {} }, {}, ({ set, text, lines, redraw }) => {
+        set({ partQty, prepTime: 0.4, postTime: 0.1, laborRate: 90, ...extra });
+        if (mode === 'volume price') globalThis.currentPriceTiers = [{ minQty: 1, pricePerUnit: 33 }];
+        if (mode === 'more colours') globalThis.currentPurgeGrams = 15;
+        redraw();
+        const before = [text('#finalPrice'), lines('#calcSums'), lines('#calcCosts')], was = globalThis.currentBuild.length;
+        assert.ok(parseFloat(before[0]) > 0);
+        if (mode === 'overhead') assert.ok(parseFloat(before[2]['Overhead']) > 0, JSON.stringify(before[2]));
+        globalThis.addPart(); redraw();
+        assert.equal(globalThis.currentBuild.length, was + 1);
+        assert.deepEqual([text('#finalPrice'), lines('#calcSums'), lines('#calcCosts')], before);
+      });
+    }
+  }
+}
+
+const LANGS = ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh'];
+on('the language changes with Resin chosen, and with filament: every name and unit follows, both ways', {}, {}, ({ set, text, doc }) => {
+  const nameOf = (k) => globalThis.KhaytCalculatorView.split(globalThis.t(k)).name;
+  for (const l of LANGS.slice(1)) { delete require.cache[require.resolve(`../renderer/locales/${l}.js`)]; require(`../renderer/locales/${l}.js`); }
+  const look = (l, resin) => {
+    globalThis.i18n.set(l);
+    globalThis.updateResinFieldsVisibility();   // as initialRender and a new filament do, after the drawing
+    const u = resin ? { ar: 'مل' }[l] || 'mL' : globalThis.t('common.grams');
+    assert.deepEqual(['#calcFilamentLabel', '#calcWeightLabel', '#calcSupportLabel', '#calcSpoolLabel'].map(text),
+      resin ? [globalThis.t('queue.filter_resin'), globalThis.t('calc.print_volume'), globalThis.t('calc.support_volume'), nameOf('inv.spool_size_ml')]
+        : ['calc.part.filament', 'calc.print_weight', 'calc.support_weight', 'calc.part.spool_wt'].map((k) => globalThis.t(k)), l);
+    for (const id of ['printWeight', 'supportWeight', 'spoolWeight']) assert.equal(text(doc.getElementById(id).nextElementSibling), u, `${l} ${id}`);
+    // Number and unit stay together, whatever the sentence around them runs like.
+    const small = doc.querySelector('#calcGMaterial [data-cv-hint]').textContent;
+    assert.ok(small.includes(`\u2068128 ${u}\u2069`) && small.includes(`\u20681,000 ${u}\u2069`), `${l}: ${small}`);
+  };
+  for (const id of ['R', 'F']) {
+    set({ filamentSelect: id });
+    for (const l of [...LANGS, ...LANGS.slice().reverse()]) look(l, id === 'R');
+  }
 });
 
 on('one part: no list, no "All parts"', {}, {}, ({ $ }) => {

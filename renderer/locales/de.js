@@ -7211,6 +7211,8 @@
   "op.active_label": "Aktiver Bediener",
   "op.no_role": "keine Rolle",
   "op.none_active": "Kein Bediener aktiv — alle Funktionen verfügbar.",
+  "op.signed_out": "Die Sperre ist an und niemand ist angemeldet. Wählen Sie „Bediener wechseln“, um sich anzumelden.",
+  "op.none_yet": "Noch keine Bediener.",
   "op.add_hint": "Fügen Sie oben im Bereich Bediener Personen hinzu und vergeben Sie dann PINs.",
   "op.pins": "Bediener-PINs",
   "op.pin_set_ph": "(gesetzt)",

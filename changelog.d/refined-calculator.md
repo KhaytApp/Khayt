@@ -5,3 +5,6 @@
 - FDM and Resin are a switch at the top. With Resin, the exposure settings appear and the amounts are named volume, in mL.
 - "Printer" on the part is also the printer of the job. Only when parts are on different printers does Job details ask for one. "Another printer…" at the end of the list takes a name that isn't in Machines.
 - Printer presets, job templates, quote templates and the AI quote are in the "⋯" menu of the part.
+- Fixed: with a quantity above 1, the Calculator showed too high a price while the part was still in the form. It counted the preparation time for every piece, and the price fell when the part was added to the job. Preparation now counts once from the start, as it always did in the saved job.
+- Fixed: Settings › Team & Access showed no operators until one was added or changed. With the lock on and nobody signed in, it now says so instead of "all features accessible".
+- Fixed: after "Slice for exact quote", choosing another printer or infill could put the earlier estimate back over the slicer's figures.

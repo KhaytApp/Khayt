@@ -7211,6 +7211,8 @@
   "op.active_label": "Aktif operatör",
   "op.no_role": "rol yok",
   "op.none_active": "Etkin operatör yok — tüm özellikler kullanılabilir.",
+  "op.signed_out": "Kilit etkin ve kimse oturum açmamış. Oturum açmak için \"Operatör değiştir\" seçeneğini kullanın.",
+  "op.none_yet": "Henüz operatör yok.",
   "op.add_hint": "Yukarıdaki Operatörler bölümünden operatör ekleyin, ardından PIN atayın.",
   "op.pins": "Operatör PIN'leri",
   "op.pin_set_ph": "(ayarlı)",

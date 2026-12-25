@@ -26,13 +26,15 @@
 
   const spool = () => { const id = val('filamentSelect'); return id ? inventory.find((i) => i.id === id) : null; };
   const isResin = () => { const s = spool(); return !!(s && s.materialType === 'resin'); };
-  const unit = () => (isResin() ? 'mL' : t('common.grams'));
 
   /** "Layer height (mm)" is a name and a unit: the name above the field, the unit inside it. */
   function split(text) {
     const m = /^\s*(?:\+\s*)?(.*?)\s*(?:[(（]([^()（）]*)[)）])?\s*$/.exec(String(text || ''));
     return { name: m ? m[1] : text, unit: (m && m[2]) || '' };
   }
+  /** Resin's unit as Inventory writes it: "Volume (mL)". */
+  const unit = () => (isResin() ? split(t('inv.volume_ml')).unit : t('common.grams'));
+  /** These follow the material, so i18n.js leaves them alone (no data-i18n): it wrote the filament's words over resin's. */
   function labels() {
     document.querySelectorAll('#calculator-tab [data-cv-label]').forEach((e) => {
       const s = split(t(e.dataset.cvLabel));
@@ -44,15 +46,15 @@
     el('calcFilamentLabel').textContent = t(resin ? 'queue.filter_resin' : 'calc.part.filament');
     el('calcWeightLabel').textContent = t(resin ? 'calc.print_volume' : 'calc.print_weight');
     el('calcSupportLabel').textContent = t(resin ? 'calc.support_volume' : 'calc.support_weight');
+    el('calcSpoolLabel').textContent = resin ? split(t('inv.spool_size_ml')).name : t('calc.part.spool_wt');
     document.querySelectorAll('#calculator-tab .cv-material-unit').forEach((e) => { e.textContent = unit(); });
     document.querySelectorAll('#calcTechSeg [data-calc-tech]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.calcTech === 'resin') === resin)));
   }
 
   /* ---- the groups: what is in them, and what they cost ---- */
-  let counted = true;
-  function group(id, hint, amount) {
+  function group(id, hint, amount, counted = true) {
     const box = el(id);
-    box.querySelector('[data-cv-hint]').textContent = hint;
+    box.querySelector('[data-cv-hint]').textContent = counted ? hint : '';
     const a = box.querySelector('[data-cv-amount]');
     if (a) a.innerHTML = counted ? html`${money(amount)}` : '';
   }
@@ -60,27 +62,27 @@
 
   /** `f`: what updateGrandTotal charges for (build.js). Amounts here are for the part in the form, all of them. */
   function groups(f) {
-    // With parts in the job and an empty form, what the groups would cost is in no price: no amounts then.
-    counted = f.pending || !currentBuild.length;
+    // With parts in the job and an empty form, what the part's own groups would cost is in no price: they say nothing then.
+    const counted = f.pending || !currentBuild.length;
     const q = f.qty, times = q > 1 ? `${fmtCount(q)} × ` : '';
     // What the plain part costs, without its extra colours, materials and consumables: the rest is that group's.
     const bare = f.bareBd;
     const packaging = f.packaging || 0;
     const grams = n(f.bare.printWeight) + n(f.bare.supportWeight);
     const priced = val('spoolCost') !== '';
-    group('calcGMaterial', !priced ? '' : iso(times + t('calc.h_material', {
-      amount: `${fmtCount(Math.round(grams * 10) / 10)} ${unit()}`, price: fmtMoney(n(val('spoolCost'))),
-      size: `${fmtCount(isResin() ? 1000 : Math.max(1, n(val('spoolWeight'))))} ${unit()}` }))
-      + (packaging >= CENT ? ', ' + t('calc.h_packaging', { amount: fmtMoney(packaging) }) : ''), bare.material * q);
+    group('calcGMaterial', !priced ? '' : t('calc.h_material', {
+      amount: iso(`${times}${fmtCount(Math.round(grams * 10) / 10)} ${unit()}`), price: iso(fmtMoney(n(val('spoolCost')))),
+      size: iso(`${fmtCount(isResin() ? 1000 : Math.max(1, n(val('spoolWeight'))))} ${unit()}`) })
+      + (packaging >= CENT ? ', ' + t('calc.h_packaging', { amount: iso(fmtMoney(packaging)) }) : ''), bare.material * q, counted);
     // The hours it charges: preparation is once for the line on some parts, on each piece on others.
     const rate = n(val('laborRate')), hrs = rate > 0 ? f.bd.labor * q / rate : (n(val('prepTime')) + n(val('postTime'))) * q;
-    group('calcGLabour', t('calc.h_labour', { hours: `${num(hrs)} ${t('common.hours')}` }), f.bd.labor * q);
+    group('calcGLabour', t('calc.h_labour', { hours: iso(`${num(hrs)} ${t('common.hours')}`) }), f.bd.labor * q, counted);
     const hours = n(f.bare.printTime), wear = hours * n(f.bare.wearRate);
-    group('calcGPower', t('calc.h_power', { wear: fmtMoney(wear * q), power: fmtMoney(Math.max(0, f.bd.machine - wear) * q) }), f.bd.machine * q);
-    group('calcGFailure', `${num(val('failureRate'))}%`, f.bd.buffer * q);
+    group('calcGPower', t('calc.h_power', { wear: iso(fmtMoney(wear * q)), power: iso(fmtMoney(Math.max(0, f.bd.machine - wear) * q)) }), f.bd.machine * q, counted);
+    group('calcGFailure', `${num(val('failureRate'))}%`, f.bd.buffer * q, counted);
 
-    const names = f.extraNames.concat(n(f.purge) > 0 ? `${split(t('calc.purge')).name} ${num(f.purge)} ${unit()}` : '');
-    group('calcGColours', list([val('partColour')].concat(names)) || t('calc.h_none'), (f.bd.material - bare.material) * q);
+    const names = f.extraNames.concat(n(f.purge) > 0 ? `${split(t('calc.purge')).name} ${iso(`${num(f.purge)} ${unit()}`)}` : '');
+    group('calcGColours', list([val('partColour')].concat(names)) || t('calc.h_none'), (f.bd.material - bare.material) * q, counted);
 
     const x = f.quote, extra = n(x.extras) + n(x.shipping) - n(x.discountAmount);
     group('calcGExtras', list([
@@ -95,7 +97,7 @@
       val('printProfile'), val('partFileRef'), val('partNote')]) || t('calc.optional'));
     const layers = Math.round(n(val('resinLayers'))), mm = val('resinLayerHeight') || '0.05';
     el('resinFieldsRow').querySelector('[data-cv-hint]').textContent = layers > 0
-      ? t('calc.h_resin', { n: fmtCount(layers), mm }) : '';
+      ? t('calc.h_resin', { n: iso(fmtCount(layers)), mm: iso(mm) }) : '';
   }
 
   /* ---- the price card ---- */
@@ -141,6 +143,8 @@
   }
   function parts(pending) {
     el('calcParts').hidden = !currentBuild.length;
+    // How many: a long list scrolls, and only this says that there is more below.
+    el('calcPartsLabel').textContent = `${t('calc.parts_in_job')} (${fmtCount(currentBuild.length + (pending ? 1 : 0))})`;
     el('buildTableBody').innerHTML = html`${currentBuild.map(partRow)}
       ${currentBuild.length && pending ? html`<li class="is-form"><div class="cv-part-text"><strong><bdi>${val('partName') || t('calc.part.name_ph')}</bdi>${n(val('partQty')) > 1 ? html` <span dir="ltr">× ${fmtCount(n(val('partQty')))}</span>` : ''}</strong><small>${t('calc.in_form')}</small></div></li>` : ''}`;
   }
@@ -278,6 +282,7 @@
         try { global.localStorage.setItem(OPEN_KEY, JSON.stringify(GROUPS.filter((k) => el(k).open))); } catch (_) { /* this computer only */ }
       });
     }
+    document.addEventListener('languagechange', () => updateGrandTotal());
     el('calcTechSeg').addEventListener('click', onTech);
     el('partMachineId').addEventListener('change', onPrinter);
     el('btnCalcVolume').addEventListener('click', () => volume(el('volumePricingDetails').hidden));

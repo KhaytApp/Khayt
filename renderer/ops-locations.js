@@ -321,7 +321,7 @@ function renderOperatorsList() {
   const el = $('#operatorsList');
   if (!el) return;
   if (operators.length === 0) {
-    el.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">${escapeHtml(t('mach.empty') || 'No operators yet.')}</div>`;
+    el.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">${escapeHtml(t('op.none_yet'))}</div>`;
     return;
   }
   el.innerHTML = operators.map(op => `

@@ -4524,7 +4524,7 @@ function renderOperatorLockSettings() {
     <div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-bottom:10px;">
       ${activeOp
         ? html`${t('op.active_label')}: <strong>${activeOp.name}</strong> (${activeOp.role || t('op.no_role')})`
-        : t('op.none_active')}
+        : t(settings.operatorLockEnabled ? 'op.signed_out' : 'op.none_active')}
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button id="btnSwitchOperator" class="btn small primary">${t('op.switch') || 'Switch operator'}</button>
@@ -6680,6 +6680,7 @@ function loadSettingsIntoForm() {
   if (typeof renderNozzleWearSettings === 'function') renderNozzleWearSettings();
   renderCloudSettings();
   // Feature 7 (new 8-pack): Operator lock section
+  renderOperatorsList();   // was drawn only after a change: Settings opened on an empty list
   renderOperatorLockSettings();
   // Feature 8 (new 8-pack): Loyalty tiers
   renderLoyaltyTiersSettings();

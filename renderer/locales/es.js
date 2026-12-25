@@ -7211,6 +7211,8 @@
   "op.active_label": "Operador activo",
   "op.no_role": "sin rol",
   "op.none_active": "Ningún operador activo: todas las funciones disponibles.",
+  "op.signed_out": "El bloqueo está activado y nadie ha iniciado sesión. Elige «Cambiar operador» para entrar.",
+  "op.none_yet": "Aún no hay operadores.",
   "op.add_hint": "Añade operadores en la sección Operadores de arriba y luego asigna los PIN.",
   "op.pins": "PIN de operadores",
   "op.pin_set_ph": "(definido)",

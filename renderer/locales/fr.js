@@ -7211,6 +7211,8 @@
   "op.active_label": "Opérateur actif",
   "op.no_role": "aucun rôle",
   "op.none_active": "Aucun opérateur actif — toutes les fonctions sont accessibles.",
+  "op.signed_out": "Le verrouillage est activé et personne n'est connecté. Choisissez « Changer d'opérateur » pour vous connecter.",
+  "op.none_yet": "Aucun opérateur pour l'instant.",
   "op.add_hint": "Ajoutez des opérateurs dans la section Opérateurs ci-dessus, puis attribuez des PIN.",
   "op.pins": "PIN des opérateurs",
   "op.pin_set_ph": "(défini)",

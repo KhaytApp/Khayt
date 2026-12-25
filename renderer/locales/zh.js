@@ -7211,6 +7211,8 @@
   "op.active_label": "当前操作员",
   "op.no_role": "无角色",
   "op.none_active": "没有当前操作员——所有功能均可使用。",
+  "op.signed_out": "锁定已开启，但无人登录。选择“切换操作员”即可登录。",
+  "op.none_yet": "还没有操作员。",
   "op.add_hint": "在上方\"操作员\"部分添加操作员，然后分配 PIN。",
   "op.pins": "操作员 PIN",
   "op.pin_set_ph": "（已设置）",

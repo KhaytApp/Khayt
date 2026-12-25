@@ -462,13 +462,13 @@ function formPerLine() {
   return true;
 }
 
-function calculateLivePartCost() {
-  // Snapshot the DOM into a part-shaped object and reuse the pure helper.
-  // qty and filamentId MUST be included or the live preview disagrees with the cart:
-  // packaging is divided by qty (so a 20-unit part previewed at 17.00 and landed in the
-  // cart at 7.50), and filamentId selects the resin per-kg cost branch, so a resin part
-  // silently changed price on being added.
-  return computePartBaseCost(applyPartExtras({
+/**
+ * The part in the form, as every sum on this page costs it. One shape for all:
+ * the total built its own, without the labour rule (`labourPerLine`), so with a
+ * quantity above 1 the price fell when the part was added to the job.
+ */
+function formPart() {
+  return {
     qty:           $('#partQty')?.value || 1,
     filamentId:    $('#filamentSelect')?.value || '',
     spoolCost:     $('#spoolCost').value,
@@ -486,7 +486,16 @@ function calculateLivePartCost() {
     extraMaterials: currentExtraMaterials.filter(m => m.material && m.weight > 0),
     orderLevelCosts: formPartMarked() ? true : undefined,
     labourPerLine: formPerLine() ? true : undefined,
-  }));
+  };
+}
+
+function calculateLivePartCost() {
+  // Snapshot the DOM into a part-shaped object and reuse the pure helper.
+  // qty and filamentId MUST be included or the live preview disagrees with the cart:
+  // packaging is divided by qty (so a 20-unit part previewed at 17.00 and landed in the
+  // cart at 7.50), and filamentId selects the resin per-kg cost branch, so a resin part
+  // silently changed price on being added.
+  return computePartBaseCost(applyPartExtras(formPart()));
 }
 
 /** AI price assist: recommend a margin from the shop's realized history for the
@@ -630,18 +639,7 @@ function updateGrandTotal() {
     if (clear) clear.style.display = ended ? 'none' : '';
     if (clear) clear.onclick = () => { clearCatalogPrice(); updateGrandTotal(); };
   }
-  const snap = {
-    spoolCost: $('#spoolCost').value, spoolWeight: $('#spoolWeight').value,
-    printWeight: $('#printWeight').value, supportWeight: $('#supportWeight')?.value || 0,
-    printTime: $('#printTime').value,
-    wearRate: $('#wearRate').value, powerDraw: $('#powerDraw').value,
-    elecRate: $('#elecRate').value, prepTime: $('#prepTime').value,
-    postTime: $('#postTime').value, laborRate: $('#laborRate').value,
-    failureRate: $('#failureRate').value,
-    filamentId: $('#filamentSelect')?.value || '',
-    extraMaterials: currentExtraMaterials.filter(m => m.material && m.weight > 0),
-    qty: $('#partQty')?.value || 1,
-  };
+  const snap = formPart();
   const bare = { ...snap, extraMaterials: [] };   // the plain part, for the refined Calculator's own lines
   applyPartExtras(snap);
   const bd = computePartBreakdown(snap);
@@ -705,7 +703,9 @@ function updateGrandTotal() {
   // tester read that as "the total never changes".
   let pendingBase = 0;
   if (currentBuild.length > 0) {
-    totalCost = currentBuild.reduce((s, p) => s + (+p.baseCost || 0), 0);
+    // What a volume-priced part costs, not the pre-margin price it is stored with (snapshotPartFromFormRaw).
+    totalCost = currentBuild.reduce((s, p) => s + (KhaytPricing.activePriceTier(p.priceTiers || [], p.qty) && +p.unitCost > 0
+      ? +p.unitCost * Math.max(1, +p.qty || 1) : (+p.baseCost || 0)), 0);
     totalBase = currentBuild.reduce((s, p) => s + (isAgreed(p) ? 0 : (+p.baseCost || 0)), 0);
     agreedAmount = currentBuild.reduce((s, p) => s + (isAgreed(p) ? +p.agreedPrice * Math.max(1, +p.qty || 1) : 0), 0);
     if (formHasPendingPart()) {
@@ -713,7 +713,7 @@ function updateGrandTotal() {
       pendingBase = activeTier
         ? (margin > 0 ? activeTier.pricePerUnit * qty / (1 + margin / 100) : activeTier.pricePerUnit * qty)
         : liveBase * qty;
-      totalCost += pendingBase;
+      totalCost += liveBase * qty;
       totalBase += pendingBase;
     }
   } else {
@@ -2170,7 +2170,7 @@ function updateResinFieldsVisibility() {
   renderResinProfiles();
   // Swap the printWeight label unit
   const pwUnitEl = $('#printWeightUnit');
-  if (pwUnitEl) pwUnitEl.textContent = isResin ? 'mL' : (t('common.grams') || 'g');
+  if (pwUnitEl && !globalThis.KhaytCalculatorView?.here?.()) pwUnitEl.textContent = isResin ? 'mL' : (t('common.grams') || 'g');
 }
 
   /**

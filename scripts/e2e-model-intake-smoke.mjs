@@ -426,6 +426,19 @@ async function testASlicedResultIsNeverRecomputed(window) {
   }
 }
 
+/** Another language: the note is written again, the figures (one typed over) stay. */
+async function testTheNoteFollowsTheLanguage(window) {
+  await clearPartInfill(window);
+  await dropRaw(window);
+  await window.fill('#printWeight', '55');
+  const [ar, weight, en] = await window.evaluate(() => {
+    const note = () => document.querySelector('#stlEstimateNote').textContent;
+    i18n.set('ar'); const a = [note(), document.querySelector('#printWeight').value];
+    i18n.set('en'); return [...a, note()];
+  });
+  if (!/[\u0600-\u06ff]/.test(ar) || !/Estimate/.test(en) || weight !== '55') throw new Error(`the note or the weight is wrong after a language change: ${ar} | ${weight} | ${en}`);
+}
+
 /** A recompute the shop did not ask for by name must not announce itself. */
 async function testRecomputeIsQuiet(window) {
   await clearPartInfill(window);
@@ -564,6 +577,7 @@ try {
   await testChangingInfillRecomputes(window);
   await testSelectingPrinterRecomputes(window);
   await testASlicedResultIsNeverRecomputed(window);
+  await testTheNoteFollowsTheLanguage(window);
   await testRecomputeIsQuiet(window);
   await testAddingThePartForgetsTheModel(window);
   await testAModelsOwnPrintsBeatTheShopAverage(window);

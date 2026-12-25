@@ -306,7 +306,7 @@
             </div>
             <div class="cv-file is-chosen" id="calcFileRow" hidden>
               <span data-khayt-icon="doc" data-icon-size="16" aria-hidden="true"></span>
-              <bdi class="cv-file-name" id="calcFileName"></bdi><small id="calcFileSize"></small>
+              <bdi class="cv-file-name" id="calcFileName"></bdi><small id="calcFileSize" dir="ltr"></small>
               <button type="button" class="iv-more" id="btnCalcFileClear" data-i18n-aria="calc.file_remove" aria-label="Remove the file" data-i18n-title="calc.file_remove" title="Remove the file"><span data-khayt-icon="cross" data-icon-size="14" aria-hidden="true"></span></button>
               <span class="cv-gap"></span>
               <button type="button" class="iv-link" id="btnEstimateStl" data-i18n="stl.estimate_btn">Estimate from 3D model</button>
@@ -338,7 +338,7 @@
                 <input type="number" id="partQty" value="1" min="1" step="1"></div>
             </div>
             <div class="cv-row">
-              <div class="cv-field"><label for="filamentSelect" id="calcFilamentLabel" data-i18n="calc.part.filament">Filament</label>
+              <div class="cv-field"><label for="filamentSelect" id="calcFilamentLabel">Filament</label>
                 <span class="cv-in has-dot"><span id="filColorDot" aria-hidden="true"></span><select id="filamentSelect"></select></span></div>
               <div class="cv-field"><label for="partMachineId" data-i18n="setup.machine">Printer</label>
                 <select id="partMachineId"></select></div>
@@ -346,9 +346,9 @@
             <div class="cv-field" id="calcOtherPrinter" hidden><label for="printerModel" data-i18n="calc.machine.printer">Printer name</label>
               <input type="text" id="printerModel" value="Prusa CORE One+"></div>
             <div class="cv-row">
-              <div class="cv-field"><label for="printWeight" id="calcWeightLabel" data-i18n="calc.print_weight">Print weight</label>
-                <span class="cv-in"><input type="number" id="printWeight" value="150" min="0"><small id="printWeightUnit" data-i18n="common.grams">g</small></span></div>
-              <div class="cv-field"><label for="supportWeight" id="calcSupportLabel" data-i18n="calc.support_weight">Support weight</label>
+              <div class="cv-field"><label for="printWeight" id="calcWeightLabel">Print weight</label>
+                <span class="cv-in"><input type="number" id="printWeight" value="150" min="0"><small id="printWeightUnit" class="cv-material-unit">g</small></span></div>
+              <div class="cv-field"><label for="supportWeight" id="calcSupportLabel">Support weight</label>
                 <span class="cv-in"><input type="number" id="supportWeight" value="0" min="0" placeholder="0"><small class="cv-material-unit">g</small></span></div>
               <div class="cv-field"><label for="printTime" data-i18n="calc.machine.time">Print time</label>
                 <span class="cv-in"><input type="number" id="printTime" value="5.5" step="0.1" min="0"><small data-i18n="common.hours">hrs</small></span></div>
@@ -380,7 +380,7 @@
               <div class="cv-row">
                 <div class="cv-field" id="calcSpoolField" hidden><label for="spoolIdPicker" data-i18n="calc.which_spool">Which spool</label><select id="spoolIdPicker"></select></div>
                 <div class="cv-field"><label for="spoolCost" data-i18n="calc.part.spool_cost">Spool cost</label><span class="cv-in"><input type="number" id="spoolCost" value="75" step="1" min="0"><small data-i18n="common.currency">SAR</small></span></div>
-                <div class="cv-field"><label for="spoolWeight" id="calcSpoolLabel" data-i18n="calc.part.spool_wt">Spool weight</label><span class="cv-in"><input type="number" id="spoolWeight" value="1000" min="1"><small class="cv-material-unit">g</small></span></div>
+                <div class="cv-field"><label for="spoolWeight" id="calcSpoolLabel">Spool weight</label><span class="cv-in"><input type="number" id="spoolWeight" value="1000" min="1"><small class="cv-material-unit">g</small></span></div>
               </div>
             </details>
 
@@ -488,7 +488,7 @@
             <h3 class="cv-title" id="calcPriceTitle" data-i18n="calc.price_title">Price</h3>
             <div id="cartFromCatalogBanner" class="cart-banner" style="display:none;"></div>
             <div id="calcParts" hidden>
-              <div class="cv-label" data-i18n="calc.parts_in_job">Parts in this job</div>
+              <div class="cv-label" id="calcPartsLabel">Parts in this job</div>
               <ul id="buildTableBody" class="cv-parts"></ul>
             </div>
             <div class="cv-total"><span id="finalPrice">0.00</span><small data-i18n="common.currency">SAR</small></div>

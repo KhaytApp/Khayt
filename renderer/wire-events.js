@@ -318,12 +318,15 @@ function wireEvents() {
   // so a spooled 300 MB job never needs to cross the bridge whole.
   const GCODE_HEAD = 64 * 1024, GCODE_TAIL = 128 * 1024;
 
-  function setModelNote(html) {
+  let writeNote = null;   // kept, so the note follows the language
+  function setModelNote(write) {
     const note = $('#stlEstimateNote');
     if (!note) return;
-    note.innerHTML = html;
+    writeNote = write;
+    note.innerHTML = write();
     note.style.display = 'block';
   }
+  document.addEventListener('languagechange', () => { if (writeNote) setModelNote(writeNote); });
 
   /** Push a weight/time pair into the form the way a user typing would. */
   function fillWeightTime(grams, hours) {
@@ -448,7 +451,7 @@ function wireEvents() {
 
     fillWeightTime(view.weightG, view.timeH);
     showPlatePicker(res, view.weightG, view.timeH);
-    setModelNote(view.note.map((line) => {
+    setModelNote(() => view.note.map((line) => {
       const vars = Object.assign({}, line.vars);
       // A missing slicer name reads better as "your slicer" than as a blank.
       if ('slicer' in vars && !vars.slicer) vars.slicer = t('intake.your_slicer');
@@ -485,6 +488,7 @@ function wireEvents() {
   // the next infill the shop typed would pull the previous part's model back in.
   for (const ev of ['khayt:calc-part-added', 'khayt:calc-file-cleared']) document.addEventListener(ev, () => {
     lastEstimate = null;
+    writeNote = null;
     const note = $('#stlEstimateNote');
     if (note) { note.innerHTML = ''; note.style.display = 'none'; }
   });
@@ -586,7 +590,7 @@ function wireEvents() {
     // Only a slicer reads STEP: the file is kept for "Slice for exact quote".
     if (View && (ext === 'step' || ext === 'stp')) {
       document.dispatchEvent(new CustomEvent('khayt:calc-file-cleared'));
-      View.file(file); setModelNote(escapeHtml(t('intake.step_slice'))); return;
+      View.file(file); setModelNote(() => escapeHtml(t('intake.step_slice'))); return;
     }
     if (!MODEL_EXTS.includes(ext)) { toast(t('intake.unsupported'), 'warning'); return; }
     if (typeof window.hubAPI?.intakeModelBytes !== 'function') { toast(t('calc.parse_failed'), 'warning'); return; }
@@ -839,21 +843,19 @@ function wireEvents() {
       const h = r.printTimeMins != null ? Math.round((r.printTimeMins / 60) * 100) / 100 : null;
       if (g != null) { const w = $('#printWeight'); if (w) { w.value = g; w.dispatchEvent(new Event('input', { bubbles: true })); } }
       if (h != null) { const tt = $('#printTime'); if (tt) { tt.value = h; tt.dispatchEvent(new Event('input', { bubbles: true })); } }
-      const note = $('#stlEstimateNote');
-      if (note) {
-        // A weight the slicer stood behind and one worked out from its volume are
-        // different claims; the note says which, rather than letting a derived
-        // figure read as the slicer's own.
-        note.textContent = t(r.filamentGramsDerived ? 'slicer.note_derived' : 'slicer.note',
+      // The slicer's own figures now: changing the printer or the infill put the shape's estimate back over them.
+      lastEstimate = null;
+      // A weight the slicer stood behind and one worked out from its volume are
+      // different claims; the note says which, rather than letting a derived
+      // figure read as the slicer's own.
+      setModelNote(() => escapeHtml(t(r.filamentGramsDerived ? 'slicer.note_derived' : 'slicer.note',
           { slicer: r.slicer || 'slicer', weight: g != null ? g : '?', time: h != null ? h : '?' })
           // A bare STL was sliced on the printer the shop last used in that slicer (#1778):
           // name it, because another printer or profile gives another weight and time.
           + (r.presets && r.presets.machine ? ' — ' + t('slicer.note_presets', r.presets) : '')
           + (r.presets && r.presets.assumed ? ' — ' + t('slice.assumed', { material: r.presets.assumed }) : '')
           + (Q && r.presets && Q.noteOf(r.presets.byHand) ? ' — ' + Q.noteOf(r.presets.byHand) : '')
-          + (r.objectsUnsure ? ' — ' + t('sc.objects_unsure') + '. ' + t('sc.objects_unsure_hint') : '');
-        note.style.display = 'block';
-      }
+          + (r.objectsUnsure ? ' — ' + t('sc.objects_unsure') + '. ' + t('sc.objects_unsure_hint') : '')));
       toast(t('slicer.applied'), 'success');
       if (typeof updateGrandTotal === 'function') updateGrandTotal();
     } catch (err) {
