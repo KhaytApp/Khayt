@@ -566,3 +566,51 @@ test('Sync now says which half failed: never "synced" for the send alone', async
   let n = 0;
   assert.deepEqual(await go(async () => (n++ ? { ok: true, store: null, rev: 1 } : { ok: false, error: 'busy' }), async () => (n < 2 ? { conflict: true } : { ok: true, rev: 2 })), [true, true, true, undefined, 'synced']);
 });
+
+/* An open window holds the records it was opened with: nothing is merged under it. */
+test('nothing is merged while a window is open: what is saved in it stays, and the merge follows when it closes', async () => {
+  let rows = [{ id: 'c1', name: 'Local', phone: '1', rev: 2, updatedAt: '2026-12-25T10:00:00.000Z' }], open = true, pulls = 0, sent = null;
+  const theirs = { clients: [{ id: 'c1', name: 'Local', phone: '2', rev: 3, updatedAt: '2026-12-25T11:00:00.000Z' }], tombstones: [] };
+  const { deps } = makeDeps({ pull: async () => { pulls++; return { ok: true, store: clone(theirs), rev: 5 }; }, push: async (s) => { sent = clone(s); return pulls ? { ok: true, rev: 6 } : { conflict: true }; } });
+  Object.assign(deps, { buildSnapshot: () => ({ clients: rows, tombstones: [] }), applySnapshot: (s) => { rows = s.clients; }, windowOpen: () => open, windowPollMs: 10 });
+  sync.configure(deps);
+  const held = rows[0];   // what the window writes into
+  const r = await sync.syncNow();
+  assert.deepEqual([r.ok, r.code, sync.status(), pulls, rows[0] === held], [false, 'WINDOW_OPEN', 'window', 0, true]);
+  const both = await sync.syncBoth();
+  assert.deepEqual([both.ok, both.sent, both.fetched, both.code, sync.status()], [false, false, false, 'WINDOW_OPEN', 'window']);
+  Object.assign(held, { name: 'Typed', rev: 4, updatedAt: '2026-12-25T12:00:00.000Z' });
+  open = false;
+  for (let i = 0; i < 100 && sync.status() !== 'synced'; i++) await new Promise((d) => setTimeout(d, 10));
+  assert.deepEqual([sync.status(), pulls, rows[0].name, sent.clients[0].name], ['synced', 1, 'Typed', 'Typed']);
+});
+
+test('a window opened while the cloud was answering holds the merge too, and a send alone is told as that', async () => {
+  let open = false, pulls = 0;
+  const { deps, getState } = makeDeps({ pull: async () => { pulls++; open = true; return { ok: true, store: { clients: [{ id: 'c1', name: 'Theirs', rev: 9, updatedAt: 'b' }], tombstones: [] }, rev: 5 }; } });
+  Object.assign(deps, { windowOpen: () => open, windowPollMs: 10000 });
+  sync.configure(deps);
+  const r = await sync.syncBoth();
+  assert.deepEqual([r.ok, r.sent, r.fetched, r.code, sync.status(), pulls, getState().clients[0].name], [false, true, false, 'WINDOW_OPEN', 'window', 1, 'Local']);
+  // A send on its own meanwhile doesn't say "synced" either.
+  assert.deepEqual([(await sync.syncNow()).ok, sync.status()], [true, 'window']);
+  sync.stop();   // or it goes on asking whether the window is closed
+});
+
+test('sent, not fetched: tried once more by itself, and no send says "synced" until it is fetched', async () => {
+  let pulls = 0, good = false;
+  const { deps } = makeDeps({ pull: async () => { pulls++; return good ? { ok: true, store: null, rev: 2 } : { ok: false, error: 'busy', status: 503 }; } });
+  deps.retryBaseMs = 15;
+  sync.configure(deps);
+  assert.equal((await sync.syncBoth()).sent, true);
+  assert.deepEqual([pulls, sync.status(), (await sync.syncNow()).ok, sync.status()], [1, 'error', true, 'error']);
+  await new Promise((d) => setTimeout(d, 120));
+  assert.deepEqual([pulls, sync.status()], [2, 'error'], 'once, not again and again');
+  good = true;
+  assert.deepEqual([(await sync.syncBoth()).ok, sync.status()], [true, 'synced']);
+  // Where the cloud refused, it isn't asked again.
+  sync.stop(); pulls = 0; good = false;
+  const no = makeDeps({ pull: async () => { pulls++; return { ok: false, error: 'no', status: 403 }; } }).deps; no.retryBaseMs = 15;
+  sync.configure(no); await sync.syncBoth(); await new Promise((d) => setTimeout(d, 60));
+  assert.equal(pulls, 1);
+});

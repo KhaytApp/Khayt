@@ -1,0 +1,1 @@
+- **Changes typed in an open window stay when another computer's changes arrive.** If a sync brought in a newer copy while you had that job (or customer, spool, …) open, "Save" said it was saved, but what you had typed was lost. Now Khayt takes in the other changes only after the window is closed.

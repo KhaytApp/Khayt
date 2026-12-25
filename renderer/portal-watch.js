@@ -126,6 +126,12 @@ async function pullBeforeTakingOver() {
   clearTimeout(over);
 }
 
+/** An open window lets nothing be merged (renderer/cloud-sync.js): another computer's page waits until it is closed. */
+function windowHoldsMerge() {
+  const Sync = typeof KhaytCloudSync !== 'undefined' ? KhaytCloudSync : null;
+  return !!Sync && typeof Sync.windowOpen === 'function' && Sync.windowOpen();
+}
+
 /** The job page's line: this page wasn't updated, and only publishing it here will (lib/portal-refresh.js republishLeft). */
 function portalPageLeft(order, now) {
   const o = order || {};
@@ -200,7 +206,9 @@ async function retryOwedRepublishes(now) {
   // Another computer's page: its own turn first.
   owed = owed.filter((o) => portalPageTurn(o, at));
   const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
-  if (owed.some((o) => { const by = KhaytPortalRefresh.pageBy(o); return !!by && by.id !== self; })) {
+  const others = (o) => { const by = KhaytPortalRefresh.pageBy(o); return !!by && by.id !== self; };
+  if (windowHoldsMerge()) owed = owed.filter((o) => !others(o));
+  if (owed.some(others)) {
     _takingOver = true;
     try { await pullBeforeTakingOver(); } finally { _takingOver = false; }
     endPortalWaits();
@@ -272,7 +280,7 @@ async function renewNext() {
   const round = _renew;
   if (!round) return;
   // A look is under way (it may publish too), or the cloud asked Khayt to wait: later.
-  const hold = _portalWatchBusy ? 2000 : _portalWatchNotBefore - Date.now();
+  const hold = _portalWatchBusy || (!round.pulled && windowHoldsMerge()) ? 2000 : _portalWatchNotBefore - Date.now();
   if (hold > 0) { round.timer = setTimeout(renewNext, hold); return; }
   if (!renewReady()) { endRenew(); return; }
   if (KhaytPortalRefresh.renewPrint(settings) !== round.print) { endRenew(); await renewOwnPages(); return; }   // changed again: another five minutes

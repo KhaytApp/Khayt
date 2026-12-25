@@ -2615,6 +2615,7 @@ function cloudSyncDeps() {
     // The book the pull was merged into is written NOW; only when that landed is the pulled view
     // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
     commitView: (pullId) => commitOrDiscardPull(pullId),
+    windowOpen: () => !!document.querySelector('#modalMount .modal'),
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportCopiesNotKept(conflicts); reportReplacedByOurs(conflicts); reportDuplicateNumbers(); },
     told: toldReplaced,
     // Stock records from another device the ledger left out (Mac audit M3): said once per record per
@@ -2905,6 +2906,7 @@ function cloudSyncStatusLabel(s) {
     offline: t('cloud.status_offline') || 'Offline — will retry',
     error: t('cloud.status_error') || 'Sync error',
     idle: t('cloud.status_idle') || 'Auto-sync on',
+    window: t('cloud.status_window'),
   };
   return map[s] || '';
 }
@@ -2919,9 +2921,11 @@ function wireCloudSyncStatusOnce() {
 }
 /** Why a round failed, in the shop's language when Khayt knows the reason. */
 function syncWhy(r) {
-  const key = { SIGN_IN_AGAIN: 'cloud.signin_needed', SHOP_DELETING: 'cloud.del.readonly', SHOP_DELETED: 'cloud.del.deleted', MERGE_FAILED: 'cloud.merge_failed', CLOUD_WENT_BACKWARDS: 'cloud.went_backwards' }[r.code]
+  const key = { SIGN_IN_AGAIN: 'cloud.signin_needed', SHOP_DELETING: 'cloud.del.readonly', SHOP_DELETED: 'cloud.del.deleted', MERGE_FAILED: 'cloud.merge_failed', WINDOW_OPEN: 'cloud.status_window', CLOUD_WENT_BACKWARDS: 'cloud.went_backwards' }[r.code]
     || (r.error === 'locked' ? 'cloud.locked' : /fetch failed|failed to fetch|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i.test(String(r.error || '')) ? 'cloud.status_offline' : '');
-  return key ? t(key) : (r.error || 'sync failed');
+  // Anything else is a server's or a computer's own English: it goes to the badge's tooltip and the log, not into the sentence.
+  if (!key) console.warn('sync:', r.error, r.code || '');
+  return t(key || (r.error === 'conflict' ? 'cloud.why_conflict' : 'cloud.why_other'));
 }
 /** The badge for a state. A settings page drawn again asks with the state alone: the reason is the last one. */
 function paintCloudSyncStatus(s, said) {

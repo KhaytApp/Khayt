@@ -170,6 +170,8 @@
   // a restored snapshot, which is meant to replace what the cloud holds.
   let needsPull = false;
   let fetches = 0;   // merged, or nothing there
+  let owesFetch = null;   // { status, detail }: a fetch that is still to come. As long as it is, no send says "synced".
+  let fetchTimer = null;
   let pulledNow = false;   // this session has seen the cloud's book (renderer/clients.js runPortalTakedowns)
   function configure(d) {
     deps = d || null;
@@ -194,6 +196,9 @@
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
     clearResume();
+    if (windowTimer) { clearTimeout(windowTimer); windowTimer = null; }
+    if (fetchTimer) { clearTimeout(fetchTimer); fetchTimer = null; }
+    owesFetch = null;
     deps = null; pulledNow = false; inFlight = false; pendingAfter = false; retryAttempt = 0;
     setStatus('off');
   }
@@ -289,6 +294,7 @@
       if (r && r.conflict) {
         const merged = over() ? null : await pullMerge();
         if (over()) return { ok: false, error: 'off' };
+        if (merged.code === 'WINDOW_OPEN') { setStatus('window'); return merged; }
         if (!merged.ok) {
           // A cloud that went backwards is a refusal too: retrying would only
           // be refused again until the shop decides (lib/cloud-revision-memory.js).
@@ -316,7 +322,9 @@
         try { noteAccepted(); } catch (e) { /* a note */ }
         if (!heldBack.size && !unwritten.length) retryAttempt = 0;
         // Sent, but not everything: said as long as it lasts, with the job's name (heldRecords).
-        setStatus(heldBack.size ? 'held' : 'synced', { rev: r.rev }); return { ok: true, rev: r.rev };
+        if (owesFetch && !heldBack.size) setStatus(owesFetch.status, owesFetch.detail);
+        else setStatus(heldBack.size ? 'held' : 'synced', { rev: r.rev });
+        return { ok: true, rev: r.rev };
       }
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }
       if (r && r.conflict) { setStatus('conflict'); return { ok: false, error: 'conflict' }; }
@@ -336,7 +344,7 @@
       // A fresh edit (pendingAfter) already re-scheduled a push; otherwise, if
       // this attempt left us offline/errored, queue an automatic backoff retry.
       // So is a record held back until the copy it replaces is kept.
-      else if (statusVal === 'offline' || (statusVal === 'error' && !refused) || statusVal === 'held' || (statusVal === 'synced' && unwritten.length)) scheduleRetry();
+      else if (statusVal === 'offline' || (statusVal === 'error' && !refused && !owesFetch) || statusVal === 'held' || ((statusVal === 'synced' || owesFetch) && unwritten.length)) scheduleRetry();
     }
   }
 
@@ -511,7 +519,7 @@
     const at = { merging: false };
     try {
       const r = await pullAndMerge(at);
-      if (r.ok) { needsPull = false; fetches++; if (deps) pulledNow = true; }   // merged, or nothing there: an answer alone is not enough
+      if (r.ok) { needsPull = false; owesFetch = null; fetches++; if (deps) pulledNow = true; }   // merged, or nothing there: an answer alone is not enough
       return r;
     } catch (e) {
       if (!at.merging) throw e;
@@ -536,23 +544,31 @@
    * one round. → { ok, sent, fetched, held, rev, error, code }: `ok` only when both are true; `error` is the one that isn't.
    */
   let round = null;
-  function syncBoth() {
-    round = round || fetchAndSend().finally(() => { round = null; });
+  function syncBoth() { return both(false); }
+  function both(again) {
+    if (fetchTimer) { clearTimeout(fetchTimer); fetchTimer = null; }
+    round = round || fetchAndSend(again).finally(() => { round = null; });
     return round;
   }
-  async function fetchAndSend() {
+  async function fetchAndSend(again) {
     for (let i = 0; inFlight && i < 600; i++) await new Promise((done) => setTimeout(done, 100));   // a round of its own first
     if (!deps) return { ok: false, sent: false, fetched: false, error: 'off' };
     const d = deps, before = fetches;
     setStatus('syncing');
     const got = await pullOnce();
     const why = got.ok || deps !== d ? null : await noteRefusal(got.status, got.code, got);
+    if (!got.ok && deps === d) {
+      owesFetch = got.code === 'WINDOW_OPEN' ? { status: 'window' } : { status: 'error', detail: { error: got.error, code: why || got.code } };
+      // Once more by itself, not where the cloud refused; a closed window starts its own round (waitForWindow).
+      if (!again && got.code !== 'WINDOW_OPEN' && !REFUSALS.has(got.status) && got.status !== 423 && got.code !== 'CLOUD_WENT_BACKWARDS') {
+        fetchTimer = setTimeout(() => { fetchTimer = null; if (deps === d) both(true); }, typeof d.retryBaseMs === 'number' ? d.retryBaseMs : DEFAULT_RETRY_BASE_MS);
+      }
+    }
     const sent = await syncNow();
     if (deps !== d) return { ok: false, sent: false, fetched: false, error: 'off' };
     const fetched = fetches > before, held = sent.ok && statusVal === 'held';
-    if (!sent.ok) return { ok: false, sent: false, fetched, error: sent.error, code: lastCode };
-    if (!fetched) setStatus('error', { error: got.error, code: why || got.code });   // the send alone said "synced"
-    return { ok: fetched && !held, sent: true, fetched, held, rev: sent.rev, error: fetched ? undefined : got.error, code: lastCode };
+    if (!sent.ok) return { ok: false, sent: false, fetched, error: sent.error, code: sent.code || lastCode };
+    return { ok: fetched && !held, sent: true, fetched, held, rev: sent.rev, error: fetched ? undefined : got.error, code: fetched ? lastCode : why || got.code || null };
   }
 
   /* A MERGE WHOSE NOTICES OR SAVE DID NOT HAPPEN: something failed after the shared rule had run. The rule has
@@ -575,14 +591,25 @@
     for (const k of ['resend', 'touched', 'codes']) if (was[k] || merged[k]) merged[k] = (was[k] || []).concat(merged[k] || []);
     return merged;
   }
+  /* NOTHING IS MERGED WHILE A WINDOW IS OPEN (Dec 25). An open window holds the records it was opened with, and a merge puts
+   * others in their place: Save then wrote into a copy nobody reads, said "Saved", and what was typed was gone. So the
+   * merge waits until the last window is closed; what was saved in it then meets the other copy like any edit. */
+  let windowTimer = null;
+  const windowOpen = () => { try { return !!(deps && typeof deps.windowOpen === 'function' && deps.windowOpen()); } catch (e) { return false; } };
+  function waitForWindow() {
+    if (!windowTimer && deps) windowTimer = setTimeout(() => { windowTimer = null; if (windowOpen()) waitForWindow(); else if (deps) syncBoth(); }, deps.windowPollMs || 1000);
+    return { ok: false, error: 'window-open', code: 'WINDOW_OPEN' };
+  }
   async function pullAndMerge(at) {
     if (!deps) return { ok: false, error: 'off' };
+    if (windowOpen()) return waitForWindow();
     const d = deps;   // stopped, or begun anew for another book, while an answer was out: this round is over
     const r = await d.pull();
     if (deps !== d) return { ok: false, error: 'off' };
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
     try { noteAccepted(); } catch (e) { /* a read the cloud answered: no deletion stands */ }
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
+    if (windowOpen()) return waitForWindow();   // opened while the answer was on its way
     at.merging = true;
     const local = deps.buildSnapshot();
     // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period
@@ -725,7 +752,7 @@
   const api = {
     configure, stop, isOn, hasPulled, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, syncBoth, pullMerge, pullOnce, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
+    scheduleSync, syncNow, syncBoth, windowOpen, pullMerge, pullOnce, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 
