@@ -36,7 +36,7 @@ struct OnlinePane: View {
         @MainActor static func read(_ settings: [String: JSONValue], shop: Shop) -> Draft {
             let lan = SettingsReader(settings: SettingsReader(settings: settings).object("lanApi"))
             var d = Draft(enabled: lan.flag("enabled"),
-                          port: String(Int(lan.number("port", 3219))),
+                          port: JSSemantics.string(lan.number("port", 3219)),
                           bindLan: lan.flag("bindLan"),
                           pin: "",
                           pinStored: !lan.text("pin").isEmpty)
@@ -46,7 +46,21 @@ struct OnlinePane: View {
             return d
         }
 
-        var portNumber: Int { Int(port.trimmingCharacters(in: .whitespaces)) ?? 3219 }
+        /// The port to save. A blank box is the default. Anything else that is no
+        /// port (1 to 65535) leaves the stored one alone: `original.openedPort`
+        /// goes out both as typed and as opened, so nothing is written over it.
+        func portToSave(opened original: Draft) -> Int {
+            let typed = port.trimmingCharacters(in: .whitespaces)
+            if typed.isEmpty { return 3219 }
+            return Self.port(typed) ?? original.openedPort
+        }
+        /// The port the pane opened with; 1 for one the book holds that is no port
+        /// (8080.5). Not 0: the rule reads that as 3219, and a shop that then
+        /// typed 3219 would have changed nothing.
+        var openedPort: Int { Self.port(port) ?? 1 }
+        static func port(_ text: String) -> Int? {
+            Int(text.trimmingCharacters(in: .whitespaces)).flatMap { (1...65_535).contains($0) ? $0 : nil }
+        }
 
         /// A NEW PIN shorter than eight characters. The PIN is the only lock on
         /// the whole book over the network, and a four-digit one falls to the
@@ -436,14 +450,14 @@ struct OnlinePane: View {
             .formStyle(.grouped)
             SaveBar(shop: shop, dirty: draft != original && !draft.pinTooShort && !draft.webhookTokenTooShort,
                     save: { Task {
-                        await shop.saveLanSettings(enabled: draft.enabled, port: draft.portNumber,
+                        await shop.saveLanSettings(enabled: draft.enabled, port: draft.portToSave(opened: original),
                                                    pin: draft.pin, bindLan: draft.bindLan,
                                                    intakeQuote: draft.quoteForm(),
                                                    storefrontSecrets: ["salla": draft.sallaSecret,
                                                                        "zid": draft.zidSecret],
                                                    printerWebhookToken: draft.webhookToken,
                                                    opened: Shop.lanForm(
-                                                    enabled: original.enabled, port: original.portNumber,
+                                                    enabled: original.enabled, port: original.openedPort,
                                                     bindLan: original.bindLan,
                                                     intakeQuote: original.quoteForm()))
                         reset()

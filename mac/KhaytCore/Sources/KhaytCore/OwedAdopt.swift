@@ -119,7 +119,7 @@ public enum OwedAdopt {
 
     /// `new Date(ms).toISOString()`, for a year 0000–9999.
     public static func isoString(_ ms: Double) -> String {
-        let total = Int(ms.rounded(.down))
+        let total = Int(saturating: ms.rounded(.down))
         var days = total >= 0 ? total / 86_400_000 : (total - 86_399_999) / 86_400_000
         let rem = total - days * 86_400_000
         // civil_from_days

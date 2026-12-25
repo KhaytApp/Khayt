@@ -129,7 +129,7 @@ public enum QuoteFunnel {
             let o = fields(i)
             guard let at = timeOf(o["quoteSentAt"]) ?? timeOf(o["date"]) else { return nil }
             let days = ((now - at) / 86_400_000).rounded(.down)
-            return Swift.max(0, days.isFinite ? Int(days) : 0)
+            return Swift.max(0, Int(saturating: days))
         }
 
         let created = steps[0]

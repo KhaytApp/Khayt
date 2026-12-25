@@ -255,7 +255,7 @@ struct MakerRunDesignPanel: View {
                 if d.nsfw {
                     Text(w.callIt("mr.nsfw_note")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 }
-                Text(w.callIt("mac.mkr_downloads", ["n": .string(w.numeral(Int(d.downloadCount)))]))
+                Text(w.callIt("mac.mkr_downloads", ["n": .string(w.numeral(Int(saturating: d.downloadCount)))]))
                     .font(TypeScale.caption()).foregroundStyle(.secondary)
                 licence(d)
                 verification(d.verification)
@@ -378,7 +378,7 @@ struct MakerRunDesignPanel: View {
             DetailSection(w.callIt("mr.profiles")) {
                 ForEach(Array(detail.profiles.enumerated()), id: \.offset) { _, p in
                     let colours = (p.colorCount ?? 0) > 1
-                        ? w.callIt("mr.n_colours", ["n": .string(w.numeral(Int(p.colorCount ?? 0)))]) : ""
+                        ? w.callIt("mr.n_colours", ["n": .string(w.numeral(Int(saturating: p.colorCount ?? 0)))]) : ""
                     let bits = [[p.printerBrand, p.printerModel].compactMap { $0 }.joined(separator: " "),
                                 p.filamentType ?? "", colours].filter { !$0.isEmpty }
                     HStack(spacing: 4) {

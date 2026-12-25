@@ -37,7 +37,7 @@ extension Shop {
     /// The version a quote is on now: 1 before it was ever revised.
     func quoteVersion(_ id: Order.ID) -> Int {
         guard case .object(let o)? = orderRow(id), let n = Self.plainNumber(o["quoteVersion"]), n >= 1 else { return 1 }
-        return Int(n)
+        return Int(saturating: n)
     }
 
     /// Whether the quote has kept versions to show.
@@ -75,7 +75,7 @@ extension Shop {
     /// How many follow-ups this quote has had (`followUpCount`).
     func followUpCount(_ id: Order.ID) -> Int {
         guard case .object(let o)? = orderRow(id), let n = Self.plainNumber(o["followUpCount"]) else { return 0 }
-        return Int(n)
+        return Int(saturating: n)
     }
 
     /// The follow-up's words: `quote.followup_msg`, the desktop's own.

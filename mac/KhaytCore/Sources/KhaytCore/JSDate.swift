@@ -44,8 +44,7 @@ public enum JSDate {
             // The local offset AT THAT INSTANT, not today's — a stamp from
             // August in a zone that moves for summer time is read with
             // August's offset. `TimeZone` is asked, rather than a constant.
-            let guess = Date(timeIntervalSince1970: ms / 1000)
-            ms -= Double(TimeZone.current.secondsFromGMT(for: guess)) * 1000
+            ms -= localOffset(ms: ms) * 1000
         }
         return ms
     }
@@ -53,11 +52,17 @@ public enum JSDate {
     /// `new Date(ms).getFullYear()` and `.getMonth()` — LOCAL, and the month
     /// is zero-based because everything that consumes it is.
     public static func localYearMonth(ms: Double) -> (year: Int, month: Int) {
-        let date = Date(timeIntervalSince1970: ms / 1000)
-        let shifted = ms / 1000 + Double(TimeZone.current.secondsFromGMT(for: date))
-        let days = Int(floor(shifted / 86_400))
+        let shifted = ms / 1000 + localOffset(ms: ms)
+        let days = Int(saturating: floor(shifted / 86_400))
         let civil = LanCalendar.civil(fromDays: days)
         return (civil.0, civil.1 - 1)
+    }
+
+    /// This Mac's offset from UTC at a moment, in seconds; 0 for a moment outside
+    /// what a JavaScript date can hold, which `TimeZone` is never handed.
+    static func localOffset(ms: Double) -> Double {
+        guard ms.isFinite, abs(ms) <= 8.64e15 else { return 0 }
+        return Double(TimeZone.current.secondsFromGMT(for: Date(timeIntervalSince1970: ms / 1000)))
     }
 
     /// `getDay()` and `getHours()` — LOCAL, like every other reader here.
@@ -68,14 +73,13 @@ public enum JSDate {
     /// `localYearMonth` is: a `Calendar` brings a first-weekday preference and
     /// an era with it, and JavaScript has neither.
     public static func localDayAndHour(ms: Double) -> (weekday: Int, hour: Int) {
-        let date = Date(timeIntervalSince1970: ms / 1000)
-        let shifted = ms / 1000 + Double(TimeZone.current.secondsFromGMT(for: date))
-        let days = Int(floor(shifted / 86_400))
+        let shifted = ms / 1000 + localOffset(ms: ms)
+        let days = Int(saturating: floor(shifted / 86_400))
         let secondsIntoDay = shifted - Double(days) * 86_400
         // 1970-01-01 was a Thursday — day 4 counting Sunday as 0 — and the
         // modulo is floored so days before the epoch land in 0...6 too.
         let weekday = ((days + 4) % 7 + 7) % 7
-        return (weekday, Int(floor(secondsIntoDay / 3600)))
+        return (weekday, min(23, max(0, Int(saturating: floor(secondsIntoDay / 3600)))))
     }
 
     /// What a parsed stamp is made of.

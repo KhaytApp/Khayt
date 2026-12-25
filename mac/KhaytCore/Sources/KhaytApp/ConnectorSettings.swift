@@ -553,7 +553,7 @@ struct ConnectorUpdateLists: View {
                     }
                     if sheet.refresh > 0 {
                         HStack(spacing: 6) {
-                            Text(shop.words.callIt("plg.upd_refresh", ["n": .string(String(Int(sheet.refresh)))]))
+                            Text(shop.words.callIt("plg.upd_refresh", ["n": .string(String(Int(saturating: sheet.refresh)))]))
                             tag("new")
                         }
                     }

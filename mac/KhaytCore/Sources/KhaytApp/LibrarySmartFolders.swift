@@ -159,7 +159,7 @@ private struct RangeNumberField: View {
     static func show(_ v: Double?, scale: Double) -> String {
         guard let v else { return "" }
         let shown = v / scale
-        return shown.rounded() == shown ? String(Int(shown)) : String(format: "%g", shown)
+        return shown.rounded() == shown ? JSSemantics.string(shown) : String(format: "%g", shown)
     }
 
     /// A typed figure, or nil for empty or not a number.

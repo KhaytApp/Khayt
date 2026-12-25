@@ -468,7 +468,7 @@ enum FloorRead {
             let live = leftNow(left: left, readAt: line.readAt, now: now)
             let long = live.seconds < 60
                 ? words.callIt("mac.dur_under_1m")
-                : Duration.seconds(Int(live.seconds)).formatted(
+                : Duration.seconds(Int(saturating: live.seconds)).formatted(
                     .units(allowed: [.hours, .minutes], width: .wide).locale(words.locale))
             parts.append(words.callIt(live.estimate ? "mac.mbh_left_est" : "mac.mbp_left", ["left": .string(long)]))
             parts.append(finishes(live.seconds, now: now, words: words))
