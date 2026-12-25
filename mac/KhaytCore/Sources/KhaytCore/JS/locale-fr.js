@@ -3933,7 +3933,7 @@
   "sec.owner_pin_wrong": "Ce n’est pas le code PIN du propriétaire.",
   "sec.people_owner": "Les opérateurs, leurs codes PIN et leurs niveaux d’accès arrivent sur tous les appareils de l’atelier. Saisissez le code PIN d’un propriétaire pour les modifier.",
   "sec.restore_people": "Cette copie modifie vos opérateurs, leurs codes PIN, leurs niveaux d’accès ou le code de récupération. Pour les reprendre de la copie, saisissez le code PIN actuel d’un propriétaire.",
-  "sec.restore_forgot": "Code PIN oublié ? Choisissez « Code de récupération » ci-dessus et saisissez le code que vous avez enregistré lors de la configuration du PIN.",
+  "sec.restore_forgot": "Code PIN oublié ? Choisissez « Code de récupération » ci-dessus et saisissez le code que vous avez enregistré lors de la configuration du code PIN.",
   "sec.restore_skip": "Garder les opérateurs tels quels",
   "sec.disable": "Désactiver la sécurité",
   "sec.disable_q": "Saisissez le code ou le code de récupération pour désactiver la sécurité de l'app.",

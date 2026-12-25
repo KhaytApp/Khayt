@@ -3932,7 +3932,7 @@
   "sec.owner_pin": "PIN de {name} (propietario)",
   "sec.owner_pin_wrong": "Ese no es el PIN del propietario.",
   "sec.people_owner": "Los operadores, sus PIN y sus niveles de acceso llegan a todos los dispositivos del taller. Introduce el PIN de un propietario para cambiarlos.",
-  "sec.restore_people": "Esta copia cambia tus operadores, sus PIN, sus niveles de acceso o el código de recuperación. Para tomarlos de la copia, introduce el PIN actual de un propietario.",
+  "sec.restore_people": "Esta copia cambia tus operadores, sus PIN, sus niveles de acceso o el código de recuperación. Para traerlos de la copia, introduce el PIN actual de un propietario.",
   "sec.restore_forgot": "¿Olvidaste el PIN? Elige «Código de recuperación» arriba e introduce el código que guardaste al configurar el PIN.",
   "sec.restore_skip": "Dejar los operadores como están",
   "sec.disable": "Desactivar seguridad",

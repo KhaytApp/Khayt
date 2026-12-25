@@ -3932,7 +3932,7 @@
   "sec.owner_pin": "{name} (sahip) PIN’i",
   "sec.owner_pin_wrong": "Bu, sahibin PIN’i değil.",
   "sec.people_owner": "Operatörler, PIN’leri ve erişim düzeyleri atölyenin tüm cihazlarına gider. Değiştirmek için bir sahibin PIN’ini girin.",
-  "sec.restore_people": "Bu kopya operatörlerinizi, PIN’lerini, erişim düzeylerini veya kurtarma kodunu değiştiriyor. Bunları kopyadan almak için bir sahibin bugünkü PIN’ini girin.",
+  "sec.restore_people": "Bu kopya operatörlerinizi, PIN’lerini, erişim düzeylerini veya kurtarma kodunu değiştiriyor. Bunları kopyadan almak için bir sahibin geçerli PIN’ini girin.",
   "sec.restore_forgot": "PIN’i mi unuttunuz? Yukarıda “Kurtarma kodu” seçeneğini seçin ve PIN’i ayarlarken kaydettiğiniz kodu girin.",
   "sec.restore_skip": "Operatörleri olduğu gibi bırak",
   "sec.disable": "Güvenliği devre dışı bırak",

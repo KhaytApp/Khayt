@@ -3933,7 +3933,7 @@
   "sec.owner_pin": "PIN of {name}, the owner",
   "sec.owner_pin_wrong": "That isn’t the owner’s PIN.",
   "sec.people_owner": "Operators, their PINs and access levels go to every device of the shop. Enter an owner’s PIN to change them.",
-  "sec.restore_people": "This copy changes your operators, their PINs, access levels or the recovery code. To take them from the copy, enter an owner’s PIN as it is today.",
+  "sec.restore_people": "This copy changes your operators, their PINs, access levels or the recovery code. To take them from the copy, enter an owner’s current PIN.",
   "sec.restore_forgot": "Forgot the PIN? Choose “Recovery code” above and enter the code you saved when the PIN was set up.",
   "sec.restore_skip": "Keep operators as they are",
   "sec.disable": "Disable security",

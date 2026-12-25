@@ -3932,7 +3932,7 @@
   "sec.owner_pin": "PIN von {name} (Inhaber)",
   "sec.owner_pin_wrong": "Das ist nicht die Inhaber-PIN.",
   "sec.people_owner": "Bediener, ihre PINs und Zugriffsebenen gehen an jedes Gerät der Werkstatt. Geben Sie die PIN eines Inhabers ein, um sie zu ändern.",
-  "sec.restore_people": "Diese Kopie ändert Ihre Bediener, deren PINs, Zugriffsebenen oder den Wiederherstellungscode. Um sie aus der Kopie zu übernehmen, geben Sie die heutige PIN eines Inhabers ein.",
+  "sec.restore_people": "Diese Kopie ändert Ihre Bediener, deren PINs, Zugriffsebenen oder den Wiederherstellungscode. Um sie aus der Kopie zu übernehmen, geben Sie die aktuelle PIN eines Inhabers ein.",
   "sec.restore_forgot": "PIN vergessen? Wählen Sie oben „Wiederherstellungscode“ und geben Sie den Code ein, den Sie beim Einrichten der PIN gespeichert haben.",
   "sec.restore_skip": "Bediener unverändert lassen",
   "sec.disable": "Sicherheit deaktivieren",
