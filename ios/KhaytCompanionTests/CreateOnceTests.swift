@@ -126,6 +126,41 @@ final class CreateOnceTests: XCTestCase {
         guard case .array(let after)? = try book.read()["printLog"] else { return XCTFail("no jobs") }
         XCTAssertEqual(after.count, 1, "no second job")
     }
+
+    /// A taken request is a job of its own: the name as text, no link, the
+    /// shop's currency, and the contact it came with in the internal notes.
+    func testATakenRequestIsItsOwnJobAndKeepsItsContact() throws {
+        try book.edit(BookEdit(.test)) { root in
+            root["clients"] = .array([.object(["id": .string("C-1"), "nameEn": .string("Noura"), "currency": .string("EUR"),
+                                               "phone": .string("+15550100"), "rev": .number(1)])])
+            root["waitingList"] = .array([
+                .object(["id": .string("WL-1"), "project": .string("Desk tidy"), "clientName": .string("noura"),
+                         "phone": .string("+1 555 0199"), "email": .string("n@example.com"),
+                         "status": .string("active"), "rev": .number(1)]),
+                .object(["id": .string("WL-2"), "project": .string("Hook"), "clientName": .string("Noura"),
+                         "phone": .string(" "), "status": .string("active"), "rev": .number(1)]),
+            ])
+        }
+        var draft = NewOrderDraft()
+        draft.project = "Desk tidy"
+        draft.client = "noura"
+        let writer = BookWriter(book: book)
+        let made = try writer.takeWaiting(id: "WL-1", draft: draft, machines: [])
+        XCTAssertEqual(made["client"], .string("noura"))
+        XCTAssertEqual(made["clientId"], .null)
+        XCTAssertNil(made["currency"], "in the shop's own currency")
+        XCTAssertEqual(made["internalNotes"], .string("↳ \(L10n.tr("intake.title"))\n+1 555 0199\nn@example.com"))
+        XCTAssertEqual(made["notes"], .string(""), "the packing slip prints these")
+
+        draft.project = "Hook"
+        let bare = try writer.takeWaiting(id: "WL-2", draft: draft, machines: [])
+        XCTAssertNil(bare["internalNotes"], "nothing given, nothing noted")
+
+        // A job the shop types itself still goes on the customer it names.
+        guard case .array(let clients)? = try book.read()["clients"] else { return XCTFail("no customers") }
+        let typed = try BookWriter.orderRecord(from: draft, settings: [:], machines: [], existing: [], clients: clients)
+        XCTAssertEqual(typed["clientId"], .string("C-1"))
+    }
 }
 
 /// A Mac that takes every delta it is sent.
