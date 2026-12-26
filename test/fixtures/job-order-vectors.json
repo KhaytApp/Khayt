@@ -1,0 +1,1810 @@
+{
+ "about": "One order for open jobs, all apps (Dev Hub, Dec 24 2026). GROUPS: late (due day before today), today, next (due later), noDate. One exception: an urgent job with NO date is in `today`, counted as due today; its row says Urgent, not Today (`want.saysUrgent`). INSIDE a group: urgent, high, normal; then due day; then the older `date`, by its day only, never its time (a job without one after those with one); then id, compared by code unit, never by locale. LEVEL is lib/order-edit.js priorityOf: priorityLevel urgent/high/normal, else priority true = high. A DAY is the day in `zone`: YYYY-MM-DD as written, a time after it is T, HH:MM, then :SS and a fraction or not, then Z or an offset like +03:00: the day that moment falls on there; with neither Z nor offset it is the shop's own clock, so the day as written, whatever zone the computer is in. Hour 24 and second 60 do not exist. Anything else, junk after a real day too, is no date: the job stays, among those without one. GROUPS hold every job that is not quote, split (its pieces are jobs of their own), completed, shipped, delivered, cancelled (or canceled) or voided. A job with no status, or an empty one, is pending. A status nobody knows, one written as a number too, stays in its group, so the job is seen, but it is never next and nothing starts it by itself. An id or a machineId written as a number is the same id as text, 0 too. NEXT for a machine is the first in that order that is pending or queued and given to that machine: by machineId, and by the machine's exact name only when the job has no machineId, or an empty one (old books), and never when two machines share that name: then it counts for neither until someone chooses. None = null. A dragged board position (queuePos, queueCol) is not read.",
+ "now": "2026-12-28T09:00:00.000Z",
+ "zone": "Asia/Riyadh",
+ "machines": [
+  {
+   "id": "m1",
+   "name": "Bambu X1C"
+  },
+  {
+   "id": "m2",
+   "name": "Prusa MK4"
+  }
+ ],
+ "cases": [
+  {
+   "name": "the four groups in order",
+   "jobs": [
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    },
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-27"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "a"
+     ],
+     "today": [
+      "b"
+     ],
+     "next": [
+      "c"
+     ],
+     "noDate": [
+      "d"
+     ]
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "late normal is next before urgent due today",
+   "jobs": [
+    {
+     "id": "u",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28",
+     "priorityLevel": "urgent",
+     "priority": true
+    },
+    {
+     "id": "l",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "l"
+     ],
+     "today": [
+      "u"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "l",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "inside a group: urgent, high, normal, whatever the due day",
+   "jobs": [
+    {
+     "id": "n",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    },
+    {
+     "id": "h",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30",
+     "priorityLevel": "high",
+     "priority": true
+    },
+    {
+     "id": "u",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-31",
+     "priorityLevel": "urgent",
+     "priority": true
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "u",
+      "h",
+      "n"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "u",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "same level: the earlier due day",
+   "jobs": [
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-22"
+    },
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-25"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "b",
+      "a"
+     ],
+     "today": [],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "same level and due day: the older job",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-12",
+     "dueDate": "2026-12-30"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-11",
+     "dueDate": "2026-12-30"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "b",
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a job without its own date comes after one with it",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": null,
+     "dueDate": "2026-12-30"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "b",
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "all equal: the id by code unit, B before a",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "B",
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "B",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "the book order never decides",
+   "jobs": [
+    {
+     "id": "3",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    },
+    {
+     "id": "1",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    },
+    {
+     "id": "2",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [],
+     "noDate": [
+      "1",
+      "2",
+      "3"
+     ]
+    },
+    "next": {
+     "m1": "1",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "urgent without a date is due today and says Urgent",
+   "jobs": [
+    {
+     "id": "n",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    },
+    {
+     "id": "t",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    },
+    {
+     "id": "u",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "priorityLevel": "urgent",
+     "priority": true
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "u",
+      "t"
+     ],
+     "next": [],
+     "noDate": [
+      "n"
+     ]
+    },
+    "next": {
+     "m1": "u",
+     "m2": null
+    },
+    "saysUrgent": [
+     "u"
+    ]
+   }
+  },
+  {
+   "name": "urgent without a date beside urgent due today: the older job",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-15",
+     "priorityLevel": "urgent",
+     "priority": true
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28",
+     "priorityLevel": "urgent",
+     "priority": true
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "b",
+      "a"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "high without a date stays in no date",
+   "jobs": [
+    {
+     "id": "n",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    },
+    {
+     "id": "h",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "priorityLevel": "high",
+     "priority": true
+    },
+    {
+     "id": "t",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2027-02-01"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "t"
+     ],
+     "noDate": [
+      "h",
+      "n"
+     ]
+    },
+    "next": {
+     "m1": "t",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "old record: priority true and no level is high, not urgent",
+   "jobs": [
+    {
+     "id": "o",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "priority": true
+    },
+    {
+     "id": "t",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "t"
+     ],
+     "next": [],
+     "noDate": [
+      "o"
+     ]
+    },
+    "next": {
+     "m1": "t",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "the level wins over the flag",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30",
+     "priorityLevel": "normal",
+     "priority": true
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30",
+     "priorityLevel": "high",
+     "priority": false
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "b",
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "an unknown level falls back to the flag",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30",
+     "priorityLevel": "asap",
+     "priority": true
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30",
+     "priorityLevel": "asap",
+     "priority": false
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "b",
+      "a",
+      "c"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "queued waits like pending",
+   "jobs": [
+    {
+     "id": "p",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30"
+    },
+    {
+     "id": "q",
+     "status": "queued",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "q",
+      "p"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "q",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "on hold, QC, post and printing are in the groups and never next",
+   "jobs": [
+    {
+     "id": "h",
+     "status": "on_hold",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "q",
+     "status": "qc",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-21"
+    },
+    {
+     "id": "s",
+     "status": "post",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-22"
+    },
+    {
+     "id": "r",
+     "status": "printing",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-23"
+    },
+    {
+     "id": "p",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-31"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "h",
+      "q",
+      "s",
+      "r"
+     ],
+     "today": [],
+     "next": [
+      "p"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "p",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "only on hold and QC: nothing is next",
+   "jobs": [
+    {
+     "id": "h",
+     "status": "on_hold",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    },
+    {
+     "id": "q",
+     "status": "qc",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "h",
+      "q"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "quotes, finished and voided jobs are nowhere",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "quote",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "b",
+     "status": "completed",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "c",
+     "status": "delivered",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20",
+     "voidedAt": "2026-12-21T08:00:00.000Z"
+    },
+    {
+     "id": "e",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "e"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "e",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "two printers: each its own, a job without one is next on none",
+   "jobs": [
+    {
+     "id": "x",
+     "status": "pending",
+     "machineId": null,
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m2",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "x"
+     ],
+     "today": [
+      "b"
+     ],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": "b"
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "an old job with only the machine name",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": null,
+     "date": "2026-12-10",
+     "machine": "Prusa MK4",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": "a"
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "two machines with the same name: a job with only the name counts for neither",
+   "machines": [
+    {
+     "id": "m1",
+     "name": "Bambu X1C"
+    },
+    {
+     "id": "m2",
+     "name": "Prusa MK4"
+    },
+    {
+     "id": "m3",
+     "name": "Prusa MK4"
+    }
+   ],
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": null,
+     "date": "2026-12-10",
+     "machine": "Prusa MK4",
+     "dueDate": "2026-12-28"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m3",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "a"
+     ],
+     "next": [
+      "b"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": null,
+     "m3": "b"
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "the machine id wins over a stale name",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "machine": "Prusa MK4",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a machine that is gone: next on none",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m9",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a full timestamp is the day it falls on in the shop",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-27T21:30:00.000Z"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-27T20:30:00.000Z"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "b"
+     ],
+     "today": [
+      "a"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "no real day is no date",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": ""
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-02-31"
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "soon"
+    },
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": null
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [],
+     "noDate": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ]
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "just before midnight in the shop it is still today",
+   "now": "2026-12-28T20:59:00.000Z",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "a"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "just after midnight in the shop it is late",
+   "now": "2026-12-28T21:01:00.000Z",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "a"
+     ],
+     "today": [],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "west of UTC a due day is not a day early",
+   "zone": "America/Los_Angeles",
+   "now": "2026-12-28T17:00:00.000Z",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "a"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a dragged board position is not read",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30",
+     "queuePos": 9,
+     "queueCol": "pending"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-31",
+     "queuePos": 0,
+     "queueCol": "pending"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a",
+      "b"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a split job is nowhere, its pieces are",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "split",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "splitInto": [
+      "a1",
+      "a2"
+     ],
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "a1",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    },
+    {
+     "id": "a2",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a1",
+      "a2"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a1",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "no status is pending, an unknown one is seen in its group and never next",
+   "jobs": [
+    {
+     "id": "a",
+     "status": null,
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    },
+    {
+     "id": "b",
+     "status": "archived",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "b"
+     ],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "two times on one day are equal: the id decides",
+   "jobs": [
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10T06:00:00.000Z"
+    },
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10T12:00:00.000Z"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [],
+     "noDate": [
+      "a",
+      "b"
+     ]
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a time without seconds, in UTC and with an offset",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-27T21:30Z"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-27T20:30Z"
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28T23:30+03:00"
+    },
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28T17:30:00-05:00"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "b"
+     ],
+     "today": [
+      "a",
+      "c"
+     ],
+     "next": [
+      "d"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a time without a zone is the shop clock: the day as written",
+   "zone": "America/Los_Angeles",
+   "now": "2026-12-28T17:00:00.000Z",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28T23:30"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28T00:10:00"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "a",
+      "b"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "junk after a real day is no date, and the job stays",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20Tjunk"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T99:99"
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T10:00:00 PM"
+    },
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T10:00:00.000 UTC"
+    },
+    {
+     "id": "e",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T"
+    },
+    {
+     "id": "f",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-02-31T10:00:00Z"
+    },
+    {
+     "id": "g",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "g"
+     ],
+     "noDate": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+     ]
+    },
+    "next": {
+     "m1": "g",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "urgent with a date that is no day counts as today",
+   "jobs": [
+    {
+     "id": "u",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "soon",
+     "priorityLevel": "urgent",
+     "priority": true
+    },
+    {
+     "id": "l",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "l"
+     ],
+     "today": [
+      "u"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "l",
+     "m2": null
+    },
+    "saysUrgent": [
+     "u"
+    ]
+   }
+  },
+  {
+   "name": "an empty status is pending",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "an empty machine id is none: the name decides",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "",
+     "date": "2026-12-10",
+     "machine": "Prusa MK4",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": "a"
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "ids by UTF-16 code unit, as JavaScript compares: 😀 before ～",
+   "jobs": [
+    {
+     "id": "～",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    },
+    {
+     "id": "😀",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [],
+     "noDate": [
+      "😀",
+      "～"
+     ]
+    },
+    "next": {
+     "m1": "😀",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a status written as a number is an unknown one",
+   "jobs": [
+    {
+     "id": "a",
+     "status": 3,
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28"
+    },
+    {
+     "id": "b",
+     "status": 0,
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "a"
+     ],
+     "next": [
+      "b"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "shipped, cancelled and canceled are nowhere",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "shipped",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "b",
+     "status": "cancelled",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    },
+    {
+     "id": "c",
+     "status": "canceled",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "ids written as numbers are text: 12 before 9, and 0 is an id",
+   "machines": [
+    {
+     "id": "7",
+     "name": "Bambu X1C"
+    }
+   ],
+   "jobs": [
+    {
+     "id": 9,
+     "status": "pending",
+     "machineId": 7,
+     "date": "2026-12-10"
+    },
+    {
+     "id": 12,
+     "status": "pending",
+     "machineId": 7,
+     "date": "2026-12-10"
+    },
+    {
+     "id": 0,
+     "status": "pending",
+     "machineId": 7,
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "0"
+     ],
+     "noDate": [
+      "12",
+      "9"
+     ]
+    },
+    "next": {
+     "7": "0"
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "the machine id 0 is a machine, not none: the name does not decide",
+   "machines": [
+    {
+     "id": "0",
+     "name": "Bambu X1C"
+    },
+    {
+     "id": "m2",
+     "name": "Prusa MK4"
+    }
+   ],
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": 0,
+     "date": "2026-12-10",
+     "machine": "Prusa MK4",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "0": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "hour 24 and second 60 are no date",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T24:00:00"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T24:00:00Z"
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T23:59:60Z"
+    },
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T10:00:60"
+    },
+    {
+     "id": "e",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T23:59:59"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "e"
+     ],
+     "today": [],
+     "next": [],
+     "noDate": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ]
+    },
+    "next": {
+     "m1": "e",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "no jobs",
+   "jobs": [],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  }
+ ]
+}
