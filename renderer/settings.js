@@ -2173,6 +2173,70 @@ function reportOverwrittenEdits(conflicts) {
 }
 
 /**
+ * Tell the shop about another device's edit that this computer's newer copy replaced, or that a deletion
+ * here took along (lib/sync.js replacedByOurs, refusedByDelete). Money is named one payment at a time, in
+ * the job's own currency, and stays on screen until it is closed; more than three are one notice with the
+ * jobs' names. It is never entered here, since a payment the shop took off looks the same.
+ */
+const REPLACED_MONEY_ONE_BY_ONE = 3;
+function reportReplacedByOurs(conflicts) {
+  const list = (typeof KhaytSync !== 'undefined' && KhaytSync.summarizeReplacedByOurs) ? KhaytSync.summarizeReplacedByOurs(conflicts) : [];
+  if (!list.length || typeof toast !== 'function') return;
+  const lang = (typeof i18n !== 'undefined' && i18n.current) || 'en';
+  const sep = lang === 'ar' ? '، ' : (lang === 'zh' || lang === 'ja') ? '、' : ', ';
+  // A spool by its brand, material and colour, as everywhere else.
+  for (const x of list) if (x.collection === 'inventory' && typeof _spoolLabel === 'function') x.name = _spoolLabel(x.record);
+  // A deleted job can't be checked, so its payments are never counted with the others. `removed`: deleted on
+  // another device, with the payment, in the same sync.
+  // `own`: this computer's copy, replaced by a newer one that lacks the payment.
+  for (const how of ['own', 'replaced', 'deleted', 'removed']) {
+    const money = list.filter((x) => (x.own ? 'own' : x.away ? 'removed' : x.deleted ? 'deleted' : 'replaced') === how).flatMap((x) => x.money.map((m) => ({ x, m })));
+    if (money.length > REPLACED_MONEY_ONE_BY_ONE) {
+      const jobs = [...new Map(money.map(({ x }) => [x.collection + ':' + x.id, x.name])).values()];
+      const named = jobs.slice(0, 3).map((n) => t('sync.quoted', { name: n })).join(sep);
+      toast(t('sync.' + how + '_many_money', { n: money.length, jobs: jobs.length > 3 ? t('sync.and_more', { list: named, n: jobs.length - 3 }) : named }),
+        'warning', 20000, { sticky: true });
+      continue;
+    }
+    for (const { x, m } of money) {
+      const code = typeof orderCurrency === 'function' ? orderCurrency(x.record) : settings.currency;
+      const key = 'sync.' + how + '_' + (m.type === 'refund' ? 'refund' : 'payment');
+      toast(t(key, { amount: fmtMoneyIn(m.amount, code), job: x.name }), 'warning', 20000, { sticky: true });
+    }
+  }
+  for (const gone of [false, true]) {
+    const plain = list.filter((x) => !x.money.length && x.deleted === gone && !x.apart);
+    const key = gone ? 'sync.deleted_change' : 'sync.replaced_change';
+    if (plain.length) toast(plain.length === 1 ? t(key, { job: plain[0].name }) : t(key + 's', { n: plain.length }), 'warning', 12000);
+  }
+  // Changed on two devices at once, and each still shows its own copy: true until the record is edited again.
+  const apart = list.filter((x) => !x.money.length && x.apart);
+  if (apart.length) toast(apart.length === 1 ? t('sync.tie_apart', { job: apart[0].name }) : t('sync.ties_apart', { n: apart.length }), 'warning', 15000);
+  // Not sent until the other device's copy is on this disk (renderer/cloud-sync.js heldBack).
+  const waiting = new Set((conflicts || []).filter((c) => c && c.heldBack === true).map((c) => c.key));
+  const held = list.filter((x) => waiting.has(x.key));
+  if (held.length) toast(held.length === 1 ? t('sync.replaced_held', { job: held[0].name }) : t('sync.replaced_held_many', { n: held.length }), 'error', 15000);
+  try { console.warn('[sync] another device’s edits replaced or deleted by this computer’s copy:', list.map((x) => `${x.collection}/${x.id}`).join(', ')); } catch (e) { /* noop */ }
+}
+
+/** The replaced edits already reported on this computer, the newest 1,000 (device only, never in the book). */
+const TOLD_REPLACED_KEY = 'khayt.replacedByOurs.v1';
+const toldReplaced = {
+  read() { try { const a = JSON.parse(localStorage.getItem(TOLD_REPLACED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+  has(key) { return this.read().includes(key); },
+  add(keys) { try { localStorage.setItem(TOLD_REPLACED_KEY, JSON.stringify([...new Set(this.read().concat(keys))].slice(-1000))); } catch (e) { /* private mode */ } },
+};
+
+/** The same for a phone's copy main refused over the shop's Wi-Fi, each edit once on this computer. */
+function reportReplacedOverWifi(list) {
+  const fresh = (Array.isArray(list) ? list : []).filter((c) => c && typeof c.key === 'string' && !toldReplaced.has(c.key));
+  if (!fresh.length) return;
+  // The payment is asked for only while the job, as it is now, lacks it.
+  reportReplacedByOurs(KhaytSync.stillTaken ? KhaytSync.stillTaken(fresh, typeof printLog !== 'undefined' ? printLog : []) : fresh);
+  toldReplaced.add(fresh.map((c) => c.key));
+}
+
+/**
  * Tell the shop about records that came back after they deleted them.
  *
  * Until the tombstone fix, a pull that predated a local delete re-added the
@@ -2521,7 +2585,8 @@ function cloudSyncDeps() {
     // The book the pull was merged into is written NOW; only when that landed is the pulled view
     // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
     commitView: (pullId) => commitOrDiscardPull(pullId),
-    onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
+    onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportReplacedByOurs(conflicts); reportDuplicateNumbers(); },
+    told: toldReplaced,
     // Stock records from another device the ledger left out (Mac audit M3): said once per record per
     // session, as every round pulls the whole book and would name the same ones again.
     onLedgerRefused: (list) => {
@@ -2623,7 +2688,7 @@ function syncedAtKey() {
  *  sign-up (server is empty) so we just push the new shop's data. */
 async function enableCloudAutoSync({ initialPull = true } = {}) {
   if (!window.KhaytCloudSync) return;
-  KhaytCloudSync.configure(cloudSyncDeps());
+  KhaytCloudSync.configure(Object.assign(cloudSyncDeps(), { pullFirst: initialPull }));
   try {
     if (initialPull) await KhaytCloudSync.pullMerge();
     KhaytCloudSync.syncNow();
@@ -2760,7 +2825,16 @@ async function pickCloudPlan(c, name, cat, billing) {
   showCloudPlan(c);
 }
 
+/** What this computer cannot send yet (renderer/cloud-sync.js heldBack), by name; `prefix`: the short or the long text. */
+function syncHeldText(prefix) {
+  const held = (window.KhaytCloudSync && KhaytCloudSync.heldRecords) ? KhaytCloudSync.heldRecords() : [];
+  if (held.length !== 1) return t(prefix + '_many', { n: held.length });
+  const { collection, id, record } = held[0];
+  return t(prefix, { job: collection === 'inventory' && typeof _spoolLabel === 'function' ? _spoolLabel(record) : KhaytSync.noticeName(record, id) });
+}
+
 function cloudSyncStatusLabel(s) {
+  if (s === 'held') return syncHeldText('cloud.status_held');
   const map = {
     syncing: t('cloud.status_syncing') || 'Syncing…',
     synced: t('cloud.status_synced') || 'Synced ✓',
@@ -2783,7 +2857,7 @@ function wireCloudSyncStatusOnce() {
     const badge = document.getElementById('cloudSyncStatus');
     if (!badge) return;
     badge.textContent = cloudSyncStatusLabel(s);
-    badge.style.color = (s === 'error' || s === 'offline') ? 'var(--danger)'
+    badge.style.color = (s === 'error' || s === 'offline' || s === 'held') ? 'var(--danger)'
       : (s === 'synced' ? 'var(--success)' : 'var(--text-muted)');
     // Say WHY it failed. The reason has always reached this callback and was
     // thrown away, so a shop that had outgrown its plan saw a red "Sync error"
@@ -3828,7 +3902,9 @@ function renderCloudSettings() {
     }
     // Configure auto-sync but DON'T auto-pull on a new device — let the user
     // click "Restore from cloud" (full replace) to populate, then it stays synced.
-    if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps());
+    // Its first send pulls and merges first all the same: signed out and in again, this computer still has its
+    // copy of what the cloud held, and would send straight over another device's.
+    if (window.KhaytCloudSync) KhaytCloudSync.configure(Object.assign(cloudSyncDeps(), { pullFirst: true }));
     renderCloudSettings();
     // "Restore from cloud" REPLACES this computer's book: never suggested to a computer holding
     // changes the cloud has not had (they sync on the next save instead).
@@ -3856,7 +3932,7 @@ function renderCloudSettings() {
         const un = await window.hubAPI.cloudUnlock({ url: f.url, shopId: r.shopId, token: r.token, keyset: r.keyset, passphrase: f.pass });
         renderCloudSettings();
         if (!un.ok) { toast(t('cloud.wrong_pass') || 'Wrong shared sync passphrase', 'error'); return true; }
-        if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps());
+        if (window.KhaytCloudSync) KhaytCloudSync.configure(Object.assign(cloudSyncDeps(), { pullFirst: true }));
         toast(t('team.joined') || 'Joined the team — use “Restore from cloud” to pull data', 'success');
         return true;
       },
@@ -8034,6 +8110,8 @@ function renderNtfySettings() {
     // this line the typeof check there just sees undefined and the whole thing
     // silently never runs — which is the failure the four names above document.
     reportResurrectedRecords,
+    reportReplacedOverWifi,
+    syncHeldText,
     reportDuplicateNumbers,
     openDuplicateNumbers,
     reportLegacyMoneyState,
