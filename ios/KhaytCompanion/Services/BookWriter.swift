@@ -790,19 +790,23 @@ struct BookWriter {
         do {
             try book.edit(BookEdit(.takeWaiting, id)) { root in
                 guard case .array(let queue)? = root["waitingList"],
-                      queue.contains(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false })
+                      case .object(let request)? = queue.first(where: {
+                          if case .object(let o) = $0 { return o["id"] == .string(id) }
+                          return false
+                      })
                 else { throw NotWaiting() }
                 var settings: [String: JSONValue] = [:]
                 if case .object(let st)? = root["settings"] { settings = st }
-                var clients: [JSONValue] = []
-                if case .array(let c)? = root["clients"] { clients = c }
                 var rows: [JSONValue] = []
                 if case .array(let r)? = root["printLog"] { rows = r }
                 // It names the computer that numbers it, as any job made here
                 // does: without it, the job never got an invoice number.
+                // No customers: the job keeps the name as text and no link,
+                // as the shared rule does (`lib/lan-rest.js` waitingTake).
                 var order = InvoiceOwner.mark(try Self.orderRecord(from: draft, settings: settings, machines: machines,
-                                                                   existing: rows, clients: clients, now: now),
+                                                                   existing: rows, clients: [], now: now),
                                               owner: owner)
+                if let contact = Self.contactNote(request) { order["internalNotes"] = .string(contact) }
                 StoreWriter.stamp(&order)
                 made = order
                 rows.insert(.object(order), at: 0)
@@ -813,6 +817,17 @@ struct BookWriter {
             throw Refusal.notWaiting
         }
         return made
+    }
+
+    /// The phone and email a request came with, as typed, under the word for
+    /// requests; nil when it gave neither. For `internalNotes`, the shop's own
+    /// (the job label prints them): `notes` is on the customer's packing slip.
+    static func contactNote(_ request: [String: JSONValue]) -> String? {
+        let given = ["phone", "email"].compactMap { key -> String? in
+            guard case .string(let s)? = request[key], !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return s
+        }
+        return given.isEmpty ? nil : (["↳ " + L10n.tr("intake.title")] + given).joined(separator: "\n")
     }
 
     // MARK: - Taking a roll off the shelf
