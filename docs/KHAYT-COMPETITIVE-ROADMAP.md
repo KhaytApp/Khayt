@@ -1632,7 +1632,7 @@ to exclude Arabic.
 | [BamDude](https://bamdude.top) | Bambu farm manager (AGPL): a virtual printer for the slicer, staggered starts, swap mode for A1s, a Telegram bot, Prometheus. OrcaSlicer plugin on 5 Nov 2026. No costs or invoicing. | Free | ✅ |
 | [Pocket Print Farm](https://github.com/abjelosevic88/pocket-homelab-print-farm) | Single-binary Go farm manager: cost per print with a suggested price, and a draft invoice through a sibling app. 1 commit, 11 Nov 2026. | MIT | ✅ README |
 | Older, first seen this week: [3D Print Desk](https://3dprintdesk.com) (South Africa: CRM with health scores, **quotes tracked as sent, viewed and accepted**, $0 / $19), [Calcura3D](https://www.calcura3d.com/en) (quote-open notifications, $39), [LayerMath](https://layermath.com) (UK: back-solves a listing price from a target margin; UK/EU VAT and reverse charge), [3D PrintForce](https://3dprintforce.com) (fee profiles, Etsy, SimplyPrint routing) | Quote and pricing tools | mixed | ✅ (3D Print Desk through its `/llms.txt`) |
-| Small GitHub projects, Oct–Nov 2026: farmhand, Open3DFarmManager, Overprint, local-print-factory, LayerPal and flibuddy (iPhone and Flipper apps for Bambuddy), FilMaNH (Bambu spool manager in 7 languages), two OrcaSlicer quoting services | Farm and monitoring only | free | ✅ READMEs |
+| Small GitHub projects, Oct–Nov 2026: farmhand, Open3DFarmManager, Overprint, local-print-factory, LayerPal and flibuddy (iPhone and Flipper apps for Bambuddy), FilMaNH (Bambu spool manager in 7 languages; *much more since, see the correction of 2026-12-27*), two OrcaSlicer quoting services | Farm and monitoring only | free | ✅ READMEs |
 
 **Saudi / Arabic: none again.** Arabic and English queries found only Pea3D (free Arabic web
 cost calculators: no SAR, no VAT, no shop features), Khamsat freelancer listings, and Saudi service
@@ -1643,7 +1643,7 @@ site is now down) and the Spool cost calculator, and **none of them does ZATCA**
 
 - **Bambuddy now costs prints:** wear per hour, and hourly electricity from Home Assistant. With
   PrintOps and FilMaNH, the self-hosted Bambu crowd now does what Printago and SimplyPrint did in
-  October, which is to put a cost on each print. **Nobody in that group invoices.**
+  October, which is to put a cost on each print. **Nobody in that group invoices** (true in November; FilMaNH does since 12 December, see 2026-12-27).
 - **The automation tools moved again on Khayt's R10 lines, not on books:**
   - Printago now slices in the browser (R10.1).
   - Watchtower sells part ejection and "auto-ready between jobs" on its second-cheapest tier (R10.2).
@@ -3362,6 +3362,25 @@ Hunt: nothing new this week.
 the field: I3D (now free for business use), LayerFlow3D, PrintMate, Spool Master, Spool cost
 calculator.
 
+### Correction: FilMaNH is no longer only a spool manager
+
+Its developer wrote to us (#3653) that our November note is out of date. The project's README and
+handbook, read on 27 Dec at v2.6.0 (26 Dec), agree:
+
+- **Sales, for businesses in Germany and Austria** (by the developer's note since 1.7.0, 12 Dec):
+  quotes, orders, delivery notes, invoices that are e-invoices too, payment reminders, supplier
+  invoices and the figures for the tax return. The developer also names bank statement matching and
+  a DATEV export; those two were not looked up.
+- **Printers:** Bambu Lab and the Snapmaker U1. Klipper, Creality, Prusa, Anycubic, Elegoo and
+  Flashforge are experimental.
+- **Production:** a print plan across all printers, stock of finished items, and a model catalogue
+  that repairs meshes.
+- **Where:** macOS, Windows, Android and a Raspberry Pi station; the iPhone app is in beta. Free,
+  no account, no cloud, 7 languages.
+
+It belongs beside Layerholm, FoxTrack and SlicERP on the invoicing list, and is read every week from
+now on. No Arabic and no Saudi or Gulf tax were seen.
+
 ### Bed Ready converter
 
 **[LayerHound](https://layerhound.com/)**: **now v0.10.0** (was 0.7.0). Its sitemap still lists the
@@ -3435,8 +3454,8 @@ day the job is booked or the quote accepted, and puts the *full* VAT in that per
 invoice would add is timing (paying VAT on the balance later) and the rare deposit on a quote not yet
 accepted.
 
-**The rivals:** Layerholm is the second German tool with a government-format e-invoice, after
-SlicERP, and it is free. FoxTrack still leads on everyday invoicing. For Saudi tax the field is still
+**The rivals:** Layerholm and FilMaNH join SlicERP as German tools with a government-format e-invoice,
+and both are free. FoxTrack still leads on everyday invoicing. For Saudi tax the field is still
 empty, but Khayt's lead is now the Phase 1 QR, the VAT return and Arabic paper, not e-invoicing.
 
 ### False alarms
@@ -3465,7 +3484,9 @@ empty, but Khayt's lead is now the Phase 1 QR, the VAT return and Arabic paper, 
 
 ### Ranked ideas
 
-The buyer is unchanged: a small Saudi shop with 2 printers, working in Arabic and English. Bed
+**The buyer changed on 26 December: a small print shop anywhere in the world**, with Saudi Arabia as
+the second look, not the first. The order below was still made for a small Saudi shop with 2 printers;
+the next review ranks for the world first. Bed
 Ready's buyer is a hobbyist.
 
 1. **A sale that carries no VAT, with its reason.** Still first, and no longer blocked. With sending
