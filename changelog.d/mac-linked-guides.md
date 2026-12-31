@@ -1,0 +1,1 @@
+- **Mac: a model in a linked folder shows the PDFs kept beside it under Guides,** such as assembly instructions or a colour guide. When the folder holds several models, each PDF goes to the model whose name it starts with, so "dragon head guide.pdf" is the dragon head's and not the dragon's. Khayt only lists them; nothing in your folder is copied, moved or changed.

@@ -1018,18 +1018,31 @@ extension Shop {
     /// there, and a shop that drops one in by hand gets the same answer as one
     /// that imported a pack. Nothing to migrate, nothing to keep in step, and
     /// nothing for the Electron app to learn.
+    ///
+    /// A LINKED model's papers are beside its own file, in the shop's folder.
+    /// Those are read off the main actor (`loadPapersBeside`), and this only
+    /// adds what is held: it is asked while drawing.
     func guides(for file: LibraryFile) -> [URL] {
-        guard let dir = directory(for: file),
-              let found = try? FileManager.default.contentsOfDirectory(
-                at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
-        else { return [] }
-        return found
+        let own = directory(for: file).map { Self.papers(among: Self.listing($0)) } ?? []
+        var seen: Set<String> = []
+        return (own + heldPapersBeside(file))
+            .filter { seen.insert($0.path).inserted }   // never one paper twice
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent)
+                      == .orderedAscending }
+    }
+
+    nonisolated static func listing(_ dir: URL) -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+    }
+
+    /// The papers in a folder's listing.
+    nonisolated static func papers(among found: [URL]) -> [URL] {
+        found
             .filter { ArchiveImport.documentKinds.contains($0.pathExtension.lowercased()) }
             // Regular files only (#3394 H1): a link named `guide.pdf` that
             // leads to an app is opened as that app.
             .filter { LibraryImport.isRegularFile($0) }
-            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent)
-                      == .orderedAscending }
     }
 
     /// The model file itself, if it is on this Mac.
