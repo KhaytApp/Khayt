@@ -1,0 +1,3 @@
+- Mac: the chosen screen in the side bar can no longer turn blue on blue, where its name couldn't be read.
+- Mac: Today no longer shows the heading "Waiting on customers" with nothing under it; the two lists below it have their own headings.
+- Mac: in the Library's list view, the folder and "print next" marks stay visible on a chosen row.

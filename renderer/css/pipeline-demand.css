@@ -1,0 +1,9 @@
+/* The "Pipeline demand" card on Inventory: what the open jobs need, spool by spool. renderer/inventory.js */
+.pd-card { margin-bottom: 16px; }
+.pd-card .card-head { margin-bottom: 8px; }
+.pd-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--border-soft, var(--border)); }
+.pd-name { flex: 1 1 160px; min-width: 0; font-size: var(--fs-body, 13px); font-weight: 600; overflow-wrap: anywhere; }
+.pd-sub { display: inline-block; font-weight: 400; font-size: var(--fs-meta, 12.5px); color: var(--text-muted); margin-inline-start: 8px; }
+.pd-figures { font-size: var(--fs-meta, 12.5px); font-variant-numeric: tabular-nums; }
+.pd-stock { color: var(--text-muted); margin-inline-start: 10px; }
+.pd-row.short .pd-stock { color: var(--danger); font-weight: 600; }

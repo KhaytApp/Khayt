@@ -92,6 +92,9 @@
     const c = ctx || {};
     const settings = c.settings || {};
     if (o.voidedAt || o.creditedAt) return { refused: 'voided' };
+    // Paid at the store, amount unknown (lib/order-payment.js storePaidWaits): not asked for again.
+    const Pay = (global && global.KhaytOrderPayment) || (typeof require === 'function' ? require('./order-payment.js') : null);
+    if (Pay && Pay.storePaidWaits(o)) return { refused: 'store_paid_unknown' };
     const M = money();
     const book = { settings, clients: c.clients, orders: c.orders };
     const cur = codeOf(currency) || 'SAR';

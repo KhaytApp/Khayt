@@ -81,6 +81,27 @@ struct InvoiceQrTests {
         }
     }
 
+    @Test("an invoice issued now says which currency only its customer names")
+    func issuedIn() async throws {
+        let v = try Self.fixture()
+        let engine = try KhaytEngine()
+        let settings = try #require(Self.object(v["settings"]))
+        let all = Self.rows(v["issue"]).compactMap { Self.object($0) }
+        #expect(all.count >= 4)
+        for c in all {
+            let name = JSSemantics.text(c["name"])
+            var job = try #require(Self.object(c["job"]))
+            // An accepted quote: numbered, and so issued, now.
+            job["id"] = .string("QUO-1"); job["status"] = .string("completed"); job["quoteAcceptedAt"] = .string("2026-12-20")
+            let out = try await engine.ensureInvoiceNumber(order: .object(job), settings: settings, year: 2026,
+                                                           clients: Self.rows(v["clients"]))
+            let order = try #require(Self.object(out.order))
+            let stamp = Self.object(order["invoiceTax"])
+            #expect(JSSemantics.text(stamp?["currency"]) == JSSemantics.text(c["currency"]), Comment(rawValue: name))
+            #expect(order["currency"] == job["currency"], Comment(rawValue: name))
+        }
+    }
+
     @Test("a figure of 1,000 or more is a plain number in the QR, with no comma")
     func plainFigures() async throws {
         let engine = try KhaytEngine()

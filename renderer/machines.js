@@ -284,10 +284,9 @@ async function plugSwitch(machineId, on) {
  */
 function machineCatalogId(m) {
   if (m && m.catalogId) return String(m.catalogId);
-  const name = String((m && (m.printerModelName || m.printerModel)) || '').trim().toLowerCase();
+  const name = String((m && (m.printerModelName || m.printerModel)) || '').trim();
   const PCat = (typeof KhaytPrinterCatalog !== 'undefined') ? KhaytPrinterCatalog : null;
-  if (!name || !PCat || typeof PCat.list !== 'function') return '';
-  const hit = PCat.list().find((p) => p && String(p.name || '').toLowerCase() === name);
+  const hit = PCat ? PCat.byModelName(name) : null;
   return hit ? String(hit.id) : '';
 }
 function machineCapability(m, control) {
@@ -867,6 +866,23 @@ async function lookForCameras() {
     drawCamFound(m.id);
   }
 }
+/** A printer that still has Khayt's old height (lib/printer-catalog.js listedHeight): one line and a button. */
+function listedHeightHtml(m) {
+  const h = typeof KhaytPrinterCatalog !== 'undefined' && !m.retiredAt ? KhaytPrinterCatalog.listedHeight(m) : null;
+  if (!h) return '';
+  const button = mayTurnOnCamera() ? html`<button class="btn small" data-act="listed-height" data-id="${m.id}">${t('mach.listed_height_use', h)}</button>` : '';
+  return html`<div style="flex-basis:100%;border-top:1px solid var(--border);margin-top:8px;padding-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <span style="font-size:var(--fs-meta, 12px);">${t('mach.listed_height', h)}</span>${button}</div>`;
+}
+function takeListedHeight(id) {
+  const i = machines.findIndex((x) => x && x.id === id);
+  if (i < 0 || !mayTurnOnCamera()) return;
+  const next = { ...machines[i] };
+  if (!KhaytPrinterCatalog.useListedHeight(next)) return;
+  machines[i] = next;
+  saveAll();
+  renderMachines();
+}
 /** Turn on: the found still saved on the machine, switched on, as the editor's Detect → Save would. */
 function turnOnFoundCamera(id) {
   const found = _camFound[id];
@@ -934,7 +950,7 @@ function renderMachines() {
       : svc.warning
         ? html`<span class="machine-jobs-badge" style="background:var(--warning); color:#000;">⚠ ${t('mach.service_warn')}</span>`
         : '';
-    const hrsLine = html`<span class="machine-hrs-stat">${_mIcoL('wrench', '🔧', 13)}${svc.total.toFixed(1)}h ${t('mach.hours_total')}${m.serviceInterval > 0 ? ` · ${svc.hours.toFixed(1)}h since service` : ''}</span>`;
+    const hrsLine = html`<span class="machine-hrs-stat">${_mIcoL('wrench', '🔧', 13)}${t('board.hours', { h: svc.total.toFixed(1) })} ${t('mach.hours_total')}${m.serviceInterval > 0 ? ` · ${t('mach.since_service', { h: t('board.hours', { h: svc.hours.toFixed(1) }) })}` : ''}</span>`;
     const now2Str = new Date().toISOString();
     const hasDowntime = (m.downtimeBlocks || []).some(b => b.to && b.to > now2Str);
     const downtimeBadge = hasDowntime
@@ -951,10 +967,10 @@ function renderMachines() {
     // alarming and unexplained on its own; "300 g printed · PLA-CF counts 8×"
     // is the same fact with its reason attached.
     const nozzleCount = nz.abrasive
-      ? `${nz.wear.toFixed(0)}g/${nozzleThreshold}g ${t('mach.nozzle_wear_suffix') || 'wear'}`
-      : `${nz.grams.toFixed(0)}g/${nozzleThreshold}g`;
+      ? `${t('ca.grams', { n: nz.wear.toFixed(0) })} / ${t('ca.grams', { n: nozzleThreshold })} ${t('mach.nozzle_wear_suffix') || 'wear'}`
+      : `${t('ca.grams', { n: nz.grams.toFixed(0) })} / ${t('ca.grams', { n: nozzleThreshold })}`;
     const nozzleWhy = nz.abrasive && nz.worst
-      ? html` <span title="${t('mach.nozzle_abrasive_hint') || 'Abrasive filament wears a nozzle faster than its weight suggests.'}">· ${nz.grams.toFixed(0)}g ${t('mach.nozzle_printed') || 'printed'} · ${nz.worst.material} ${nz.worst.mult}×</span>`
+      ? html` <span title="${t('mach.nozzle_abrasive_hint') || 'Abrasive filament wears a nozzle faster than its weight suggests.'}">· ${t('ca.grams', { n: nz.grams.toFixed(0) })} ${t('mach.nozzle_printed') || 'printed'} · ${nz.worst.material} ${nz.worst.mult}×</span>`
       : '';
     const nozzleHtml = m.nozzle?.installedAt ? html`
       <div style="margin-top:4px; font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">
@@ -1026,6 +1042,7 @@ function renderMachines() {
         <div class="mach-cam" data-cam="${m.id}" role="button" tabindex="0" title="${t('cam.open_live')}" aria-label="${t('cam.open_live')}" style="margin-top:8px;position:relative;width:160px;height:90px;background:var(--bg-elev);border-radius:var(--r-sm, 8px);overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;">
           <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('cam.loading') || 'Camera…'}</span>
         </div>` : ''}
+        ${listedHeightHtml(m)}
         ${(!retired && camLookable(m)) ? html`<div class="mach-cam-found" data-cam-found="${m.id}" style="flex-basis:100%;"${_camFound[m.id] ? '' : ' hidden'}>${_camFound[m.id] ? camFoundHtml(m.id) : ''}</div>` : ''}
       </div>`;
   })}`;
@@ -1346,6 +1363,7 @@ function renderMachineDropdown() {
     const prev2 = partSel.value;
     partSel.innerHTML = html`${optionsHtml}`;
     if (prev2 && machines.find(m => m.id === prev2)) partSel.value = prev2;
+    window.KhaytCalculatorView?.printers?.();
   }
 }
 
@@ -1498,7 +1516,7 @@ function openMachineEditor(machineId = null) {
             <p id="machNozzleHint" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;">${t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.'}</p>
           </div>
           <div>
-            <label style="margin:0;">${'Lifetime grams at install'}</label>
+            <label style="margin:0;">${t('mach.nozzle_grams_fitted')}</label>
             <input type="number" id="machNozzleGramsAtInstall" value="${draft.nozzle?.gramsAtInstall || 0}" min="0" step="1" style="font-size:var(--fs-meta, 12.5px);">
           </div>
         </div>
@@ -1816,7 +1834,9 @@ function openMachineEditor(machineId = null) {
           if (!nm) return;
           const hit = catalog.find(p => p.name.toLowerCase() === nm.toLowerCase());
           if (hit && PC) { draft.catalogId = hit.id; fillSpecs(PC.toMachineSpecs(hit.id), hit.name); renderMachineAccessories(modal, draft); return; }
-          delete draft.catalogId;   // not a catalogue model: nothing known about its parts
+          // A slicer's full name of one of ours ("Snapmaker U1 (0.4 nozzle)") is still that printer.
+          const ours = PC && PC.byModelName(nm);
+          if (ours) draft.catalogId = ours.id; else delete draft.catalogId;   // not a catalogue model: nothing known about its parts
           renderMachineAccessories(modal, draft);
           if (window.hubAPI?.orcaMachineInfo) {
             try {
@@ -1987,7 +2007,7 @@ function openMachineEditor(machineId = null) {
         });
       }
       // Nozzle field listeners (Feature 4)
-      modal.querySelector('#machNozzleDiameter')?.addEventListener('input', e => { draft.nozzleDiameter = parseFloat(e.target.value) || null; });
+      modal.querySelector('#machNozzleDiameter')?.addEventListener('input', e => { draft.nozzleDiameter = parseFloat(e.target.value) || null; MachineEdit.sayNozzle(draft, draft.nozzleDiameter); });
       modal.querySelector('#machExtruderType')?.addEventListener('input', e => { draft.extruderType = e.target.value; });
       modal.querySelector('#machNozzleMaterial')?.addEventListener('change', e => {
         draft.nozzle.material = e.target.value;
@@ -2258,7 +2278,7 @@ function logNozzleChange(machineId) {
       <input type="number" id="nlThreshold" value="${machine.nozzle?.gramsThreshold || KhaytNozzleWear.defaultThresholdFor(machine.nozzle?.material, settings)}" min="0" step="100">
       <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;">${t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.'}</p>
       <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:8px;">
-        Lifetime grams at install: <strong>${totalGrams.toFixed(0)}g</strong>
+        ${t('mach.nozzle_grams_fitted')}: <strong>${t('ca.grams', { n: totalGrams.toFixed(0) })}</strong>
       </p>`,
     onMount(modal) {
       // Pre-select what is actually fitted — the dropdown always opened on brass
@@ -2380,17 +2400,18 @@ function openMaintLog(machineId) {
     const hours = machineHoursMeter(machineId);
     return html`<div class="table-wrap"><table><tbody>${tasks.map(tk => {
       const st = (typeof KhaytMaintenance !== 'undefined') ? KhaytMaintenance.taskStatus(tk, hours, Date.now()) : { status: 'ok' };
-      const every = tk.intervalHours ? `${tk.intervalHours}h` : (tk.intervalDays ? `${tk.intervalDays}d` : '—');
+      // A whole phrase: "every" in front of "1 day" was wrong in German, French, Arabic and Turkish.
+      const every = tk.intervalHours ? t('maint.every_h', { h: t('board.hours', { h: tk.intervalHours }) }) : (tk.intervalDays ? countPhrase('maint.every_days_n', tk.intervalDays) : '—');
       // "Inspected, not needed yet" replaces OK while a deferral is running; once
       // the pushed-out date comes round the task reads Soon/Due as usual.
-      const label = st.deferred && st.status === 'ok' ? t('maint.deferred') : (t('maint.status_' + st.status) || st.status);
+      const label = st.deferred && st.status === 'ok' ? t('maint.deferred') : (t('maint.status_' + KhaytMaintenance.statusWord(st)) || st.status);
       // "Not needed" only on a task that is asking for attention: deferring an OK
       // task would push it further out than the interval ever said.
       const notNeeded = st.status !== 'ok'
         ? html`<button class="btn small" data-act="mt-defer" data-id="${tk.id}" title="${t('maint.not_needed_help')}">${t('maint.not_needed')}</button> `
         : '';
       return html`<tr>
-        <td><strong>${tk.name || ''}</strong><br><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('maint.every') || 'every'} ${every}</span></td>
+        <td><strong>${tk.name || ''}</strong><br><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${every}</span></td>
         <td style="white-space:nowrap;color:${STATUS_COLOR[st.status] || 'var(--text-muted)'};font-weight:600;font-size:var(--fs-meta, 12px);" data-status="${st.status}"${st.deferred ? html` data-deferred="1"` : ''}>${label}</td>
         <td style="white-space:nowrap;text-align:end;">
           ${notNeeded}<button class="btn small" data-act="mt-done" data-id="${tk.id}">${t('maint.mark_done') || 'Done'}</button>
@@ -2433,7 +2454,7 @@ function openMaintLog(machineId) {
     if (p) for (const tk of p.tasks) out[tk.id] = [...new Set([t('maint.t_' + tk.id), enWord('maint.t_' + tk.id)].filter(Boolean))];
     return out;
   }
-  const cpEvery = (h, d) => [h > 0 ? `${h}h` : '', d > 0 ? `${d}d` : ''].filter(Boolean).join(' / ') || '—';
+  const cpEvery = (h, d) => [h > 0 ? t('board.hours', { h }) : '', d > 0 ? countPhrase('maint.days_n', d) : ''].filter(Boolean).join(' / ') || '—';
   const cpPartsText = (task) => (task.parts || []).map(x => `${t('maint.part_' + x.id)}${x.qty > 1 ? ' ×' + x.qty : ''}`).join(', ');
   let cpPlanId = CP ? (CP.matchPlan(machine.vendor, machine.printerModelName || machine.printerModel, machine.name) || '') : '';
   let cpBrand = cpPlanId ? CP.plan(cpPlanId).brand : (CP ? CP.brands()[0] : '');
@@ -2763,7 +2784,7 @@ function logMachineService(machineId) {
       <label>${t('mach.service_note')}</label>
       <input type="text" id="svcNoteInput" placeholder="${t('maint.note_ph')}">
       <p style="font-size:var(--fs-meta, 12px); color:var(--text-muted); margin:8px 0 0;">
-        ${t('mach.hours_total')}: <strong>${machineHoursMeter(machineId).toFixed(1)}h</strong>
+        ${t('mach.hours_total')}: <strong>${t('board.hours', { h: machineHoursMeter(machineId).toFixed(1) })}</strong>
       </p>`,
     onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#svcNoteInput'), 40); },
     async onSave(modal) {
@@ -3074,8 +3095,8 @@ async function importPrinterHistory(machineId) {
   const all = KhaytMoonrakerHistory.totalsSince(jobs, '');
   toast(`${t('mach.import_history_done') || 'Imported'} ${jobs.length} ${t('mach.jobs') || 'jobs'}`
     + (added ? ` (+${added})` : '')
-    + ` · ${all.grams.toFixed(0)}g · ${all.hours.toFixed(0)}h`
-    + (m.nozzle?.installedAt ? ` · ${since.grams.toFixed(0)}g ${t('mach.since_nozzle') || 'since this nozzle'}` : ''),
+    + ` · ${t('ca.grams', { n: all.grams.toFixed(0) })} · ${t('board.hours', { h: all.hours.toFixed(0) })}`
+    + (m.nozzle?.installedAt ? ` · ${t('ca.grams', { n: since.grams.toFixed(0) })} ${t('mach.since_nozzle') || 'since this nozzle'}` : ''),
     'success', 9000);
 }
 
@@ -3130,6 +3151,7 @@ function machineWearRate(m) {
     refreshMachineCameras,
     openMachineEditor,
     turnOnFoundCamera,
+    takeListedHeight,
     notNowFoundCamera,
     logNozzleChange,
     deleteMachine,
@@ -3161,6 +3183,7 @@ function machineWearRate(m) {
     printerPollingMayHaveChanged,
     machineRecentHours,
     machineWearRate,
+    _spoolLabel,   // a spool's name in the sync notices (settings.js)
   };
   Object.assign(global, api);
   global.KhaytMachines = api;

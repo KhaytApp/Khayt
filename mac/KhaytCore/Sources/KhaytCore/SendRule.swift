@@ -29,8 +29,11 @@ public enum SendRule {
         /// Whose machine code it carries when that is certainly not the printer it names:
         /// converted and sliced by an older Khayt (`StartCode`).
         public let carries: String?
-        public init(name: String, read: Bool, printerNames: [String] = [], sliced: Bool? = nil, carries: String? = nil) {
+        /// What is wrong with how it starts, or nil.
+        public let startCode: FileStart?
+        public init(name: String, read: Bool, printerNames: [String] = [], sliced: Bool? = nil, carries: String? = nil, startCode: FileStart? = nil) {
             self.name = name; self.read = read; self.printerNames = printerNames; self.sliced = sliced; self.carries = carries
+            self.startCode = startCode
         }
     }
 
@@ -85,6 +88,20 @@ public enum SendRule {
         if file.read, proven, verdict == .unknown, !typed, !out.contains(where: { $0.code == other }) {
             add("not-checked", route == .ownSlice || (project && strict) ? "block" : "info")
         }
+        // Its start code, whoever made the file, on every route: no tick answers it. The basic ones are
+        // wrong for a Bambu Lab alone, whatever printer the file names; PrusaSlicer writes the bare one for a
+        // shop's own simple printer too.
+        if file.read, let start = file.startCode {
+            let wrong = switch start {
+            case .none: true
+            case .bare: PrinterIdentity.isBambu(machineRow: machine)
+            case .generic: PrinterIdentity.isBambu(machineRow: machine)
+            }
+            if wrong {
+                out.append(.init(code: "no-start-code", severity: "block", slot: nil, want: nil, have: nil, model: nil, bed: nil, over: nil,
+                                 start: start.rawValue))
+            }
+        }
         // Khayt's own slice is always readable G-code: unread is a failure, not a pass.
         if route == .ownSlice, !file.read { add("not-checked", "block") }
 
@@ -135,12 +152,18 @@ extension PrinterIdentity {
     public static func verdict(file: [String], machineRow row: JSONValue?) -> Verdict {
         verdict(file: file, machine: models(ofMachine: row))
     }
+
+    /// A Bambu Lab, by how Khayt talks to it or by its recorded model.
+    static func isBambu(machineRow row: JSONValue?) -> Bool {
+        if case .object(let o)? = row, case .object(let api)? = o["printerApi"], api["type"] == .string("bambu") { return true }
+        return models(ofMachine: row).contains { $0.trimmingCharacters(in: .whitespaces).prefixMatch(of: /(?i)Bambu ?Lab\b/) != nil }
+    }
 }
 
 extension KhaytEngine.SendFinding {
     /// Said beside a Start that is off for a file nobody could read.
     public static let notChecked = Self(code: "not-checked", severity: "info", slot: nil, want: nil, have: nil, model: nil, bed: nil, over: nil)
     func with(severity: String) -> Self {
-        .init(code: code, severity: severity, slot: slot, want: want, have: have, model: model, bed: bed, over: over)
+        .init(code: code, severity: severity, slot: slot, want: want, have: have, model: model, bed: bed, over: over, start: start)
     }
 }

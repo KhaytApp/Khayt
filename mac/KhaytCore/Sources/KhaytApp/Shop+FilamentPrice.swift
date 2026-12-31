@@ -91,6 +91,6 @@ extension Shop {
     func standsWithoutCosts(_ id: Order.ID, _ fields: [String: JSONValue]) -> Bool {
         if let price = fields["price"], price != .null { return true }
         guard let row = orderRow(id), let o = Self.asObject(row) else { return false }
-        return o["priceSource"] == .string("override") || o["priceToSet"] == .bool(true)
+        return o["priceSource"] == .string("override") || PartFigures.priceNeeded(row) != nil
     }
 }

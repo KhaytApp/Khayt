@@ -19,6 +19,8 @@ struct InvoiceSheet: View {
     @State private var paper: InvoicePaper?
     @State private var problem: String?
     @State private var saved: String?
+    /// The job the paper was drawn from.
+    @State private var drawnFrom: JSONValue?
     /// The number the document prints, as `KhaytInvoiceDocument.documentNumber`
     /// answered it once the job was numbered (if it was owed one).
     @State private var number: String?
@@ -98,10 +100,29 @@ struct InvoiceSheet: View {
 
     /// The paper as a PDF file under the name Save PDF would offer.
     private func sharable() async -> URL? {
-        guard let paper else { return nil }
+        guard let paper = await given() else { return nil }
         let url = await shop.sharablePdf(paper, named: fileName)
         if url == nil { saved = shop.moveProblem }
         return url
+    }
+
+    /// The paper as it leaves the shop: its tax QR is kept on the job first, and it is drawn again
+    /// when the job has moved since it was opened. Looking at it keeps nothing.
+    private func given() async -> InvoicePaper? {
+        guard let shown = paper, !subject.proforma else { return paper }
+        shop.moveProblem = nil
+        switch await shop.invoiceToGive(subject.id, shown.document, drawnFrom: drawnFrom) {
+        case nil: break
+        case .refused(let why)?:
+            saved = why
+            return nil
+        case .paper(let doc, let n)?:
+            number = n
+            drawnFrom = shop.orderRow(subject.id)
+            paper = InvoicePaper(document: doc)
+        }
+        for _ in 0..<600 where paper?.drawn != true { try? await Task.sleep(for: .milliseconds(50)) }
+        return paper
     }
 
     private func share() async {
@@ -119,11 +140,13 @@ struct InvoiceSheet: View {
     /// and File ▸ Share… take as well, so the three cannot disagree about
     /// which number a document carries or when it may not be drawn.
     private func build() async {
-        switch await shop.invoiceDocument(for: subject.id, proforma: subject.proforma, milestone: subject.milestone) {
+        switch await shop.invoiceDocument(for: subject.id, proforma: subject.proforma, milestone: subject.milestone,
+                                          keep: false) {
         case .refused(let why):
             problem = why
         case .paper(let doc, let n):
             number = n
+            drawnFrom = shop.orderRow(subject.id)
             paper = InvoicePaper(document: doc)
         }
     }
@@ -134,16 +157,18 @@ struct InvoiceSheet: View {
     /// about to send someone, and an app that decides where it went is an app
     /// they have to go looking through.
     private func save() {
-        guard let paper else { return }
+        guard paper != nil else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
         panel.nameFieldStringValue = fileName
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
+            guard let paper = await given() else { return }
+            let notKept = shop.moveProblem
             do {
                 try await paper.pdf().write(to: url, options: .atomic)
                 Telemetry.feature(.invoiceExported, in: shop)
-                saved = shop.words.callIt("mac.saved_to") + " " + url.lastPathComponent
+                saved = notKept ?? shop.words.callIt("mac.saved_to") + " " + url.lastPathComponent
                 // A quotation saved as a PDF is a document about to be sent
                 // (a no-op for anything that is not an unsent quote).
                 await shop.noteQuoteShared(subject.id)

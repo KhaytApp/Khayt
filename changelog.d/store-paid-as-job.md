@@ -1,0 +1,14 @@
+- **A paid order from your online store now becomes a job, not a quote.** It goes straight to Pending with an invoice number, and it reaches your accounting system if you send paid invoices there automatically. An order whose amount isn't known yet stays a quote until you record what was paid.
+- An accepted quote that is paid gets its invoice number before it goes to your accounting system automatically, so it no longer arrives there under the quote's number.
+- The full CSV export names each order's currency in a last column, "Currency".
+- The payment of a store order carries the day the store took it, or the day the order came in when the store doesn't say, instead of the day you imported it.
+- Recording what was paid at the store, in full, turns that quote into a job too: from the payment window or the button on the job.
+- A paid quote that isn't accepted yet no longer goes to your accounting system under its quote number. It is sent by itself once the quote is accepted and has an invoice number, and Khayt says so when you record the payment.
+- In a shop with several computers, only one of them now gives a job its invoice number when the first try failed, and a number already given is never dropped by a newer edit made on another computer.
+- A quote that is cancelled before it has an invoice number is no longer sent to your accounting system.
+- Printing or sharing an invoice, or approving a quote, always gives the invoice number there and then. In a shop with several computers Khayt syncs first, for a few seconds at most, and uses a number another computer already gave.
+- When syncing isn't working and a job has been waiting over an hour for its invoice number, Khayt says so on the job, in the cloud settings and in the status bar.
+- If two computers ever gave the same job two invoice numbers, the one already on paper is kept, or else the first one given; the other is listed as void for you to check. This was only done for jobs made on a phone.
+- When two computers gave one job two invoice numbers, the notice names the number that stands and the one that is void, and says so if the void one had already gone to your accounts or to ZATCA. The job keeps its record of what was sent, so it isn't sent twice.
+- When the computer that should number a job is switched off, Khayt says after an hour which computer the job is waiting for, and that printing or sharing its invoice numbers it here.
+- An older copy of a job sent from a phone no longer removes a credit note, or the mark that says which computer gives the job its invoice number.

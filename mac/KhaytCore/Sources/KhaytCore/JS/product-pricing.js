@@ -102,7 +102,7 @@ function productLabourCost(product, opts) {
   if (!usesProductRates(product) || product.labourPerPart === true) return 0;
   const PRt = printRates();
   const settings = (opts && opts.settings) || {};
-  const r = PRt ? PRt.withRates(productRateDefaults(product), { settings }) : productRateDefaults(product);
+  const r = PRt ? PRt.withRates(productRateDefaults(product), { settings, preset: opts && opts.preset }) : productRateDefaults(product);
   // The product is the LINE: prep once, post/assembly per finished product
   // (`opts.units`, how many of it; 1 by default). The parts' own qty do not
   // multiply post (Turki, Nov 19). KhaytOrderMoney.lineLabour is the rule.
@@ -126,7 +126,7 @@ function productPackagingCost(product, opts) {
   if (!usesProductRates(product) || product.labourPerPart === true) return 0;
   const PRt = printRates();
   const settings = (opts && opts.settings) || {};
-  const r = PRt ? PRt.withRates(productRateDefaults(product), { settings }) : productRateDefaults(product);
+  const r = PRt ? PRt.withRates(productRateDefaults(product), { settings, preset: opts && opts.preset }) : productRateDefaults(product);
   // A line of N products ships in ceil(N / perBox) boxes (Turki, Nov 19:
   // "depends on size"); perBox 1, the default, is a box each, as before.
   return Math.max(0, +settings.defaultPackagingCost || 0) * (1 + Math.max(0, +r.failureRate || 0) / 100)
@@ -134,10 +134,10 @@ function productPackagingCost(product, opts) {
 }
 
 /** A product part with its rates merged as priceProduct costs it (part > product > shop). */
-function ratedPart(product, raw, settings) {
+function ratedPart(product, raw, settings, preset) {
   const PRt = printRates();
   const merged = usesProductRates(product) ? Object.assign({}, productRateDefaults(product), stripUnset(raw)) : raw;
-  return PRt ? PRt.withRates(merged, { settings }) : merged;
+  return PRt ? PRt.withRates(merged, { settings, preset }) : merged;
 }
 
 /**
@@ -160,14 +160,15 @@ function productJobParts(product, opts) {
   const units = unitsOf(opts);
   const d = product || {};
   const CC = (typeof global !== 'undefined' && global.KhaytCalculatorCost) || null;
-  const ctx = { inventory: (opts && opts.inventory) || [], settings: (opts && opts.settings) || {}, consumables: (opts && opts.consumables) || [], units };
+  const ctx = { inventory: (opts && opts.inventory) || [], settings: (opts && opts.settings) || {}, consumables: (opts && opts.consumables) || [], units,
+    preset: (opts && opts.preset) || null };   // a JOB's missing rates: the shop's for new jobs. The catalogue's own price never reads it
   const once = usesProductRates(d) && d.labourPerPart !== true;
   const o = once ? { labour: false, packaging: false } : undefined;
   const parts = (Array.isArray(d.parts) ? d.parts : []).filter(Boolean).map((raw) => {
     // A product with its own rates is costed the new way (labourPerLine);
     // one without (or with labourPerPart) stays unmarked, the old sum, as
     // the catalogue costs it, until the shop uses the new cost.
-    const p = Object.assign({}, ratedPart(d, raw, ctx.settings), once ? { labourPerLine: true } : {});   // never the product's own part
+    const p = Object.assign({}, ratedPart(d, raw, ctx.settings, ctx.preset), once ? { labourPerLine: true } : {});   // never the product's own part
     // Costed at the line's real qty: a per-piece share (packaging, and under
     // labourPerPart its labour) depends on it.
     p.qty = Math.max(1, +p.qty || 1) * units;

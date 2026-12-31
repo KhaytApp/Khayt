@@ -209,7 +209,7 @@ extension Shop {
         if bnplProvidersOffered.isEmpty { missing.insert(.payments) }
         let ai = object("ai")
         if !filled(ai["apiKey"]), ai["provider"] != .string("compatible") { missing.insert(.ai) }
-        if !ZatcaSubmit.phase2Ready(settings: s) { missing.insert(.taxAuthority) }
+        if !ZatcaSubmit.phase2InUse(settings: s) { missing.insert(.taxAuthority) }
         if !makerRunLinked { missing.insert(.makerrun) }
         // Every Mac signed in to Khayt Cloud asks it for the shop's switch
         // while it may; one that is not signed in asks nothing.

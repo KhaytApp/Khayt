@@ -1,0 +1,1 @@
+- **A job from the iPhone with a 100% discount no longer waits for a price.** When its parts have a price and the discount takes all of it, the job is free on purpose, so it is saved at 0, or at the shipping alone. It used to wait as "price to be set" without naming a part.

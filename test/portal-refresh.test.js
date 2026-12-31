@@ -182,7 +182,10 @@ test('the module publishes exactly what the renderer would have published', () =
       assert.equal(req.kind, sent[0].kind);
       assert.equal(req.pubToken, sent[0].pubToken);
       assert.equal(req.customerEmail, sent[0].customerEmail);
-      assert.deepEqual(req.payload, sent[0].payload);
+      // The code beside the symbol is new since the renderer's own copy (Dec 24): said wherever a symbol is.
+      const { currencyCode, ...payload } = req.payload;
+      assert.equal('currency' in payload, currencyCode !== undefined);
+      assert.deepEqual(payload, sent[0].payload);
       published++;
     }
     compared++;

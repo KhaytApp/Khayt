@@ -3470,9 +3470,8 @@ public actor KhaytEngine {
     /// actually been REPORTED to the tax authority. A Saudi shop running on
     /// this app could not see its own compliance state at all.
     ///
-    /// THIS DOES NOT SUBMIT. Signing the document needs Node crypto
-    /// (`lib/zatca-crypto.js`, `lib/zatca-asn1.js`), so submission stays in the
-    /// Electron app. Reporting a number a shop cannot act on would be worse
+    /// THIS DOES NOT SUBMIT, and since Dec 24 2026 neither does the Electron app
+    /// (`ZATCA_SENDING`, lib/zatca-submit.js). Reporting a number a shop cannot act on would be worse
     /// than saying nothing, so the unreported count is deliberately paired with
     /// the fact that Phase 2 is configured at all — with it switched off,
     /// nothing here is a problem.
@@ -3500,19 +3499,22 @@ public actor KhaytEngine {
     }
 
     /// Native since the port — `KhaytCore.ZatcaSubmit`.
-    public func zatcaReporting(settings: [String: JSONValue],
-                               orders: [JSONValue]) throws -> ZatcaReporting {
-        let ready = ZatcaSubmit.phase2Ready(settings: settings)
+    ///
+    /// While Khayt sends nothing (`ZatcaSubmit.sending`) nothing is owed, and only a result already on a
+    /// job is told: "Not submitted" on every finished job would ask for something no app here can do.
+    public func zatcaReporting(settings: [String: JSONValue], orders: [JSONValue],
+                               sending: Bool = ZatcaSubmit.sending) throws -> ZatcaReporting {
+        let ready = ZatcaSubmit.phase2InUse(settings: settings, sending: sending)
         var invoices: [ZatcaReporting.Invoice] = []
         var owed = 0
         for order in orders {
             guard JSSemantics.truthy(order), case .object(let o) = order else { continue }
-            let eligible = ZatcaSubmit.eligible(order)
+            let eligible = ZatcaSubmit.eligible(order, settings: settings)
             var sub: [String: JSONValue] = [:]
             if case .object(let fields)? = o["zatcaSubmission"] { sub = fields }
             let status: String
-            if !ready { status = "notConfigured" }
-            else if let s = sub["status"], JSSemantics.truthy(s) { status = JSSemantics.text(s) }
+            if ready || !sending, let s = sub["status"], JSSemantics.truthy(s) { status = JSSemantics.text(s) }
+            else if !ready { status = "notConfigured" }
             else { status = "pending" }
             if ready && eligible && status != "accepted" { owed += 1 }
             let when = JSSemantics.truthy(sub["at"]) ? JSDate.parse(JSSemantics.text(sub["at"])) : nil
@@ -4636,10 +4638,10 @@ public actor KhaytEngine {
     public struct PresetChoice: Decodable, Sendable {
         public let ok: Bool
         public let code: String?
-        public let error: String?
-        /// The refusal's sentence, when it has one of its own.
+        /// The sentence for this refusal in the shared catalogue, and what it names.
         public let key: String?
         public let params: [String: JSONValue]?
+        public let error: String?
         public let machine: JSONValue?
         public let process: JSONValue?
         public let filament: JSONValue?
@@ -8484,10 +8486,12 @@ public actor KhaytEngine {
     }
     /// One of the small pages around the quote: `quote_not_found`,
     /// `invalid_link`, `order_not_found`, `invalid_link_approve`, `expired`,
-    /// `cannot_approve`, `approved` — the Node route's inline HTML, verbatim.
-    public func lanQuoteNotice(_ kind: String, project: String = "", shopName: String = "") throws -> String {
-        try runtime.call2("globalThis.KhaytLanQuotePage.notice(ARG0, { project: globalThis.KhaytLanQuotePage.lanEscapeHtml(ARG1), shopName: ARG2 })",
-                          [.string(kind), .string(project), .string(shopName)], as: String.self)
+    /// `cannot_approve`, `approved`, `price_changed` (in `lang`) — the Node
+    /// route's inline HTML, verbatim.
+    public func lanQuoteNotice(_ kind: String, project: String = "", shopName: String = "",
+                               lang: String = "en") throws -> String {
+        try runtime.call2("globalThis.KhaytLanQuotePage.notice(ARG0, { project: globalThis.KhaytLanQuotePage.lanEscapeHtml(ARG1), shopName: ARG2, lang: ARG3 })",
+                          [.string(kind), .string(project), .string(shopName), .string(lang)], as: String.self)
     }
 
     /// The approval applied to a book. `printLog` is the list to write back
@@ -8497,9 +8501,6 @@ public actor KhaytEngine {
         public let error: String?
         public let order: JSONValue?
         public let printLog: JSONValue?
-        /// The shop's settings with the invoice counter advanced, when the
-        /// approval gave the job its invoice number; nil when it did not.
-        public let settings: JSONValue?
     }
     /// A sliced file's own figures, in the shape `publicQuote` takes.
     ///
@@ -8756,13 +8757,18 @@ public actor KhaytEngine {
         Int(try runtime.call2("globalThis.KhaytLanOrderPage.SURVEY_SUBMIT_LIMIT", [], as: Double.self))
     }
 
-    public func lanQuoteApply(store: JSONValue, orderId: String, nowIso: String) throws -> LanQuoteApproval {
+    ///
+    /// `seen`: the `price` and `currency` the customer's page showed. A job
+    /// that asks for more by now, or in another currency, is refused with
+    /// `price_changed`. Nil for the shop's own approval.
+    public func lanQuoteApply(store: JSONValue, orderId: String, nowIso: String,
+                              seen: JSONValue? = nil) throws -> LanQuoteApproval {
         try runtime.call2("""
-            (function (s, id, now) {
+            (function (s, id, now, seen) {
               var data = Object.assign({}, s, { printLog: (s.printLog || []).slice() });
-              var r = globalThis.KhaytLanQuotePage.applyQuoteApprovalToStore(data, id, now);
-              if (!r) return { found: false, error: null, order: null, printLog: null, settings: null };
-              if (r.error) return { found: true, error: r.error, order: r.order || null, printLog: null, settings: null };
+              var r = globalThis.KhaytLanQuotePage.applyQuoteApprovalToStore(data, id, now, seen || undefined);
+              if (!r) return { found: false, error: null, order: null, printLog: null };
+              if (r.error) return { found: true, error: r.error, order: r.order || null, printLog: null };
               // The move into Pending goes on the job's trail, as Electron's
               // renderer writes it when its LAN server reports the approval
               // (`renderer/app-boot.js`), capped at the same 200. Without it
@@ -8770,18 +8776,9 @@ public actor KhaytEngine {
               var trail = Array.isArray(r.order.statusHistory) ? r.order.statusHistory.slice() : [];
               trail.push({ status: r.order.status, at: r.order.clientApprovedAt || now });
               r.order.statusHistory = trail.length > 200 ? trail.slice(-200) : trail;
-              // An accepted quote is an invoice now, and an invoice has a
-              // number: `KhaytOrderNew.ensureInvoiceNumber`, the counter a new
-              // order takes from. Electron gives it one in the renderer when
-              // the LAN server tells it; this app has no renderer, so it is
-              // given here — inside the write, on the newest settings.
-              var settings = Object.assign({}, s.settings || {});
-              var given = globalThis.KhaytOrderNew.ensureInvoiceNumber(
-                r.order, settings, new Date(now).getFullYear(), data.printLog, data.clients || []);
-              return { found: true, error: null, order: r.order, printLog: data.printLog,
-                       settings: given ? settings : null };
-            })(ARG0, ARG1, ARG2)
-            """, [store, .string(orderId), .string(nowIso)], as: LanQuoteApproval.self)
+              return { found: true, error: null, order: r.order, printLog: data.printLog };
+            })(ARG0, ARG1, ARG2, ARG3)
+            """, [store, .string(orderId), .string(nowIso), seen ?? .null], as: LanQuoteApproval.self)
     }
 
     /// What `ensureInvoiceNumber` did: the job and settings as they now are,
@@ -8790,6 +8787,9 @@ public actor KhaytEngine {
         public let order: JSONValue
         public let settings: JSONValue
         public let number: String?
+        public init(order: JSONValue, settings: JSONValue, number: String?) {
+            self.order = order; self.settings = settings; self.number = number
+        }
     }
 
     /// `lib/order-new.js`'s `ensureInvoiceNumber`: give a job that began as a
@@ -10007,7 +10007,7 @@ public actor KhaytEngine {
           // What the sheet showed as "up to" (#3317): lib refuses `changed`, with the room now, if it moved.
           + " if (ARG16 != null) opts.seenRoom = ARG16;"
           // A sheet that showed the job's own places says so (`seenPlaces`): judged exactly, no cent of
-          // grace. The phone's sheet shows them (`creditPlaces`); the Mac's still rounds to the cent and leaves it out.
+          // grace. The Mac's and the phone's sheets both show them (`creditPlaces`).
           + " if (ARG18 != null) opts.seenPlaces = ARG18;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
@@ -10060,7 +10060,8 @@ public actor KhaytEngine {
                                tax: TaxProfile? = nil, digits: Int? = nil, qr: CreditNoteQr? = nil,
                                qrSvg: String = "", qrProblem: String? = nil,
                                vatNumber: String = "", shopAddress: String = "",
-                               facts: CreditNoteFactsAsk? = nil) throws -> InvoiceDocument {
+                               facts: CreditNoteFactsAsk? = nil,
+                               clients: [JSONValue] = []) throws -> InvoiceDocument {
         ensureLocale(language)
         if case .string(let second)? = settings["invoiceSecondLang"] { ensureLocale(second) }
         // The second language a note KEPT at issue may not be today's.
@@ -10077,7 +10078,7 @@ public actor KhaytEngine {
                       "qr": try qr.map(Self.json) ?? .null, "qrSvg": .string(qrSvg),
                       "qrProblem": qrProblem.map(JSONValue.string) ?? .null,
                       "vatNumber": .string(vatNumber), "shopAddress": .string(shopAddress),
-                      "facts": try facts.map(Self.json) ?? .null])],
+                      "facts": try facts.map(Self.json) ?? .null, "clients": .array(clients)])],
             as: InvoiceDocument.self)
     }
 
@@ -11876,17 +11877,36 @@ public actor KhaytEngine {
         /// and the customer has not answered the new one (the cloud's
         /// `actionStale`). Optional so a rule from before it decodes.
         public let stale: Bool?
+        /// An approval that waits on the shop, and why the job stays a quote:
+        /// `unpriced`, `gave_up` or `behind` (the job asks for more than the
+        /// customer saw, or its page has not caught up). Empty or nil: nothing.
+        public let held: String?
+        /// Approved an earlier version, then declined the newer one.
+        public let declinedNew: Bool?
 
-        public init(found: Bool, response: String, paid: Bool, advance: Bool, note: String?, stale: Bool?) {
+        public init(found: Bool, response: String, paid: Bool, advance: Bool, note: String?, stale: Bool?,
+                    held: String? = nil, declinedNew: Bool? = nil) {
             self.found = found; self.response = response; self.paid = paid
             self.advance = advance; self.note = note; self.stale = stale
+            self.held = held; self.declinedNew = declinedNew
         }
     }
 
     /// What the customer did with this link, from `GET /published`'s items.
-    public func portalResponse(items: JSONValue, pubToken: String, order: JSONValue) throws -> PortalResponse {
-        try runtime.call2("KhaytPortalOwner.responseFor(ARG0, ARG1, ARG2)",
-                          [items, .string(pubToken), order], as: PortalResponse.self)
+    ///
+    /// With the shop's `settings`, an approval counts only for the price the
+    /// customer saw (the cloud's `priceSeen`): a job that asks for more now, or
+    /// in another currency, stays a quote and is said to wait (`held`).
+    /// `clients`: the job's customer is enough, for the job's currency.
+    public func portalResponse(items: JSONValue, pubToken: String, order: JSONValue,
+                               settings: [String: JSONValue]? = nil, clients: [JSONValue] = [],
+                               today: String = "") throws -> PortalResponse {
+        let ctx: JSONValue = settings.map {
+            .object(["settings": .object(ruleSettings($0)), "clients": .array(clients), "orders": .array([]),
+                     "today": .string(today)])
+        } ?? .null
+        return try runtime.call2("KhaytPortalOwner.responseFor(ARG0, ARG1, ARG2, ARG3)",
+                                 [items, .string(pubToken), order, ctx], as: PortalResponse.self)
     }
 
     /// The "Check response" line as the shared rule words it
@@ -11911,7 +11931,8 @@ public actor KhaytEngine {
         try runtime.call2("KhaytPortalOwner.responseLine(Object.assign({}, ARG0, { advanced: ARG1 }))",
                           [.object([
                               "response": .string(said.response), "paid": .bool(said.paid),
-                              "stale": .bool(said.stale == true),
+                              "stale": .bool(said.stale == true), "held": .string(said.held ?? ""),
+                              "declinedNew": .bool(said.declinedNew == true),
                           ]), .bool(advanced)], as: PortalLine.self)
     }
 
@@ -12371,6 +12392,9 @@ public actor KhaytEngine {
         /// How many toolheads the firmware lists (`extruder`, `extruder1`…),
         /// nil when it did not say. An AMS tray is not a head.
         public var heads: Int? = nil
+        /// Which head each sensor watches, in the printer's own words
+        /// (`SensorHeads`); nil when it was not asked or did not say.
+        public var sensorHeads: [String: String]? = nil
 
         public init(sensors: [String] = [], chamber: String? = nil, headFans: [String] = [], heads: Int? = nil) {
             self.sensors = sensors; self.chamber = chamber; self.headFans = headFans; self.heads = heads
@@ -12384,7 +12408,8 @@ public actor KhaytEngine {
             .object(["sensors": .array(sensors.map(JSONValue.string)),
                      "chamber": chamber.map(JSONValue.string) ?? .null,
                      "headFans": .array(headFans.map(JSONValue.string)),
-                     "heads": heads.map { JSONValue.number(Double($0)) } ?? .null])
+                     "heads": heads.map { JSONValue.number(Double($0)) } ?? .null,
+                     "sensorHeads": sensorHeads.map { .object($0.mapValues(JSONValue.string)) } ?? .null])
         }
     }
 
@@ -14139,13 +14164,16 @@ public actor KhaytEngine {
     public func mergeFromCloud(local: [String: JSONValue],
                                server: [String: JSONValue],
                                agreed: [String: Double] = [:]) throws -> Merged {
-        try runtime.call2("((\(Self.noteAgreed))(ARG2), KhaytCloudInbox.merge(ARG0, ARG1))",
-                          [.object(local), .object(server), .object(agreed.mapValues { .number($0) })], as: Merged.self)
+        var out = try runtime.call2("((\(Self.noteAgreed))(ARG2), KhaytCloudInbox.merge(ARG0, ARG1))",
+                                    [.object(local), .object(server), .object(agreed.mapValues { .number($0) })], as: Merged.self)
+        // The rule copies a deletion's own fields only: what says it was an erase goes beside it.
+        ErasedMark.carry(from: [server], into: &out.store)
+        return out
     }
 
     public struct Merged: Decodable, Sendable {
         /// The local book with the cloud folded into it.
-        public let store: [String: JSONValue]
+        public internal(set) var store: [String: JSONValue]
         /// Records the cloud's copy wrote into this book.
         public let applied: Int
         /// Records this book already had at the same or a higher rev, plus
@@ -14231,27 +14259,31 @@ public actor KhaytEngine {
         public var changed: Int { applied + removed }
     }
 
-    public func foldDeltas(base: [String: JSONValue],
-                           deltas: [[String: JSONValue]]) throws -> Folded {
-        try runtime.call2("""
-            (function (base, payloads) {
+    /// `asSent`: the copy being built is what the server holds, so it stays exactly what was sent (who
+    /// published a job's page last is not carried onto a newer copy that lacks it).
+    public func foldDeltas(base: [String: JSONValue], deltas: [[String: JSONValue]],
+                           asSent: Bool = false) throws -> Folded {
+        var out = try runtime.call2("""
+            (function (base, payloads, asSent) {
               var applied = 0, skipped = 0, removed = 0, conflicts = [];
               for (var i = 0; i < payloads.length; i++) {
                 // The stock ledger is append-only (Phase 0.2): a record already here is never replaced
                 // by one with the same id, whatever its rev. The phone route's stale check skips the
                 // ledger, so this is its only guard.
                 var r = KhaytSync.applyDeltas(base, payloads[i],
-                  { appendOnly: (KhaytSync.NEVER_DELETED || ['stockMoves', 'stockSuperseded']).slice() }) || {};
+                  { appendOnly: (KhaytSync.NEVER_DELETED || ['stockMoves', 'stockSuperseded']).slice(), asSent: asSent }) || {};
                 applied += r.applied || 0;
                 skipped += r.skipped || 0;
                 removed += r.removed || 0;
                 if (Array.isArray(r.conflicts)) conflicts = conflicts.concat(r.conflicts);
               }
               return { store: base, applied: applied, skipped: skipped, removed: removed, conflicts: conflicts };
-            })(ARG0, ARG1)
+            })(ARG0, ARG1, ARG2)
             """,
-                          [.object(base), .array(deltas.map(JSONValue.object))],
+                          [.object(base), .array(deltas.map(JSONValue.object)), .bool(asSent)],
                           as: Folded.self)
+        ErasedMark.carry(from: deltas, into: &out.store)
+        return out
     }
 
     /// The folded store, and what folding it changed.
@@ -14286,7 +14318,7 @@ public actor KhaytEngine {
     }
 
     public struct Folded: Decodable, Sendable {
-        public let store: [String: JSONValue]
+        public internal(set) var store: [String: JSONValue]
         /// Records the chain wrote into the base.
         public let applied: Int
         /// Records the chain carried that the base already had at the same or a
@@ -15240,9 +15272,11 @@ public actor KhaytEngine {
     public enum ReprintAnswer: Sendable {
         case made(LinkedReprint)
         case uncosted([String])
+        /// The original has amounts in this currency, and nobody has a rate for it.
+        case noRate(String)
     }
     private struct ReprintReply: Decodable {
-        struct Refused: Decodable { let parts: [String]? }
+        struct Refused: Decodable { let parts: [String]?; let currency: String? }
         let refused: Refused?
         let order: JSONValue?
         let printLog: [JSONValue]?
@@ -15263,6 +15297,7 @@ public actor KhaytEngine {
         guard let reply = try reprint(of: originalId, printLog: printLog, settings: settings, now: now, tokens: tokens,
                                       inventory: inventory, consumables: consumables, clients: clients, reason: reason,
                                       cost: cost, price: price, partIdBase: partIdBase, offlineIdTag: offlineIdTag) else { return nil }
+        if let code = reply.refused?.currency { return .noRate(code) }
         if let refused = reply.refused { return .uncosted(refused.parts ?? []) }
         guard let order = reply.order, let log = reply.printLog, let settings = reply.settings else {
             throw KhaytJSError.unexpectedResult("KhaytReprint.create")
@@ -15274,9 +15309,17 @@ public actor KhaytEngine {
     /// none when it can be priced.
     public func reprintUncosted(_ order: JSONValue, settings: [String: JSONValue],
                                 inventory: [JSONValue], consumables: [JSONValue]) throws -> [String] {
-        try reprint(of: "", printLog: [order], settings: settings, now: Date(), tokens: (tracking: [], quoteApproval: []),
-                    inventory: inventory, consumables: consumables, clients: [], reason: "", cost: "billable", price: nil,
-                    partIdBase: "ask", offlineIdTag: nil, askOnly: true)?.refused?.parts ?? []
+        try reprintBlocked(order, settings: settings, inventory: inventory, consumables: consumables).uncosted
+    }
+
+    /// Why a billable reprint of `order` needs a typed price: the parts nobody can cost, or
+    /// the currency nobody has a rate for. Neither when it can be priced.
+    public func reprintBlocked(_ order: JSONValue, settings: [String: JSONValue], inventory: [JSONValue],
+                               consumables: [JSONValue]) throws -> (uncosted: [String], noRate: String?) {
+        let refused = try reprint(of: "", printLog: [order], settings: settings, now: Date(), tokens: (tracking: [], quoteApproval: []),
+                                  inventory: inventory, consumables: consumables, clients: [], reason: "", cost: "billable", price: nil,
+                                  partIdBase: "ask", offlineIdTag: nil, askOnly: true)?.refused
+        return (refused?.parts ?? [], refused?.currency)
     }
 
     private func reprint(of originalId: String, printLog: [JSONValue], settings: [String: JSONValue], now: Date,
@@ -15552,6 +15595,8 @@ public actor KhaytEngine {
         public let keepGiftCardIds: [String]
         /// Whether a full erase blanks `clientId` on the loyalty-ledger rows.
         public let unlinkLoyaltyLedger: Bool
+        /// Jobs whose open "looks like this customer" names them: it holds their name, email and phone.
+        public let clearSuggestionOrderIds: [String]
         public let counts: Counts
     }
 
@@ -16114,16 +16159,6 @@ public actor KhaytEngine {
                            .object(computed.mapValues(JSONValue.number)),
                            .object(listed.mapValues(JSONValue.number))],
                           as: WebStorePricing.self)
-    }
-
-    /// What the platform says the customer paid, or nil when it did not say.
-    ///
-    /// `settings` say whether tax is added on top: a line's price is then the
-    /// pre-tax figure, and the customer paid it plus the tax.
-    public func webStorePaidTotal(_ payload: JSONValue,
-                                  settings: [String: JSONValue] = [:]) throws -> Double? {
-        try runtime.call2("KhaytWebstoreOrder.paidTotal(ARG0, {settings: ARG1})",
-                          [payload, .object(settings)], as: Double?.self)
     }
 
     /// What the customer is asked to pay for this order, in its own currency —
@@ -17157,6 +17192,10 @@ public actor KhaytEngine {
                                   clientName: String, currency: String,
                                   at: String, nowMs: Double, owed: Bool = false,
                                   owedType: String = "webhook") throws -> [WebhookDelivery] {
+        // The price in the payload is in the JOB's currency; `currency`, the shop's, is for a job
+        // that says none. A 100 USD job went out as 100 SAR.
+        var code = currency
+        if case .object(let o) = order, case .string(let own)? = o["currency"], !own.isEmpty { code = own }
         let asked = effects.map { effect -> JSONValue in
             .object(["kind": .string(effect.kind), "event": .string(effect.event),
                      "newStatus": effect.newStatus.map { JSONValue.string($0) } ?? .null])
@@ -17231,7 +17270,7 @@ public actor KhaytEngine {
             """,
             [.object(["order": order, "effects": .array(asked),
                       "settings": .object(settings), "shopName": .string(shopName),
-                      "clientName": .string(clientName), "currency": .string(currency),
+                      "clientName": .string(clientName), "currency": .string(code),
                       "at": .string(at), "nowMs": .number(nowMs), "owed": .bool(owed), "owedType": .string(owedType)])],
             as: [WebhookDelivery].self)
     }
@@ -17728,7 +17767,8 @@ public actor KhaytEngine {
                               keepExcessAsOwedBack: Bool = false,
                               paymentKey: String? = nil,
                               answer: PriceCutAnswer? = nil,
-                              opening: Double? = nil) throws -> PaymentRecorded {
+                              opening: Double? = nil,
+                              now: Date? = nil, computer: String? = nil) throws -> PaymentRecorded {
         // `refuseOverCap`: a payment TYPED BY HAND above what is owed is refused
         // (`over_owed`, with the cap), as the desktop's Record payment sheet
         // does (#3055). Money a provider confirmed is never refused for it.
@@ -17742,6 +17782,9 @@ public actor KhaytEngine {
         // The DELTA rule (money fuzz r1, #3187): what the sheet OPENED at (paid + kept still held), so
         // the save is read by its change and never by the figure alone. Absent: the figure rule.
         if let opening { opt["opening"] = .number(opening) }
+        // When a store order becomes a job by this payment, and which computer is to number it.
+        if let now { opt["now"] = .number((now.timeIntervalSince1970 * 1000).rounded()) }
+        if let computer { opt["computer"] = .string(computer) }
         if let answer {
             var a: [String: JSONValue] = ["choice": .string(answer.choice.rawValue)]
             if let excess = answer.excess { a["excess"] = .number(excess) }
@@ -18048,16 +18091,21 @@ public actor KhaytEngine {
 
     /// The job with a checkout's link remembered on it (`linkRecord` +
     /// `addLink`), or nil when the provider gave no id to follow.
+    ///
+    /// `asked` is `bnplCheckoutArgs`' own answer, whole: what was asked in the provider's currency
+    /// AND the same in the job's with the rate. An older app adds the link's `amount` to the job as
+    /// it is, so a link without those would book 375 USD on a 100 USD job.
     public func bnplAddLink(order: JSONValue, provider: String, created: BnplResult,
-                            amount: Double, currency: String, at: String) throws -> JSONValue? {
+                            asked: JSONValue, at: String) throws -> JSONValue? {
         try runtime.call2("""
-            (function (order, provider, created, amount, currency, at) {
-              var link = KhaytBnplConfirm.linkRecord(provider, created, { amount: amount, currency: currency, at: at });
+            (function (order, provider, created, a, at) {
+              var link = KhaytBnplConfirm.linkRecord(provider, created, { amount: a.amount, currency: a.currency,
+                jobAmount: a.jobAmount, jobCurrency: a.jobCurrency, rate: a.rate, at: at });
               if (!link) return null;
               KhaytBnplConfirm.addLink(order, link);
               return order;
-            })(ARG0, ARG1, ARG2, ARG3, ARG4, ARG5)
-            """, [order, .string(provider), created.json, .number(amount), .string(currency), .string(at)],
+            })(ARG0, ARG1, ARG2, ARG3, ARG4)
+            """, [order, .string(provider), created.json, asked, .string(at)],
             as: JSONValue?.self)
     }
 
@@ -18099,19 +18147,22 @@ public actor KhaytEngine {
         /// `same` (nothing to write).
         public let outcome: String
         public let order: JSONValue
-        /// For `paid`: the payment to record (`paymentFor`) — what was already
-        /// paid plus the link's amount, by the provider's name.
-        public let payment: Payment?
         /// For `failed`: a STEP failed (authorise / capture) — money waiting on
         /// the shop, worth saying, unlike a network blip.
         public let stepFailed: Bool?
         /// For `paid` and an applied held link: the payment as recorded, the
         /// same answer a typed payment gives (webhooks, refusal, owed back).
         public var recorded: PaymentRecorded? = nil
-        public struct Payment: Decodable, Sendable, Equatable {
+        /// What came in on the link, in the currency it came in (`paidIn`): for the sentence.
+        public var got: Got? = nil
+        /// Why nothing was recorded: `amount` (the provider did not say how much), `currency` or
+        /// `no_rate` (its value in the job's currency is not known).
+        public var heldFor: String? = nil
+        /// A link from an older Khayt asked too little: what the job still owes, in its currency.
+        public var askedShort: Double? = nil
+        public struct Got: Decodable, Sendable, Equatable {
             public let amount: Double
-            public let method: String
-            public let paidAt: String?
+            public let currency: String
         }
     }
 
@@ -18682,7 +18733,9 @@ private let CREDIT_NOTE_SCRIPT = """
     taxProfile: tax, digits: x.digits == null ? undefined : x.digits,
     qr: qr, qrSvg: qrSvg, qrProblem: qrProblem,
     // The seller as the invoice names them, for a note that kept no snapshot of its own.
-    vatNumber: vatNumber, shopAddress: shopAddress
+    vatNumber: vatNumber, shopAddress: shopAddress,
+    // The customers: a job with no currency of its own prints at its customer's places.
+    clients: x.clients || []
   });
   if (facts) doc.creditNote = facts;
   return doc;
@@ -18788,6 +18841,7 @@ function khaytPaymentShape(order, r, settings, book, clients) {
     overpaid: typeof r.overpaid === 'number' && isFinite(r.overpaid) ? r.overpaid : 0,
     unapplied: r.unapplied === true,
     repeat: r.repeat === true,
+    filed: r.filed === true,
     // The currency the rule worked this job in (lib/order-money.js
     // orderCurrency: the job's, else its customer's, else the shop's), so the
     // refusal names its figures at THAT currency's digits (#3142 review).
@@ -18807,11 +18861,14 @@ private let BNPL_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
   var settings = ARG6 || {}, book = ARG7 || [], clients = ARG8 || [];
   var ctx = { settings: settings, orders: book, clients: clients, overpaidWrites: ARG9 === true };
   var B = KhaytBnplConfirm;
+  var gotOf = function (link) { var g = link ? B.paidIn(link) : {}; return { amount: Number(g.amount) || 0, currency: String(g.currency || '') }; };
   if (ARG10 === 'apply') {
+    var held = (order.bnplLinks || []).find(function (l) { return l && String(l.id) === String(id); });
     var a = B.applyUnapplied(order, id, today, ctx);
     if (a.repeat) return { outcome: 'repeat', order: order };
     a.effects = a.effects || [];
-    return { outcome: a.refused ? 'refused' : 'applied', order: order, recorded: khaytPaymentShape(order, a, settings, book, clients) };
+    return { outcome: a.refused ? 'refused' : 'applied', order: order, got: gotOf(held),
+             recorded: khaytPaymentShape(order, a, settings, book, clients) };
   }
   var live = (order.bnplLinks || []).find(function (l) { return l && l.provider === provider && l.id === id; });
   if (!live || live.state !== 'open') return { outcome: 'gone', order: order };
@@ -18819,10 +18876,12 @@ private let BNPL_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
   if (r.state === 'paid') {
     B.settle(live, 'paid', r.remoteStatus, at);
     if (r.step === 'authorised') live.authorisedAt = live.checkedAt;   // Tamara's 21 days run from here
-    var pay = B.paymentFor(order, live, today);
+    ctx.received = r.received;   // null: the provider did not say how much, and nothing is booked
     var out = B.recordPaid(order, live, today, ctx);
     out.effects = out.effects || [];
-    return { outcome: 'paid', order: order, payment: pay, recorded: khaytPaymentShape(order, out, settings, book, clients) };
+    var short = (out.notices || []).find(function (n) { return n && n.type === 'bnpl_asked_short'; });
+    return { outcome: 'paid', order: order, got: gotOf(live), heldFor: out.heldFor || null,
+             askedShort: short ? short.owed : null, recorded: khaytPaymentShape(order, out, settings, book, clients) };
   }
   if (r.state === 'closed') { B.settle(live, 'closed', r.remoteStatus, at); return { outcome: 'closed', order: order }; }
   if (live.remoteStatus !== r.remoteStatus) { B.settle(live, 'open', r.remoteStatus, at); return { outcome: 'status', order: order }; }
@@ -18845,7 +18904,7 @@ private let PAYMENT_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
   var pay = { amount: amount, method: method, paidAt: paidAt };
   if (typeof opt.key === 'string') pay.key = opt.key;
   if (typeof opt.opening === 'number') pay.opening = opt.opening;
-  var ctx = { today: today, settings: settings, received: ARG6 === true,
+  var ctx = { now: opt.now, computer: opt.computer, today: today, settings: settings, received: ARG6 === true,
               // The book: a carry onto this job counts as paid (#2981).
               orders: book, refuseOverCap: ARG8 === true,
               // The customers: a job with no currency of its own is

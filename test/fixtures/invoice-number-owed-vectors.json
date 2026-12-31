@@ -254,7 +254,8 @@
         {
           "id": "J1",
           "invoiceNumber": "INV-2026-0019",
-          "invoiceNum": "INV-2026-0019"
+          "invoiceNum": "INV-2026-0019",
+          "renumberedFrom": "INV-2026-0012"
         }
       ],
       "kept": [],
@@ -415,7 +416,8 @@
         {
           "id": "INV-2026-1766000000001-aaaa",
           "invoiceNumber": "INV-2026-0019",
-          "invoiceNum": "INV-2026-0019"
+          "invoiceNum": "INV-2026-0019",
+          "renumberedFrom": "INV-2026-0012"
         }
       ],
       "kept": [],

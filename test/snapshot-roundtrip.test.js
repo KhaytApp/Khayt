@@ -43,7 +43,8 @@ const FLOOR = 25;
 function collectedCollections() {
   const body = src('app-state.js').match(/function collectStoreCollections\(\)\s*\{[\s\S]*?\n\}/);
   assert.ok(body, 'could not find collectStoreCollections — this test is blind, fix the extraction');
-  const names = [...body[0].matchAll(/\b([a-zA-Z_]\w*)\b(?=\s*[,\n])/g)]
+  // `...otherLists` is no list of its own: what a newer Khayt added (test/unknown-lists.test.js).
+  const names = [...body[0].replace('...otherLists', '').matchAll(/\b([a-zA-Z_]\w*)\b(?=\s*[,\n])/g)]
     .map((m) => m[1])
     .filter((n) => !['function', 'collectStoreCollections', 'return'].includes(n));
   const out = [...new Set(names)].filter((n) => n !== 'settings').sort();

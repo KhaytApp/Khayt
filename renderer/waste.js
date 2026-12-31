@@ -391,7 +391,7 @@ function openLogWasteFromCard(orderId) {
   const measuredForCard = (typeof measuredWasteFor === 'function') ? measuredWasteFor(order) : null;
   // Pre-fill material from first part with material data
   const firstPart = (order.parts || []).find(p => p.material);
-  const defaultMaterial = firstPart?.material || order.material || '';
+  const defaultMaterial = shownMaterial(firstPart?.material || order.material) || '';
   const invOptions = inventory.map(f =>
     `<option value="${escapeHtml(f.material)}"${f.material === defaultMaterial ? ' selected' : ''}>${escapeHtml(f.material)}</option>`
   ).join('');

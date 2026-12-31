@@ -1,0 +1,161 @@
+{
+  "about": "What a printer-care task is called (lib/maintenance.js statusWord). `status` is the level and keeps deciding order, colour and counts; `word` is the badge and the notice. Written by scripts/write-maintenance-word-vectors.js.",
+  "now": "2026-12-24T12:00:00.000Z",
+  "cases": [
+    {
+      "name": "well inside the interval",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 50
+      },
+      "meter": 90,
+      "status": "ok",
+      "word": "ok"
+    },
+    {
+      "name": "nine tenths of the interval: soon",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 50
+      },
+      "meter": 140,
+      "status": "warning",
+      "word": "warning"
+    },
+    {
+      "name": "exactly on it",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 50
+      },
+      "meter": 150,
+      "status": "due",
+      "word": "due"
+    },
+    {
+      "name": "over by less than a tenth of an hour: still due",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 50
+      },
+      "meter": 150.04000000000002,
+      "status": "due",
+      "word": "due"
+    },
+    {
+      "name": "over by a tenth of an hour",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 50
+      },
+      "meter": 150.125,
+      "status": "due",
+      "word": "overdue"
+    },
+    {
+      "name": "a fifth over: the level is still due, the word is overdue",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 50
+      },
+      "meter": 170,
+      "status": "due",
+      "word": "overdue"
+    },
+    {
+      "name": "one and a half intervals: the level turns overdue too",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 50
+      },
+      "meter": 200,
+      "status": "overdue",
+      "word": "overdue"
+    },
+    {
+      "name": "the date is soon",
+      "task": {
+        "intervalDays": 30,
+        "lastDoneAt": "2026-11-26T12:00:00.000Z"
+      },
+      "meter": 0,
+      "status": "warning",
+      "word": "warning"
+    },
+    {
+      "name": "the date falls due this moment",
+      "task": {
+        "intervalDays": 30,
+        "lastDoneAt": "2026-11-24T12:00:00.000Z"
+      },
+      "meter": 0,
+      "status": "due",
+      "word": "due"
+    },
+    {
+      "name": "due earlier today, not yet a day over",
+      "task": {
+        "intervalDays": 30,
+        "lastDoneAt": "2026-11-23T18:00:00.000Z"
+      },
+      "meter": 0,
+      "status": "due",
+      "word": "due"
+    },
+    {
+      "name": "a whole day over",
+      "task": {
+        "intervalDays": 30,
+        "lastDoneAt": "2026-11-23T12:00:00.000Z"
+      },
+      "meter": 0,
+      "status": "due",
+      "word": "overdue"
+    },
+    {
+      "name": "both clocks: hours just due, date a week over",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 0,
+        "intervalDays": 30,
+        "lastDoneAt": "2026-11-17T12:00:00.000Z"
+      },
+      "meter": 100,
+      "status": "due",
+      "word": "overdue"
+    },
+    {
+      "name": "both clocks: hours well over, date far off",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 0,
+        "intervalDays": 365,
+        "lastDoneAt": "2026-12-01T12:00:00.000Z"
+      },
+      "meter": 110,
+      "status": "due",
+      "word": "overdue"
+    },
+    {
+      "name": "put off after an inspection, and past the new hour",
+      "task": {
+        "intervalHours": 100,
+        "lastDoneHours": 0,
+        "lastDoneAt": "2026-10-01T12:00:00.000Z",
+        "inspectedAt": "2026-11-01T12:00:00.000Z",
+        "inspectedHours": 100,
+        "deferUntilHours": 125
+      },
+      "meter": 130,
+      "status": "due",
+      "word": "overdue"
+    },
+    {
+      "name": "no interval at all",
+      "task": {},
+      "meter": 500,
+      "status": "ok",
+      "word": "ok"
+    }
+  ]
+}

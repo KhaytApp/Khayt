@@ -1,0 +1,1 @@
+- Khayt no longer says a phone replaced a customer or a library model when nothing a person wrote is different. A WhatsApp message being delivered or read counted as a lost change before.

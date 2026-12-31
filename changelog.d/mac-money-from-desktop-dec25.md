@@ -1,0 +1,3 @@
+- Mac: an online order in dinars or another currency with three decimals is priced at all three: 12.345 paid stays 12.345, also when your tax is added on top.
+- Mac: an order your store marked as partly paid, partly refunded, refunded or cancelled can be settled on the job: record the payment that really arrived, or say it wasn't paid. Only the owner can say an order wasn't paid.
+- Mac: when nothing is deleted because some of the chosen jobs were just deleted on another device, Khayt now says so and shows the list as it is.

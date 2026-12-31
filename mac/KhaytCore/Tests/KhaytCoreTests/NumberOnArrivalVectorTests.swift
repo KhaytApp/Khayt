@@ -92,13 +92,13 @@ struct NumberOnArrivalVectorTests {
     }
 
     @Test func theFileIsTheOneLibIsHeldTo() {
-        #expect(Self.cases.count == 61)
+        #expect(Self.cases.count == 65)
         #expect(Self.kind("merge").count == 34)
         #expect(Self.kind("merge3").count == 1)
         #expect(Self.kind("arrival").count == 7)
         #expect(Self.kind("allocate").count == 5)
         #expect(Self.kind("adopt_return").count == 1)
-        #expect(Self.kind("phone_write").count == 3)
+        #expect(Self.kind("phone_write").count == 7)
         #expect(Self.kind("phone_fold").count == 2)
         #expect(Self.kind("dates").count == 4)
         #expect(Self.kind("tax_point").count == 4)
@@ -225,7 +225,8 @@ struct NumberOnArrivalVectorTests {
             let toCheck: [InvoiceNumberOwed.VoidedToCheck] = Self.arr(expect["toCheck"]).map {
                 let o = Self.obj($0)
                 return .init(id: Self.str(o["id"]) ?? "", kept: Self.str(o["kept"]) ?? "",
-                             number: Self.str(o["number"]) ?? "", by: Self.str(o["by"]), used: o["used"] == .bool(true))
+                             number: Self.str(o["number"]) ?? "", by: Self.str(o["by"]), used: o["used"] == .bool(true),
+                             accounts: o["accounts"] == .bool(true), zatca: o["zatca"] == .bool(true))
             }
             #expect(InvoiceNumberOwed.voidedToCheck(one) == toCheck)
             let next = try await engine.ensureInvoiceNumber(

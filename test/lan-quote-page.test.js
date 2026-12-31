@@ -5,7 +5,6 @@ const {
   isQuoteExpired,
   renderLanQuoteApprovalPage,
   ensureQuoteApprovalToken,
-  ensureTrackingToken,
   verifyOrderAccessToken,
   verifyQuoteApprovalToken,
 } = require('../lib/lan-quote-page');
@@ -81,9 +80,9 @@ test('renderLanQuoteApprovalPage includes approve button when actionable', () =>
   assert.match(html, /Q-9/);
 });
 
-test('ensureTrackingToken and verifyOrderAccessToken', () => {
+test('verifyOrderAccessToken', () => {
   const order = { id: 'O-1', status: 'printing' };
-  const token = ensureTrackingToken(order);
+  const token = order.trackingToken = 'ab'.repeat(16);
   assert.equal(token.length, 32);
   assert.equal(verifyOrderAccessToken(order, token, 'trackingToken'), true);
   assert.equal(verifyOrderAccessToken(order, 'bad', 'trackingToken'), false);

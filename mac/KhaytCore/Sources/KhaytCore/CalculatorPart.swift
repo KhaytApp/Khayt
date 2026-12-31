@@ -101,8 +101,10 @@ public enum CalculatorPart {
 
     /// The spool's size in grams, what its price is divided by: a kilo when the book says none (or 0),
     /// as `PrintRates.spoolPrice` reads it, and never under one gram.
-    static func size(_ spool: Spool) -> Double {
-        guard let s = spool.spoolWeight, s.isFinite, s != 0 else { return 1000 }
+    static func size(_ spool: Spool) -> Double { size(grams: spool.spoolWeight) }
+
+    public static func size(grams: Double?) -> Double {
+        guard let s = grams, s.isFinite, s != 0 else { return 1000 }
         return max(1, s)
     }
 

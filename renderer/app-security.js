@@ -68,7 +68,7 @@
    * many wrong ones in a row (lib/main/pin-lockout.js, the Mac's limit).
    */
   async function verifySecret(plain, hash, onUpgraded, forOperatorId) {
-    if (typeof hash !== 'string' || !hash) return { ok: false };
+    if (Array.isArray(hash) ? !hash.length : (typeof hash !== 'string' || !hash)) return { ok: false };
     if (window.hubAPI?.verifyPin) {
       try {
         const answer = await window.hubAPI.verifyPin(String(plain), hash, forOperatorId || undefined);
@@ -83,9 +83,9 @@
             // Never fail the unlock over the upgrade. The PIN was right; if the
             // book cannot be written this moment, the next correct PIN tries
             // again.
-            try { onUpgraded(answer.upgraded); } catch (e) { console.warn('pin upgrade:', e); }
+            try { onUpgraded(answer.upgraded, answer.by); } catch (e) { console.warn('pin upgrade:', e); }
           }
-          return { ok: answer.ok };
+          return answer.by ? { ok: answer.ok, by: answer.by } : { ok: answer.ok };
         }
       } catch (_) { /* fall through to legacy */ }
     }
@@ -198,14 +198,63 @@
     return (await verifyAdminPinDetailed(pin)).ok;
   }
 
-  async function verifyAdminPinDetailed(pin) {
+  /** Everyone whose PIN is an owner's: each active owner who has one, or the one an old book has (getAdminOperator). */
+  function ownersWithPin() {
+    const usable = o => !!(o && o.active !== false && o.pinHash && !KhaytOperators.pinLeftOut(o) && !isLegacyPin?.(o.pinHash)); // very-old base64 → re-prompt
+    const owners = (operators || []).filter(o => usable(o) && o.roleKey === 'owner');
+    if (owners.length) return owners;
     const admin = getAdminOperator();
-    if (!admin?.pinHash) return { ok: false };
-    if (isLegacyPin?.(admin.pinHash)) return { ok: false }; // very-old base64 → re-prompt
-    return verifySecret(String(pin || ''), admin.pinHash, (upgraded) => {
-      admin.pinHash = upgraded;
-      if (typeof saveAll === 'function') saveAll();
-    }, admin.id);
+    return usable(admin) ? [admin] : [];
+  }
+
+  /** Any owner's PIN: `{ ok, until?, by }`, `by` the id of whose it was. One question to main, so one wrong try. */
+  async function verifyAdminPinDetailed(pin) {
+    const owners = ownersWithPin();
+    if (!owners.length) return { ok: false };
+    if (owners.length === 1) {
+      const id = owners[0].id;
+      const r = await verifySecret(String(pin || ''), owners[0].pinHash, (upgraded) => takeUpgraded(id, upgraded), id);
+      return r.ok ? { ...r, by: id } : r;
+    }
+    return verifySecret(String(pin || ''), owners.map(o => ({ id: o.id, hash: o.pinHash })), (upgraded, id) => takeUpgraded(id, upgraded));
+  }
+
+  /** The hash main re-made of a right PIN, onto the record as it is now. */
+  function takeUpgraded(id, upgraded) {
+    const o = (operators || []).find(x => x && x.id === id);
+    if (!o) return;
+    o.pinHash = upgraded;
+    if (typeof saveAll === 'function') saveAll();
+  }
+
+  /**
+   * May the people become `after`? What only an owner may change (lib/operators.js ownerOnly) asks for an owner's PIN or
+   * the recovery code first, with the lock off too: the list goes to every device of the shop. True: go on.
+   */
+  async function ownerAgrees(after) {
+    const self = settings.operatorLockEnabled ? settings.activeOperatorId : '';
+    if (!KhaytOperators.ownerOnly(operators, after, { levelOf: ownerLevels(), self }).length) return true;
+    return !!(await pinOrRecoveryModal({ title: t('sec.verify_title'), message: t('sec.people_owner') }));
+  }
+
+  /** Would this book, put in place of the one here, change what only an owner may (lib/operators.js ownerOnlyInBook)? */
+  function bookAsksOwner(book) {
+    if (typeof KhaytOperators === 'undefined') return false;   // main asks the same again
+    const here = { operators, settings }, deps = { levelOf: ownerLevels() };
+    return KhaytOperators.ownerOnlyInBook(here, book, deps).length > 0 || KhaytOperators.copyUnlocks(here, book, deps);
+  }
+
+  /** Before that book replaces this one: true or false, the PIN given or the people left as they are; null, nothing is restored. */
+  function ownerBeforeRestore() {
+    return pinOrRecoveryModal({ title: t('sec.verify_title'), skip: t('sec.restore_skip'),
+      message: [t('sec.restore_people'), settings.recoveryCodeHash ? t('sec.restore_forgot') : ''].filter(Boolean).join('\n\n') }).then((r) => (r === null ? null : !!r));
+  }
+
+  function ownerLevels() {
+    const admin = getAdminOperator();
+    // The old book's owner by title is the owner here too, as getAdminOperator reads it.
+    return o => (admin && o.id === admin.id && !o.roleKey && o.role === admin.role) ? 'owner'
+      : (o.roleKey || KhaytRbac.roleFromLegacy(o.role, { hasLock: true }));
   }
 
   function promptTypeConfirmModal(message, confirmPhrase, { title, danger = true, extraHtml = '' } = {}) {
@@ -214,7 +263,7 @@
       const overlay = (typeof appendStackedModal === 'function' ? appendStackedModal : null)?.(`
           <div class="modal" role="dialog" aria-modal="true">
             <h3>${escapeHtml(title || t('common.confirm'))}</h3>
-            <p>${escapeHtml(message)}</p>
+            <p style="white-space:pre-line;">${escapeHtml(message)}</p>
             ${extraHtml}
             <label style="display:block;margin-top:12px;font-size:13px;">${escapeHtml(t('sec.type_to_confirm', { phrase }))}</label>
             <input type="text" id="typeConfirmInput" class="form-control" autocomplete="off" spellcheck="false" style="margin-top:6px;">
@@ -236,7 +285,9 @@
     });
   }
 
-  function pinOrRecoveryModal({ title, message } = {}) {
+  /** An owner's PIN, or this computer's recovery code when it has one. → the id of the owner whose PIN it was, true for the code, or false.
+   *  `skip`: a third way on, without either (→ false); leaving the question is then null. */
+  function pinOrRecoveryModal({ title, message, skip } = {}) {
     return new Promise(resolve => {
       let mode = 'pin';
       const overlay = (typeof appendStackedModal === 'function' ? appendStackedModal : null)?.('');
@@ -245,8 +296,8 @@
         overlay.innerHTML = `
             <div class="modal" role="dialog" aria-modal="true" style="max-width:380px;">
               <h3>${escapeHtml(title || t('sec.verify_title'))}</h3>
-              <p style="font-size:13px;color:var(--text-muted);">${escapeHtml(message || t('sec.verify_body'))}</p>
-              <div class="seg" style="margin-bottom:12px;">
+              <p style="font-size:13px;color:var(--text-muted);white-space:pre-line;">${escapeHtml(message || t('sec.verify_body'))}</p>
+              <div class="seg" style="margin-bottom:12px;${settings.recoveryCodeHash ? '' : 'display:none;'}">
                 <button type="button" class="${mode === 'pin' ? 'on' : ''}" data-mode="pin">${escapeHtml(t('sec.use_pin'))}</button>
                 <button type="button" class="${mode === 'recovery' ? 'on' : ''}" data-mode="recovery">${escapeHtml(t('sec.use_recovery'))}</button>
               </div>
@@ -254,8 +305,9 @@
                 placeholder="${escapeHtml(mode === 'pin' ? t('sec.pin_ph') : t('sec.recovery_ph'))}"
                 autocomplete="off" inputmode="${mode === 'pin' ? 'numeric' : 'text'}">
               <div id="secVerifyError" style="color:var(--danger);font-size:12px;min-height:18px;margin-top:6px;"></div>
-              <div class="btn-row" style="margin-top:10px;">
+              <div class="btn-row" style="margin-top:10px;flex-wrap:wrap;">
                 <button class="btn ghost" data-act="cancel">${escapeHtml(t('common.cancel'))}</button>
+                ${skip ? `<button class="btn" data-act="skip">${escapeHtml(skip)}</button>` : ''}
                 <button class="btn primary" data-act="ok">${escapeHtml(t('common.confirm'))}</button>
               </div>
             </div>`;
@@ -264,8 +316,10 @@
         });
         const input = overlay.querySelector('#secVerifyInput');
         focusUnlessMoved(input && (input.closest('.modal-backdrop, [role="dialog"]') || document.body), input, 30);
-        overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => { overlay.remove(); resolve(false); });
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) { overlay.remove(); resolve(false); } });
+        const leave = (v) => { overlay.remove(); resolve(v); };
+        overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => leave(skip ? null : false));
+        overlay.querySelector('[data-act="skip"]')?.addEventListener('click', () => leave(false));
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) leave(skip ? null : false); });
         overlay.querySelector('[data-act="ok"]').addEventListener('click', async () => {
           const val = input.value.trim();
           const err = overlay.querySelector('#secVerifyError');
@@ -275,7 +329,7 @@
             settings.recoveryCodeHash = upgraded;
             if (typeof saveAll === 'function') saveAll();
           });
-          if (r.ok) { overlay.remove(); resolve(true); return; }
+          if (r.ok) { overlay.remove(); resolve(r.by || true); return; }
           if (err) err.textContent = r.until ? t('pin.cooldown', { time: cooldownLeft(r.until) })
             : (mode === 'pin' ? t('sec.pin_invalid') : t('sec.recovery_invalid'));
         });
@@ -297,28 +351,58 @@
     return true;
   }
 
-  async function setupAdminSecurity({ pin, recoveryCodePlain }) {
-    const pinHash = await hashSecret(pin);
+  /** The person whose PIN switching the lock on asks for: the owner already in the book, with a PIN. Or null: a new PIN is chosen. */
+  function ownerWithPin() {
+    const o = getAdminOperator();
+    return o && o.pinHash ? o : null;
+  }
+
+  /**
+   * The lock on, on this computer. NOBODY IS REMOVED: the people travel to every device of the shop, and replacing the
+   * list with one new owner deleted the others there too. An owner who has a PIN keeps it and has to give it (→ false when
+   * it is wrong): a new one would be theirs on every other device. Forgotten, the way out is the lock screen's: `usedCode`,
+   * the recovery code of this computer's last lock (disableSecurity keeps its hash), and then `pin` is their new PIN.
+   * An owner without a PIN gets `pin`; no owner, a new one.
+   */
+  async function setupAdminSecurity({ pin, recoveryCodePlain, usedCode }) {
+    let owner = getAdminOperator();
+    const has = !!(owner && owner.pinHash), recovers = has && usedCode !== undefined;
+    if (recovers) { if (!(await verifyRecoveryCodeDetailed(usedCode, settings.recoveryCodeHash)).ok) return false; }
+    else if (has) {
+      const r = await verifyAdminPinDetailed(pin);
+      if (!r.ok) return false;
+      owner = (operators || []).find(o => o && o.id === r.by) || owner;   // of two owners, the one whose PIN it is
+    }
+    const pinHash = has && !recovers ? owner.pinHash : await hashSecret(pin);
     const recoveryHash = await hashSecret(normalizeRecoveryCode(recoveryCodePlain));
-    const adminId = uid('OP');
-    operators = [{
-      id: adminId,
-      name: t('sec.default_admin_name'),
-      role: t('op.role_admin'),
-      // The access level itself, not read off the title: lib/rbac.js
-      // roleFromLegacy knows "Admin"/"Administrator" but not the Arabic,
-      // Japanese, Turkish or Chinese title this was given, and read the
-      // shop's own owner as an operator the moment the lock went on.
-      roleKey: 'owner',
-      active: true,
-      hourlyRate: 0,
-      pinHash,
-    }];
-    settings.activeOperatorId = adminId;
+    // Read again: a pull may have replaced the list while the PIN was hashed.
+    const now = owner && (operators || []).find(o => o && o.id === owner.id);
+    if (now) {
+      if (!now.pinHash || recovers) now.pinHash = pinHash;
+      if (!now.roleKey) now.roleKey = 'owner';
+      owner = now;
+    } else {
+      owner = {
+        id: uid('OP'),
+        name: t('sec.default_admin_name'),
+        role: t('op.role_admin'),
+        // The access level itself, not read off the title: lib/rbac.js
+        // roleFromLegacy knows "Admin"/"Administrator" but not the Arabic,
+        // Japanese, Turkish or Chinese title this was given, and read the
+        // shop's own owner as an operator the moment the lock went on.
+        roleKey: 'owner',
+        active: true,
+        hourlyRate: 0,
+        pinHash,
+      };
+      operators = [...(operators || []), owner];
+    }
+    settings.activeOperatorId = owner.id;
     settings.operatorLockEnabled = true;
     settings.securityEnabled = true;
     settings.recoveryCodeHash = recoveryHash;
     settings.recoveryCodeCreatedAt = localDateStr();
+    return true;
   }
 
   const api = {
@@ -338,10 +422,13 @@
     copyRecoveryCode,
     downloadRecoveryCode,
     verifyAdminPin,
+    ownersWithPin,
+    ownerAgrees, bookAsksOwner, ownerBeforeRestore,
     promptTypeConfirmModal,
     pinOrRecoveryModal,
     verifyDestructiveGate,
     setupAdminSecurity,
+    ownerWithPin,
   };
 
   Object.assign(global, api);

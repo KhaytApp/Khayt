@@ -248,7 +248,7 @@ public enum CloudReader {
             return Folded(store: base, chain: 0, applied: 0, removed: 0)
         }
         let payloads = try reply.deltas.map { try SyncCrypto.store($0.blob, dek: dek) }
-        let out = try await engine.foldDeltas(base: base, deltas: payloads)
+        let out = try await engine.foldDeltas(base: base, deltas: payloads, asSent: true)
         return Folded(store: out.store, chain: payloads.count,
                       applied: out.applied, removed: out.removed)
     }

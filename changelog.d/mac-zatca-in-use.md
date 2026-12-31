@@ -1,0 +1,1 @@
+- **Mac: a shop that had switched on sending invoices to ZATCA (Phase 2) is told, once on each Mac, that Khayt doesn't send them.** Khayt's invoices don't meet ZATCA's Phase 2 rules yet, so don't count on them having been reported. Finished jobs no longer say "Not submitted"; a job with a recorded result still shows it. Settings says the same under the ZATCA switch.

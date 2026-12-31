@@ -266,13 +266,15 @@ const EXEMPT = new Map([
 ]);
 
 test('every P&L caller hands the rule the time log', () => {
+  // The KPI row keeps the builder's answer in `inputs`, for its notes.
+  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/analytics.js'), 'utf8'), /const inputs = pnlInputsForRange\(\);\n  const netProfit = KhaytPnl\.computePnl\(inputs\)/);
   const missing = [];
   let seen = 0;
   for (const file of sources()) {
     const rel = path.relative(ROOT, file);
     if (EXEMPT.has(rel)) continue;
     const src = fs.readFileSync(file, 'utf8');
-    for (const [name, needs] of [['pnlByPeriod', /timeEntries/], ['computePnl', /labour|pnlInputsForRange\(\)/],
+    for (const [name, needs] of [['pnlByPeriod', /timeEntries/], ['computePnl', /labour|pnlInputsForRange\(\)|computePnl\(inputs\)|^\(?inputs\)?$/],
                                  ['machineProfit', /timeEntries/], ['locationPl', /timeEntries/]]) {
       if (rel === 'lib/pnl-report.js' || rel === 'lib/machine-pl.js') continue;
       for (const call of callsIn(src, name)) {

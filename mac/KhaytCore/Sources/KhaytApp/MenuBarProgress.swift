@@ -490,8 +490,8 @@ enum FloorRead {
 
     /// The dispatcher's first proposal when it has one (`Shop.dispatch`, the
     /// plan "Next up" on the Machines screen already shows); otherwise the
-    /// waiting job (pending or queued) due soonest, one with no due date after
-    /// those that have one, ties in the book's order. Nil when nothing waits.
+    /// first waiting job (pending or queued) in the one job order
+    /// (`Shop.boardSorted`). Nil when nothing waits.
     static func nextUp(_ orders: [Order], proposed: [String], today: Date) -> NextJob? {
         func job(_ order: Order) -> NextJob {
             let day = Order.day(order.dueDate)
@@ -504,18 +504,11 @@ enum FloorRead {
             } ?? .none
             return NextJob(id: order.id, name: order.project.isEmpty ? order.reference : order.project, due: due)
         }
-        let waiting = orders.filter { $0.status == "pending" || $0.status == "queued" }
+        let waiting = orders.filter(\.forOrder.waits)
         for id in proposed {
             if let order = waiting.first(where: { $0.id == id }) { return job(order) }
         }
-        return waiting.enumerated().min { a, b in
-            switch (Order.day(a.element.dueDate), Order.day(b.element.dueDate)) {
-            case let (x?, y?) where x != y: return x < y
-            case (_?, nil): return true
-            case (nil, _?): return false
-            default: return a.offset < b.offset
-            }
-        }.map { job($0.element) }
+        return Shop.boardSorted(waiting, now: today).first.map(job)
     }
 
     @MainActor

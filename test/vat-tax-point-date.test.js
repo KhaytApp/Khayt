@@ -60,7 +60,7 @@ test('the P&L and VAT summary put an accepted quote\'s VAT in its acceptance mon
 });
 
 const sandboxBase = (orders) => ({
-  KhaytTax, KhaytOrderStatus, KhaytPnl, KhaytVatReturn, settings: VAT15, clients: [], printLog: orders, expenses: [],
+  KhaytReportNotes: require('../lib/print-rates.js').reportNotes, KhaytTax, KhaytOrderStatus, KhaytPnl, KhaytVatReturn, settings: VAT15, clients: [], printLog: orders, expenses: [],
   console, orderNetRevenueBase: (o) => money.orderNetRevenueBase(o, { settings: VAT15, clients: [] }),
   orderCurrency: () => 'SAR', convertToBase: (v) => v, orderToBase: (v) => v, fmtMoney: (v) => Number(v).toFixed(2),
   currencySymbol: () => 'SAR', shopName: () => 'Shop', t: (k) => k, toast: () => {},
@@ -111,5 +111,8 @@ test('the desktop Tax summary CSV: VAT in the acceptance month, with its taxable
   assert.equal(lines[3], '2026-10,0,0.00,0.00,1000.00,150.00,0.00,0.00');
   // A plain job: one line, its tax and its base in its own month.
   assert.deepEqual(taxSummaryCsv([plain], '2026-09-01', '2026-09-30').slice(2),
+    ['2026-09,1,1150.00,0.00,1000.00,150.00,0.00,1150.00']);
+  // A finished job nobody has priced is no sale yet: no job counted for it, and no row of zeroes.
+  assert.deepEqual(taxSummaryCsv([plain, { id: 'U', status: 'completed', date: plain.date, price: 0, priceToSet: true }], '2026-09-01', '2026-09-30').slice(2),
     ['2026-09,1,1150.00,0.00,1000.00,150.00,0.00,1150.00']);
 });

@@ -28,7 +28,7 @@ extension Shop {
     func modelFiles(for job: Order) -> [URL] {
         var out: [URL] = []
         for part in job.parts {
-            guard let id = part.printFileId, let file = libraryFile(id: id),
+            guard let id = part.printFileId, let file = namedModel(id: id),
                   let url = modelFile(for: file), !out.contains(url) else { continue }
             out.append(url)
         }
@@ -83,6 +83,12 @@ extension Shop {
         return nil
     }
 
+    /// The nozzle a slice for this printer has to be for, as far as Khayt knows it (`NozzleSize`).
+    func nozzleSize(of machine: Machine) -> NozzleSize {
+        machineRows.first { Shop.asObject($0)?["id"] == .string(machine.id) }
+            .flatMap(Shop.asObject).map { NozzleSize.of(machine: $0) } ?? .unknown
+    }
+
     func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
                       sure: [String]? = nil) async {
         guard let engine else { return }
@@ -129,7 +135,8 @@ extension Shop {
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
                                                model: model, outDir: dir,
                                                heads: headTarget(for: machine, jobId: jobId),
-                                               jobPrinter: jobPrinter(of: machine), material: jobMaterial(jobId))
+                                               jobPrinter: jobPrinter(of: machine), nozzle: nozzleSize(of: machine),
+                                               material: jobMaterial(jobId))
         // The printer's heads cannot take this job (`KhaytEngine.headCheck`):
         // nothing is sliced or sent, and the shop is told why, in its words.
         if let said = input.said {
@@ -138,13 +145,14 @@ extension Shop {
             sendNote = text
             return
         }
-        // None of the slicer's settings fits, or they can't be read or
-        // trusted (`input.key`): the slicer is not run, and the shop is told why, rather
-        // than sent G-code sliced for the slicer's default printer.
+        // None of the slicer's settings fits this printer, or they can't be
+        // read: the slicer is not run, and the shop is told why, rather than
+        // sent G-code sliced for the slicer's default printer.
         if input.stops {
             // In the shop's language: the lib's `problem` is the English of
             // this same key (`lib/slicer-presets.js`, #2758).
-            let why = input.key.map { words.callIt($0, input.params) } ?? input.problem ?? ""
+            let worded = input.key.map { words.callIt($0, input.params) }
+            let why = (worded == input.key ? nil : worded) ?? input.problem ?? ""
             let said = [words.callIt("slicer.fail"), why].filter { !$0.isEmpty }.joined(separator: " ")
             printerProblem[machine.id] = said
             sendNote = said
@@ -163,7 +171,7 @@ extension Shop {
                         done.resume(returning: .failure(.producedNothing(input.problem ?? ""))); return
                     }
                     // By the slicer's own name for it, which says the plate.
-                    let look = SlicerRun.look(at: gcode, of: input.model)
+                    let look = SlicerRun.look(at: gcode, of: input.model, slicer: slicer)
                     if let problem = look.problem {
                         done.resume(returning: .failure(problem)); return
                     }
@@ -214,6 +222,9 @@ extension Shop {
                                 // Nobody is asked between the slice and the send here: sent, not started, and why.
                                 waits: unseen ? words.callIt("sc.objects_unsure") + ". " + words.callIt("sc.objects_unsure_hint")
                                     + " " + words.callIt("mac.sf_label_objects") : nil)
+            if input.unseenSettings, printerProblem[machine.id] == nil, let note = sendNote {
+                sendNote = note + " " + words.callIt("mac.sf_unseen_settings")
+            }
         }
     }
 

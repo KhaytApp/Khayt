@@ -173,6 +173,35 @@ struct MaintenanceTests {
     }
 }
 
+extension MaintenanceTests {
+    /// `test/fixtures/maintenance-word-vectors.json`: the desktop's cases for the badge's word.
+    @Test("a task past its interval says overdue; its level stays as it was")
+    func word() async throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { url.deleteLastPathComponent() }
+        let data = try Data(contentsOf: url.appending(path: "test/fixtures/maintenance-word-vectors.json"))
+        guard case .object(let o) = try JSONDecoder().decode(JSONValue.self, from: data),
+              case .string(let at)? = o["now"], case .array(let cases)? = o["cases"] else {
+            Issue.record("the cases could not be read"); return
+        }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let now = try #require(iso.date(from: at))
+        #expect(cases.count >= 15)
+        let engine = try KhaytEngine()
+        for case .object(let c) in cases {
+            guard case .object(var task)? = c["task"], case .number(let meter)? = c["meter"] else { continue }
+            task["id"] = .string("T1"); task["machineId"] = .string("M1")
+            let card = try await engine.maintenance(
+                machineId: "M1", tasks: [.object(task)], jobs: [Self.job("J1", machine: "M1", hours: meter)],
+                machine: .object(["id": .string("M1")]), now: now)
+            let got = try #require(card.tasks.first)
+            #expect(c["status"] == .string(got.status), "\(c["name"] ?? .null)")
+            #expect(c["word"] == .string(got.word), "\(c["name"] ?? .null)")
+        }
+    }
+}
+
 private extension KhaytEngine.MaintenanceCard {
     func status(of id: String) -> String? { tasks.first { $0.id == id }?.status }
 }

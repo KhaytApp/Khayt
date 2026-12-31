@@ -50,7 +50,7 @@ test('a four-filament Full Spectrum conversion leaves printable_area alone', () 
       printer_model: 'X1C', printable_area: area, nozzle_diameter: ['0.4'],
       filament_colour: ['#FF0000', '#00AA00', '#0000FF', '#FFFF00', '#FF00FF'], filament_type: ['PLA', 'PLA', 'PLA', 'PLA', 'PLA'],
     }) },
-  ]), { targetId: 'ignored', targetProfile: { id: 'c-mix', name: 'Mix', flavour: 'bambu', maxColors: 4, supportsMixedFilament: true, printerModel: 'Mix' }, fullSpectrum: true });
+  ]), { targetId: 'ignored', targetProfile: { id: 'c-mix', name: 'Mix', flavour: 'bambu', maxColors: 4, supportsMixedFilament: true, printerModel: 'Mix', bed: { x: 256, y: 256, z: 250 } }, fullSpectrum: true });
   assert.equal(r.report.fullSpectrum, true);
   assert.deepEqual(JSON.parse(openZip(r.buffer).file('Metadata/project_settings.config').toString()).printable_area, area);
 });

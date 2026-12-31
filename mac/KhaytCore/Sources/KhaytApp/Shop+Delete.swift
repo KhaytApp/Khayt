@@ -211,14 +211,22 @@ extension Shop {
                                          skipped: chosen.count - free.count,
                                          inventory: inventoryRows, expenses: expenseRows,
                                          unlinked: [wasteRows, timeEntryRows, loyaltyRows],
+                                         everywhere: deletesEverywhere(free.count),
                                          words: words).joined(separator: "\n"))
     }
+
+    /// More jobs than this at once, in a shop that syncs, and the delete is no slip of one row: they go
+    /// from every device. The question says so, and a checked backup is written first (Dev Hub, Dec 25).
+    nonisolated static let manyJobs = 20
+
+    func deletesEverywhere(_ count: Int) -> Bool { count > Self.manyJobs && cloudShopId != nil }
 
     /// What the job question says under its title: which jobs, what goes with
     /// them, what stays, what was left out, and that Undo brings it back.
     static func jobDeleteLines(ids: [String], names: [String], skipped: Int,
                                inventory: [JSONValue], expenses: [JSONValue],
-                               unlinked: [[JSONValue]], words: Words) -> [String] {
+                               unlinked: [[JSONValue]], everywhere: Bool = false,
+                               words: Words) -> [String] {
         let wanted = Set(ids)
         func pointsAt(_ row: JSONValue) -> Bool {
             guard let o = asObject(row), let id = plainString(o["orderId"]) else { return false }
@@ -238,6 +246,10 @@ extension Shop {
                 lines.append(words.callIt("mac.delete_and_more",
                                           ["n": .number(Double(names.count - deleteNamesShown))]))
             }
+            lines.append("")
+        }
+        if everywhere {
+            lines.append(words.callIt("mac.delete_jobs_everywhere"))
             lines.append("")
         }
         lines.append(words.callIt("mac.delete_jobs_goes"))
@@ -287,20 +299,45 @@ extension Shop {
 
     /// Delete the jobs the shop confirmed. Each is asked about again inside
     /// the write, and any the rule now refuses is left and counted.
-    func deleteJobs(_ ids: [Order.ID]) async {
+    ///
+    /// A published job is looked up first: an approval or a payment nobody
+    /// here has seen keeps it (`answersBeforeDelete`). `look` is a test's list.
+    func deleteJobs(_ asked: [Order.ID],
+                    look: (@MainActor @Sendable () async throws -> JSONValue)? = nil) async {
         moveProblem = nil
         moveNotices = []
         guard permitted("orders", "delete") else { return }
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return }
         guard let engine else { moveProblem = words.callIt("mac.move_no_engine"); return }
-        // The links that are up, read BEFORE the records go.
-        let published = ids.filter { isPortalPublished($0) }.compactMap { id in portalToken(id).map { (id, $0) } }
-        // On the stack at the click, against the write below (`PendingUndo`).
+        // On the stack at the click, against the look and the write below (`PendingUndo`).
         let pending: PendingUndo<[JSONValue]> =
             pendingUndo(named: words.callIt("mac.delete_jobs_action")) { shop, gone in
                 shop.putBackJobs(gone, in: build)
             }
         defer { pending.drop() }
+        let looked = portalReachable
+        let kept = await answersBeforeDelete(asked, look: look)
+        let ids = asked.filter { kept[$0] == nil }
+        let stayed = saidKept(kept, ofOne: asked.count == 1)
+        guard !ids.isEmpty else { moveNotices = stayed.map { [$0] } ?? []; return }
+        if deletesEverywhere(ids.count) {
+            do {
+                try await Backups.writeChecked(for: build, engine: engine, holding: Set(ids))
+                lastBackup = Backups.lastBackupDay(in: Backups.directory(for: build))
+            } catch is Backups.JobsGone {
+                // The list on screen is older than the book: shown again as it is.
+                await load(source)
+                moveNotices = stayed.map { [$0] } ?? []
+                moveProblem = words.callIt("mac.delete_jobs_gone")
+                return
+            } catch {
+                moveNotices = stayed.map { [$0] } ?? []
+                moveProblem = words.callIt("mac.delete_no_backup", ["why": .string(self.said(error))])
+                return
+            }
+        }
+        // The links that are up, read BEFORE the records go.
+        let published = ids.compactMap { pageToTakeDown($0) }
         var outcome: KhaytEngine.Deleted?
         do {
             try await StoreWriter.updateAsync(build) { root in
@@ -310,7 +347,7 @@ extension Shop {
             let gone = Set(outcome.deletedIds)
             // A link taken down below comes back down: Undo restores the job
             // without claiming a page that is no longer there.
-            let downed = Set(published.map(\.0)).intersection(gone)
+            let downed = Set(published.map(\.jobId)).intersection(gone)
             pending.keepUnlessEmpty(outcome.deleted.map { Self.unpublished($0, downed) })
             if let s = selection, gone.contains(s) { selection = nil }
             jobSelection.subtract(gone)
@@ -320,8 +357,9 @@ extension Shop {
             if !outcome.skipped.isEmpty {
                 said.append(words.callIt("mac.delete_jobs_skipped", ["n": .number(Double(outcome.skipped.count))]))
             }
+            if let stayed { said.append(stayed) }
             moveNotices = said
-            await takeDownLinks(published.filter { downed.contains($0.0) }.map(\.1), engine: engine)
+            await takeDownLinks(published.filter { downed.contains($0.jobId) }, looked: looked, engine: engine)
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {

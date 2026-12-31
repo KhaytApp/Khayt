@@ -9,59 +9,12 @@ import KhaytCore
 /// `POST /api/printer/{machineId}/{pause|resume|stop}`, so the phone sends the
 /// printer exactly what the Mac's button would: the same command table
 /// (`lib/printer-commands.js`), the same host allowlist, the same MQTT
-/// session for a Bambu.
+/// session for a Bambu. The route itself is `phonePrinterCommand` (Shop+PhoneStops.swift).
 ///
 /// The route takes a SIGNED, enrolled phone only (`LanServer`): this moves a
 /// machine. The Mac's staff lock is about the person at THIS Mac and is not
 /// asked; the phone is the owner's, enrolled with the owner PIN.
 extension Shop {
-    /// The phone's answer: an HTTP status and a JSON body,
-    /// `{"ok":true,"state":…}` or `{"ok":false,"reason":…,"message":…}`.
-    func phonePrinterCommand(_ machineId: String, _ verb: PrinterVerb) async -> (Int, String) {
-        // lock: system — a paired phone's printer command; the LAN route takes a signed enrolled device only, and the cloud relay a sealed command from a write-role member holding the shop key.
-        func refuse(_ status: Int, _ reason: String, _ message: String? = nil) -> (Int, String) {
-            var body: [String: JSONValue] = ["ok": .bool(false), "reason": .string(reason)]
-            if let message { body["message"] = .string(message) }
-            return (status, Self.json(body))
-        }
-        guard let engine else { return refuse(503, "busy") }
-        guard let machine = machinesInUse.first(where: { $0.id == machineId }) else {
-            return refuse(404, "not-found")
-        }
-        if let why = PrinterWatch.notWatched(machine) {
-            return refuse(409, why == .noConnection ? "not-connected" : "not-watched")
-        }
-        let type = machine.printerApi?.type ?? ""
-        await learnPrinterVerbs(type)
-        guard PrinterControl.offers(verb, printerVerbs[type]) else {
-            return refuse(409, "unsupported")
-        }
-        printerBusy.insert(machine.id)
-        defer { printerBusy.remove(machine.id) }
-        do {
-            try await printers.commanding(machine, shop: self) {
-                try await PrinterControl.send(verb, to: machine, engine: engine, build: source.build)
-            }
-        } catch PrinterControl.Failure.noJob {
-            return refuse(409, "no-job")
-        } catch PrinterControl.Failure.unsupported(let why) {
-            return refuse(409, "unsupported", why)
-        } catch {
-            // It may have reached the printer all the same.
-            printers.phoneCommandSent(machine.id)
-            let said = PrinterWatch.problem(error, words)
-            printerProblem[machine.id] = said
-            return refuse(502, "refused", said)
-        }
-        printerProblem[machine.id] = nil
-        printers.phoneCommandSent(machine.id)
-        // Asked straight away, as the card does, so the phone's answer carries
-        // what the printer says now rather than what it said before.
-        await printers.refresh(machine, shop: self)
-        let state = printers.readings[machine.id]?.status?.state
-        return (200, Self.json(["ok": .bool(true), "state": state.map(JSONValue.string) ?? .null]))
-    }
-
     /// A paired phone saying a machine's plate is empty: its "Bed is clear"
     /// (leftovers from a print that ended badly) and "Taken off" (a finished
     /// print). Both are the same sentence to the book: `bedClearedAt` on the

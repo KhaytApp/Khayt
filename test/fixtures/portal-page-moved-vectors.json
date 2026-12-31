@@ -1,0 +1,392 @@
+{
+ "about": "See scripts/write-portal-page-moved-vectors.js",
+ "ctx": {
+  "settings": {
+   "currency": "SAR",
+   "cloud": {
+    "enabled": true,
+    "shopId": "shop1"
+   }
+  },
+  "clients": [],
+  "orders": [],
+  "shopName": "Khayt",
+  "shopAddress": "",
+  "today": "2026-12-24",
+  "now": 1798102800000
+ },
+ "vectors": [
+  {
+   "why": "it wasn't paid at the store: the page asks for the balance",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1",
+    "storePaidUnknown": true
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "want": {
+    "moved": true,
+    "page": {
+     "status": "pending",
+     "paid": false,
+     "balanceDue": "100.00",
+     "due": 10000
+    }
+   }
+  },
+  {
+   "why": "reserved at the store, then not collected",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1",
+    "storePaidUnknown": true,
+    "storePaidReserved": true
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "want": {
+    "moved": true,
+    "page": {
+     "status": "pending",
+     "paid": false,
+     "balanceDue": "100.00",
+     "due": 10000
+    }
+   }
+  },
+  {
+   "why": "the payment is recorded",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "want": {
+    "moved": true,
+    "page": {
+     "status": "pending",
+     "paid": true,
+     "balanceDue": null,
+     "due": null
+    }
+   }
+  },
+  {
+   "why": "the store's payment is recorded",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1",
+    "storePaidUnknown": true
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "want": {
+    "moved": true,
+    "page": {
+     "status": "pending",
+     "paid": true,
+     "balanceDue": null,
+     "due": null
+    }
+   }
+  },
+  {
+   "why": "part of it is recorded",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 40,
+    "paymentStatus": "partial",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "want": {
+    "moved": true,
+    "page": {
+     "status": "pending",
+     "paid": false,
+     "balanceDue": "60.00",
+     "due": 6000
+    }
+   }
+  },
+  {
+   "why": "the status moves",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "after": {
+    "id": "J",
+    "status": "printing",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "want": {
+    "moved": true,
+    "page": {
+     "status": "printing",
+     "paid": false,
+     "balanceDue": "100.00",
+     "due": 10000
+    }
+   }
+  },
+  {
+   "why": "the price changes",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 120,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "want": {
+    "moved": true,
+    "page": {
+     "status": "pending",
+     "paid": false,
+     "balanceDue": "120.00",
+     "due": 12000
+    }
+   }
+  },
+  {
+   "why": "a note for the shop alone: the page is the same",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1"
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1",
+    "notes": "call first"
+   },
+   "want": {
+    "moved": false,
+    "page": {
+     "status": "pending",
+     "paid": false,
+     "balanceDue": "100.00",
+     "due": 10000
+    }
+   }
+  },
+  {
+   "why": "nothing the page shows: a newer version of the job",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1",
+    "rev": 3
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": "tok1",
+    "rev": 4,
+    "updatedAt": "2026-12-24T09:00:00.000Z"
+   },
+   "want": {
+    "moved": false,
+    "page": {
+     "status": "pending",
+     "paid": false,
+     "balanceDue": "100.00",
+     "due": 10000
+    }
+   }
+  },
+  {
+   "why": "not published",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": false,
+    "trackingToken": "tok1"
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": false,
+    "trackingToken": "tok1"
+   },
+   "want": {
+    "moved": false,
+    "page": null
+   }
+  },
+  {
+   "why": "no link to publish it under",
+   "before": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": ""
+   },
+   "after": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "currency": "SAR",
+    "date": "2026-12-20",
+    "cloudPublished": true,
+    "trackingToken": ""
+   },
+   "want": {
+    "moved": false,
+    "page": null
+   }
+  }
+ ]
+}

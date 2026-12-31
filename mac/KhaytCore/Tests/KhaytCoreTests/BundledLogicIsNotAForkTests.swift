@@ -138,6 +138,8 @@ struct BundledLogicIsNotAForkTests {
             //
             //     if (typeof module !== 'undefined' && module.exports) module.exports = api;
             //
+            // (or one name added to it, `module.exports.reportNotes = api`, in a file with two rules)
+            //
             // And the IMPORT, which two modules use to pick between `require`
             // and the global — also correct, and also caught by a first draft
             // that only knew about exports:
@@ -145,7 +147,7 @@ struct BundledLogicIsNotAForkTests {
             //     const units = (typeof module !== 'undefined' && module.exports)
             //       ? require('./inventory-units.js') : globalThis.KhaytInventoryUnits;
             let guarded = stripped
-                .replacing(#/if\s*\(\s*typeof\s+module\s*!==\s*['"]undefined['"]\s*&&\s*module\.exports\s*\)\s*module\.exports\s*=\s*[A-Za-z_$][A-Za-z0-9_$]*\s*;?/#,
+                .replacing(#/if\s*\(\s*typeof\s+module\s*!==\s*['"]undefined['"]\s*&&\s*module\.exports\s*\)\s*module\.exports(?:\.[A-Za-z_$][A-Za-z0-9_$]*)?\s*=\s*[A-Za-z_$][A-Za-z0-9_$]*\s*;?/#,
                            with: "")
                 .replacing(#/typeof\s+module\s*!==\s*['"]undefined['"]\s*&&\s*module\.exports/#,
                            with: "")

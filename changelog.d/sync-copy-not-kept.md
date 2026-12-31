@@ -1,0 +1,4 @@
+- When the disk is full and Khayt can't save a copy of what a sync replaced, it now says so and keeps trying while it is open. Before, the copy was never saved.
+- Khayt tells you when that copy is saved after all, and tries once more when you quit.
+- When one sync replaces more than 500 of your changes, Khayt now keeps every one of them. Before, it kept 500 and only counted the rest.
+- Closing Khayt while a sync is still writing down copies it replaced no longer loses the rest: quitting, "Restart to update" and closing the window now write them too, and the notice that asked you to leave Khayt open goes as soon as they are written, also after you locked the shop.

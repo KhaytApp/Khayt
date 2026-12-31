@@ -84,7 +84,7 @@ async function exportQuoteApprovalPage(orderId) {
   const bizName = shopName() || 'Khayt';
   const contactEmail = settings.email || '';
   const contactPhone = settings.phone || '';
-  const cur = currencySymbol();
+  const cur = orderCurrencySymbol(order);
   const _tp = KhaytTax.profileFromSettings(settings);
   const _t = KhaytTax.computeTax(+order.price || 0, _tp);
   const vatRate = _tp.rates.reduce((sum, r) => sum + r.percent, 0);
@@ -108,7 +108,7 @@ async function exportQuoteApprovalPage(orderId) {
     <tr>
       <td>${i + 1}. ${escapeHtml(p.name || '')}</td>
       <td style="text-align:center;">${qty}</td>
-      <td>${escapeHtml(p.material || '')}</td>
+      <td>${escapeHtml(shownMaterial(p.material) || '')}</td>
       <td style="text-align:end;">${fmtMoney(unitPrice)} ${cur}</td>
       <td style="text-align:end;">${fmtMoney(lineTotal)} ${cur}</td>
     </tr>`;

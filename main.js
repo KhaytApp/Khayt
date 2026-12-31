@@ -199,6 +199,7 @@ const moonrakerHistory = require('./lib/moonraker-history');
 // same machines. Two readings of the same JSON would be two opinions about
 // whether a shop's print is nearly done.
 const moonraker = require('./lib/moonraker');
+const filamentSensors = require('./lib/filament-sensors');
 /**
  * Which filament sensors each Klipper machine publishes, by machine id.
  *
@@ -418,7 +419,7 @@ const {
   reconcileMainOwned,
   recoverStoreRaw,
   diskRoom,
-  isGoodBackupCopy,
+  isGoodBackupCopy, backupJobCount,
   writeFileAtomic,
   syncLanServerStoreFromDisk,
   migrateLanApiSecrets,
@@ -618,6 +619,13 @@ ipcMain.handle('hub:export-csv-bundle', async (_e, files) => {
 
 // When main last checked the owner's PIN or the recovery code itself. One check, one wipe.
 let ownerProvenAt = 0;
+let peopleProvenAt = 0;
+/** For the people alone (printer-permission.js guardPeople): the new PIN is typed AFTER the check, so longer than a wipe's. */
+const ownerProvenLately = () => { const age = Date.now() - peopleProvenAt; return peopleProvenAt > 0 && age >= 0 && age < 10 * 60 * 1000; };
+/** That check, spent: one PIN, one restore. */
+const takeOwnerProof = () => { const ok = ownerProvenLately(); peopleProvenAt = 0; return ok; };
+/** What the pulls of this session brought about the shop's people: another device's own change is not asked for again. */
+const pulledPeople = { rights: new Map(), gone: new Set() };
 async function sayNothingWiped(win, why) {
   await dialog.showMessageBox(win || undefined, {
     type: 'error', buttons: ['OK'], title: 'Full wipe',
@@ -1295,7 +1303,8 @@ ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   // any other kind ('manual', before a restore / import / upgrade) ALWAYS writes a new
   // time-stamped file (lib/safe-names.js backupFileFor).
   const kind = opts && typeof opts === 'object' && typeof opts.kind === 'string' ? opts.kind : 'daily';
-  const target = safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
+  // Before every job is deleted: a name housekeeping never rotates away.
+  const target = kind === 'pre-clear' ? { filename: upgradeBackup.preWipeBackupName(new Date().toISOString()), keepIfGood: false } : safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
   const filename = target.filename;
   const fullPath = path.join(backupsDir(), filename);
   // Dec 3 review, item 16. A good backup already written today is KEPT: the day's first copy is
@@ -1317,6 +1326,8 @@ ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   // left a truncated backup that looked like a good one until the day it was needed.
   const wrote = await writeFileAtomic(fullPath, encrypted);
   if (!wrote.ok) return wrote;
+  // Read back: the window deletes every job on the strength of this one, so it must hold as many as it says.
+  if (kind === 'pre-clear' && !(Number.isInteger(opts.jobs) && backupJobCount(fullPath) === opts.jobs)) return { ok: false, error: 'the backup did not read back' };
   // Keep only the most recent 30 backups
   // Rotation keeps the 30 most recent DAILY backups. Pre-upgrade backups are
   // excluded from both the count and the deletion: a shop that opens the app on
@@ -1387,8 +1398,9 @@ function writePreRestoreCopy(book) {
   return target.filename;
 }
 
-async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
-  let refused = [];
+/** `people`: the window's answer to its question, 'copy' (an owner's PIN was given) or anything else: they stay as they are. */
+async function restoreSnapshotForWindow(parsed, event, label, { why = {}, people: wanted } = {}) {
+  let refused = [], peopleKept = false;
   if (typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION) {
     console.error(`${label}: the store on disk is from a newer ${FLAVOR_NAME}; not restoring over it`);
     return null;
@@ -1419,6 +1431,10 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
       refused = g.refused.slice();
       try { event.sender.send('hub:restore-refused', g.refused.slice()); } catch (_) { /* window gone */ }
     }
+    // The people and the recovery code ask for an owner's PIN of the book being replaced; the window asked for it first.
+    const people = PrinterPermission.restorePeople(parsed, disk, { proven: wanted === 'copy' && takeOwnerProof() });
+    parsed = people.store;
+    peopleKept = people.kept;
   } catch (e) { console.error(`${label}: role guard failed:`, e && e.message); return null; }
   // Decrypting the backup and sealing it again are both keychain work. Explain once first.
   await maybeShowKeychainExplanation(BrowserWindow.fromWebContents(event.sender));
@@ -1431,6 +1447,7 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
   } catch (e) { why.code = 'no_copy'; console.error(`${label}: no copy of the current book could be kept, so nothing was restored:`, e && e.message); return null; }
   if (!r.ok) { console.error(`${label}:`, r.error); return null; }
   machineSecrets.forget();          // a printer's key may have changed with it
+  peopleProvenAt = 0;               // that PIN was the replaced book's
   _diskStoreVersion = typeof r.masked.version === 'number' ? r.masked.version : _diskStoreVersion;
   // `__refused` travels with the book (normalizeStoreSnapshot drops keys it
   // does not know), so the window can skip "Restore successful" over a
@@ -1442,23 +1459,32 @@ async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
   if (refused.length) extra.__refused = refused;
   if (Array.isArray(r.reenter) && r.reenter.length) extra.__reenter = r.reenter;
   if (keptAs) extra.__keptAs = keptAs;
+  if (peopleKept) extra.__peopleKept = true;
   return JSON.stringify(Object.keys(extra).length ? Object.assign({}, r.masked, extra) : r.masked);
 }
 
 // What a backup holds, counted before it replaces the book (lib/book-summary.js): the lists'
 // lengths only, so nothing is decrypted.
-ipcMain.handle('hub:backup-summary', async (_e, backupPath) => {
+/** What a copy holds, counted, whose cloud shop it is, and in the same shop what the next sync undoes (lib/book-summary.js).
+ *  `unsent`: the window's list of what this computer hasn't sent. */
+function copySummary(copy, unsent) {
+  let now = null;
+  try { now = readStoreDecryptedFromDisk(); } catch (e) { now = null; }
+  return Object.assign(require('./lib/book-summary.js').forRestore(copy, now, unsent), { asksOwner: PrinterPermission.restorePeople(copy, now).asks });
+}
+
+ipcMain.handle('hub:backup-summary', async (_e, backupPath, unsent) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
   if (!fs.existsSync(safe)) return null;
-  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8')), unsent); }
   catch (e) { return null; }
 });
 
 // A restore point, counted the same way before it replaces the book.
-ipcMain.handle('hub:restore-point-summary', async (_e, filename) => {
+ipcMain.handle('hub:restore-point-summary', async (_e, filename, unsent) => {
   const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
   if (!fs.existsSync(safe)) return null;
-  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  try { return copySummary(safeJsonParse(await fs.promises.readFile(safe, 'utf8')), unsent); }
   catch (e) { return null; }
 });
 
@@ -1466,19 +1492,19 @@ ipcMain.handle('hub:restore-point-summary', async (_e, filename) => {
 // write chain, exactly as a backup is: the role guard, the current book kept in Backups first, then
 // the write (#3078 review: these used to replace the book in the window and save it from there).
 // → { ok: true, json } | { ok: false, code: 'no_copy' | 'refused' }.
-ipcMain.handle('hub:restore-snapshot', async (event, snapshot) => {
+ipcMain.handle('hub:restore-snapshot', async (event, snapshot, people) => {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return { ok: false, code: 'refused' };
   const why = {};
-  const json = await restoreSnapshotForWindow(snapshot, event, 'hub:restore-snapshot', why);
+  const json = await restoreSnapshotForWindow(snapshot, event, 'hub:restore-snapshot', { why, people });
   return json ? { ok: true, json } : { ok: false, code: why.code || 'refused' };
 });
 
-ipcMain.handle('hub:restore-backup', async (event, backupPath) => {
+ipcMain.handle('hub:restore-backup', async (event, backupPath, people) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
   if (!fs.existsSync(safe)) return null;
   try {
     const parsed = safeJsonParse(await fs.promises.readFile(safe, 'utf8'));
-    return await restoreSnapshotForWindow(parsed, event, 'hub:restore-backup');
+    return await restoreSnapshotForWindow(parsed, event, 'hub:restore-backup', { people });
   } catch (e) {
     console.error('hub:restore-backup error:', e);
     return null;
@@ -1522,13 +1548,13 @@ ipcMain.handle('hub:list-restore-points', async () => {
   }));
 });
 
-ipcMain.handle('hub:read-restore-point', async (event, filename) => {
+ipcMain.handle('hub:read-restore-point', async (event, filename, people) => {
   const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
   if (!fs.existsSync(safe)) return null;
   try {
     const parsed = safeJsonParse(await fs.promises.readFile(safe, 'utf8'));
     // Only ever called to restore it (renderer/settings.js openRestorePointsModal).
-    return await restoreSnapshotForWindow(parsed, event, 'hub:read-restore-point');
+    return await restoreSnapshotForWindow(parsed, event, 'hub:read-restore-point', { people });
   } catch (e) { console.error('hub:read-restore-point error:', e); return null; }
 });
 
@@ -1685,14 +1711,13 @@ const slicerPresets = require('./lib/slicer-presets');
  * filament it accepts, flattened and written into the slice's own temp folder. Returns
  * { presets } or { error } — never throws; a slice without presets is still attempted.
  */
-function bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts) {
+function bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts, material, more) {
   // "Never throws" is a promise runSlice relies on: it already made outDir, and a throw
   // here skipped the cleanup and left the temp folder behind.
-  try { return bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts); }
+  try { return bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts, material, more); }
   catch (e) {
     const error = `Could not read the slicer's settings (${String((e && e.message) || e).slice(0, 120)}).`;
-    // For a printer with heads, a slice without its presets would go to T0 blind.
-    return heads ? { stop: true, error } : { error };
+    return { stop: true, error };
   }
 }
 
@@ -1725,11 +1750,12 @@ async function readHeadFacts(modelPath) {
   return { settingsXml: text(SlicerProject.MODEL_SETTINGS_MEMBER), painted, objectIds: SlicerProject.buildObjectIds(text('3D/3dmodel.model')) };
 }
 
-function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts) {
+function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts, material, { send, byHand } = {}) {
   // The choice sheet's question (hub:slice-plan): what WOULD be sliced, and on
   // which heads. A slicer or project Khayt does not write the settings for
   // is sliced as it is: the sheet says so and maps no heads.
   const planOnly = !!(heads && heads.planOnly);
+  const job = jobPrinter && typeof jobPrinter === 'object' ? jobPrinter : { name: jobPrinter };
   if (slicerFamily(slicerPath) !== 'orca' || !usesDefaultArgs(args, slicerPath)) return planOnly ? { planOnly: true, asIs: true } : {};
   let entries = null;
   // A project's own settings, to tell one the slicer will refuse
@@ -1754,15 +1780,18 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   };
   const roots = slicerPresets.presetRoots(slicerPath, { platform: process.platform, home: require('os').homedir(), env: process.env })
     .find((r) => { try { return fs.statSync(r.dir).isDirectory(); } catch (_) { return false; } });
-  if (!roots) return planOnly ? { planOnly: true, error: 'Open the slicer once and pick your printer, so Khayt can use its settings.' }
-    : { error: 'Open the slicer once and pick your printer, so Khayt can use its settings.' };
+  if (!roots) {
+    const lost = { key: 'slicer.no_profiles', error: 'Khayt can\'t find your slicer\'s settings. Open the slicer once and pick your printer.' };
+    return planOnly ? { planOnly: true, presetError: lost } : Object.assign({ stop: true }, lost);
+  }
   let conf = '';
   try { conf = fs.readFileSync(roots.confFile, 'utf8'); } catch (_) { /* no config yet */ }
   const presetRoots = { conf, user: roots.user, system: roots.system, bundled: roots.bundled };
   // WHICH printer (lib/slicer-presets.js printerFor): the job's machine, then
   // the project's own printer, then the one last used in the slicer. A U1
   // project is no longer sliced for whatever was picked there last.
-  const pick = slicerPresets.printerFor(io, presetRoots, { jobPrinter, projectConfig });
+  const pick = slicerPresets.printerFor(io, presetRoots, Object.assign({ jobPrinter: job.name, projectConfig },
+    job.size ? { nozzle: job.size } : {}, job.stop === 'disagree' ? { nozzleDiffers: job.sizes } : {}));
   if (planOnly) {
     // The sheet (Figma 143:151): the printer and the rule that chose it, the
     // process, and each filament's proposed head. Nothing is written.
@@ -1773,11 +1802,19 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
       ? require('./lib/head-map').proposal({ plan, projectConfig, settingsXml: hf.settingsXml, painted: hf.painted,
           loaded: heads.loaded, count: heads.count, material: heads.material, substitutes: heads.substitutes })
       : null;
-    const r = slicerPresets.choosePresets(io, presetRoots, pick.machine ? { machine: pick.machine } : undefined);
+    // Nobody names the material: asked before the sheet, so that its answer is on it.
+    if (pick.ok !== false && proposal && proposal.unsaid.length) return { planOnly: true, plan, proposal, painted: !!hf.painted, names: null, presetError: askMaterial(proposal.unsaid) };
+    // Without heads, what it will be sliced with is known here already: named on the sheet, or refused.
+    const need = proposal ? null : require('./lib/head-map').needWithoutHeads({ plan, projectConfig, settingsXml: hf.settingsXml, painted: hf.painted, material: heads.material, byHand: handNames(byHand) });
+    if (!proposal && !need && pick.ok !== false) return { planOnly: true, plan, proposal, painted: !!hf.painted, names: null, presetError: askMaterial([]) };
+    const r = pick.ok === false ? pick : slicerPresets.choosePresets(io, presetRoots, Object.assign({}, pick.machine ? { machine: pick.machine } : {}, need ? { filaments: need } : {}));
     return { planOnly: true, plan, proposal, painted: !!hf.painted,
-      names: r.ok ? { machine: r.machine.name, process: r.process.name, printerFrom: pick.source } : null,
-      presetError: r.ok ? null : { error: r.error, key: r.key || null } };
+      forPrinter: r.ok ? printerNames(r.machine.name) : [],
+      names: r.ok ? Object.assign({ machine: r.machine.name, process: r.process.name, printerFrom: pick.source }, proposal ? {} : { filament: r.filament.name }) : null,
+      presetError: r.ok ? null : Object.assign({ error: r.error, key: r.key || null, params: r.params || {} }, questionOf(r)) };
   }
+  // Named and not found, or with a nozzle nobody knows: no slice, and never for the printer used last.
+  if (pick.ok === false) return Object.assign({ error: pick.error, code: pick.code, key: pick.key, params: pick.params, stop: true }, questionOf(pick));
   // EACH FILAMENT ON A HEAD THAT HOLDS IT (P0, Nov 29; the Mac's
   // SlicerRun.sliceInput). Where Khayt writes the settings, for a printer with
   // heads: the filaments put on the heads that hold them, one preset per head,
@@ -1792,20 +1829,87 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
     // `substitutes`: the job's saved ones ("Use for this job too").
     heady = require('./lib/head-map').forSlice({ plan, projectConfig, settingsXml: hf.settingsXml, baseSettings,
       painted: hf.painted, loaded: heads.loaded, count: heads.count, material: heads.material,
-      chosen: heads.chosen, substitutes: heads.substitutes });
+      chosen: heads.chosen, substitutes: heads.substitutes, byHand: handNames(byHand) });
+    if (heady && heady.ask === 'material') return Object.assign({ stop: true }, askMaterial(heady.heads));
     if (heady && !heady.ok) return { stop: true, verdict: heady.verdict, error: 'The printer\'s heads cannot take this job.' };
   }
-  const want = Object.assign({}, pick.machine ? { machine: pick.machine } : {}, heady ? { filaments: heady.want.filaments } : {});
+  // No heads reported: the job's or the project's own material decides, by the same rule.
+  const need = heady ? heady.want.filaments : require('./lib/head-map').needWithoutHeads(Object.assign({ plan: require('./lib/slicer-project.js').plan(modelPath, entries, foreign === true), projectConfig, material, byHand: handNames(byHand) }, headFacts || {}));
+  // Nobody names the material. A send asks; a quote goes by the slicer's own choice and says which it was.
+  if (!need && send) return Object.assign({ stop: true }, askMaterial([]));
+  const want = Object.assign({}, pick.machine ? { machine: pick.machine } : {}, need ? { filaments: need } : {});
   const r = slicerPresets.choosePresets(io, presetRoots, Object.keys(want).length ? want : undefined);
-  // For a printer with heads, a slice without its presets would go to T0 blind: stop.
-  if (!r.ok) return { error: r.error, code: r.code, key: r.key, stop: !!heads };
+  // No profile that fits is no slice: the slicer's own defaults are for no printer the shop has.
+  if (!r.ok) return Object.assign({ error: r.error, code: r.code, key: r.key, params: r.params, stop: true }, questionOf(r));
+  // Another material's settings, chosen by hand: only with the person's yes to exactly that.
+  // And never one the send checks would stop: what the head holds is asked again here, right before the slice.
+  const unsure = (need || []).map((n, slot) => {
+    if (!n || !n.byHand) return null;
+    const type = [].concat((r.filaments[slot] || {}).filament_type)[0] || 'PLA';
+    return (slicerPresets.handChoiceDiffers(n.type, type) && !slicerPresets.yesFor(byHand[slot].sure, n.type, type)) || slicerPresets.headHolds(type, heads && heads.reported, slot) ? { slot, material: n.type } : null;
+  }).filter(Boolean);
+  if (unsure.length) {
+    const params = { material: unsure[0].material, printer: r.machine.name };
+    return Object.assign({ stop: true, key: 'slicer.no_material_profile', params, error: `The slicer has no ${params.material} profile that fits "${params.printer}".` }, questionOf({ code: 'material-missing', missing: unsure, params }));
+  }
+  // The plate the slicer's own window would take, named in the project: without one its command line takes
+  // the "Cool Plate" (Dec 24: a U1 with PETG got no bed heat). Every filament that goes in is checked.
+  const plate = slicerPresets.plateFor(r.machine, slicerPresets.modelOf(io, presetRoots, r.machine));
+  const cold = (heady && r.filaments ? r.filaments : [r.filament]).find((f) => slicerPresets.bedStaysCold(f, plate));
+  if (cold) {
+    return { stop: true, key: 'slicer.bed_cold', params: { plate, filament: cold.name },
+      error: `Khayt didn't slice this. With the plate "${plate}", the settings for "${cold.name}" leave the bed cold, and this material needs a warm one.` };
+  }
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
-  return { flat: { machine: r.machine, process: r.process, filament: heady ? (r.filaments || [r.filament]) : r.filament },
+  return { plate, flat: { machine: r.machine, process: r.process, filament: heady ? (r.filaments || [r.filament]) : r.filament },
            colours: heady ? heady.colours : null, modelSettings: heady ? heady.modelSettings : null, entries, foreign,
            substituted: heady && Array.isArray(heady.substituted) ? heady.substituted : [],
-           names: { machine: r.machine.name, process: r.process.name, filament: r.filament.name, printerFrom: pick.source } };
+           names: { machine: r.machine.name, process: r.process.name, filament: r.filament.name, printerFrom: pick.source,
+             byHand: (need || []).map((n) => n && n.byHand).filter(Boolean), assumed: need ? '' : String([].concat(r.filament.filament_type || '')[0] || 'PLA') } };
+
+  /** What a person can answer to a refusal (Figma 438:169): the nozzle, the material, or a preset by hand. */
+  function questionOf(x) {
+    if (x.ask === 'nozzle') return { ask: 'nozzle', sizes: x.sizes, forPrinter: printerNames(x.params && x.params.printer) };
+    if (x.code !== 'material-missing' || !Array.isArray(x.missing)) return {};
+    return { ask: 'filament', lists: slicerPresets.handLists(slicerPresets.filamentChoices(io, presetRoots, x.params.printer), x.missing, heads && heads.reported), forPrinter: printerNames(x.params.printer) };
+  }
+  /** The printer a question is about, by its preset's name and its model's: a Bambu Lab is refused before it is asked (bambuStop). */
+  function printerNames(name) {
+    const m = name ? slicerPresets.resolve(io, presetRoots, 'machine', name) : null;
+    return [name, m && m.printer_model].filter((n) => typeof n === 'string' && n);
+  }
+  /** `on`: the heads nobody knows the material of; [] for a printer that reports none. */
+  function askMaterial(on) {
+    const params = { printer: job.name || 'printer', heads: on.map((h) => h + 1).join(', ') };
+    const machineName = pick.machine || slicerPresets.lastUsed(slicerPresets.parseAppConfig(conf)).machine;
+    const materials = machineName ? slicerPresets.materialsOf(slicerPresets.filamentChoices(io, presetRoots, machineName)) : [];
+    return { key: on.length ? 'slicer.material_unsaid' : 'slicer.material_unsaid_any', params, ask: 'material', askHeads: on, materials, forPrinter: printerNames(machineName),
+      error: `Khayt didn't slice this. "${params.printer}" doesn't say which material is loaded${on.length ? ` (head ${params.heads})` : ''}, and the job doesn't name one.` };
+  }
+}
+/** The pair of materials a yes was shown for, or null. */
+const cleanYes = (y) => (y && typeof y === 'object' && typeof y.job === 'string' && typeof y.chosen === 'string' ? { job: y.job.slice(0, 200), chosen: y.chosen.slice(0, 200) } : null);
+/** What a person said is on a head that doesn't say it itself, kept to its shape: { slot: material }. */
+const cleanSaidHeads = (said) => require('./lib/head-map').cleanSaid(said, knownMaterial);
+/** The presets chosen by hand, from the window, kept to their shape: { slot: { name, sure: { job, chosen } } }. */
+function cleanByHand(byHand) {
+  if (!byHand || typeof byHand !== 'object' || Array.isArray(byHand)) return undefined;
+  const out = {};
+  for (const k of Object.keys(byHand).slice(0, 32)) {
+    const slot = Number(k), x = byHand[k];
+    if (Number.isInteger(slot) && slot >= 0 && slot < 64 && x && typeof x.name === 'string' && x.name.trim()) out[slot] = { name: x.name.slice(0, 200), sure: cleanYes(x.sure) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+const handNames = (byHand) => (byHand ? Object.fromEntries(Object.entries(byHand).map(([slot, x]) => [slot, x.name])) : undefined);
+/** A question about the nozzle, with what Klipper's own settings say beside it: a hint, never the answer. */
+async function withNozzleHint(r, machine) {
+  const q = r && (r.ask ? r : r.presetError);
+  if (!q || q.ask !== 'nozzle' || !machine.printerApi || machine.printerApi.type !== 'moonraker') return r;
+  try { q.hint = moonraker.configNozzle(await moonrakerRead(machine, moonraker.CONFIG_NOZZLE, 5000)); } catch (_) { /* no hint */ }
+  return r;
 }
 
 /**
@@ -1831,7 +1935,7 @@ function sliceTarget(bare, modelPath, outDir) {
   if (kind === 'as-is') return { ok: true, path: modelPath };
   if (kind === 'unsupported') return { ok: false, error: 'Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.' };
   const settingsJson = slicerPresets.projectSettingsJson(bare.flat.machine, bare.flat.process, bare.flat.filament,
-    bare.colours ? { colours: bare.colours } : undefined);
+    Object.assign({ plate: bare.plate }, bare.colours ? { colours: bare.colours } : {}));
   const outPath = path.join(outDir, 'khayt-project.3mf');
   const modelSettings = bare.modelSettings || undefined;   // the objects on their heads (lib/head-map.js forSlice)
   if (kind === 'stl') return OrcaProject.buildStlProject({ stlPath: modelPath, outPath, settingsJson, machine: bare.flat.machine, modelSettings });
@@ -1842,13 +1946,15 @@ function sliceTarget(bare, modelPath, outDir) {
 /**
  * The printer preset a job's machine names, for printerFor's first choice:
  * its model, which Edit printer offers from the slicer's own printer list
- * (hub:orca-printers). A model the slicer has no preset by is simply passed
- * over (printerFor falls through).
+ * (hub:orca-printers). A model the slicer has no preset by is no slice.
  */
-function jobPrinterOf(machine) {
+function jobPrinterOf(machine, seen) {
   const m = machine && typeof machine === 'object' ? machine : null;
   const n = m && (m.printerModel || m.printerModelName);
-  return typeof n === 'string' && n.trim() ? n.trim() : undefined;
+  if (typeof n !== 'string' || !n.trim()) return undefined;
+  // And its nozzle, as far as Khayt knows it (lib/slicer-presets.js nozzleSize).
+  return Object.assign({ name: n.trim() }, slicerPresets.nozzleSize({ reported: seen && seen.nozzleMm, name: n, stored: m.nozzleDiameter,
+    stated: require('./lib/machine-edit.js').nozzleStated(m) }));
 }
 
 /** PrusaSlicer or its kin, given a model with no Prusa settings, and none in the shop's own arguments. */
@@ -1857,13 +1963,57 @@ function prusaBareDefaults(p, slicerPath, args) {
   return !/\.3mf$/i.test(p) || !require('./lib/zip-read').listEntries(fs.readFileSync(p)).some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name));
 }
 
+/** Why this isn't sliced for a Bambu Lab printer (lib/slicer-project.js): null, 'model', 'project' (bambuSliceStop) or 'lists' (studioListsShort). */
+function bambuStop(modelPath, slicerPath, args, bare, jobPrinter) {
+  const SlicerProject = require('./lib/slicer-project.js');
+  const m = (bare && bare.flat && bare.flat.machine) || {};
+  // No printer named: the project's or the slicer's last one, also while there is still a question to ask about it.
+  const asked = bare ? [].concat(bare.forPrinter || [], (bare.presetError && bare.presetError.forPrinter) || [], (bare.names && bare.names.machine) || []) : [];
+  const q = { slicerPath, args, printers: [m.name, m.printer_model, jobPrinter && jobPrinter.name ? jobPrinter.name : jobPrinter, ...asked], needsSettings: true, application: '' };
+  const short = (projectConfig) => SlicerProject.studioListsShort({ slicerPath, projectConfig });
+  if (!SlicerProject.bambuSliceStop(q)) {   // no Bambu, not Bambu Studio, or arguments that load the shop's own settings
+    if (!SlicerProject.isStudio(slicerPath)) return null;
+    // Settings Khayt can't read, Bambu Studio may (a very large file): nobody can say what its lists hold.
+    try {
+      const { config, listed } = projectConfigOf(modelPath);
+      if (!config && /\.3mf$/i.test(modelPath) && (!listed.length || listed.some((e) => /(^|\/)Metadata\/project_settings\.config$/i.test(e.name)))) return 'model';
+      return short(config) ? 'lists' : null;
+    } catch (_) { return 'model'; }
+  }
+  let lists = false;
+  if (/\.3mf$/i.test(modelPath)) try {
+    const ZipRead = require('./lib/zip-read');
+    const buf = fs.readFileSync(modelPath);
+    const listed = ZipRead.listEntries(buf);
+    const config = require('./lib/main/orca-project.js').readProjectConfig(buf, listed);
+    q.needsSettings = !config || slicerPresets.needsPresets(modelPath, listed.map((e) => e.name), config);
+    lists = short(config);
+    const model = listed.find((e) => /^\/?3D\/3dmodel\.model$/i.test(e.name));
+    if (!q.needsSettings && model) q.application = (/<metadata\s+name="Application"[^>]*>([^<]*)</.exec(ZipRead.readEntry(buf, model).subarray(0, 65536).toString('utf8')) || [])[1] || '';
+  } catch (_) { q.needsSettings = true; }   // not read: nobody knows whose settings it has
+  return SlicerProject.bambuSliceStop(q) || (lists ? 'lists' : null);
+}
+
+/** bambuStop's answer as a refusal, with the file to convert when that helps. */
+function bambuRefusal(why, modelPath) {
+  if (why === 'lists') return { ok: false, error: 'This project is missing filament settings that Bambu Studio needs here, so its weight and time could be wrong. Open it once in Bambu Studio, save it and slice it again.', said: [{ key: 'slicer.bambu_lists' }] };
+  return why === 'project'
+    ? { ok: false, error: 'Bambu Studio would ignore this project\'s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there.', said: [{ key: 'slicer.bambu_project' }], convert: { path: modelPath, name: path.basename(modelPath) } }
+    : { ok: false, error: 'Khayt can\'t slice this model with Bambu Studio or for a Bambu Lab printer. Slice it in Bambu Studio.', said: [{ key: 'slicer.bambu_model' }] };
+}
+
+/** The settings of a project on disk ({ config, listed }): config null when it has none, or isn't a project. */
+function projectConfigOf(p) {
+  if (!/\.3mf$/i.test(p)) return { config: null, listed: [] };
+  const buf = fs.readFileSync(p), listed = require('./lib/zip-read').listEntries(buf);
+  return { config: require('./lib/main/orca-project.js').readProjectConfig(buf, listed), listed };
+}
+
 /** What is wrong with the start code of the project the slicer is about to get (lib/slicer-project.js startCodeProblem). */
 function projectStartCode(p, slicerPath, args) {
   const family = slicerFamily(slicerPath);
   if (!/\.3mf$/i.test(p) || (family !== 'orca' && family !== 'prusa')) return null;
-  const buf = fs.readFileSync(p);
-  const listed = require('./lib/zip-read').listEntries(buf);
-  const config = require('./lib/main/orca-project.js').readProjectConfig(buf, listed);
+  const { config, listed } = projectConfigOf(p);
   // PrusaSlicer passes over a Bambu or Orca project's settings and slices the shape with its bare
   // defaults: "G28" for a start, whatever the printer. Only with settings the shop loads itself.
   if (family === 'prusa') {
@@ -1887,7 +2037,19 @@ function objectsMissing(projectPath, gcode, gcodePath) {
 }
 
 const SLICE_TIMEOUT_MS = 180000;
-async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads, send }) {
+/** The material as a slicer needs it: a name of Khayt's own catalogue that says no type gets the catalogue's (lib/filament-catalog.js). */
+let filamentCatalogue;
+function knownMaterial(material) {
+  if (typeof material !== 'string' || !material.trim()) return undefined;
+  if (filamentCatalogue === undefined) {
+    try { filamentCatalogue = JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'filament-catalog.json'), 'utf8')); } catch (_) { filamentCatalogue = null; }
+  }
+  return require('./lib/filament-catalog.js').withMaterial(filamentCatalogue, material);
+}
+
+async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads, send, material, byHand }) {
+  material = knownMaterial(material);
+  byHand = cleanByHand(byHand);
   const { spawn } = require('node:child_process');
   const os = require('os');
   // `said`: the same failure as parts the window says in the shop's language
@@ -1905,11 +2067,18 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   // A model with no settings of its own also needs the fork's presets (#1778).
   // The printer's heads (hub:slice-for-send): what the 3MF says about its own.
   let headFacts = null;
-  if (heads) {
+  if (heads || slicerFamily(slicerPath) === 'orca') {
     try { headFacts = await readHeadFacts(modelPath); }
     catch (_) { headFacts = { settingsXml: null, painted: true, objectIds: ['1'] }; }   // unread: never moved
   }
-  const bare = bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts);
+  const bare = bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts, material, { send: send === true, byHand });
+  // For a Bambu, only a project Bambu Studio saved itself. Before anything is written or run,
+  // and before a missing profile: fixing that wouldn't help.
+  const bambuWhy = bambuStop(modelPath, slicerPath, args, bare, jobPrinter);
+  if (bambuWhy) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return bambuRefusal(bambuWhy, modelPath);
+  }
   // The heads cannot take this job (lib/head-map.js verdict): nothing is
   // sliced; the window words it (say) in the shop's language.
   if (bare && bare.verdict) {
@@ -1919,9 +2088,10 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   // The printer's settings are in OrcaSlicer 2.5's packed profiles, which
   // Khayt cannot read yet (lib/slicer-presets.js). Stop here: slicing the bare
   // model anyway would use the slicer's defaults, not the shop's printer.
-  if (bare && (bare.code === 'packed-profiles' || bare.stop)) {
+  if (bare && (bare.code === 'packed-profiles' || bare.code === 'material-missing' || bare.stop)) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    return { ok: false, error: bare.error, said: [bare.key ? { key: bare.key } : { text: bare.error }] };
+    const asks = bare.ask ? { ask: bare.ask, params: bare.params || {}, sizes: bare.sizes, askHeads: bare.askHeads, materials: bare.materials, lists: bare.lists } : {};
+    return Object.assign({ ok: false, error: bare.error, said: [bare.key ? { key: bare.key, params: bare.params || {} } : { text: bare.error }] }, asks);
   }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).
@@ -1976,13 +2146,20 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
     const timedOut = !!result.signal && Date.now() - startedAt >= SLICE_TIMEOUT_MS - 1000;
     const f = timedOut ? { key: 'slicer.too_long', params: { name: path.basename(String(slicerPath)) } } : sliceFailure(result);
     const said = [{ key: 'slicer.no_gcode' }, f.key ? { key: f.key, params: f.params || {} } : { text: f.text }];
-    if (bare.error) said.push(bare.key ? { key: bare.key } : { text: bare.error });
+    if (bare.error) said.push(bare.key ? { key: bare.key, params: bare.params || {} } : { text: bare.error });
     return { ok: false, error: 'No G-code produced. ' + (timedOut ? `${path.basename(String(slicerPath))} took too long.` : sliceFailureReason(result)) + why, said };
   }
   const buf = fs.readFileSync(gpath);
   if (require('./lib/slicer-project.js').towerOffBed(buf)) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return { ok: false, error: 'The prime tower would print outside the printer\'s bed, so Khayt didn\'t keep this slice. Open the project in your slicer, move the tower onto the bed and slice it there.', said: [{ key: 'slicer.tower_off_bed' }] };
+  }
+  // The start code Khayt put into the project is the one that came out, or nobody gets this file. A shop's
+  // own arguments that load settings bring their own.
+  if (slicerFamily(slicerPath) === 'orca' && !/--load-settings(?![A-Za-z0-9_-])/.test(String(args || ''))
+    && !require('./lib/slicer-project.js').startCodeKept(projectConfigOf(target.path).config, buf.toString('utf8'))) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return { ok: false, error: 'The finished slice doesn\'t have the start code of your printer\'s profile, so Khayt didn\'t keep it. Slice this file in your slicer.', said: [{ key: 'slicer.start_code_lost' }] };
   }
   const missing = objectsMissing(target.path, buf, gpath);
   if (missing.left) {
@@ -2457,14 +2634,16 @@ async function projectHeld(source, machine, sure) {
  * reports nothing, and when it cannot be reached (the send then fails, or its
  * checks say the heads were not reported).
  */
-async function headsFor(machine, material, choice) {
+async function headsFor(machine, material, choice, seen) {
   if (!machine || !machine.printerApi || !machine.printerApi.type) return null;
   let status = null;
-  try { status = await fetchPrinterStatus(machine); } catch (_) { status = null; }
+  try { status = await fetchPrinterStatus(machine, { nozzle: !!seen }); } catch (_) { status = null; }
   if (!status || status.ok === false) return null;
+  if (seen) seen.nozzleMm = status.nozzleMm;   // what the printer says is in it, for jobPrinterOf
   const t = require('./lib/head-map').target(status);
   const c = choice && typeof choice === 'object' ? choice : {};
-  return t ? Object.assign(t, { material: typeof material === 'string' && material.trim() ? material.trim() : undefined,
+  // `reported`: the printer's own word, which is all the send checks will have. `loaded`: with what the person said.
+  return t ? Object.assign(t, { reported: t.loaded, loaded: require('./lib/head-map').withSaid(t.loaded, cleanSaidHeads(c.saidHeads)), material: knownMaterial(material),
     chosen: cleanChosen(c.chosen), substitutes: cleanSubstitutes(c.substitutes) }) : null;
 }
 
@@ -2493,7 +2672,7 @@ function cleanSubstitutes(subs) {
  * it), with which process, and each filament's proposed head, or why the
  * send would stop. Reads the printer's heads now (GETs); slices nothing.
  */
-ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, substitutes, sure } = {}) => {
+ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, saidHeads, substitutes, byHand, sure } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   const source = sliceSourceOf({ modelPath, orderFile });
@@ -2504,16 +2683,20 @@ ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, 
     if (!own) return { ok: false, error: 'connection_unsaved' };
     const held = await projectHeld(source, own, sure);
     if (held) return held;
-    const heads = await headsFor(machine, material, { substitutes });
+    const seen = {};
+    const heads = await headsFor(machine, material, { substitutes, saidHeads }, seen);
     let headFacts = null;
     try { headFacts = await readHeadFacts(source); } catch (_) { headFacts = { settingsXml: null, painted: true, objectIds: ['1'] }; }
-    const asked = Object.assign({ loaded: [], count: 0, material, substitutes: cleanSubstitutes(substitutes) }, heads || {}, { planOnly: true });
-    const r = bareModelPresets(slicerPath, args, source, null, jobPrinterOf(own), asked, headFacts);
-    return Object.assign({ ok: true, name: path.basename(source), headsReported: !!heads }, r || {});
+    const asked = Object.assign({ loaded: [], count: 0, material: knownMaterial(material), substitutes: cleanSubstitutes(substitutes) }, heads || {}, { planOnly: true });
+    const r = bareModelPresets(slicerPath, args, source, null, jobPrinterOf(own, seen), asked, headFacts, undefined, { send: true, byHand: cleanByHand(byHand) });
+    // Refused whatever is answered: said now, before anybody is asked anything.
+    const bambuWhy = bambuStop(source, slicerPath, args, r, jobPrinterOf(own, seen));
+    if (bambuWhy) return bambuRefusal(bambuWhy, source);
+    return await withNozzleHint(Object.assign({ ok: true, name: path.basename(source), headsReported: !!heads }, r || {}), own);
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, chosen, substitutes, sure } = {}) => {
+ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, saidHeads, chosen, substitutes, byHand, sure } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   const source = sliceSourceOf({ modelPath, orderFile });
@@ -2527,8 +2710,10 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     if (held) return held;
     // The machine it is sent to names the printer to slice for, when its model
     // is a slicer printer (lib/slicer-presets.js printerFor, #2776).
-    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(own), heads: await headsFor(machine, material, { chosen, substitutes }) });
-    if (!r.ok) return r;
+    const seen = {};
+    const heads = await headsFor(machine, material, { chosen, substitutes, saidHeads }, seen);
+    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, material, byHand, jobPrinter: jobPrinterOf(own, seen), heads });
+    if (!r.ok) return await withNozzleHint(r, own);
     outDir = r.outDir;
     // The picture a headless slice leaves out, from the project's own plate
     // picture (lib/main/gcode-picture.js; the Mac's SlicerPicture).
@@ -2755,8 +2940,8 @@ ipcMain.handle('hub:load-store', async (event) => {
     // Remember which schema wrote this file, so a save cannot truncate a newer store.
     _diskStoreVersion = (rec.data && typeof rec.data.version === 'number') ? rec.data.version : null;
     // Insurance against THIS build's own migrations being wrong. Taken from
-    // rec.data — the raw bytes just read — because the normalize step below is an
-    // allowlist, and losing an unrecognised collection is one of the things being
+    // rec.data — the raw bytes just read — because the normalize step below drops
+    // what it cannot read, and losing that is one of the things being
     // insured against. Best-effort: a shop must still be able to open its app if
     // the backups directory is unwritable, so a failure here is logged, not fatal.
     try { writePreUpgradeBackup(rec.data, _diskStoreVersion); }
@@ -3027,11 +3212,11 @@ require('./lib/main/offsite-backup.js').registerOffsiteBackup({
   getDek: () => (cloudBackend ? cloudDek : null),
   readBookBytes: () => { try { return fs.readFileSync(dataFilePath()); } catch (_) { return null; } },
   // Counted before it replaces the book (lib/book-summary.js): the lists' lengths, nothing else.
-  summarize: (bytes) => require('./lib/book-summary.js').summarize(safeJsonParse(Buffer.from(bytes).toString('utf8'))),
+  summarize: (bytes, unsent) => copySummary(safeJsonParse(Buffer.from(bytes).toString('utf8')), unsent),
   // Only reached by hub:offsite-restore: restored on disk here, masked for the window.
-  decryptForWindow: async (bytes, event) => {
+  decryptForWindow: async (bytes, event, people) => {
     const parsed = safeJsonParse(Buffer.from(bytes).toString('utf8'));
-    const json = await restoreSnapshotForWindow(parsed, event, 'hub:offsite-restore');
+    const json = await restoreSnapshotForWindow(parsed, event, 'hub:offsite-restore', { people });
     if (!json) throw new Error('The off-site copy could not be restored');
     return json;
   },
@@ -3404,9 +3589,9 @@ ipcMain.handle('hub:mint-api-token', async (_e, { label, scopes } = {}) => {
 });
 
 // Set at load time from the store actually on disk. A store written by a NEWER Khayt
-// contains collections this build does not know about, and normalizeStoreSnapshot is an
-// allowlist — it drops them. Loading such a store and saving once would therefore delete
-// that version's data permanently, with only a console warning. Refuse instead.
+// may hold what this build does not know about. A list it added is carried along
+// (lib/store-validate.js isUnknownList); anything else it added at the top of the book is dropped on
+// load, so saving once would delete that version's data permanently. Refuse instead.
 let _diskStoreVersion = null;
 
 /**
@@ -3463,7 +3648,7 @@ function guardWindowStore(normalized) {
     return { error: 'token_guard_failed' };
   }
   try {
-    const g = PrinterPermission.guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified });
+    const g = PrinterPermission.guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified, people: { proven: ownerProvenLately(), pulled: pulledPeople } });
     if (!g.store) return { error: 'settings_missing' };
     if (g.refused.length) { console.warn('store guard: refused for this role:', g.refused.join(', ')); refused.push(...g.refused); }
     merged = g.store;
@@ -4809,6 +4994,7 @@ ipcMain.handle('hub:linked-pick', async (event) => {
   return pick;
 });
 // Unlinked: forgotten here (it only ever removes, so it may take a path from the renderer).
+ipcMain.handle('hub:linked-forget-all', () => linkedFolders.forgetAll());
 ipcMain.handle('hub:linked-forget', (_e, folder) => linkedFolders.forget(typeof folder === 'string' ? folder : ''));
 let linkedScanStop = null;
 ipcMain.handle('hub:linked-scan', async (event, opts = {}) => {
@@ -6259,8 +6445,11 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
   // The same lock as the pad: the admin PIN and the recovery code count with it.
   const cooling = pinLockout().coolingUntil();
   if (cooling) return { ok: false, error: 'cooling_down', until: cooling };
-  const ok = verifyPin(String(plain ?? ''), stored);
-  if (ok) pinLockout().right();
+  // Several owners: `stored` is `[{ id, hash }]`, one try whoever's it is. `by` says whose it was.
+  const hit = (Array.isArray(stored) ? stored.slice(0, 50) : [{ id: forOperatorId, hash: stored }])
+    .find((o) => o && verifyPin(String(plain ?? ''), o.hash));
+  const ok = !!hit;
+  if (ok) { stored = hit.hash; forOperatorId = hit.id; pinLockout().right(); }
   else {
     const until = pinLockout().wrong();
     if (until) return { ok: false, error: 'cooling_down', until };
@@ -6272,7 +6461,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
   if (ok && stored) {
     try {
       const disk = readStoreDecryptedFromDisk() || {};
-      if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = Date.now();
+      if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = peopleProvenAt = Date.now();
       const ops = (Array.isArray(disk.operators) ? disk.operators : []).filter((o) => o && o.active !== false);
       if (forOperatorId) {
         const o = ops.find((x) => x.id === forOperatorId);
@@ -6284,7 +6473,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
       }
     } catch (_) { /* nothing noted: a later sign-in save is refused, not allowed */ }
   }
-  return { ok, upgraded: ok && needsUpgrade(stored) ? hashPinSalted(String(plain ?? '')) : null };
+  return { ok, by: hit && hit.id, upgraded: ok && needsUpgrade(stored) ? hashPinSalted(String(plain ?? '')) : null };
 });
 
 ipcMain.handle('hub:write-status-page', async (_event, { html, orderId }) => {
@@ -7658,7 +7847,7 @@ function stockOptsFor(machine) {
   };
 }
 
-async function fetchPrinterStatus(machine) {
+async function fetchPrinterStatus(machine, want) {
   machine = machineSecrets.fill(machine);  // the window holds the mask (lib/main/machine-secrets.js)
   if (machineSecrets.unsaved(machine)) return { ok: false, error: 'connection_unsaved' };
   const { type, host, port, apiKey, accessCode, printerSlug, serial } = machine.printerApi || {};
@@ -7774,6 +7963,12 @@ async function fetchPrinterStatus(machine) {
     if (!found || (!found.watched && Date.now() >= found.retryAt)) {
       try {
         found = { watched: moonraker.discover(await get('/printer/objects/list')) };
+        // Which head each sensor watches, in the printer's own words, once.
+        // Without it the sensors' names decide, as before.
+        if (filamentSensors.needsHeads(found.watched.sensors, found.watched.heads)) {
+          try { found.watched.sensorHeads = filamentSensors.sensorHeads(await get(filamentSensors.HEADS_PATH), found.watched.sensors); }
+          catch (e) { /* the names decide */ }
+        }
       } catch (e) { found = { watched: null, retryAt: Date.now() + MOONRAKER_DISCOVER_RETRY_MS }; }
       moonrakerSensors.set(machine.id, found);
     }
@@ -7820,12 +8015,15 @@ async function fetchPrinterStatus(machine) {
     // That second request is allowed to fail: it answers 204 No Content when
     // nothing is printing, and a missing name must not cost us the temperatures
     // and progress the first request did return.
-    const [data, jobData] = await Promise.all([
+    // Its nozzle size is on a third, asked only for a slice.
+    const [data, jobData, info] = await Promise.all([
       get('/api/v1/status'),
       get('/api/v1/job').catch(() => null),
+      want && want.nozzle ? get('/api/v1/info').catch(() => null) : null,
     ]);
     return {
       ...prusalink.readStatus(data, jobData),
+      ...(info ? { nozzleMm: prusalink.nozzlesOf(info) } : {}),
       actuals: extractActuals('prusalink', data, stockOptsFor(machine)),
     };
   }
@@ -9274,10 +9472,29 @@ ipcMain.handle('hub:cloud-recover', async (_e, { url, shopId, token, keyset, rec
   return { ok: false, error: 'changed' };
 });
 
+/** The key this computer makes customer codes with (lib/customer-code.js): beside the cloud cache, sealed. */
+const customerCodes = (() => {
+  const file = () => path.join(ensureDir('cloud-cache'), 'customer-key.json');
+  return require('./lib/customer-code').createCustomerCodes({
+    read: () => (fs.existsSync(file()) ? fs.readFileSync(file(), 'utf8') : null),
+    write: (text) => writePrivateSync(fs, file(), text),
+    remove: () => fs.rmSync(file(), { force: true }),
+    seal: (text) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : null),
+    unseal: (b) => safeStorage.decryptString(b),
+  });
+})();
+// Answered at once, so a job gets its code in the same step that needs it: no save or merge comes between.
+ipcMain.on('hub:customer-code', (e, q) => {
+  let code = '';
+  try { code = customerCodes.code(q && q.url, q && q.shopId, q && q.id); } catch (err) { console.error('hub:customer-code:', err && err.message); }
+  e.returnValue = code;
+});
+
 /** Open this session's cloud backend with the data key (a passphrase or a recovery key opened it). */
 function startCloudSession(url, shopId, token, dek) {
   cloudDek = dek;
   cloudSessionInfo = { url, shopId, token };
+  try { customerCodes.open(url, shopId, dek); } catch (e) { console.error('customer key:', e && e.message); }
   cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
     // Warm launch: let this session start from the server view the last one
     // left behind, so the first pull asks for a slice instead of the base and
@@ -9503,7 +9720,7 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
+ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); customerCodes.forget(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
 ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
@@ -9540,8 +9757,11 @@ ipcMain.handle('hub:cloud-discard-pull', (_e, pullId) => {
 
 ipcMain.handle('hub:cloud-pull', async () => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
-  try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }
-  catch (e) {
+  try {
+    const got = await outboundGate.lastPull(() => cloudBackend.pull());
+    if (got && got.store) PrinterPermission.notePulled(pulledPeople, got.store);
+    return { ok: true, ...got };
+  } catch (e) {
     return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null,
       code: (e && e.code) || null, seen: (e && e.seen) ?? null, got: (e && e.got) ?? null,
       reason: (e && e.reason) || null, deleteAfter: (e && e.deleteAfter) || null };

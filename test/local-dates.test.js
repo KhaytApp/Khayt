@@ -102,6 +102,8 @@ const LIB_UTC_IS_DELIBERATE = {
     + 'the timezone decision belongs — this module never asks a clock.',
   'lib/sample-data.js': 'anchors to T00:00:00Z and does UTC arithmetic; demo data besides',
   'lib/payment-plan.js': 'addDays anchors to T00:00:00.000Z; the no-argument branch is unreachable',
+  'lib/job-order.js': 'dayOf asks only whether a written day exists (Feb 30 does not): midnight UTC goes in '
+    + 'and is read back in UTC. Which day it is now comes from dayAt, on the local calendar',
   'lib/telemetry-scrub.js': 'telemetry is aggregated in UTC by design, not shown as a local day',
   'lib/active-count.js': 'the cloud contract defines the day, ISO week and month in UTC so every '
     + 'install counts against the same calendar; never shown to anyone as a local day',

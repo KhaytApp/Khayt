@@ -68,6 +68,8 @@ extension Shop {
         guard let job = orders.first(where: { $0.id == id }), Self.offersMilestones(job),
               milestones(of: id).contains(where: { $0.id == milestone }) else { return }
         if let why = priceNotSet(id) { moveProblem = why; return }
+        let part = milestones(of: id).first { $0.id == milestone }
+        if let why = await storeRefuses(id, .invoice, amount: storeAmount(of: part, on: id)) { moveProblem = why.isEmpty ? nil : why; return }
         let day = Calendar.book.dayString(Date())
         let wrote = await writeToOneOrder(id, named: words.callIt("mac.milestone_proforma"),
                                           as: .person("orders", "edit")) { order, _, _ in
@@ -77,6 +79,7 @@ extension Shop {
         // One sheet at a time over a window: put the list away, then the paper.
         pendingMilestones = nil
         try? await Task.sleep(for: .milliseconds(350))
+        if storeAnswer(id, .invoice).answer == .ask { storeAgreed = id }
         pendingInvoice = PendingHold(id: id, project: job.project, proforma: true, milestone: milestone)
     }
 }

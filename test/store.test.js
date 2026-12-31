@@ -161,9 +161,8 @@ test('the stamped version does not clobber a version already in the collections'
   assert.equal(snap.version, 7, 'an explicit value in the snapshot still wins');
 });
 
-test('a store from a NEWER Khayt is detected rather than silently truncated', () => {
-  // normalizeStoreSnapshot keeps only collections it knows about. This is what the
-  // downgrade guard in main.js keys off: warn + refuse rather than drop the data.
+test('a store from a NEWER Khayt is detected, and a list it added is kept', () => {
+  // This is what the downgrade guard in main.js keys off: warn + refuse.
   const { normalizeStoreSnapshot, STORE_VERSION } = require('../lib/store-validate.js');
   const future = {
     version: STORE_VERSION + 5,
@@ -174,8 +173,8 @@ test('a store from a NEWER Khayt is detected rather than silently truncated', ()
   assert.ok(warnings.some(w => /newer than supported/i.test(w)),
     `a newer store must be flagged, got: ${warnings.join('; ')}`);
   assert.equal(normalized.version, STORE_VERSION + 5, 'the version survives so callers can act on it');
-  // Documents the truncation the guard exists to prevent.
-  assert.equal(normalized.someFutureCollection, undefined);
+  // A list nobody here knows is carried along whole (lib/store-validate.js isUnknownList).
+  assert.deepEqual(normalized.someFutureCollection, [{ id: 'X-1' }]);
 });
 
 /* ------------------------------------------------------------------

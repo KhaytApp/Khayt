@@ -56,7 +56,7 @@ function buildFarmLocationOverview() {
         · ${r.pending} ${t('farm.loc_pending') || 'pending'}
       </div>
       <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">
-        ${r.activeHrs.toFixed(1)}h ${t('farm.loc_queue') || 'in queue'}
+        ${t('board.hours', { h: r.activeHrs.toFixed(1) })} ${t('farm.loc_queue') || 'in queue'}
         · ${t('farm.loc_today') || 'today'} ${fmtMoney(r.todayRev)}
       </div>
     </button>`);
@@ -185,6 +185,30 @@ function bnplUnappliedOf(orders) {
   return out;
 }
 
+/** The jobs whose invoice went to ZATCA with another currency's amounts as riyals (lib/zatca-qr.js). */
+function zatcaForeignOf(orders) {
+  const Z = typeof KhaytZatcaQr !== 'undefined' ? KhaytZatcaQr : null; // Bed Ready doesn't load it
+  if (!Z || !Z.reportedForeign) return [];
+  const log = (settings.zatcaPhase2 || {}).submissions;
+  return (Array.isArray(orders) ? orders : []).map((o) => ({ order: o, ...Z.reportedForeign(o, settings, typeof clients !== 'undefined' ? clients : [], log) }))
+    .filter((x) => x.currency);
+}
+
+/** The Salla and Zid orders that may be billed with the tax twice (lib/store-order-job.js billedOver). */
+function storeOverOf(orders) {
+  const J = typeof KhaytStoreOrderJob !== 'undefined' ? KhaytStoreOrderJob : null;
+  if (!J || !J.billedOver || !KhaytTiers.showsBusiness(settings.mode)) return [];
+  const ctx = { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: typeof printLog !== 'undefined' ? printLog : orders };
+  return (Array.isArray(orders) ? orders : []).map((o) => ({ order: o, ...J.billedOver(o, ctx) })).filter((x) => x.platform)
+    .map((x) => ({ ...x, currency: KhaytOrderMoney.orderCurrency(x.order, ctx) }));
+}
+/** One line for it: the job, what it is billed, what the platform reported and the difference. */
+function storeOverText(a) {
+  const money = (n) => (/^[A-Z]{3}$/.test(String(a.currency || '')) ? fmtMoneyMinor(n, a.currency) : fmtMoney(n));
+  return t(a.invoiced ? 'dash.attn_store_over_inv' : 'dash.attn_store_over', { name: a.name || a.id, service: t('secret.area.' + a.platform),
+    billed: money(a.billed), total: money(a.reported), over: money(a.over) });
+}
+
 /** One line for a pay-later payment to look at, in the currency it was paid in. */
 function bnplAttentionText(a) {
   if (a.note) return bnplNoticeText({ ...a, kind: a.note }, a.name || a.id);
@@ -228,6 +252,11 @@ function buildAttentionBar(attn, machineCount) {
     if (a.kind === 'bnpl_unapplied') {
       return bnplAttentionText(a);
     }
+    if (a.kind === 'zatca_currency') return t('dash.attn_zatca_currency', { name: a.name || a.id, currency: a.currency });
+    if (a.kind === 'store_over') return storeOverText(a);
+    if (a.kind === 'approval_held') return `${a.name || a.id}: ${a.line}`;
+    // `file` is the printer's own text: words here, escaped where they are shown (html`` below).
+    if (a.kind === 'print_unsure') return t(`dash.attn_print_${{ print_started: 'started', print_done: 'done' }[a.event] || 'stopped'}${a.held ? '_held' : a.jobs === 1 ? '_one' : ''}`, { name: a.name || a.id, n: a.jobs, job: a.job, file: a.file, stage: t(a.event === 'print_started' ? 'queue.printing' : 'queue.on_hold') });
     if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };
@@ -317,6 +346,9 @@ function renderDashboard() {
       // Online payments left unrecorded for a currency mismatch: said until they are recorded.
       portalMismatch: portalMismatchesOf(dashOrders),
       bnplUnapplied: bnplUnappliedOf(dashOrders),
+      zatcaForeign: zatcaForeignOf(dashOrders),
+      storeOver: storeOverOf(dashOrders),
+      heldApprovals: typeof heldApprovalsOf === 'function' ? heldApprovalsOf(dashOrders) : [],
       // Customer pages the cloud refused (#3054 review): said where the owner looks, not only on the job.
       portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
         ? KhaytPortalRefresh.pagesNotUpdated(dashOrders) : [],
@@ -438,7 +470,7 @@ function renderDashboard() {
   }
 
   const orderCard = (o, badge) => {
-    const isUnpaid = payStatus(o) !== 'paid';
+    const isUnpaid = payStatus(o) !== 'paid' && !priceIsTbd(o);
     const client = o.clientId ? clientById(o.clientId) : null;
     const hasPhone = !!(client?.phone || '').trim();
     const reminderBtn = (isUnpaid && hasPhone)
@@ -453,7 +485,7 @@ function renderDashboard() {
       <div class="dash-order-meta">
         ${badge}
         <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
-        <span class="dash-price">${fmtOrderPrice(o.price, o)}</span>
+        <span class="dash-price">${fmtJobPrice(o)}</span>
         ${reminderBtn}
         <button class="btn small" data-act="edit-log" data-id="${o.id}">${t('common.edit')}</button>
       </div>
@@ -489,11 +521,11 @@ function renderDashboard() {
           </div>
           <div class="dash-order-meta">
             <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
-            <span style="font-size:var(--fs-eyebrow, 11px); color:var(--warning);">${_dIco('clock', 12)}${hoursAgo}h (>${threshold}h)</span>
+            <span style="font-size:var(--fs-eyebrow, 11px); color:var(--warning);">${_dIco('clock', 12)}${t('board.hours', { h: hoursAgo })} (>${t('board.hours', { h: threshold })})</span>
           </div>
         </div>`;
       })}
-      ${staleOrders.length > 5 ? html`<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);padding:6px 0;">+${staleOrders.length - 5} more</div>` : ''}
+      ${staleOrders.length > 5 ? html`<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);padding:6px 0;">${t('dash.more_n', { n: staleOrders.length - 5 })}</div>` : ''}
     </div>`;
 
 
@@ -560,25 +592,25 @@ function renderDashboard() {
           <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dash.now_printing')}</span>
         </div>` : ''}
         ${todayMatG > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:90px;">
-          <span style="font-size:var(--fs-figure, 22px);font-weight:700;color:var(--text);">${Math.round(todayMatG)}g</span>
+          <span style="font-size:var(--fs-figure, 22px);font-weight:700;color:var(--text);">${t('ca.grams', { n: Math.round(todayMatG) })}</span>
           <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dash.today_mat')}</span>
         </div>` : ''}
       </div>
       ${biz && todayDone.length > 0 ? html`<div style="margin-top:10px;border-top:1px solid var(--border-soft);padding-top:8px;">${todayDone.slice(0, 5).map(o => html`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:var(--fs-meta, 12.5px);">
           <span style="color:var(--text);">${o.project || t('inv.walk_in')}</span>
-          <span style="color:var(--success);font-weight:600;">${fmtOrderPrice(o.price, o)}</span>
-        </div>`)}${todayDone.length > 5 ? html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">+${todayDone.length - 5} more</div>` : ''}</div>` : ''}
+          <span style="color:var(--success);font-weight:600;">${fmtJobPrice(o)}</span>
+        </div>`)}${todayDone.length > 5 ? html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">${t('dash.more_n', { n: todayDone.length - 5 })}</div>` : ''}</div>` : ''}
     </div>` : ''}
 
     ${biz && settings.monthlyGoal > 0 ? (() => {
-      const pct = Math.min(100, (monthlyRev / settings.monthlyGoal) * 100);
+      const earned = (monthlyRev / settings.monthlyGoal) * 100, pct = Math.min(100, earned);
       const monthName = today.toLocaleDateString(localeTag(), { month: 'long' });
       const col = pct >= 100 ? 'var(--success)' : pct >= 60 ? 'var(--primary)' : 'var(--warning)';
       return html`
         <div class="dash-goal">
           <div class="dash-goal-top">
             <span class="dash-goal-label">${monthName} ${t('dash.goal')}</span>
-            <span class="dash-goal-nums">${fmtMoney(monthlyRev)}${revDeltaHtml}${forecastHtml} / ${fmtPrice(settings.monthlyGoal)} · ${Math.round(pct)}%</span>
+            <span class="dash-goal-nums">${fmtMoney(monthlyRev)}${revDeltaHtml}${forecastHtml} / ${fmtPrice(settings.monthlyGoal)} · ${Math.round(earned)}%</span>
           </div>
           <div class="dash-goal-bar"><div class="dash-goal-fill" style="width:${pct}%; background:${col};"></div></div>
           ${sparkHtml}
@@ -630,7 +662,7 @@ function renderDashboard() {
         <span class="dash-low-stock-icon">⚠</span>
         <span class="dash-low-stock-label">${t('dash.low_stock_alert')}</span>
         <span class="dash-low-stock-items">${lowSpools.map(i =>
-          html`<span class="dash-low-spool">${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(i.color, 8))} ${[i.material, spoolColourWord(i)].filter(Boolean).join(' ')} (${Math.round(i.weight)}g)</span>`
+          html`<span class="dash-low-spool">${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(i.color, 8))} ${[i.material, spoolColourWord(i)].filter(Boolean).join(' ')} (${t('ca.grams', { n: Math.round(i.weight) })})</span>`
         )}</span>
         <button class="btn small" data-act="reorder-suggest" style="margin-inline-start:8px;">${t('reorder.suggest_btn') || 'Reorder suggestions'}</button>
       </div>`;
@@ -673,7 +705,7 @@ function renderDashboard() {
             <div class="dash-order-info">
               <span class="machine-dot" style="background:${safeCssColor(m.color)};display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle;"></span>
               <strong>${m.name}</strong>
-              <span class="dash-order-id">${s.hours.toFixed(1)}h since service / ${s.interval}h interval</span>
+              <span class="dash-order-id">${t('dash.svc_hours', { h: t('board.hours', { h: s.hours.toFixed(1) }), every: t('board.hours', { h: s.interval }) })}</span>
             </div>
             <div class="dash-order-meta">
               ${badge}
@@ -687,7 +719,7 @@ function renderDashboard() {
             <div class="dash-order-info">
               <span class="machine-dot" style="background:${safeCssColor(m.color)};display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle;"></span>
               <strong>${m.name}</strong>
-              <span class="dash-order-id">${_dIco('nozzle', 12)}${nz.wear.toFixed(0)}g / ${nz.threshold}g${nz.abrasive && nz.worst ? ` · ${nz.grams.toFixed(0)}g ${t('mach.nozzle_printed') || 'printed'}, ${nz.worst.material} ${nz.worst.mult}×` : ''}</span>
+              <span class="dash-order-id">${_dIco('nozzle', 12)}${t('ca.grams', { n: nz.wear.toFixed(0) })} / ${t('ca.grams', { n: nz.threshold })}${nz.abrasive && nz.worst ? ` · ${t('ca.grams', { n: nz.grams.toFixed(0) })} ${t('mach.nozzle_printed') || 'printed'}, ${nz.worst.material} ${nz.worst.mult}×` : ''}</span>
             </div>
             <div class="dash-order-meta">
               <span class="due-badge overdue">${t('mach.nozzle_replace')}</span>
@@ -796,7 +828,7 @@ function renderDashboard() {
           <div class="dash-order-meta">
             ${badge}
             ${sentChip}
-            <span class="dash-price">${fmtOrderPrice(q.price, q)}</span>
+            <span class="dash-price">${fmtJobPrice(q)}</span>
             ${followBtn}
             <button class="btn small" data-act="edit-log" data-id="${q.id}">${t('common.edit')}</button>
           </div>
@@ -823,7 +855,7 @@ function renderDashboard() {
           const clientName = client ? localName(client) : (o.project || jobRef(o));
           const daysUntil = Math.round((new Date(inst.dueDate + 'T00:00:00') - new Date(new Date().setHours(0,0,0,0))) / 86400000);
           const badge = daysUntil < 0
-            ? html`<span class="due-badge overdue">${Math.abs(daysUntil)}d overdue</span>`
+            ? html`<span class="due-badge overdue">${t('oe.due_overdue', { n: Math.abs(daysUntil) })}</span>`
             : daysUntil === 0
               ? html`<span class="due-badge due-today">${t('oe.due_today')}</span>`
               : html`<span class="due-badge due-soon">${t('oe.due_soon', { n: daysUntil })}</span>`;
@@ -856,7 +888,7 @@ function renderDashboard() {
             <span class="forecast-days" style="font-size:var(--fs-meta, 12px);color:${f.urgent ? 'var(--danger)' : 'var(--warning)'};">
               ${f.available < 0 ? t('dash.mat_queue_exceeds') : t('dash.mat_days_left', { n: f.daysRemaining })}
             </span>
-            <span class="forecast-stock" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${f.available}g</span>
+            <span class="forecast-stock" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('ca.grams', { n: f.available })}</span>
           </div>`)}
       </div>`;
     })()}
@@ -1000,7 +1032,7 @@ function renderMaterialUsageChart() {
   for (let i = 0; i <= TICKS; i++) {
     const y = padT + chartH - (i / TICKS) * chartH;
     const val = (maxG / TICKS) * i;
-    const lbl = val >= 1000 ? (val / 1000).toFixed(1) + 'kg' : val.toFixed(0) + 'g';
+    const lbl = val >= 1000 ? t('workbench.status.kg', { n: (val / 1000).toFixed(1) }) : t('ca.grams', { n: val.toFixed(0) });
     s.push(html`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#ffffff10" stroke-width="1"/>`);
     s.push(html`<text x="${(padL - 5).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="${_dFs('eyebrow', 9.5)}" fill="#6b7793">${lbl}</text>`);
   }
@@ -1082,7 +1114,7 @@ function renderMaterialUsageChart() {
         const label = st || t('dash.no_job');
         const eta = s.timeRemaining ? (() => {
           const mins = Math.round(s.timeRemaining / 60);
-          return mins > 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+          return mins > 60 ? t('board.hours_minutes', { h: Math.floor(mins / 60), m: mins % 60 }) : t('board.minutes', { m: mins });
         })() : '';
         const temps = (s.tempNozzle || s.tempBed)
           ? `${s.tempNozzle ? Math.round(s.tempNozzle) + '°' : '?'}/${s.tempBed ? Math.round(s.tempBed) + '°' : '?'}`
@@ -1189,6 +1221,9 @@ function renderMaterialUsageChart() {
         nozzleWear: (m) => KhaytNozzleWear.nozzleWear(scopedOrders, m, settings),
         portalMismatch: portalMismatchesOf(scopedOrders),
         bnplUnapplied: bnplUnappliedOf(scopedOrders),
+        zatcaForeign: zatcaForeignOf(scopedOrders),
+        storeOver: storeOverOf(scopedOrders),
+        heldApprovals: typeof heldApprovalsOf === 'function' ? heldApprovalsOf(scopedOrders) : [],
         // As the full render passes it: without it a telemetry refresh dropped the item (#3054 re-check).
         portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
           ? KhaytPortalRefresh.pagesNotUpdated(scopedOrders) : [],
@@ -1203,6 +1238,9 @@ function renderMaterialUsageChart() {
     portalMismatchesOf,
     bnplUnappliedOf,
     bnplAttentionText,
+    zatcaForeignOf,
+    storeOverOf,
+    storeOverText,
     renderDashboard,
     studioSparkSvg,
     renderFilamentAnalytics,

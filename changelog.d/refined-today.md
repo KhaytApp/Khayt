@@ -1,0 +1,6 @@
+- Today has a new layout: late jobs, overdue payments and the printers that need someone at the top, then today's work in the order to do it, beside what needs you. A customer with several overdue jobs is one line, which opens to a reminder for each job.
+- "New job" stands at the end of the bar on every screen. Light and dark are in Settings under Appearance, and in the search ("Dark"). The help window has Feedback & Bug Reports and the languages, each by its own name.
+- "Who owes me" on Today opens the jobs that still owe you money. It opened the list of all jobs before. At the top of that list stands everything you are owed and how much of it is overdue.
+- "Reorder" beside a low spool on Today opens the reorder list. It did nothing before.
+- A print that Khayt couldn't put on a job says so on Today. It was shown there as an overdue job before.
+- When a model has to be converted before it can be sliced for a quote, the calculator offers to convert it.

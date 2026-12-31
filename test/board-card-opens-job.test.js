@@ -21,8 +21,8 @@ function board() {
   opened.push(w);
   w.eval('var settings = { currency: "SAR", mode: "business" }, printLog = [{ id: "J1", status: "pending", project: "Bracket" }], clients = [];');
   Object.assign(w, {
-    t: (k) => k, escapeHtml: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
-    clientById: () => null, localName: () => '', fmtOrderPrice: (n) => String(n), paymentBadge: () => '',
+    t: (k) => k, shownMaterial: require('../lib/invoice-document.js').shownMaterial, escapeHtml: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
+    clientById: () => null, localName: () => '', fmtOrderPrice: (n) => String(n), fmtJobPrice: (o) => String(o.price), priceIsTbd: () => false, paymentBadge: () => '',
     formatDueDateBadge: () => '', jobRef: (o) => o.id, safeCssColor: (c) => c,
     KhaytOrderStatus: { isFinished: () => false },
   });

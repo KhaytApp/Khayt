@@ -393,6 +393,8 @@ let consumables   = loadJSON(K.CONSUMABLES, []);
 let suppliers     = loadJSON(K.SUPPLIERS, []);
 let purchaseOrders = loadJSON(K.PURCHASE_ORDERS, []);
 let testPrints     = loadJSON(K.TEST_PRINTS, []);
+/** Lists a newer Khayt put in the book, by name: held and written back as they are (lib/store-validate.js isUnknownList). */
+let otherLists     = {};
 let locations      = loadJSON(K.LOCATIONS, []);
 let operators      = loadJSON(K.OPERATORS, []);
 let waitingList    = loadJSON(K.WAITING, []);
@@ -549,7 +551,7 @@ function collectStoreCollections() {
     suppliers, purchaseOrders, testPrints, locations, operators, waitingList,
     waitingListHistory, timeEntries, shiftLogs, giftCards, slicerProfiles, envLogs,
     tombstones, machMaintTasks, loyaltyLedger, subscriptions, auditLog, printFiles,
-    filamentDryLog, stockMoves, stockSuperseded,
+    filamentDryLog, stockMoves, stockSuperseded, ...otherLists,
   };
 }
 
@@ -624,6 +626,46 @@ function giveReplacedBookAnId() {
   }).catch(() => failed());
 }
 
+/** EVERY list of the book and its settings, as in a new book: before a restore takes its place, and for "Reset all data". The
+ *  one place that names them all; a list left out here stays in a book that is said to be empty. */
+function emptyBook() {
+  printLog = [];
+  inventory = [];
+  templates = [];
+  products = [];
+  clients = [];
+  printers = [];
+  expenses = [];
+  machines = [];
+  waTemplates = defaultWaTemplates();
+  wasteLog = [];
+  machMaintLog = [];
+  consumables = [];
+  suppliers = [];
+  purchaseOrders = [];
+  testPrints = [];
+  locations = [];
+  operators = [];
+  waitingList = [];
+  waitingListHistory = [];
+  timeEntries = [];
+  shiftLogs = [];
+  giftCards = [];
+  slicerProfiles = [];
+  envLogs = [];
+  tombstones = [];
+  machMaintTasks = [];
+  loyaltyLedger = [];
+  subscriptions = [];
+  auditLog = [];
+  printFiles = [];
+  filamentDryLog = [];
+  stockMoves = [];
+  stockSuperseded = [];
+  otherLists = {};
+  settings = defaultSettings();
+}
+
 function replaceStoreFromSnapshot(store) {
   if (!store || store.__corrupt) {
     console.error('replaceStoreFromSnapshot: refusing an empty or corrupt snapshot');
@@ -660,40 +702,7 @@ function replaceStoreFromSnapshot(store) {
       (typeof KhaytStore !== 'undefined' && KhaytStore.SECRET_MASK) || '__KHAYT_MASKED__',
     );
   }
-  printLog = [];
-  inventory = [];
-  templates = [];
-  products = [];
-  clients = [];
-  printers = [];
-  expenses = [];
-  machines = [];
-  waTemplates = defaultWaTemplates();
-  wasteLog = [];
-  machMaintLog = [];
-  consumables = [];
-  suppliers = [];
-  purchaseOrders = [];
-  testPrints = [];
-  locations = [];
-  operators = [];
-  waitingList = [];
-  waitingListHistory = [];
-  timeEntries = [];
-  shiftLogs = [];
-  giftCards = [];
-  slicerProfiles = [];
-  envLogs = [];
-  tombstones = [];
-  machMaintTasks = [];
-  loyaltyLedger = [];
-  subscriptions = [];
-  auditLog = [];
-  printFiles = [];
-  filamentDryLog = [];
-  stockMoves = [];
-  stockSuperseded = [];
-  settings = defaultSettings();
+  emptyBook();
   applyStoreFromSnapshot(store);
   /* RESEED THE CHANGE INDEX, or the restore deletes the difference everywhere.
    *
@@ -713,22 +722,11 @@ function replaceStoreFromSnapshot(store) {
    * older state — not because anyone deleted them — so the index has to start
    * again from what is now in front of it. */
   try {
-    if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections());
+    // `fresh`: what the index knew of the replaced book (the versions it held, the version agreed with the
+    // cloud) would call a newer copy in the cloud an old one, and its loss would go unsaid.
+    if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections(), undefined, { fresh: true });
   } catch (e) { console.error('reseed after restore failed:', e); }
   return true;
-}
-
-function ensureOrderTrackingTokens() {
-  let changed = false;
-  for (const o of printLog) {
-    if (!o?.trackingToken) {
-      const bytes = new Uint8Array(16);
-      crypto.getRandomValues(bytes);
-      o.trackingToken = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-      changed = true;
-    }
-  }
-  if (changed) saveAll();
 }
 
 /** Load all collections from a store snapshot (disk load or import). */
@@ -773,10 +771,11 @@ function applyStoreFromSnapshot(store) {
   if (store.filamentDryLog)      filamentDryLog      = store.filamentDryLog.filter(isValidRecord);
   if (store.stockMoves)          stockMoves          = store.stockMoves.filter(isObj);
   if (store.stockSuperseded)     stockSuperseded     = store.stockSuperseded.filter(isObj);
+  for (const k of Object.keys(store)) if (KhaytStoreValidate.isUnknownList(k) && Array.isArray(store[k])) otherLists[k] = store[k];
   if (store.settings) {
     const saved = sanitiseForAssign(store.settings);
-    // A book from before the default changed never stored enableZatca and was ON: it stays on.
-    if (saved && typeof saved === 'object' && !Object.prototype.hasOwnProperty.call(saved, 'enableZatca')) saved.enableZatca = true;
+    // A book from before the default changed never stored enableZatca: on when it charges VAT, and marked (sayZatca).
+    if (saved && typeof saved === 'object') window.KhaytInvoiceDocument?.sayZatca(saved);
     settings = Object.assign({}, defaultSettings(), saved);
   }
   // SETTINGS LOST ON LOAD (#3000 read): a book that holds records but brings no usable settings
@@ -1086,8 +1085,6 @@ async function loadAll() {
     }
   })();
 
-  ensureOrderTrackingTokens();
-
   /* Deposits stranded on jobs split before the money fix.
    *
    * A split parent is now excluded from what is owed — correct, its children
@@ -1232,7 +1229,7 @@ function pruneExpiredNotifs() {
     applyStoreFromSnapshot,
     replaceStoreFromSnapshot,
     giveReplacedBookAnId,
-    ensureOrderTrackingTokens,
+    emptyBook,
     saveAll,
     flushSave,
     migrateFromLocalStorage,

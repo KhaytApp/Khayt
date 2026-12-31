@@ -89,7 +89,7 @@ test('both rules in one job from a phone: rates filled in, a cost still missing,
 
 test('the desktop\'s own reprint window fills them too', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
-  assert.match(src, /const copy = \{ \.\.\.KhaytPrintRates\.forCopy\(p, \{ settings, inventory \}\), id: uid\('PRT'\) \};/);
+  assert.match(src, /const copy = \{ \.\.\.KhaytPrintRates\.forCopy\(p, \{ settings, inventory, preset: newJobPresetRow\(\) \}\), id: uid\('PRT'\) \};/);
   for (const f of ['index.html', 'bedready.html']) assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8'), /lib\/print-rates\.js/);
 });
 
@@ -103,4 +103,10 @@ test('a job made where nobody sees the cart says in its history which parts were
   assert.deepEqual(said(im(V.imports[0])), [['2026-12-24T09:00:30.000Z', 'Lantern']]);
   assert.deepEqual(said(im(V.imports.find((c) => c.why.startsWith('the phone\'s own cost stays')))), [], 'the phone\'s own cost');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8'), /k === 'ratesFilled'\s*\? [^\n]*js\.reprice_rates/);
+});
+
+test('a part that arrives without a name takes the job\'s: its line on the invoice is not blank', () => {
+  const book = { settings: {}, inventory: [], printLog: [], clients: [] };
+  const got = G.KhaytLanRest.orderImport(book, { id: 'N1', project: 'Planter', price: 35, parts: [{ qty: 1, material: 'PLA' }, { name: 'Lid', qty: 1 }] }, { nowMs: Date.parse('2026-12-24T09:00:30Z') });
+  assert.deepEqual(got.store.printLog[0].parts.map((p) => p.name), ['Planter', 'Lid']);
 });

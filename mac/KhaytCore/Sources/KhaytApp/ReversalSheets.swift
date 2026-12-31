@@ -150,26 +150,34 @@ struct CreditNoteSheet: View {
     @State private var amount: Double?
     /// "Credit in full" pressed and the box not typed in since.
     @State private var full = false
-    @State private var room = 0.0
+    /// What is left, as read when the sheet opened: its amount, currency and
+    /// places are SHOWN together and go to the write together.
+    @State private var left: Shop.CreditRoom?
     @State private var reason = ""
     @State private var loaded = false
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
-    private var code: String { (job?.currency.isEmpty ?? true) ? shop.currency : (job?.currency ?? shop.currency) }
+    private var shown: Shop.CreditRoom {
+        if let left { return left }
+        let cur = shop.creditCurrency(of: subject.id)
+        return Shop.CreditRoom(room: 0, code: cur.code, places: cur.places)
+    }
 
     var body: some View {
+        let shown = self.shown
+        let room = shown.room, places = shown.places
         VStack(alignment: .leading, spacing: 12) {
             Text(shop.words.callIt("cn.title")).font(TypeScale.title())
             if let job {
-                Text(shop.words.callIt("cn.ref_order") + ": " + job.reference + " · " + Money.text(job.price, code))
+                Text(shop.words.callIt("cn.ref_order") + ": " + job.reference + " · " + shown.text(job.price))
                     .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
-            if loaded && room < 0.01 {
+            if loaded && !shown.any {
                 Text(shop.words.callIt("cn.nothing_left")).foregroundStyle(.secondary)
             } else {
-                LabeledContent(shop.words.callIt("cn.credit_amount") + " (\(code))") {
+                LabeledContent(shop.words.callIt("cn.credit_amount") + " (\(shown.code))") {
                     HStack(spacing: 6) {
-                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...places)))
                             .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
                         Button(shop.words.callIt("cn.credit_full")) {
                             amount = room
@@ -180,8 +188,8 @@ struct CreditNoteSheet: View {
                     }
                 }
                 // "Up to X", and red with the room named once the box is above it.
-                let over = Self.over(amount, room: room, full: full)
-                Text(shop.words.callIt(over ? "cn.over_room" : "cn.up_to", ["amount": .string(Money.text(room, code))]))
+                let over = Self.over(amount, room: room, places: places, full: full)
+                Text(shop.words.callIt(over ? "cn.over_room" : "cn.up_to", ["amount": .string(shown.text(room))]))
                     .font(TypeScale.caption())
                     .foregroundStyle(over ? AnyShapeStyle(Khayt.late) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
@@ -197,48 +205,52 @@ struct CreditNoteSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button(shop.words.callIt("cn.generate"), action: commit)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!loaded || !Self.canIssue(amount, room: room, full: full))
+                    .disabled(!loaded || !Self.canIssue(amount, room: room, places: places, full: full))
             }
         }
         .padding(18)
         .frame(width: Self.width)
         // A typed figure is not "in full" (the desktop clears it on input).
-        .onChange(of: amount) { if amount != room { full = false } }
+        .onChange(of: amount) { if amount != left?.room { full = false } }
         .task(id: subject.id) {
-            room = await shop.creditRoom(subject.id)
+            left = await shop.creditRoom(of: subject.id)
             loaded = true
         }
     }
 
-    /// To the cent, as lib's creditNote reads an amount.
-    static func cents(_ amount: Double?) -> Double? {
+    /// At the job's places (the cent, a KWD job's fils, the whole yen), as lib's creditNote reads an amount.
+    static func typed(_ amount: Double?, places: Int) -> Double? {
         guard let amount, amount.isFinite else { return nil }
-        return (amount * 100).rounded() / 100
+        let unit = pow(10, Double(places))
+        return (amount * unit).rounded() / unit
     }
     /// Above what is left to credit (and not in full).
-    static func over(_ amount: Double?, room: Double, full: Bool) -> Bool {
-        guard !full, let typed = cents(amount) else { return false }
-        return typed > room + 0.005
+    static func over(_ amount: Double?, room: Double, places: Int, full: Bool) -> Bool {
+        guard !full, let typed = typed(amount, places: places) else { return false }
+        return typed > room + 0.5 / pow(10, Double(places))
     }
-    /// What Generate takes: in full with something left, or an amount of at least a cent within the room.
-    static func canIssue(_ amount: Double?, room: Double, full: Bool) -> Bool {
-        guard room >= 0.01 else { return false }
+    /// What Generate takes: in full with something left, or an amount of at least one unit within the room.
+    static func canIssue(_ amount: Double?, room: Double, places: Int, full: Bool) -> Bool {
+        let unit = 1 / pow(10, Double(places))
+        guard room >= unit - 1e-9 else { return false }
         if full { return true }
-        guard let typed = cents(amount) else { return false }
-        return typed >= 0.01 && !over(amount, room: room, full: false)
+        guard let typed = typed(amount, places: places) else { return false }
+        return typed >= unit - 1e-9 && !over(amount, room: room, places: places, full: false)
     }
 
     private func commit() {
-        guard Self.canIssue(amount, room: room, full: full) else { return }
+        guard let left, Self.canIssue(amount, room: left.room, places: left.places, full: full) else { return }
         let id = subject.id
-        let typed = Self.cents(amount) ?? 0
+        let typed = Self.typed(amount, places: left.places) ?? 0
         let inFull = full
         let why = reason
         shop.clearQuestion()
         // The "up to" this sheet showed (#3317): a job credited or repriced meanwhile is refused, not
-        // quietly held to what is left now.
-        let seen = room
-        Task { await shop.issueCreditNote(id, amount: inFull ? 0 : typed, reason: why, full: inFull, seenRoom: seen) }
+        // quietly held to what is left now. With the places it showed, so it is judged exactly.
+        Task {
+            await shop.issueCreditNote(id, amount: inFull ? 0 : typed, reason: why, full: inFull,
+                                       seenRoom: left.room, seenPlaces: left.places)
+        }
     }
 }
 
@@ -367,7 +379,8 @@ struct RmaSheet: View {
 
 /// The same work again, as a new job linked to this one — the desktop's
 /// Reprint. Billable by default: the shop changes the price on the new job.
-/// A part with no known cost: the customer's reprint needs a typed price, 0 included
+/// A part with no known cost, or amounts in a currency with no rate: the customer's
+/// reprint needs a typed price, 0 included
 /// (Figma "Reprint · price field (Dec 24)").
 struct ReprintSheet: View {
     static let width: CGFloat = 420
@@ -377,12 +390,13 @@ struct ReprintSheet: View {
 
     @State private var cost = "billable"
     @State private var uncosted: [String] = []
+    @State private var noRate: String?
     @State private var typed = ""
     /// The parts are being looked at: Reprint waits for that.
     @State private var asked = false
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
-    private var needsPrice: Bool { cost != "shop" && !uncosted.isEmpty }
+    private var needsPrice: Bool { cost != "shop" && (!uncosted.isEmpty || noRate != nil) }
     private var price: Double? { Self.price(typed) }
     /// A typed price; 0 counts, a blank and a negative do not.
     static func price(_ typed: String) -> Double? {
@@ -407,7 +421,7 @@ struct ReprintSheet: View {
             }
             if needsPrice {
                 let code = (job?.currency.isEmpty ?? true) ? shop.currency : (job?.currency ?? shop.currency)
-                Text(shop.words.callIt("mac.reprint_no_cost", ["parts": .string(uncosted.joined(separator: ", "))]))
+                Text(shop.reprintWaitsText(uncosted: uncosted, noRate: noRate) ?? "")
                     .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
                 // The whole job's total in its own currency, as the original's `price` is:
@@ -440,7 +454,7 @@ struct ReprintSheet: View {
         .padding(18)
         .frame(width: Self.width)
         .task(id: subject.id) {
-            uncosted = await shop.reprintUncosted(subject.id)
+            (uncosted, noRate) = await shop.reprintBlocked(subject.id)
             asked = true
         }
     }

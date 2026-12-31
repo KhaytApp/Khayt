@@ -685,6 +685,8 @@ function renderAttachedFiles(files) {
 
 function buildProfitabilityHtml(order) {
   if (!order.parts || order.parts.length === 0) return '';
+  // No price yet: its whole cost would read as a loss.
+  if (typeof priceIsTbd === 'function' && priceIsTbd(order)) return '';
   // + a product's labour and packaging carried once on the order (0 otherwise).
   const estCost = order.parts.reduce((s, p) => s + partTotalCost(p), 0)
     + (typeof KhaytOrderMoney !== 'undefined' ? KhaytOrderMoney.jobFixedCost(order, { components: false, overhead: false }) : 0);
@@ -714,13 +716,17 @@ function buildProfitabilityHtml(order) {
                     (order.actualPrintTime != null && order.actualPrintTime > 0);
   if (hasActual) {
     // Compute actual cost by scaling each part's material & machine components
-    const totalEstWeight    = order.parts.reduce((s, p) => s + (+p.printWeight || 0), 0);
-    const totalEstTime      = order.parts.reduce((s, p) => s + (+p.printTime   || 0), 0);
+    // The finished weight is for every piece with its supports. So is a time the printer measured; one typed at
+    // the finish answers the plan shown there, which is for one piece (order.printTime).
+    const pieces = (p) => Math.max(1, +p.qty || 1);
+    const measured = !!order.actualsSource?.time && order.actualsSource.time !== 'manual';
+    const totalEstWeight    = order.parts.reduce((s, p) => s + ((+p.printWeight || 0) + (+p.supportWeight || 0)) * pieces(p), 0);
+    const totalEstTime      = order.parts.reduce((s, p) => s + (+p.printTime   || 0) * (measured ? pieces(p) : 1), 0);
     const weightRatio = (totalEstWeight > 0 && order.actualWeight   > 0) ? order.actualWeight   / totalEstWeight : 1;
     const timeRatio   = (totalEstTime   > 0 && order.actualPrintTime > 0) ? order.actualPrintTime / totalEstTime  : 1;
     const actualCost = order.parts.reduce((s, p) => {
       const bd = computePartBreakdown(p);
-      return s + (bd.material * weightRatio) + (bd.machine * timeRatio) + bd.labor + bd.buffer;
+      return s + ((bd.material * weightRatio) + (bd.machine * timeRatio) + bd.labor + bd.buffer) * pieces(p);
     }, 0);
     const actualProfit = revenue - actualCost;
     const actualMargin = revenue > 0 ? (actualProfit / revenue) * 100 : 0;
@@ -801,9 +807,20 @@ function orderToInvoiceRow(o) {
  * was nothing to push, { ok: true } when pushed, { ok: false, error } when it failed (recorded on the
  * order, and told). The payment dialog does not wait, as before.
  */
-function maybePushAccounting(order) {
+function maybePushAccounting(order, how) {
   const P = (typeof KhaytAccountingPush !== 'undefined') ? KhaytAccountingPush : null;
   if (!P || !P.wouldPush(order, settings).push) return Promise.resolve(undefined);
+  if (_accountsSending.has(order.id)) return _accountsSending.get(order.id);
+  // NEVER UNDER A QUOTE'S NUMBER (lib/accounting-push.js waitsForNumber): one still owed its invoice number gets
+  // it first; one that can't have it yet waits, marked on the job, and goes by itself once it has one. The shop
+  // is told when the payment is recorded (`how` empty), not by the looks after it ('again').
+  const waits = typeof hasMainNumbers === 'function' && hasMainNumbers() ? P.waitsForNumber(order, settings) : '';
+  if (waits) {
+    if (waits === 'number' && !how && typeof ensureNumberOnDisk === 'function') return ensureNumberOnDisk(order.id).then(() => maybePushAccounting(order, 'asked'));
+    if (holdAccounting(order)) saveAll();
+    if (how !== 'again') toast(t(waits === 'quote' ? 'acct.waits_quote' : 'acct.waits_number'), 'info', 9000);
+    return Promise.resolve(undefined);
+  }
   if (typeof KhaytAccountingExport === 'undefined' || !window.hubAPI?.accountingPush) return Promise.resolve(undefined);
   const cfg = settings.accountingSync;
   const payload = P.payloadFor(orderToInvoiceRow(order), order, settings);
@@ -813,7 +830,7 @@ function maybePushAccounting(order) {
     for (const k of out.clear) delete order[k];
     saveAll();
   };
-  return window.hubAPI.accountingPush({ url: cfg.webhookUrl, secret: cfg.secret, payload })
+  const sending = window.hubAPI.accountingPush({ url: cfg.webhookUrl, secret: cfg.secret, payload })
     .then((r) => {
       if (r && r.ok) { record(true); return { ok: true }; }
       // This fires on exactly one event — the unpaid→paid transition — so a failure here
@@ -830,7 +847,37 @@ function maybePushAccounting(order) {
       record(false, String(e && e.message || e));
       toast('⚠ ' + (t('acct.push_failed') || 'Could not send this invoice to your accounting system'), 'error', 7000);
       return { ok: false, error: String(e && e.message || e) };
-    });
+    })
+    .finally(() => _accountsSending.delete(order.id));
+  _accountsSending.set(order.id, sending);
+  return sending;
+}
+/** One send of a job at a time: its number arriving and the payment's own effects both ask. */
+const _accountsSending = new Map();
+
+/** Mark a paid job whose invoice waits for its number. True when the mark is new; the caller saves. */
+function holdAccounting(order) {
+  const P = (typeof KhaytAccountingPush !== 'undefined') ? KhaytAccountingPush : null;
+  if (!P || !P.wouldPush(order, settings).push || !P.waitsForNumber(order, settings)) return false;
+  const mark = P.hold(order, new Date().toISOString());
+  if (mark) Object.assign(order, mark);
+  return !!mark;
+}
+/** `order` has its number now: send it, if its invoice was held for that. */
+function pushReleased(order) {
+  if (typeof KhaytAccountingPush !== 'undefined' && KhaytAccountingPush.released([order], settings).length) maybePushAccounting(order, 'again');
+}
+/**
+ * EVERY FEW MINUTES: held invoices whose number came another way (accepted on the phone, on the customer's
+ * page or on another computer). Sent on the second look only, so the computer that gave the number, which sends
+ * at once, has synced that it did.
+ */
+let _releasedSeen = new Set();
+function pushReleasedAccounting() {
+  if (typeof KhaytAccountingPush === 'undefined') return;
+  const due = KhaytAccountingPush.released(printLog || [], settings);
+  for (const o of due) if (_releasedSeen.has(o.id)) maybePushAccounting(o, 'again');
+  _releasedSeen = new Set(due.map((o) => o.id));
 }
 
 /**
@@ -840,7 +887,7 @@ function maybePushAccounting(order) {
  */
 function retryFailedAccountingPushes() {
   if (typeof KhaytAccountingPush === 'undefined') return;
-  for (const order of KhaytAccountingPush.retryable(printLog || [], settings)) maybePushAccounting(order);
+  for (const order of KhaytAccountingPush.retryable(printLog || [], settings)) maybePushAccounting(order, 'again');
 }
 
 /** Export invoices/expenses as accountant-ready CSV (QuickBooks/Xero/Zoho/generic). */
@@ -1027,8 +1074,11 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
     if (!inPeriod(ds)) continue;
     const month = ds.slice(0, 7);
     if (!month) continue;
+    // A job nobody has priced is no sale yet, and the P&L beside this list names it as not counted.
+    const unpriced = KhaytReportNotes.unpriced(o);
+    if (unpriced && !(+o.shippingCost > 0)) continue;
     if (!monthMap[month]) monthMap[month] = { orders: 0, revenue: 0, vatCollected: 0, taxableSales: 0, shipping: 0 };
-    monthMap[month].orders++;
+    if (!unpriced) monthMap[month].orders++;
     monthMap[month].revenue += orderNetRevenueBase(o);
     monthMap[month].shipping += orderToBase(+o.shippingCost || 0, o);
   }
@@ -1116,6 +1166,7 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
   toast(t('an.tax_exported'), 'success');
 }
   const api = {
+    holdAccounting, pushReleased, pushReleasedAccounting,
     openExpenseEditor,
     showMoreExpenses,
     resetExpensePages,

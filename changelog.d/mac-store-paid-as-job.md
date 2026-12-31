@@ -1,0 +1,2 @@
+- Mac: a store order that waited for its payment becomes a job with its invoice number as soon as it is recorded as paid in full here.
+- Mac: undoing the approval of a quote, or the payment that made a store order a job, leaves the invoice number on the job together with its issue date. The number is used again when it is approved or paid the next time.

@@ -36,8 +36,8 @@ extension Shop {
             "id": job.id,
             // No price set yet: said, never "0.00" to a customer. And the JOB's
             // currency, which its price is in, as the desktop's template has.
-            "price": job.needsPrice ? words.callIt("job.price_tbd") : Money.figure(job.price),
-            "currency": job.needsPrice ? "" : Money.mark(job.currency.isEmpty ? currency : job.currency),
+            "price": job.needsPrice ? words.callIt("job.price_tbd") : Money.figure(job.price, in: jobMoneyCode(job)),
+            "currency": job.needsPrice ? "" : Money.mark(jobMoneyCode(job)),
             "due": job.dueDate ?? "",
             "status": stage.map { words.callIt("queue." + $0.rawValue, fallback: $0.rawValue) } ?? "",
         ])
@@ -55,7 +55,8 @@ extension Shop {
             // address on it; the disclosure does not name them and they are not
             // the shop's to send on that person's behalf.
             let text = try await AiClient.draftReply(
-                order: row, clientName: job.client, intent: intent, note: note, shop: self)
+                order: row, clientName: job.client, intent: intent, note: note,
+                currency: jobMoneyCode(job), shop: self)
             Telemetry.feature(.aiReplyDrafted, in: self)
             return .drafted(text)
         } catch AiClient.Failure.notConsented {
@@ -319,6 +320,22 @@ extension Shop {
                              spools: spools, reclaimsTax: reclaimsTax)
     }
 
+    /// The list of this product's that changed here and on another device (`was` is the product as the
+    /// book holds it now), or nil. Parts count as changed here too when the price is written: it was
+    /// worked out from the parts this sheet opened with.
+    static func productListClash(_ was: [String: JSONValue], opened: Product, base: ProductSheet.Payload?,
+                                 keys: [Product.LanguageKey], spools: [Spool], reclaimsTax: Bool,
+                                 parts: [JSONValue]?, tiers: [JSONValue]?, docs: [JSONValue]?,
+                                 priced: Bool, picturesTyped: Bool) -> ListClash.List? {
+        guard let base else { return nil }
+        let there = productOpened(was, sheetOpened: nil, keys: keys, spools: spools, reclaimsTax: reclaimsTax)
+        if let parts, there.parts != base.parts, there.parts != parts, priced || parts != base.parts { return .parts }
+        if let tiers, there.tiers != base.tiers, there.tiers != tiers, tiers != base.tiers { return .tiers }
+        if let docs, there.docs != base.docs, there.docs != docs, docs != base.docs { return .docs }
+        if picturesTyped, ["images", "imagePath", "thumbnail"].contains(where: { was[$0] != opened.rest[$0] }) { return .pictures }
+        return nil
+    }
+
     static func productRecord(written: [String: JSONValue], baseline: [String: JSONValue]?,
                               priced: [String: JSONValue],
                               over was: [String: JSONValue]) -> [String: JSONValue] {
@@ -395,7 +412,8 @@ extension Shop {
                      parts: [JSONValue]? = nil,
                      tiers: [JSONValue]? = nil, docs: [JSONValue]? = nil,
                      unlinkingDocs droppedDocs: [String] = [],
-                     opened sheetOpened: Product? = nil) async {
+                     opened sheetOpened: Product? = nil,
+                     openedPictures: [StagedPicture]? = nil) async {
         moveProblem = nil
         guard permitted("inventory", "edit") else { return }
         // Whether a product is LISTED on the web store is the store's setting,
@@ -481,7 +499,7 @@ extension Shop {
             storedParts = stored["parts"]
             var b = opened.product.record(keys: keys)
             if staged != nil {
-                for (key, value) in await Self.pictureFields(await self.pictures(of: product.id),
+                for (key, value) in await Self.pictureFields(openedPictures == nil ? await self.pictures(of: product.id) : openedPictures!,
                                                              productId: product.id, engine: engine) {
                     b[key] = value
                 }
@@ -555,12 +573,21 @@ extension Shop {
                 for (key, value) in listFields { record[key] = value }
                 if let at = rows.firstIndex(where: { Self.recordId($0) == product.id }) {
                     guard case .object(let was) = rows[at] else { return }
+                    if let sheetOpened, let list = Self.productListClash(
+                        was, opened: sheetOpened, base: openedPayload, keys: keys, spools: self.spools,
+                        reclaimsTax: self.reclaimsTax, parts: parts, tiers: tiers, docs: docs,
+                        priced: !priced.isEmpty,
+                        picturesTyped: openedPictures != nil && pictureFields.contains { baseline?[$0.key] != $0.value }) {
+                        throw MoveRefused(sentence: ListClash.sentence(list, self.words))
+                    }
                     undo.append(ChangedRecord(collection: "products", id: product.id, was: was))
                     record = Self.productRecord(written: record, baseline: baseline,
                                                 priced: priced, over: was)
                     StoreWriter.stamp(&record)
                     rows[at] = .object(record)
                 } else {
+                    // Deleted on another device while the sheet was open: never put back by a save.
+                    guard sheetOpened == nil else { throw MoveRefused(sentence: self.words.callIt("mac.record_gone")) }
                     for (key, value) in priced { record[key] = value }
                     StoreWriter.stamp(&record)
                     rows.append(.object(record))
@@ -642,6 +669,7 @@ extension Shop {
         // `uid('WATPL')`, the other app's own shape, so a template made here
         // looks like one made there to anything that sorts or dedupes ids.
         let wanted = id ?? Self.uid("WATPL")
+        let gone = words.callIt("mac.record_gone")
         await write(as: .person("settings", "edit")) { root in
             var rows = Self.rows(root, MessageTemplate.collection)
             // `milestone` and `lang` only when set: the WhatsApp milestone
@@ -661,6 +689,7 @@ extension Shop {
                     rows[at] = row
                 }
             } else {
+                guard id == nil else { throw MoveRefused(sentence: gone) }
                 rows.append(row)
             }
             root[MessageTemplate.collection] = .array(rows)

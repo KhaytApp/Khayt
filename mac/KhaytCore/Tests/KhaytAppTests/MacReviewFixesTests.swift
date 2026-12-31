@@ -80,6 +80,9 @@ struct MacReviewFixesTests {
         #expect(undone["status"] == .string("quote"), "the undo put the status back")
         #expect(undone["invoiceNumber"] == number, "and left the number on the job")
         #expect(undone["invoiceNum"] == number)
+        for key in ["issuedAt", "numberedBy", "issueDate"] {
+            #expect(undone[key] == moved[key], "when and where it was issued goes with it: \(key)")
+        }
         #expect(Self.counter(root) == .number(2), "the counter has no gap and no rewind")
 
         _ = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
@@ -144,7 +147,8 @@ struct MacReviewFixesTests {
         // Stamped before it had a number (an empty buyer and a kind), its customer not in the book, ZATCA off.
         let earlyBuyer = JSONValue.object(["cr": .string(""), "vat": .string("")])
         var root = Self.quoteBook(extra: ["clientId": .string("C-gone"), "invoiceBuyer": earlyBuyer,
-                                          "invoiceType": .string("simplified")])
+                                          "invoiceType": .string("simplified"),
+                                          "invoiceQr": .object(["text": .string("early")])])
         let out = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
                                            engine: engine, words: words)
         let moved = try #require(Self.job(root))
@@ -157,6 +161,7 @@ struct MacReviewFixesTests {
         #expect(undone["status"] == .string("quote"))
         #expect(undone["invoiceBuyer"] == nil, "the undo leaves the early stamp gone")
         #expect(undone["invoiceType"] == nil)
+        #expect(moved["invoiceQr"] == nil && undone["invoiceQr"] == nil, "nor a QR from before the number")
 
         // The customer in the book: the buyer of now replaces the early one.
         var withBuyer = Self.quoteBook(extra: ["clientId": .string("C2"), "invoiceBuyer": earlyBuyer])
@@ -216,18 +221,16 @@ struct MacReviewFixesTests {
         #expect(Self.counter(root) == .number(12))
     }
 
-    @Test("the customer's LAN approval numbers the job and hands back the advanced settings")
+    @Test("the customer's LAN approval numbers the job and advances the counter")
     func lanApprovalNumbersIt() async throws {
         let engine = try KhaytEngine()
-        let store = JSONValue.object(Self.quoteBook())
-        let result = try await engine.lanQuoteApply(store: store, orderId: "QUO-2026-0007",
-                                                    nowIso: "2026-10-15T09:00:00.000Z")
-        #expect(result.found && result.error == nil)
-        guard case .object(let order)? = result.order else { Issue.record("no order"); return }
-        let number = order["invoiceNumber"]
-        #expect(number == .string("INV-2026-0012"))
-        guard case .object(let settings)? = result.settings else { Issue.record("no settings back"); return }
-        #expect(settings["invNumNext"] == .number(13))
+        var root = Self.quoteBook()
+        let approved = try await Shop.applyQuoteApproval(into: &root, engine: engine, jobId: "QUO-2026-0007",
+                                                         nowIso: "2026-10-15T09:00:00.000Z")
+        guard case .object(let order)? = approved else { Issue.record("no order"); return }
+        #expect(order["invoiceNumber"] == .string("INV-2026-0012"))
+        #expect(Self.job(root)?["invoiceNumber"] == .string("INV-2026-0012"), "the book holds the number too")
+        #expect(Self.counter(root) == .number(13))
         // And the move goes on the job's trail, as Electron's renderer writes it.
         guard case .array(let trail)? = order["statusHistory"], case .object(let last)? = trail.last else {
             Issue.record("no status history"); return
@@ -257,14 +260,17 @@ struct MacReviewFixesTests {
         #expect(payload["newStatus"] == nil)
     }
 
-    @Test("an approval refused hands back no settings to write")
+    @Test("an approval refused changes nothing in the book")
     func refusedApprovalWritesNoCounter() async throws {
         let engine = try KhaytEngine()
-        let store = JSONValue.object(Self.quoteBook(status: "pending"))
-        let result = try await engine.lanQuoteApply(store: store, orderId: "QUO-2026-0007",
+        var root = Self.quoteBook(status: "pending")
+        let result = try await engine.lanQuoteApply(store: .object(root), orderId: "QUO-2026-0007",
                                                     nowIso: "2026-10-15T09:00:00.000Z")
         #expect(result.error == "cannot_approve")
-        #expect(result.settings == nil)
+        let approved = try await Shop.applyQuoteApproval(into: &root, engine: engine, jobId: "QUO-2026-0007",
+                                                         nowIso: "2026-10-15T09:00:00.000Z")
+        #expect(approved == nil)
+        #expect(root == Self.quoteBook(status: "pending"))
     }
 
     @Test("the shape an older build left — approved, no number — is owed one, once")

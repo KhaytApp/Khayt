@@ -219,9 +219,12 @@ extension Shop {
         do {
             // The key first: with no key there is no upload, and nothing else
             // is worth asking the destination.
+            let turn = cloudTurn
             guard let dek = offsiteKey else { throw OffsiteBackup.Failure.noKey }
             let destination = try await offsiteDestination().get()
             let book = try await Task.detached { try Data(contentsOf: build.storeURL) }.value
+            // Locked meanwhile: none is taken. One already on its way is finished and checked, sealed as it is.
+            guard cloudTurn == turn else { throw OffsiteBackup.Failure.noKey }
             let outcome = try await OffsiteBackup.run(book: book, dek: dek, day: Shop.today(now),
                                                       createdAt: StoreWriter.iso(now), to: destination)
             offsite.status = offsite.status.succeeded(outcome, at: now)
@@ -268,7 +271,9 @@ extension Shop {
     /// Download one, decrypt it, and put it back through `Restore` — which
     /// validates it and copies the book as it stands before replacing it.
     /// True when the book was replaced.
-    func restoreOffsite(_ entry: OffsiteBackup.Entry) async -> Bool {
+    /// `asked` gets what the shop has to know first, and then nothing was restored: called again with `goOn`.
+    func restoreOffsite(_ entry: OffsiteBackup.Entry, goOn: Bool = false, owner: OwnerProof? = nil,
+                        asked: inout RestoreQuestion) async -> Bool {
         offsite.problem = nil
         offsite.note = nil
         // Replacing the book is the most destructive thing the app does: owner only.
@@ -280,21 +285,40 @@ extension Shop {
         guard !offsite.busy else { return false }
         offsite.busy = true
         defer { offsite.busy = false }
+        let book: Data
+        do {
+            book = try await OffsiteBackup.fetch(entry.name, from: offsiteDestination().get(), dek: offsiteKey)
+        } catch {
+            offsite.problem = words.callIt("mac.restore_failed") + " " + offsiteSay(error)
+            return false
+        }
+        if !goOn {
+            // A file that is no book is refused here, before a question or a sync.
+            let holds: [String: JSONValue]
+            do { holds = try await Restore.opened(book, named: entry.name, engine: engine) } catch {
+                offsite.problem = words.callIt("mac.restore_failed") + " " + offsiteSay(error)
+                return false
+            }
+            asked = await beforeRestore(holds, build: build)
+            if !asked.isEmpty { return false }
+        }
         // No sync under a restore. See `pauseSyncForRestore`.
         guard await pauseSyncForRestore() else {
             offsite.problem = words.callIt("mac.restore_wait_sync"); return false
         }
         defer { resumeSyncAfterRestore() }
         do {
-            let destination = try await offsiteDestination().get()
-            let book = try await OffsiteBackup.fetch(entry.name, from: destination, dek: offsiteKey)
             let engine = self.engine
+            var kept = false
+            let wasLocked = lockSwitchedOn
             try await OffsiteBackupState.restore(book: book, named: entry.name) { file in
-                try await Restore.restore(backup: file, for: build, engine: engine)
+                try await Restore.restore(backup: file, for: build, engine: engine, owner: owner) { kept = $0 }
             }
             importPruneDue = true   // a restore may have lost a phone's taken changes
             offsite.note = words.callIt("mac.offsite_restored", ["name": .string(entry.name)])
+                + (kept ? "\n" + words.callIt("mac.restore_people_kept") : "")
             await load(source)
+            lockAfterRestore(wasLocked: wasLocked)
             return true
         } catch {
             offsite.problem = words.callIt("mac.restore_failed") + " " + offsiteSay(error)

@@ -17,8 +17,7 @@ struct JobsList: View {
 
     private var rows: [Order] { Self.ordered(shop.shown) }
 
-    /// Open work first, in the order it is done (urgent, then due, then
-    /// longest waiting); then what is finished or called off, newest first.
+    /// Open work first, in the one job order (`Shop.boardSorted`); then what is finished or called off, newest first.
     /// A list that led with last month's completed jobs made the shop scroll
     /// for the thing it came to do.
     nonisolated static func ordered(_ jobs: [Order]) -> [Order] {

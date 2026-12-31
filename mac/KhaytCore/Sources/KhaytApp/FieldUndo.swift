@@ -77,6 +77,8 @@ extension Shop {
         /// Gift cards this change set moved that have moved again since (spent on another job,
         /// restored by another reversal). Non-empty: NOTHING was undone (`giftCardsMoved`).
         var refusedCards: [String] = []
+        /// The jobs a cancelled credit note could get no new number for. Non-empty: NOTHING was undone.
+        var refusedNotes: [String] = []
     }
 
     /// The collection gift cards live in.
@@ -270,6 +272,7 @@ extension Shop {
     nonisolated static func undoing(_ snapshot: [ChangedRecord],
                         in root: inout [String: JSONValue]) -> UndoOutcome {
         var outcome = UndoOutcome()
+        let asFound = root
         // A gift card moved since: the job and its cards stand or fall together, so nothing goes back.
         let movedCards = giftCardsMoved(snapshot, in: root)
         guard movedCards.isEmpty else { outcome.refusedCards = movedCards; return outcome }
@@ -324,6 +327,19 @@ extension Shop {
                                                            deltasStand: deltasStand)
                     outcome.notUndone += kept.map { label(change.id, $0) }
                     guard changed else { continue }
+                    if collection == undoJobsCollection,
+                       !settleCreditNotes(&next, was: current, wrote: now, in: &root) {
+                        // The job and what went with it (the gift card its note paid back to) stand or fall together.
+                        root = asFound
+                        var refused = UndoOutcome()
+                        refused.refusedNotes = [change.id]
+                        return refused
+                    }
+                    // AN INVOICE NUMBER STAYS where it was given, whoever gave it and when: taken off again, the
+                    // counter has a gap and the job takes a second one. With its date, computer and stamp.
+                    if collection == undoJobsCollection {
+                        next = InvoiceNumberOwed.keepIssuedFromDisk(next, disk: current)
+                    }
                     // `rev` carries on from where the record is NOW: a revision
                     // that went backwards would read to the next sync as the
                     // change never having happened.
@@ -338,6 +354,25 @@ extension Shop {
             if touched { root[collection] = .array(records) }
         }
         return outcome
+    }
+
+    /// A CREDIT NOTE TAKEN BACK by an undo is written down on the job with its number, so no other device's copy
+    /// brings it back, and what was refunded since stays (`CreditNotesUndone`). A redo gives a NEW note: a new id
+    /// and the next number. False when the counter can't give one: nothing of the action is then put back.
+    nonisolated static func settleCreditNotes(_ next: inout [String: JSONValue], was current: [String: JSONValue],
+                                              wrote: [String: JSONValue], in root: inout [String: JSONValue]) -> Bool {
+        guard current["creditNotes"] != next["creditNotes"] || current[CreditNotesUndone.key] != next[CreditNotesUndone.key]
+        else { return true }
+        var settings = Shop.settings(root), given = 0.0
+        let stamp = StoreWriter.iso(Date())
+        let undone = CreditNotesUndone.keep(&next, was: current, now: stamp, currency: plainString(settings["currency"]))
+        CreditNotesUndone.settleMoney(&next, was: current, wrote: wrote, undone: undone)
+        let had = settings
+        guard CreditNotesUndone.reissue(&next, counter: &settings, book: rows(root, undoJobsCollection),
+                                        year: Calendar.book.component(.year, from: Date()), now: stamp,
+                                        newId: { given += 1; return creditNoteId(Date().addingTimeInterval(given / 1000)) }) else { return false }
+        if settings != had { root["settings"] = .object(settings) }
+        return true
     }
 
     /// The sentence a partial undo is reported with, or nil when it was whole.

@@ -118,6 +118,31 @@ enum Backups {
         return target
     }
 
+    /// The backup could be written, and doesn't hold what it was written for.
+    struct Unread: LocalizedError {
+        let file: String
+        var errorDescription: String? { file }
+    }
+
+    /// Jobs chosen for deleting that the book no longer holds: deleted on another device since.
+    struct JobsGone: Error { let ids: Set<String> }
+
+    /// `writeNow`, read back: the file opens as a book and holds every one of these jobs. Throws otherwise.
+    @discardableResult
+    static func writeChecked(for build: StoreReader.Build, engine: KhaytEngine?, holding ids: Set<String>,
+                             now: Date = Date()) async throws -> URL {
+        let file = try await writeNow(for: build, engine: engine, now: now)
+        let missing: Set<String>? = await Task.detached {
+            guard let data = try? Data(contentsOf: file),
+                  let book = try? JSONDecoder().decode([String: JSONValue].self, from: data) else { return nil }
+            return ids.subtracting(Shop.rows(book, "printLog").compactMap { Shop.recordId($0) })
+        }.value
+        guard let missing else { throw Unread(file: file.lastPathComponent) }
+        // The copy is the book as it is now, so a job it lacks went since it was chosen.
+        guard missing.isEmpty else { throw JobsGone(ids: missing) }
+        return file
+    }
+
     /// Delete the backups the shared rule says to: the dailies and the
     /// snapshots each keep their own newest set, so a day of cloud snapshots
     /// can no longer push the last month of daily backups out. Protected

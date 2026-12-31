@@ -17,6 +17,53 @@
    "problem": "missing"
   },
   {
+   "name": "a Bambu with an empty start code",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "printer_settings_id": "Bambu Lab P1S 0.4 nozzle",
+    "machine_start_gcode": ""
+   },
+   "problem": "missing"
+  },
+  {
+   "name": "a Bambu with only spaces and line ends in it",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "printer_settings_id": "Bambu Lab P1S 0.4 nozzle",
+    "machine_start_gcode": " \n\\n "
+   },
+   "problem": "missing"
+  },
+  {
+   "name": "a Bambu with an empty one in a list",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "printer_settings_id": "Bambu Lab P1S 0.4 nozzle",
+    "machine_start_gcode": [
+     "",
+     null
+    ]
+   },
+   "problem": "missing"
+  },
+  {
+   "name": "a Bambu known only by its preset's name, empty",
+   "config": {
+    "printer_settings_id": "Bambu Lab A1 0.4 nozzle",
+    "machine_start_gcode": ""
+   },
+   "problem": "missing"
+  },
+  {
+   "name": "another maker's, empty on purpose",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "printer_settings_id": "Snapmaker U1 (0.4 nozzle)",
+    "machine_start_gcode": ""
+   },
+   "problem": null
+  },
+  {
    "name": "a preset's own name and an A1's code: may be the shop's A1",
    "config": {
     "printer_settings_id": "Workshop",

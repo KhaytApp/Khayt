@@ -409,7 +409,7 @@
       : [];
     followUps.slice(0, 2).forEach((q) => {
       const client = findClient(q.clientId);
-      const bits = [`${fmtMoneyVal(q.price)} ${ccy()}`];
+      const bits = [typeof priceIsTbd === 'function' && priceIsTbd(q) ? priceTbdText() : `${fmtMoneyVal(q.price)} ${ccy()}`];
       if (client) bits.push(localName(client));
       attention.push({
         icon: ICON.money, fg: 'var(--vv-blue)', bg: 'var(--vv-blue-bg)',

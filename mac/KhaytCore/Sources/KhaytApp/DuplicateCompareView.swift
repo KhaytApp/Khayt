@@ -217,6 +217,7 @@ struct DuplicateCompareView: View {
             switch no.code {
             case "vault_listing": refused = w.callIt("mac.dup_no_vault")
             case "online_only": refused = w.callIt("mac.dup_no_online")
+            case "linked_shared": refused = w.callIt("mac.dup_no_linked")
             default: refused = w.callIt("mac.dup_refused", ["why": .string(no.code)])
             }
             return

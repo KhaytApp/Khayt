@@ -321,7 +321,7 @@ function renderOperatorsList() {
   const el = $('#operatorsList');
   if (!el) return;
   if (operators.length === 0) {
-    el.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">${escapeHtml(t('mach.empty') || 'No operators yet.')}</div>`;
+    el.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">${escapeHtml(t('op.none_yet'))}</div>`;
     return;
   }
   el.innerHTML = operators.map(op => `
@@ -368,8 +368,12 @@ function openOperatorEditor(opId = null) {
       draft.hourlyRate = parseFloat(modal.querySelector('#opHourlyRate')?.value) || 0;
       draft.active     = modal.querySelector('#opActive').checked;
       if (!draft.name) { toast(t('mach.need_name'), 'error'); return false; }
+      // A level, a new owner, a person with a PIN switched off: an owner's PIN first (renderer/app-security.js ownerAgrees).
+      if (!(await ownerAgrees(operators.some(o => o.id === draft.id) ? operators.map(o => (o.id === draft.id ? draft : o)) : [...operators, draft]))) return false;
       const idx = operators.findIndex(o => o.id === draft.id);
-      if (idx >= 0) operators[idx] = draft; else operators.push(draft);
+      // This form's own fields, onto the person as they are now: a pull may have brought a new PIN while it was open.
+      const { name, role, roleKey, hourlyRate, active } = draft;
+      if (idx >= 0) operators[idx] = { ...operators[idx], name, role, roleKey, hourlyRate, active }; else operators.push(draft);
       saveAll();
       renderOperatorsList();
       toast(t('common.save'), 'success');

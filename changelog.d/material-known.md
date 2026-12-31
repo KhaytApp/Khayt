@@ -1,0 +1,3 @@
+- **Khayt asks for the material instead of taking PLA.** When neither the job nor the printer says which material is loaded, Khayt doesn't slice and tells you which head it means. Choose the spool on the job's part. This needs the job's spool to be chosen again if you only changed the spool's name.
+- A spool added from Khayt's filament catalogue is sliced with the catalogue's material, also when its name doesn't say one.
+- Khayt reads more material names right: “PET-G” is PETG, “Carbon Black” is a colour and not carbon fibre, “Nylon 12” is PA12 where your slicer has it, and “Support for PLA” is not PLA.

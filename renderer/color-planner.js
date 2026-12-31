@@ -36,7 +36,7 @@
 
   // Which print-file records can be planned (more than one colour).
   function plannableFiles() {
-    return (Array.isArray(printFiles) ? printFiles : [])
+    return (window.KhaytLinkedUI ? window.KhaytLinkedUI.shown(printFiles) : Array.isArray(printFiles) ? printFiles : [])
       .filter((r) => Array.isArray(r.colors) && r.colors.filter((c) => c && c.hex).length > 1);
   }
 

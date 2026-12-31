@@ -118,7 +118,7 @@ function drawLive(entry, cycle) {
   w.hubAPI = { systemHourCycle: async () => cycle };
   w.eval(`var machines = [{ id: 'm1', name: 'U1', color: '#336699', printerApi: { type: 'moonraker' } }];
     var machineStatusCache = { m1: ${JSON.stringify(entry)} };
-    function t(k) { return ({ 'mach.ends_at': 'Ends {when}', 'mach.ends_tomorrow': 'tomorrow {time}', 'mach.api_eta': 'ETA' })[k] || k; }
+    function t(k, v) { return ({ 'mach.ends_at': 'Ends {when}', 'mach.ends_tomorrow': 'tomorrow {time}', 'mach.api_eta': 'ETA', 'board.hours_minutes': (v && v.h + 'h ' + v.m + 'm') })[k] || k; }
     function safeCssColor(c) { return c; }
     function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }`);
   w.eval(fs.readFileSync(path.join(__dirname, '..', 'renderer/kanban.js'), 'utf8'));

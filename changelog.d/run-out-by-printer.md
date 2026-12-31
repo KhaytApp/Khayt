@@ -1,0 +1,1 @@
+- Printers with several heads (Klipper): an empty parked head no longer raises "filament out" during a print. Khayt asks the printer which sensor belongs to which head, instead of going by the name of the sensor.

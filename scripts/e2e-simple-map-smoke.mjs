@@ -47,13 +47,14 @@ try {
     saveAll();
   });
 
-  const STATIC_PRO = ['#btnScheduleView', '#btnSuggestSchedule', '#chkAutoSchedule', '#btnKioskView', '#btnCampaign', '#btnPartsToBuy', '#supplierReorderList'];
+  const STATIC_PRO = ['#btnScheduleView', '#btnSuggestSchedule', '#chkAutoSchedule', '#btnKioskView', '#btnCampaign', '#btnPartsToBuy'];
   const dynamicChecks = async () => {
     const out = {};
     await window.evaluate(() => { switchTab('logs-tab'); renderLogs(); });
     out.changeOrder = await shown('[data-act="change-order"][data-id="ORD-sm1"]');
     await window.evaluate(() => { switchTab('inventory-tab'); });
-    out.draftPo = await shown('[data-act="reorder-alert-item"][data-id="INV-low"]');
+    out.draftPo = await shown('#invShortRows [data-iv="reorder"][data-id="INV-low"]');
+    out.draftAll = await shown('#btnInvDraftAll');
     await window.evaluate(() => openOrderEditor('ORD-sm1'));
     await window.waitForSelector('#oeInstalmentsBlock', { state: 'attached' });
     out.instalments = await shown('#oeInstalmentsBlock');

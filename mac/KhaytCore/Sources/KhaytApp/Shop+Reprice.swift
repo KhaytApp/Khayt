@@ -54,7 +54,8 @@ extension Shop {
             let o = asObject(order) ?? [:]
             let price = Money.text(plainNumber(o["price"]) ?? 0, plainString(o["currency"]) ?? plainString(settings["currency"]) ?? "")
             return .refused(said.replacingOccurrences(of: "{price}", with: price)
-                .replacingOccurrences(of: "{parts}", with: (r.parts ?? []).joined(separator: ", ")))
+                .replacingOccurrences(of: "{parts}", with: (r.parts ?? []).joined(separator: ", "))
+                .replacingOccurrences(of: "{currency}", with: r.currency ?? ""))
         }
         let was = plainNumber(asObject(order)?["price"]) ?? 0
         let now = plainNumber(asObject(r.order)?["price"]) ?? was
@@ -76,6 +77,11 @@ extension Shop {
         guard let shopCost = try? await engine.jobCost(order) else { return nil }
         let fx: Double = { if case .number(let r)? = asObject(order)?["fxRate"], r > 0 { return r }; return 1 }()
         return inJobCurrency(shopCost, fxRate: fx)
+    }
+
+    /// The currency a repriced job is in: one that named none takes its customer's, with the rate.
+    nonisolated static func repricedCurrency(_ order: JSONValue, else code: String) -> String {
+        plainString(asObject(order)?["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? code
     }
 
     /// The refusals a reprice can say: the price lock's and the parts rule's.

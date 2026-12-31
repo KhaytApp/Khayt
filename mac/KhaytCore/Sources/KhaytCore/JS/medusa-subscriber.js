@@ -65,9 +65,18 @@ const FIELDS = [
    * collections in `getOrderDetailWorkflow`, which is why the subscriber below
    * reads the order through that workflow rather than a bare `query.graph`. A
    * bare graph query accepts the name and answers undefined, for ever. Khayt
-   * Cloud turns captured / authorized / partially_captured into `paid`, but
-   * only on an import that carries the shop's import key. */
+   * Cloud makes `paid` of it only for money that is whole and still there, and
+   * only on an import that carries the shop's import key; everything else goes
+   * to the job as the store's own word (partly paid, refunded, cancelled). */
   'payment_status',
+  // Cancelled, and when; how much was paid and how much given back; when the
+  // money was taken. Each payment's two moments by name, never `payments.*`:
+  // the rest of a payment is the customer's business with the shop.
+  'status',
+  'canceled_at',
+  'summary',
+  'payment_collections.payments.captured_at',
+  'payment_collections.payments.canceled_at',
   'items.*',
   /* THE PRODUCT, for two things the line item does not carry.
    *
@@ -223,6 +232,11 @@ ${FIELDS.map((f) => `          "${f}",`).join('\n')}
   const { payment_collections, fulfillments, ...rest } = order
   const payload = {
     ...rest,
+    // Only when each payment was taken or cancelled. Medusa hands over more of
+    // the payments than was asked for, to work out the payment status.
+    payment_collections: (payment_collections ?? []).map((c: any) => ({
+      payments: (c?.payments ?? []).map((p: any) => ({ captured_at: p?.captured_at ?? null, canceled_at: p?.canceled_at ?? null })),
+    })),
     metadata: { ...(order.metadata ?? {}), ...(MEDUSA_ADMIN_URL ? { admin_url: \`\${MEDUSA_ADMIN_URL}/app/orders/\${order.id}\` } : {}) },
     items: (order.items ?? []).map(({ product, variant, ...line }: any) => ({
       ...line,

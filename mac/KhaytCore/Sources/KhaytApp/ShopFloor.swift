@@ -711,7 +711,7 @@ struct Upkeep: View {
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(shop.words.callIt("maint.status_" + task.status))
+                Text(shop.words.callIt("maint.status_" + task.word))
                     .font(TypeScale.caption(weight: .semibold))
                     .foregroundStyle(colour)
                 if let left {

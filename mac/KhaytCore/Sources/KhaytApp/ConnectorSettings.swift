@@ -446,7 +446,7 @@ struct ConnectorFailedEvents: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.event + " · " + item.orderId).font(TypeScale.caption())
                                 Text(item.message.isEmpty ? shop.words.callIt("plg.failed_nomsg")
-                                     : item.message == "not_confirmed" ? shop.words.callIt("plg.not_confirmed_failed") : item.message)
+                                     : item.message == "not_confirmed" ? shop.words.callIt("plg.not_confirmed_failed") : item.message == Shop.noPriceYet ? shop.noPriceText(item.orderId) : item.message)
                                     .font(TypeScale.caption()).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }

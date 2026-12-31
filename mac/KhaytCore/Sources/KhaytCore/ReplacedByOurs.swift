@@ -192,7 +192,13 @@ public enum ReplacedByOurs {
     static func fingerprint(_ r: Record, _ collection: String) -> String {
         StockLedger.canonical(.object(r.filter { k, _ in
             k != "rev" && k != "updatedAt" && !(collection == "printFiles" && derived.contains(k))
+                && !(collection == "printLog" && k == PagePublisher.key)   // no edit (NO_EDIT in lib/sync.js)
         }))
+    }
+
+    /// A copy's content, `leaving` some fields aside, to tell later whether anything else on it changed.
+    public static func contentMark(_ r: Record, _ collection: String, leaving: Set<String>) -> String {
+        shortHash(fingerprint(r.filter { !leaving.contains($0.key) }, collection))
     }
 
     /// The equal-rev rule of `applyDeltas`: the later `updatedAt`, then the greater content. The same answer

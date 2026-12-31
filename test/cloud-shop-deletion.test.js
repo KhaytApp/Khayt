@@ -26,12 +26,12 @@ test('the shared vectors are what the rules say (regenerate with scripts/write-c
 test('a 423 pauses pushes until the date, edits wait, one request only; pending:false sends what waited', async () => {
   const S = freshSync();
   let memo = null;
-  let pushes = 0;
+  let pushes = 0, pulls = 0;
   let answer = { ok: false, status: 423, error: 'push failed: waiting (HTTP 423)', reason: 'shop-deleting', deleteAfter: day(14 * 864e5) };
   const seen = [];
   S.configure({
     push: async () => { pushes++; return answer; },
-    pull: async () => ({ ok: true, store: null }),
+    pull: async () => { pulls++; return { ok: true, store: null }; },
     buildSnapshot: () => ({ printLog: [{ id: 'J1', rev: 2 }] }),
     applySnapshot: () => {}, save: () => {}, debounceMs: 1, retryBaseMs: 1,
     deletion: { get: () => memo, set: (m) => { memo = m; } },
@@ -39,6 +39,7 @@ test('a 423 pauses pushes until the date, edits wait, one request only; pending:
   S.onStatus((s, d) => seen.push([s, d && d.code]));
   await S.syncNow();
   assert.equal(pushes, 1);
+  pulls = 0;
   assert.deepEqual(seen[seen.length - 1], ['error', 'SHOP_DELETING']);
   assert.equal(memo.readOnly, true);
   assert.equal(S.needsSignIn(), false, 'never "sign in again"');
@@ -48,6 +49,8 @@ test('a 423 pauses pushes until the date, edits wait, one request only; pending:
   await new Promise((r) => setTimeout(r, 40));
   assert.deepEqual(await S.syncNow(), { ok: false, error: 'shop-deleting' });
   assert.equal(pushes, 1, 'paused: no request per edit or tick');
+  // Nor is the book merged into: the look before another computer's page is taken over (pullOnce).
+  assert.deepEqual([await S.pullOnce(), pulls], [{ ok: false, error: 'off' }, 0]);
   // The owner cancelled (GET pending:false): what waited goes at once.
   answer = { ok: true, rev: 9 };
   S.shopDeletionStatus({ pending: false });

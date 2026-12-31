@@ -71,6 +71,8 @@ final class CalculatorModel {
 
     private(set) var costed: KhaytEngine.CostedPart?
     private(set) var quoted: QuoteTotal?
+    /// The `key` that `costed` and `quoted` answer. Another key on screen means the answer is on its way.
+    private(set) var costedKey: String?
 
     init(grams: String = "", hours: String = "") {
         lines = [FilamentLine(grams: grams)]
@@ -317,7 +319,8 @@ final class CalculatorModel {
     }
 
     func recompute(_ shop: Shop) async {
-        guard hasInput else { costed = nil; quoted = nil; return }
+        let asked = key
+        guard hasInput else { costed = nil; quoted = nil; costedKey = asked; return }
         let part = partInput(shop)
         let costedPart = await shop.costedPart(part, machineId: machineId, presetId: presetId)
         // Every piece's print hours carry the shop's fixed costs when it has
@@ -326,8 +329,11 @@ final class CalculatorModel {
                                             margin: margin, discountPct: discount,
                                             shippingCost: 0, rush: rush,
                                             overheadHours: hoursValue * Double(qty))
+        // A figure changed while this one was worked out: the newer call answers.
+        guard asked == key else { return }
         costed = costedPart
         quoted = quote
+        costedKey = asked
     }
 
     // MARK: - Filling from a library model

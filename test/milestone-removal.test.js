@@ -25,7 +25,7 @@ test('the desktop asks before removing, warns with the day, and makes Cancel the
   assert.match(block, /await confirmModal\(verdict\.warn \? t\('ms\.remove_warn', \{ day \}\) : '', \{\s*title: t\('ms\.remove_q', \{ name \}\), okText: t\('ms\.remove_confirm'\), danger: true, focusCancel: !!verdict\.warn,/);
   assert.ok(block.indexOf('if (!ok) return;') > 0 && block.indexOf('if (!ok) return;') < block.indexOf('order.milestoneInvoices.splice'), 'removed only after a yes');
   const shell = read('renderer/shell.js');
-  assert.match(shell, /function confirmModal\(message, \{ okText, cancelText, danger = false, title, focusCancel = false \} = \{\}\)/);
+  assert.match(shell, /function confirmModal\(message, \{ okText, cancelText, danger = false, title, focusCancel = false, dismissValue = false \} = \{\}\)/);
   assert.match(shell, /if \(focusCancel\) \{ try \{ overlay\.querySelector\('\[data-act="cancel"\]'\)\.focus\(\); \}/);
 });
 

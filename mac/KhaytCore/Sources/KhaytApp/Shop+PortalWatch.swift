@@ -59,6 +59,10 @@ extension Shop {
     func stopWatchingPortal() {
         portalWatchTask?.cancel()
         portalWatchTask = nil
+        phonePageLook?.cancel()
+        phonePageLook = nil
+        mergedPages?.cancel()
+        mergedPages = nil
         if let token = portalWatchObserver { NotificationCenter.default.removeObserver(token) }
         portalWatchObserver = nil
     }
@@ -122,18 +126,62 @@ extension Shop {
     private func answerWaiting(_ waiting: [(id: String, token: String)], items: JSONValue,
                                engine: KhaytEngine) async {
         for job in waiting {
-            guard let raw = portalRecord(job.id),
-                  let said = try? await engine.portalResponse(items: items, pubToken: job.token, order: .object(raw))
-            else { continue }
-            if said.paid { await recordPortalDeposit(job.id, items: items, token: job.token, quiet: true) }
-            if said.advance, cloudRoleCanWrite, lockAllows("orders", "edit") {
-                let kept = moveNotices
-                // The customer's answer moved it, not whoever is at this Mac.
-                await moveJob(job.id, to: .pending, byPersonHere: false)
-                if orders.first(where: { $0.id == job.id })?.status == "pending" {
-                    moveNotices = kept + [words.callIt("cloud.portal_approved_advanced")]
-                }
+            _ = await takeInAnswer(job.id, token: job.token, items: items, engine: engine, quiet: true)
+        }
+    }
+
+    /// One job's answer, taken in: a payment recorded once, an approved quote
+    /// moved on. Nil when the job or the rule is not there to ask.
+    func takeInAnswer(_ id: Order.ID, token: String, items: JSONValue, engine: KhaytEngine,
+                      quiet: Bool) async -> (said: KhaytEngine.PortalResponse, money: PortalDepositDone?)? {
+        // lock: system — the customer's own answer and their provider's payment, read back; no person acts here.
+        let job = (id: id, token: token)
+        guard let raw = portalRecord(job.id),
+              let said = try? await portalAnswer(items, token: job.token, order: raw, engine: engine)
+        else { return nil }
+        await noteHeldApproval(job.id, said, engine: engine)
+        var money: PortalDepositDone?
+        if said.paid { money = await recordPortalDepositDetailed(job.id, items: items, token: job.token, quiet: quiet) }
+        if said.advance, cloudRoleCanWrite, lockAllows("orders", "edit") {
+            let kept = moveNotices
+            // The customer's answer moved it, not whoever is at this Mac.
+            await moveJob(job.id, to: .pending, byPersonHere: false, numberFor: .customerAccepted)
+            if orders.first(where: { $0.id == job.id })?.status == "pending" {
+                moveNotices = kept + [words.callIt("cloud.portal_approved_advanced")]
             }
         }
+        return (said, money)
+    }
+
+    /// The shared rule's answer about one job's page, with the shop's settings
+    /// and the job's customer, so that an approval is held to the price they saw.
+    func portalAnswer(_ items: JSONValue, token: String, order: [String: JSONValue],
+                      engine: KhaytEngine) async throws -> KhaytEngine.PortalResponse {
+        let customer: [JSONValue]
+        if case .string(let id)? = order["clientId"], !id.isEmpty {
+            customer = clientRows.filter { Self.recordId($0) == id }
+        } else { customer = [] }
+        return try await engine.portalResponse(items: items, pubToken: token, order: .object(order),
+                                               settings: settingsDict, clients: customer, today: Self.localDay())
+    }
+
+    /// Remember that a customer's approval waits on the shop, for the job's
+    /// page and Today. In memory only: every look works it out again (the
+    /// first one twenty seconds after launch), and a mark on the job would be
+    /// an edit of it on every device.
+    func noteHeldApproval(_ id: Order.ID, _ said: KhaytEngine.PortalResponse, engine: KhaytEngine) async {
+        var key: String?
+        if let held = said.held, !held.isEmpty {
+            key = (try? await engine.portalResponseLine(said, advanced: false))?.key
+        }
+        if heldApprovals[id] != key { heldApprovals[id] = key }
+    }
+
+    /// The sentence for a quote whose approval waits; nil once it is no longer
+    /// a quote.
+    func heldApprovalLine(_ id: Order.ID) -> String? {
+        guard let key = heldApprovals[id], let row = portalRecord(id), Self.plainString(row["status"]) == "quote",
+              row["voidedAt"] == nil || row["voidedAt"] == .null else { return nil }
+        return words.callIt(key)
     }
 }

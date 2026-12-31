@@ -494,7 +494,7 @@ struct MenuBarProgressTests {
         #expect(FloorRead.headline([Self.line("r", Self.runout(48))], now: now, words: words) == "Out of filament")
     }
 
-    @Test("next up: the dispatcher's proposal, else the waiting job due soonest")
+    @Test("next up: the dispatcher's proposal, else the first waiting job in the one order")
     func nextUp() async throws {
         let shop = Shop()
         await shop.load(.sample)
@@ -504,8 +504,7 @@ struct MenuBarProgressTests {
         let waiting = shop.orders.filter { $0.status == "pending" || $0.status == "queued" }
         #expect(waiting.count > 2, "the sample has waiting jobs to choose from")
         let next = try #require(FloorRead.nextUp(shop.orders, proposed: [], today: today))
-        let soonest = try #require(waiting.compactMap { Order.day($0.dueDate) }.min())
-        #expect(Order.day(shop.orders.first { $0.id == next.id }?.dueDate) == soonest)
+        #expect(next.id == Shop.boardSorted(waiting, now: today).first?.id)
         // A proposal wins, when it is a job that is waiting.
         let other = try #require(waiting.last { $0.id != next.id })
         #expect(FloorRead.nextUp(shop.orders, proposed: ["no-such-job", other.id], today: today)?.id == other.id)

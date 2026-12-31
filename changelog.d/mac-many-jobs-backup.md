@@ -1,0 +1,1 @@
+- Mac: deleting more than 20 jobs at once in a shop that syncs now writes a backup first and checks it. The question says the jobs go from all your devices. If no backup can be written, nothing is deleted.

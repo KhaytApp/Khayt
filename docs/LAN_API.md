@@ -410,7 +410,7 @@ verify. Per connector: 600 requests, 30 announces and 30 files an hour (429 with
 | `PUT /api/connectors/slices/{sliceId}/file` | the raw file, exact `Content-Length`, `x-khayt-content-sha256` | 201 `{sliceId, state:"in-inbox"}`; 422 `hash-mismatch` (`retry` once) |
 | `GET /api/connectors/slices/{sliceId}` | none | `{sliceId, state}`: `awaiting-file`, `in-inbox`, `left-inbox`, `expired` |
 | `GET /api/connectors/queue` | none | 200 sealed `{v, at, shop:{name}, jobs:[{id, number, stage, machine, file}], machines:[{id, name, state}], inbox:{waiting}, more?}` with `ETag`; 304 on a matching `If-None-Match`; 1 per 10 s |
-| `POST /api/connectors/price` | sealed slice facts, ≤ 8 KB opened: `{v, qty, timeSec, filaments:[{type, colour, grams}], printer:{preset}}` | 200 sealed `{prices:"off"}` when the shop's "Show prices in OrcaSlicer" is off (the default) or this device has no grant (none by default; prices shipped Dec 9, Orca #7; main's `KHAYT_CONNECTOR_PRICES=0` is a kill switch, as the Mac's `pricesShipped`); `{prices:"on", currency, qty, unit, total, unitExact, rounded, basis, tax:{name, percent, included}}` for the `price` grant (every shown figure to the currency's own places, total first: `total` is what the shop's job for the same plate and qty would hold, `unit` is `total ÷ qty` to the places, and `unitExact` is false when `unit × qty` does not give `total` back, so a tab says "about … each"; a step finer than the currency's smallest unit is not a rounding) (`tax` is the shop's tax as its invoice charges it: `percent` every rate together, 0 when none; `included` true when the price already holds it), with `round:{step}` only when `rounded` is true; plus `cost:{unit, total}` (`cost.unit` is a rate, 4 places in every currency; `cost.total` is to the currency's places) and `margin:{pct, pctOnCost, amount}` for `cost` (`pctOnCost` is absent when the cost shows as 0.00; `amount` is `total − cost.total` to the currency's places); `{prices:"on", unpriced:"no-material"\|"no-currency"\|"bad-facts"}`; 120 an hour |
+| `POST /api/connectors/price` | sealed slice facts, ≤ 8 KB opened: `{v, qty, timeSec, filaments:[{type, colour, grams}], printer:{preset}}` | 200 sealed `{prices:"off"}` when the shop's "Show prices in OrcaSlicer" is off (the default) or this device has no grant (none by default; prices shipped Dec 9, Orca #7; main's `KHAYT_CONNECTOR_PRICES=0` is a kill switch, as the Mac's `pricesShipped`); `{prices:"on", currency, qty, unit, total, unitExact, rounded, basis, tax:{name, percent, included}}` for the `price` grant (`preset`, 1 to 120 characters: the name of the shop's preset for new jobs, only when the print named none or one the shop no longer has and that one was used instead; `basis` is `measured` when a preset of the shop's own priced it, named or marked, and `assumed` when only the default rates did) (every shown figure to the currency's own places, total first: `total` is what the shop's job for the same plate and qty would hold, `unit` is `total ÷ qty` to the places, and `unitExact` is false when `unit × qty` does not give `total` back, so a tab says "about … each"; a step finer than the currency's smallest unit is not a rounding) (`tax` is the shop's tax as its invoice charges it: `percent` every rate together, 0 when none; `included` true when the price already holds it), with `round:{step}` only when `rounded` is true; plus `cost:{unit, total}` (`cost.unit` is a rate, 4 places in every currency; `cost.total` is to the currency's places) and `margin:{pct, pctOnCost, amount}` for `cost` (`pctOnCost` is absent when the cost shows as 0.00; `amount` is `total − cost.total` to the currency's places); `{prices:"on", unpriced:"no-material"\|"no-currency"\|"bad-facts"}`; 120 an hour |
 
 **Sealed capture.** `{"v":1,"alg":"A256GCM","nonce":b64(12 bytes),"ct":b64(ciphertext ‖ 16-byte tag)}`
 under `HKDF-SHA256(K, salt "khayt-connector-seal-v1", info connectorId)`, AAD
@@ -1030,6 +1030,14 @@ Order log slice. **Requires owner PIN.**
 
 **Response 200** — array with `id`, `project`, `client`, `status`, `material`, `price`, `dueDate`, `date`, `paymentStatus`.
 
+Only on the rows they apply to: `quoteExpiresAt`, `quoteAcceptedAt`, `jobNumber`, `currency`, `voidedAt`,
+`creditedAt` (credited in full), `priceToSet` (`true`: the job waits for its price, so `price` 0 isn't
+"free"), `storePaidUnknown` and `storePaidReserved` (`true`: the online store's payment is not known, or only
+reserved), `storePaymentState` (what the store said: `partly_paid`, `partly_refunded`,
+`refunded`, `cancelled` or `unknown`; read any other word as `unknown`) and `paidAmount` (in the job's currency).
+A job with one of the store's marks is not overdue until the shop has settled it. **Served by:** the desktop
+and the native Mac, from the same rule (`lib/lan-rest.js ordersList`).
+
 ### `PATCH /api/orders/:id`
 
 Update order status. **Requires owner PIN.**
@@ -1360,11 +1368,14 @@ webhook carries `priceToSet: true` beside `price: 0` for such a job. (`lib/part-
 currency `price` was **typed in**, not the job's. For a customer kept in another one, the
 computer converts at save, as the owner's phone does in its own book: 100 with `"SAR"` for
 a USD customer at a rate of 3.75 is a job of 26.67 USD with `fxRate` 3.75; with no rate it
-stays 100 and the job is stamped SAR. A computer that does not read the field yet takes
-`price` as being in the job's currency.
+stays 100 and the job is stamped SAR. Without the field, `price` is read as typed in the
+shop's own currency. A price typed in a currency the shop has no rate for keeps that
+currency on the job. Anything that is not a three-letter code counts as the
+shop's currency, and the job's `internalNotes` say what was sent (never a 400). A price **edit** is in the job's own currency. Rules and examples:
+`lib/order-new.js` `typedPrice`, `test/fixtures/typed-price-vectors.json`. (Computers from
+before Dec 2026 ignore the field and take `price` as being in the job's currency.)
 
-The desktop also gives it a tracking token (and a
-quote its approval token).
+The desktop also gives it a tracking token (and a quote its approval token).
 
 **Response 201:** `{ "ok": true, "order": { ... } }`  
 **Desktop side effect:** `lan-order-created` IPC with `{ order, settingsChanged }` — the
@@ -1814,7 +1825,7 @@ Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no suc
 | 409 | `start-refused` with `why`: `not-idle`, `bed-not-clear`, `bed-unknown`. `not-connected`, `not-watched`. `changed` (the `sendId` was used for another body). `read-only` |
 | 422 | `not_sliced`, `wrong_kind` (with `kind`), `unsupported`; `blocked` with `findings`: a `block` finding, or, for a **start** only, a `not-checked` row (`info`): nothing shows that the file is for this printer, so it may be sent and not started. Nothing was sent. The desktop asks the rule again of the bytes that go |
 | 500 | `send-failed` with `message` and `why`. `not-saved`: the computer could not save its record of the send (a full disk; `NOT_SAVED`). `log-unreadable`: the record is there but cannot be read now (locked by another program). `log-damaged`: the record it has is damaged, so it cannot tell a repeat from a new send; somebody clears it on the computer (desktop: Settings, Paired phones, Clear the list), and sending again does not help until then. Both come before anything reaches the printer |
-| 503 | `busy`: the app is starting |
+| 503 | `busy`: the app is starting. With `why: "other-copy"` and a `message` (the native Mac): another copy of Khayt on that computer has the book open for changes, and only that one sends. A start already accepted is refused the same way (`start-refused`, `why: "other-copy"`) |
 
 #### `GET /api/printer/sends/{sendId}`
 
@@ -1847,7 +1858,7 @@ The same reading, gate and once-per-`sendId` rule apply. **Who:** the Mac runs a
 
 **When:** **a relayed `send` with `start: true` is `409 stale` when the OLDEST of its stamps (the cloud's `receivedAt` when present, the event's `at`, the phone's sealed `at`) is more than 40 s before the computer's clock when its upload would begin (asked after the checks), or when any of them is more than 5 s ahead of it**, sending nothing. No one clock can make a start look fresh. A start must never arrive later than the person meant it. Every command the Mac opens is spent, run or not, so one refused for its time never runs later. An upload-only `send` is not refused for age. **A relayed Resume is refused when it runs more than 40 s after it was said (its oldest stamp), a Stop more than 60 s (since the cloud received it, when it says so; the time spent asking the printer is not counted). A Resume also when the printer has changed what it was doing since it was said; a Stop only when the computer SAW a new print begin more than 15 s after it** (`lib/cloud-printer-commands.js lateControl`, vectors `late`): it would cancel the wrong print. Silence, a pause or a first answer never refuses a Stop: when it is not certain, the Stop goes through. A new print is seen when two answers at most 90 s apart show the printer printing now and, before, another file, idle or finished, or the same file at 10% or more and now under 5% (`lib/printer-poll-cache.js newPrintAt`, vectors `newPrint`). The computer asks the printer first; it waits at most 5 s for that. Without an answer a Stop is judged by its age alone, and a Resume is not sent (`502 refused` with `message`), for it starts the machine moving. The phone says "no answer" at 45 s, so nothing that moves a machine may begin after that. A change within 20 s after this computer's own phone command to that printer is that command's and does not refuse a Resume. A new print counts from the first word that it was on its way (preparing, homing…), or from the end of the computer's own send, whichever came first: a Stop tapped while the phone says "Preparing" is for that print. A stamp a little ahead does not refuse these. The answer is `409 refused` with `why: "stale"` and a `message` (vectors `lateAnswer`), so a phone with no word for it shows the message. A Resume that another computer's `cmd-result` on the same page says it did, or found too late, is not run again; a Stop or a Pause is never skipped for that (vectors `settledBy`). Pause is never late and runs for up to 120 s, and none of this applies on the shop's Wi-Fi. A Mac that predates these verbs answers `cmd-result` `{"ok":false,"reason":"not-offered"}`, or nothing, which the phone shows as "Update Khayt on the Mac".
 
-**One computer per relayed send (desktop; the Mac port follows).** Two computers can carry the same `computer` id, when a home folder was copied or restored, and both would run the send. So a computer claims it before its upload: after all its checks it posts its answer ("sending") once under the event `id` `s.<sendId>`, or `c.<command id>` when the phone sent no `sendId` (the desktop refuses such a send). The cloud takes an event `id` once in 24 hours.
+**One computer per relayed send (both computers).** Two computers can carry the same `computer` id, when a home folder was copied or restored, and both would run the send. So a computer claims it before its upload: after all its checks it posts its answer ("sending") once under the event `id` `s.<sendId>`, or `c.<command id>` when the phone sent no `sendId` (both refuse such a send). The cloud takes an event `id` once in 24 hours.
 
 - Taken: this computer has the send. It checks a start's age, the printer and the bed again, then uploads.
 - `duplicate: true`: another computer has it. This one sends nothing, answers nothing, and remembers the `sendId`: it does not answer `send-status`, and the same send over the shop's Wi-Fi is answered `{ok: true, sendId, state: "failed", reason: "elsewhere"}`.
@@ -1855,7 +1866,7 @@ The same reading, gate and once-per-`sendId` rule apply. **Who:** the Mac runs a
 
 The refusals `start-refused`, `stale` and `blocked` are posted as the claim too, so another computer does not start what this one refused. `start-refused` and `blocked` only on a current reading of the printer: a computer that can't see it (a laptop away from the shop) claims nothing, and holds its refusal until 20 s after the send was said, at least 5 s, so a computer that can see the printer speaks first. A `sendId` is claimed for 24 hours. The phone never sends one again after that: it repeats a start for 10 minutes and a file for an hour after the tap, through the cloud for 90 s. Every other answer leaves the send free. A claim is never posted twice and never given back, a failed upload included. `send-status` is answered only by the computer that has the send. Rule: `lib/cloud-printer-commands.js` (`claimId`, `answerId`, `claims`, `claimOutcome`), vectors `test/fixtures/relayed-send-turn-vectors.json`. A claim is waited for at most 8 s, then nothing is sent. A computer on an older version does not claim. A send that went over the Wi-Fi is not claimed either, so its retry through the cloud can still be taken by another computer.
 
-**A Stop while a start is under way** (both roads; the Mac port follows). A Stop said after a `send` with `start: true` to the same printer reaches that start (two relayed ones by their order in the cloud, otherwise by when they were said, with 2 s in the Stop's favour). A file without a start is not touched.
+**A Stop while a start is under way** (both roads, on both computers; the Mac: `Shop+PhoneStops.swift`). A Stop said after a `send` with `start: true` to the same printer reaches that start (two relayed ones by their order in the cloud, otherwise by when they were said, with 2 s in the Stop's favour). A file without a start is not touched.
 
 - Nothing told the printer to start yet: the start is called off. The Stop is answered `{ok: true, state}`; the send ends as `{ok: true, sendId, state: "failed", reason: "stopped"}` and is kept, so a retry with that `sendId` never starts it. When the Stop came before the claim, this answer is the claim. If something else is printing, the printer's Stop goes too.
 - The start may be on its way: the printer's Stop goes as soon as it prints that file or the upload says it started, and for up to 60 s after an upload that ended without a start. It is dropped then, also while the printer refuses it, and when the printer prints another file, or a newer start or Resume went out. Not known after 20 s: `502 refused`, `why: "stopping"`, with a `message` to look at the printer; the Stop still follows.
@@ -2001,7 +2012,7 @@ A **signed, enrolled phone only**: the PIN alone, an API token, or a token besid
 What is carried: the parts (their run and delivery removed), customer — dropped when the book no longer has them (a walk-in) — reference, product, currency (back through today's rate), notes, components, discount, shipping, extra lines (a percentage line priced again), a once-job's labour and packaging. Charged as a new job is: the shop's overhead per print hour (`lib/public-quote.js` `overheadPerHourFor`, the figure both desks' sheets add). Never: payments, invoice number, dates, shipping state, archive, tags, priority, a typed or rounded price, rush, deposit, "from stock", photos and files. A quote still waiting (on hold too) copies as a quote; a voided original copies like any other (the desk's "New invoice" after a void is this copy).
 
 - `201 { ok, order: { id, project, client, status, price, material, dueDate, quoteExpiresAt }, duplicateOf }`, and `lan-order-created` to the window.
-- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries). `409 { code: 'parts_uncosted', parts: [names] }` when a part has nothing to price it from (`lib/part-from-print-file.js`): the copy would open at 0, at labour alone, or below what the original's cost made it. Nothing is written. The Mac answers the same (`PartFigures.swift`, held to `test/fixtures/part-figures-vectors.json`). Do not send the person to edit the job: a finished one cannot be edited. The desk's own Duplicate opens the copy in its calculator instead.
+- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries). `409 { code: 'no_rate', currency }` when the job has shipping, a fixed line or an agreed price in a currency with no rate. `409 { code: 'parts_uncosted', parts: [names] }` when a part has nothing to price it from (`lib/part-from-print-file.js`): the copy would open at 0, at labour alone, or below what the original's cost made it. Nothing is written. **Windows/Linux only for now**: the Mac still makes that copy, until its `DuplicateJob.swift` is ported (`test/fixtures/part-figures-vectors.json` `copies`). Do not send the person to edit the job: a finished one cannot be edited. The desk's own Duplicate opens the copy in its calculator instead.
 - `503 { ok: false, reason: 'busy' }` with `Retry-After` while the book is not read yet; never kept for the `Idempotency-Key`.
 - Role: `orders:write`; a copy of a quote still waiting is `quote:write`.
 - Every answer is signed (`x-khayt-reply-mac`), the idempotency layer's replay and refusals included, over the retry's own nonce. `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.
@@ -2150,6 +2161,14 @@ The printer webhook (`/api/webhook/printer/:id`) is **served by both apps**
 wrong ones per address to a one-minute lockout on its own channel. `{topic}`,
 `{event}` or `{state}` is read as print started / done / cancelled, and the job on
 that machine moves through `lib/order-status.js` (`lib/lan-rest.js printerEvent`).
+Which job: the one that names the file the message carries (`filename`, `file`, `path`,
+OctoPrint's `extra` and `job.file`, Moonraker's `print_stats.filename`), else the only one it
+can be, unless both name a file and the names don't fit. They fit when the printer's name holds the
+job's whole name (without ending, spaces and underscores alike) with no letter or digit beside it, or is
+its beginning, 12 characters at least; a name like `plate_1` is none. When the file is that of a job on
+hold there, no job moves and Today names that job. A start of the file a job already printing there names, and any start
+there that no waiting job names, changes nothing, and `standby` is no event. When nobody can tell, no job moves, the answer has
+`"unsure": true`, and Today says so.
 Answers `{ "ok": true, "event", "advanced" }`.
 
 ### `GET /api/version` and `POST /api/files/local` — Khayt as a printer in the slicer

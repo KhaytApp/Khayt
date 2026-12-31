@@ -1,4 +1,5 @@
 import SwiftUI
+import KhaytCore
 
 /// What the window says across the top of every screen.
 ///
@@ -12,6 +13,14 @@ import SwiftUI
 /// it.
 struct MoveBanners: View {
     let shop: Shop
+
+    /// Where a voided number had been sent (`inv.twice_sent_*`), three at most: said in the notice above.
+    func sentElsewhere(_ rows: [InvoiceNumberOwed.VoidedToCheck]) -> String {
+        rows.flatMap { v in
+            [v.accounts ? "inv.twice_sent_accounts" : nil, v.zatca ? "inv.twice_sent_zatca" : nil].compactMap { $0 }
+                .map { " " + shop.words.callIt($0, ["other": .string(v.number)]) }
+        }.prefix(3).joined()
+    }
 
     var body: some View {
         // NO UPDATE CHECK FOR 30 DAYS under "make no internet calls" (page
@@ -30,12 +39,13 @@ struct MoveBanners: View {
         }
         // ONE JOB, TWO NUMBERS (Dev Hub for Turki, Dec 21): two computers each numbered the same
         // phone job; the number issued first stands and the other is void, never given again,
-        // so it shows as a gap. Said in the shared catalogue's words (`inv.twice_*`).
+        // so it shows as a gap. Said in the shared catalogue's words (`inv.twice_*`), with where
+        // the void one had already gone, because that is put right there and not here.
         if !shop.numbersVoided.isEmpty {
             Banner(text: shop.words.callIt("inv.twice_title") + ": "
                        + shop.numbersVoided.map {
                            shop.words.callIt("inv.twice_row", ["kept": .string($0.kept), "number": .string($0.number)])
-                       }.joined(separator: "; "),
+                       }.joined(separator: "; ") + sentElsewhere(shop.numbersVoided),
                    symbol: "number", tint: Khayt.attention) {
                 BannerClose(words: shop.words) { shop.numbersVoided = [] }
             }
@@ -122,8 +132,7 @@ struct MoveBanners: View {
         if !shop.erasedDeposits.isEmpty {
             Banner(text: shop.words.callIt("dep.head") + " "
                    + shop.words.callIt("dep.total",
-                                       ["n": .string(Money.text(shop.depositsUnaccounted,
-                                                                shop.currency))]),
+                                       ["n": .string(shop.depositsUnaccounted)]),
                    symbol: "exclamationmark.triangle", tint: Khayt.attention) {
                 Button(shop.words.callIt("mac.review") + "\u{2026}") {
                     shop.reviewingDeposits = true
@@ -134,6 +143,8 @@ struct MoveBanners: View {
         // its own, and a record it replaced or removed used to be gone with
         // nothing on screen. A copy of each is kept; this offers them back.
         if let lost = shop.syncLossNotice { SyncLossBanner(shop: shop, lost: lost) }
+        // Under it: what sync took may be a payment.
+        ZatcaOffBanner(shop: shop)
         // PORTAL PAYMENTS A PERSON HAS TO ANSWER: the same figure as one
         // already typed in. One banner for all of them (Figma page 31, D).
         PortalQuestionsBanner(shop: shop)

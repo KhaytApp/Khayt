@@ -1,0 +1,2 @@
+- **Khayt could slice with the bed too cold.** When Khayt sliced an STL, or a 3MF without settings of its own, it didn’t tell the slicer which plate is on the printer, so the slicer took its coldest one. Snapmaker U1, Kobra S1, Sovol SV08, K1 Max, Voron 2.4 and Prusa MK4S were affected, maybe others: PLA at 35 °C, and on the U1 no bed heat at all for PETG, ABS and ASA. Khayt now uses the plate your slicer would choose for that printer.
+- If the bed would still stay cold for a material that needs a warm one, Khayt doesn’t slice and says so.

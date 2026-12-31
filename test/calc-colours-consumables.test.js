@@ -14,7 +14,7 @@ const P = require('../lib/part-from-print-file.js');
 
 test('the live price, the total and the saved part all go through applyPartExtras', () => {
   const b = read('renderer/build.js');
-  assert.match(b, /return computePartBaseCost\(applyPartExtras\(\{/, 'calculateLivePartCost');
+  assert.match(b, /return computePartBaseCost\(applyPartExtras\(formPart\(\)\)\)/, 'calculateLivePartCost');
   assert.match(b, /applyPartExtras\(snap\);\n\s+const bd = computePartBreakdown\(snap\);/, 'updateGrandTotal');
   assert.match(b, /function snapshotPartFromForm\(\) \{\n\s+return applyPartExtras\(snapshotPartFromFormRaw\(\)\);/, 'the saved part');
   for (const k of ['mainWeight:', 'colourLines:', 'purgeGrams:']) assert.ok(b.includes(k), `the part keeps ${k} so editing restores it`);

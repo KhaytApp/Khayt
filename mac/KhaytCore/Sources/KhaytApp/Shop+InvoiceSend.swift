@@ -33,7 +33,7 @@ extension Shop {
     /// Pay Link — the job owes money AND the shop has a pay link — else nil.
     func payLinkPlan(for id: Order.ID) async -> KhaytEngine.ReminderPlan? {
         guard let engine, let job = orders.first(where: { $0.id == id }),
-              Self.owesForPayLink(job), priceNotSet(id) == nil, let row = orderRow(id) else { return nil }
+              Self.owesForPayLink(job), priceNotSet(id) == nil, storeAnswer(id, .payLink).answer != .refuse, let row = orderRow(id) else { return nil }
         let plan = try? await engine.reminderPlan(order: row, owed: job.owedInOwnCurrency,
                                                   settings: settingsDict,
                                                   client: clientRecord(for: job)?.row)
@@ -46,6 +46,7 @@ extension Shop {
     func sendWithPayLink(_ id: Order.ID, plan: KhaytEngine.ReminderPlan,
                          pdf: @MainActor () async -> URL?) async -> String? {
         guard let job = orders.first(where: { $0.id == id }) else { return words.callIt("mac.move_gone") }
+        if let why = await storeRefuses(id, .payLink, amount: Money.text(plan.amount, job.currency)) { return why.isEmpty ? nil : why }
         let text = await reminderText(for: job, plan: plan)
         if await whatsAppRecipient(for: job).ok {
             return await sendWhatsApp(for: job, text: text, milestone: nil, lang: nil)

@@ -60,7 +60,7 @@ try {
   await window.waitForTimeout(500);
   const inv = await window.evaluate(() => {
     const tab = document.getElementById('inventory-tab');
-    const grid = tab.querySelector('.inv-grid');
+    const grid = tab.querySelector('.iv-stock');
     const r = grid.getBoundingClientRect(); const t = tab.getBoundingClientRect();
     return { gridRight: Math.round(r.right), tabRight: Math.round(t.right), docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });

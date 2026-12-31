@@ -726,7 +726,7 @@
      "layer_height",
      "filament_start_gcode;filament_end_gcode",
      "filament_start_gcode;filament_end_gcode",
-     "printable_height"
+     ""
     ],
     "filament_start_gcode": [
      "",
@@ -775,7 +775,7 @@
      "",
      "nozzle_temperature;filament_start_gcode;filament_end_gcode",
      "filament_start_gcode;filament_end_gcode",
-     "printer_notes"
+     ""
     ],
     "filament_start_gcode": [
      "",
@@ -873,7 +873,7 @@
      "",
      "nozzle_temperature;filament_start_gcode;filament_end_gcode",
      "filament_flow_ratio;filament_start_gcode;filament_end_gcode",
-     "printable_height"
+     ""
     ],
     "filament_start_gcode": [
      "",
@@ -969,6 +969,11 @@
    "name": "an X2D the shop added itself",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "shop-x2d",
     "name": "Shop X2D",
     "flavour": "bambu",
@@ -981,6 +986,11 @@
    "name": "an H2D Pro the shop added itself",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "shop-x2d",
     "name": "Shop X2D",
     "flavour": "bambu",
@@ -993,6 +1003,11 @@
    "name": "a Bambu whose profile says two nozzles, whatever its name",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "shop-x2d",
     "name": "Q9",
     "flavour": "bambu",
@@ -1006,6 +1021,11 @@
    "name": "no profile data, but a list of two nozzles",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "shop-x2d",
     "name": "Q9",
     "flavour": "bambu",
@@ -1022,6 +1042,11 @@
    "name": "typed: H2D",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "H2D",
     "flavour": "bambu",
@@ -1034,6 +1059,11 @@
    "name": "typed: My H2D",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "My H2D",
     "flavour": "bambu",
@@ -1046,6 +1076,11 @@
    "name": "typed: bambu lab h2d",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "bambu lab  h2d",
     "flavour": "bambu",
@@ -1058,6 +1093,11 @@
    "name": "typed: the maker last",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "H2D Pro (Bambu Lab) - left",
     "flavour": "bambu",
@@ -1070,6 +1110,11 @@
    "name": "typed: BambuLab-X2D 0.4",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "BambuLab-X2D 0.4 nozzle",
     "flavour": "bambu",
@@ -1082,6 +1127,11 @@
    "name": "typed: in Arabic",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "طابعة H2Dالكبيرة",
     "flavour": "bambu",
@@ -1094,6 +1144,11 @@
    "name": "typed as an Orca printer",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "My H2C",
     "flavour": "orca",
@@ -1106,6 +1161,11 @@
    "name": "the recorded model decides, not the name: an H2D",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "Big one next to U1",
     "flavour": "bambu",
@@ -1119,6 +1179,11 @@
    "name": "the recorded model decides, not the name: a U1",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "Next to H2D",
     "flavour": "orca",
@@ -1132,6 +1197,11 @@
    "name": "the preset decides, not the name: a U1",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "Next to H2D",
     "flavour": "orca",
@@ -1145,6 +1215,11 @@
    "name": "the first model named: a P1S beside an H2D",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "P1S next to H2D",
     "flavour": "bambu",
@@ -1158,6 +1233,11 @@
    "name": "typed: H2S",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "My H2S",
     "flavour": "bambu",
@@ -1170,6 +1250,11 @@
    "name": "typed: a name that only looks like it",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "SH2D3",
     "flavour": "bambu",
@@ -1182,6 +1267,11 @@
    "name": "an Orca printer with four tools",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "own",
     "name": "Toolchanger",
     "flavour": "orca",
@@ -1213,6 +1303,11 @@
    "name": "an H2S has one nozzle",
    "from": "Bambu Lab P1S",
    "target": {
+    "bed": {
+     "x": 250,
+     "y": 250,
+     "z": 250
+    },
     "id": "shop-x2d",
     "name": "Shop H2S",
     "flavour": "bambu",

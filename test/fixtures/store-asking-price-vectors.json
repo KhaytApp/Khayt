@@ -75,6 +75,26 @@
      "failureRate": 0
     }
    ]
+  },
+  {
+   "id": "P7",
+   "nameEn": "Clock",
+   "parts": [
+    {
+     "id": "D",
+     "name": "Clock",
+     "qty": 1,
+     "spoolCost": 80,
+     "spoolWeight": 1000,
+     "wearRate": 1,
+     "powerDraw": 0,
+     "elecRate": 0.1,
+     "prepTime": 0,
+     "postTime": 0.5,
+     "laborRate": 90,
+     "failureRate": 0
+    }
+   ]
   }
  ],
  "cases": [
@@ -300,6 +320,34 @@
      "onShelf": 0,
      "fromShelf": 0,
      "toPrint": 1
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": null,
+    "unpriced": [
+     1
+    ]
+   }
+  },
+  {
+   "why": "a product whose part has neither weight nor time: never its labour alone",
+   "lines": [
+    {
+     "name": "Dragon",
+     "qty": 1,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    },
+    {
+     "name": "Clock",
+     "qty": 2,
+     "productId": "P7",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 2
     }
    ],
    "payload": {},

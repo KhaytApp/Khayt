@@ -173,6 +173,8 @@ extension Shop {
                                                secrets: secrets, engine: engine, post: connectorPost ?? Self.realConnectorPost(engine),
                                                now: Date())
         switch outcome {
+        case .refused(Self.noPriceYet):
+            return (false, noPriceText(jobId ?? ""))
         case .refused(let why):
             return (false, Self.refusalText(entry: entry, why: why, words: words))
         case .open(let url):
@@ -409,6 +411,14 @@ extension Shop {
         return key
     }
 
+    /// The shared rule's reason (`payloadFor`) for a request that states an amount on a job nobody has priced.
+    nonisolated static let noPriceYet = "price_to_set"
+
+    /// The same in the shop's words, naming the job: what its invoice and its links say.
+    func noPriceText(_ id: Order.ID) -> String {
+        priceNotSet(id) ?? words.callIt("jp.blocked.price_to_set")
+    }
+
     /// Why nothing was sent, in the shop's words: a setting or key not filled
     /// in is named by the label the connector gives it, as on the desktop.
     static func refusalText(entry: JSONValue, why: String, words: Words) -> String {
@@ -581,6 +591,11 @@ extension Shop {
         // Retry — never on the backoff ladder.
         if case .declined(let said) = outcome {
             await failConnectorEvent(item, message: said)
+            return
+        }
+        // Nobody has priced the job: kept the same way, to be sent by Retry once somebody has.
+        if outcome == .refused(Self.noPriceYet) {
+            await failConnectorEvent(item, message: Self.noPriceYet)
             return
         }
         guard case .failed(_, let status) = outcome,

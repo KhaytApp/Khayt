@@ -386,7 +386,7 @@ extension Shop {
     func slicedFiles(for job: Order) -> [URL] {
         var out: [URL] = []
         for part in job.parts {
-            guard let id = part.printFileId, let file = libraryFile(id: id) else { continue }
+            guard let id = part.printFileId, let file = namedModel(id: id) else { continue }
             if let dir = directory(for: file) {
                 for url in PrinterSend.slicedFiles(in: dir) where !out.contains(url) { out.append(url) }
             }
@@ -430,6 +430,7 @@ extension Shop {
     /// `waits`: why the shop should look before this file is started; it is sent, not started.
     func sendToPrinter(_ original: URL, machineId: String, startPrint wanted: Bool, jobId: String? = nil,
                        startGate: (@MainActor () -> String?)? = nil, byPhone: Bool = false,
+                       phoneStart: PhoneTurns.Start? = nil,
                        route: ForeignPrinter.Route = .sheet, shown: SendRule.Answer? = nil, waits: String? = nil) async -> SendOutcome {
         guard let engine else { return .notSent }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
@@ -483,9 +484,15 @@ extension Shop {
         do {
             let key = await PrinterControl.key(for: machine, build: source.build)
             let sent = try await printers.commanding(machine, shop: self) {
-                if let uploadInstead { return try await uploadInstead(file, startPrint, machine) }
-                return try await PrinterSend.send(file, to: machine, key: key, startPrint: startPrint, engine: engine)
+                if let uploadInstead {
+                    phoneStart?.name = original.lastPathComponent
+                    return try await uploadInstead(file, startPrint, machine)
+                }
+                return try await PrinterSend.send(file, to: machine, key: key, startPrint: startPrint, engine: engine,
+                                                  named: { phoneStart?.name = $0 })
             }
+            // A Stop that waits for this start goes now, not after what is written down below.
+            if let phoneStart { phoneTurns.end(phoneStart, started: sent.started, at: phoneSendClock()) }
             let to: [String: JSONValue] = ["name": .string(machine.name)]
             if let why = noStart {
                 sendNote = words.callIt("mac.sf_not_started", to) + " " + why
@@ -1178,8 +1185,10 @@ extension Shop {
                         undo.append(ChangedRecord(collection: "machines", id: id, was: was))
                         Self.sealUndo(&undo, in: root)
                     }
+                } catch MachineRefused.coloursChanged {
+                    throw MoveRefused(sentence: ListClash.sentence(.colours, self.words))
                 } catch let refused as MachineRefused {
-                    throw MoveRefused(sentence: self.words.callIt(refused == .gone ? "mac.move_gone"
+                    throw MoveRefused(sentence: self.words.callIt(refused == .gone ? "mac.record_gone"
                                                                                     : "mach.need_name"))
                 }
             }
@@ -1199,7 +1208,7 @@ extension Shop {
     }
 
     /// Why a machine write was refused, before it has words.
-    enum MachineRefused: Error { case gone, needName }
+    enum MachineRefused: Error { case gone, needName, coloursChanged }
 
     /// Whether a machine save connects a printer that was not connected —
     /// a connection type now, where the record as opened had none. Saving an
@@ -1244,6 +1253,11 @@ extension Shop {
             record = fresh
         }
         let stored = record
+        // The colours change during the day, from the printer or another device.
+        if at != nil, let opened, let typed = input["loaded"], let there = LoadedRow.input(of: stored),
+           ListClash.clashes(opened: opened["loaded"], typed: typed, stored: there) {
+            throw MachineRefused.coloursChanged
+        }
         var wasOpened: [String: JSONValue]?
         if at != nil, let opened { wasOpened = await Self.sanitisingWebcam(opened, engine: engine) }
         if let catalogId, !catalogId.isEmpty {
@@ -1420,7 +1434,10 @@ extension Shop {
     }
 
     nonisolated static func decodeFiles(_ root: [String: JSONValue]) -> (items: [LibraryFile], skipped: [String]) {
-        guard case .array(let rows)? = root["printFiles"] else { return ([], []) }
+        guard case .array(let all)? = root["printFiles"] else { return ([], []) }
+        // Deleted on this Mac, kept for the shop's other computers.
+        let forgotten = forgottenHere(settings(root))
+        let rows = forgotten.isEmpty ? all : all.filter { !(recordId($0).map(forgotten.contains) ?? false) }
         let encoder = JSONEncoder(), decoder = JSONDecoder()
         var items: [LibraryFile] = [], skipped: [String] = []
         for row in rows {

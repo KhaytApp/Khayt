@@ -1,0 +1,5 @@
+- **Clearer words in Arabic.** A job is now called "طلب" everywhere, including payments, the job page, quality checks and the board.
+- **Units follow your language.** Hours, minutes, days, grams and kilograms on the dashboard, the queue, the job page and the printer cards are no longer in English in other languages.
+- **The status bar counts properly:** "1 job" instead of "1 jobs", and the right plural in Arabic and the other languages.
+- **Printer care says "Overdue" as soon as a task is past its interval.** "Due" is now only for a task that has just come due. The order, colours and counts are unchanged.
+- **The shortcut letters in the sidebar are readable** in every theme, light and dark.

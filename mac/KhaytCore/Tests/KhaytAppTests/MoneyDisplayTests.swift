@@ -42,10 +42,13 @@ struct MoneyDisplayTests {
     func qrRefusedWithoutARate() async throws {
         let engine = try KhaytEngine()
         let eur: JSONValue = .object(["id": .string("E"), "currency": .string("EUR")])
-        let r = try await engine.zatcaAmounts(order: eur, settings: Self.settings,
-                                              total: 28.75, vatAmount: 3.75)
-        guard case .refused(let why) = r else { Issue.record("expected a refusal, got \(r)"); return }
-        #expect(why.params["missing"] == .array([.string("inv.qr_foreign_currency")]))
+        var settings = Self.settings
+        settings["vat"] = .string("300000000000003")
+        let r = try await engine.invoiceQr(order: eur, settings: settings, clients: [], sellerName: "Shop",
+                                           timestamp: "2026-12-24", total: 28.75, vatAmount: 3.75)
+        #expect(!r.ok)
+        let why = r.missing
+        #expect(why == ["inv.qr_foreign_currency"])
         // And it reads as words, not as the key.
         let words = Words()
         await words.load("en", engine: engine)

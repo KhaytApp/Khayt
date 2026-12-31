@@ -1,0 +1,305 @@
+{
+ "about": "A list this version does not know: carried along whole, never deleted by this version. names: is it such a list (a list the app knows, its settings and its own __marks are not). books: the lists, by row id, still there after a load. saves: a book last seen as `was` and saved as `saved` writes these deletions. cloud: the rows of libraryMarks after a change arrived. Written by scripts/write-unknown-lists-vectors.js; do not edit by hand.",
+ "names": [
+  {
+   "name": "libraryMarks",
+   "unknown": true
+  },
+  {
+   "name": "x2",
+   "unknown": true
+  },
+  {
+   "name": "_later",
+   "unknown": true
+  },
+  {
+   "name": "a_b",
+   "unknown": true
+  },
+  {
+   "name": "printLog",
+   "unknown": false
+  },
+  {
+   "name": "tombstones",
+   "unknown": false
+  },
+  {
+   "name": "stockMoves",
+   "unknown": false
+  },
+  {
+   "name": "settings",
+   "unknown": false
+  },
+  {
+   "name": "printerCompletions",
+   "unknown": false
+  },
+  {
+   "name": "__refused",
+   "unknown": false
+  },
+  {
+   "name": "__proto__",
+   "unknown": false
+  },
+  {
+   "name": "constructor",
+   "unknown": false
+  },
+  {
+   "name": "",
+   "unknown": false
+  },
+  {
+   "name": "two words",
+   "unknown": false
+  },
+  {
+   "name": "2x",
+   "unknown": false
+  }
+ ],
+ "books": [
+  {
+   "name": "a newer list stays, whole",
+   "book": {
+    "printFiles": [
+     {
+      "id": "F1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ],
+    "libraryMarks": [
+     {
+      "id": "m1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z",
+      "marks": {
+       "a": [
+        1
+       ]
+      }
+     }
+    ]
+   },
+   "want": {
+    "printFiles": [
+     "F1"
+    ],
+    "libraryMarks": [
+     "m1"
+    ]
+   }
+  },
+  {
+   "name": "an empty one stays too",
+   "book": {
+    "libraryMarks": []
+   },
+   "want": {
+    "libraryMarks": []
+   }
+  },
+  {
+   "name": "not a list: left out",
+   "book": {
+    "printFiles": [
+     {
+      "id": "F1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ],
+    "libraryMarks": {
+     "a": 1
+    }
+   },
+   "want": {
+    "printFiles": [
+     "F1"
+    ]
+   }
+  },
+  {
+   "name": "the app's own marks are no list",
+   "book": {
+    "printFiles": [
+     {
+      "id": "F1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ],
+    "__refused": [
+     {
+      "id": "r"
+     }
+    ]
+   },
+   "want": {
+    "printFiles": [
+     "F1"
+    ]
+   }
+  }
+ ],
+ "saves": [
+  {
+   "name": "the whole newer list is gone from the save: no deletion",
+   "was": {
+    "libraryMarks": [
+     {
+      "id": "m1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     },
+     {
+      "id": "m2",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ]
+   },
+   "saved": {},
+   "want": []
+  },
+  {
+   "name": "one row of it is gone: no deletion",
+   "was": {
+    "libraryMarks": [
+     {
+      "id": "m1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     },
+     {
+      "id": "m2",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ]
+   },
+   "saved": {
+    "libraryMarks": [
+     {
+      "id": "m1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "name": "a list this version knows: deleted as before",
+   "was": {
+    "clients": [
+     {
+      "id": "c1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ],
+    "libraryMarks": [
+     {
+      "id": "m1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ]
+   },
+   "saved": {
+    "clients": [],
+    "libraryMarks": []
+   },
+   "want": [
+    "clients:c1"
+   ]
+  }
+ ],
+ "cloud": [
+  {
+   "name": "a new row of a newer list is taken",
+   "book": {
+    "libraryMarks": []
+   },
+   "change": {
+    "deltas": [
+     {
+      "collection": "libraryMarks",
+      "id": "m1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z",
+      "record": {
+       "id": "m1",
+       "rev": 1,
+       "updatedAt": "2026-12-20T10:00:00.000Z"
+      }
+     }
+    ],
+    "tombstones": []
+   },
+   "want": [
+    "m1"
+   ]
+  },
+  {
+   "name": "the list was not in the book yet",
+   "book": {},
+   "change": {
+    "deltas": [
+     {
+      "collection": "libraryMarks",
+      "id": "m1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z",
+      "record": {
+       "id": "m1",
+       "rev": 1,
+       "updatedAt": "2026-12-20T10:00:00.000Z"
+      }
+     }
+    ],
+    "tombstones": []
+   },
+   "want": [
+    "m1"
+   ]
+  },
+  {
+   "name": "a deletion that arrives is applied",
+   "book": {
+    "libraryMarks": [
+     {
+      "id": "m1",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     },
+     {
+      "id": "m2",
+      "rev": 1,
+      "updatedAt": "2026-12-20T10:00:00.000Z"
+     }
+    ]
+   },
+   "change": {
+    "deltas": [],
+    "tombstones": [
+     {
+      "collection": "libraryMarks",
+      "id": "m1",
+      "rev": 2,
+      "deletedAt": "2026-12-21T10:00:00.000Z"
+     }
+    ]
+   },
+   "want": [
+    "m2"
+   ]
+  }
+ ]
+}

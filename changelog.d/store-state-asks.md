@@ -1,0 +1,4 @@
+- **An order that was partly paid, refunded or cancelled at your online store is no longer chased by itself.** Khayt sends no automatic reminder for it and shows no payment link on the customer's page. When you make a payment link, send a reminder or give out the invoice yourself, Khayt first asks you to check at the store what's still owed. This ends once you record a payment on the job.
+- **An order paid at the store with the amount unknown needs its payment recorded before its invoice goes out**, so the customer never gets a bill for money they already paid. A customer statement shows such orders in words, and doesn't count them in the sum owed.
+- A customer who already paid at your store no longer gets "your quote is waiting" messages.
+- Store orders in dinars and other currencies with three decimals are now settled to the last fils. If your shop adds tax on top and the store sent no total, Khayt asks you for the amount instead of working it out.

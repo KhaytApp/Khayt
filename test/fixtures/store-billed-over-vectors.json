@@ -1,0 +1,1678 @@
+{
+ "note": "lib/store-order-job.js billedOver(order, { settings, orders, clients: [] }) -> want. Written by scripts/write-store-billed-over-vectors.js, the wanted values by hand; do not edit.",
+ "cases": [
+  {
+   "why": "Salla, tax on top, the price is the platform's total",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115
+   },
+   "want": {
+    "platform": "salla",
+    "reported": 115,
+    "billed": 132.25,
+    "over": 17.25,
+    "invoiced": false
+   }
+  },
+  {
+   "why": "Zid",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "zid",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115
+   },
+   "want": {
+    "platform": "zid",
+    "reported": 115,
+    "billed": 132.25,
+    "over": 17.25,
+    "invoiced": false
+   }
+  },
+  {
+   "why": "invoiced",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "invoiceNumber": "INV-1"
+   },
+   "want": {
+    "platform": "salla",
+    "reported": 115,
+    "billed": 132.25,
+    "over": 17.25,
+    "invoiced": true
+   }
+  },
+  {
+   "why": "in dollars",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "currency": "USD",
+    "fxRate": 3.75
+   },
+   "want": {
+    "platform": "salla",
+    "reported": 115,
+    "billed": 132.25,
+    "over": 17.25,
+    "invoiced": false
+   }
+  },
+  {
+   "why": "recorded since the fix: never listed",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 100,
+    "platformTotal": 115
+   },
+   "want": null
+  },
+  {
+   "why": "recorded since the fix and raised by the shop: never listed",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 120,
+    "platformTotal": 115
+   },
+   "want": null
+  },
+  {
+   "why": "the price was corrected by hand",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 100,
+    "editHistory": [
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 100
+       }
+      }
+     }
+    ]
+   },
+   "want": null
+  },
+  {
+   "why": "the price was changed and is still over",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 110,
+    "editHistory": [
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 120
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 120,
+        "to": 110
+       }
+      }
+     }
+    ]
+   },
+   "want": {
+    "platform": "salla",
+    "reported": 115,
+    "billed": 126.5,
+    "over": 11.5,
+    "invoiced": false
+   }
+  },
+  {
+   "why": "a change that was not the price",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "editHistory": [
+     {
+      "at": "x",
+      "fields": {
+       "dueDate": {
+        "from": null,
+        "to": "2026-12-30"
+       }
+      }
+     }
+    ]
+   },
+   "want": {
+    "platform": "salla",
+    "reported": 115,
+    "billed": 132.25,
+    "over": 17.25,
+    "invoiced": false
+   }
+  },
+  {
+   "why": "came in at 0 (before 3.7.0), priced by the shop",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 200,
+    "editHistory": [
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 0,
+        "to": 200
+       }
+      }
+     }
+    ]
+   },
+   "want": null
+  },
+  {
+   "why": "a history that is full has lost the first price",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "editHistory": [
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     },
+     {
+      "at": "2026-12-01T09:00:00.000Z",
+      "fields": {
+       "price": {
+        "from": 115,
+        "to": 115
+       }
+      }
+     }
+    ]
+   },
+   "want": null
+  },
+  {
+   "why": "the difference was credited",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "invoiceNumber": "INV-1",
+    "creditNotes": [
+     {
+      "amount": 17.25
+     }
+    ]
+   },
+   "want": null
+  },
+  {
+   "why": "tax included in the prices",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115
+   },
+   "want": null
+  },
+  {
+   "why": "no tax",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": []
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115
+   },
+   "want": null
+  },
+  {
+   "why": "invoiced with tax on top, the shop includes it now",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "invoiceNumber": "INV-1",
+    "invoiceTax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ],
+     "vatNumber": "",
+     "seller": {}
+    }
+   },
+   "want": {
+    "platform": "salla",
+    "reported": 115,
+    "billed": 132.25,
+    "over": 17.25,
+    "invoiced": true
+   }
+  },
+  {
+   "why": "invoiced with tax included, the shop adds it now",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "invoiceNumber": "INV-1",
+    "invoiceTax": {
+     "name": "Tax",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ],
+     "vatNumber": "",
+     "seller": {}
+    }
+   },
+   "want": null
+  },
+  {
+   "why": "one cent over is only rounding",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 0.05
+   },
+   "want": null
+  },
+  {
+   "why": "cancelled",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "cancelled",
+    "price": 115
+   },
+   "want": null
+  },
+  {
+   "why": "voided",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "voidedAt": "2026-12-01T09:00:00.000Z"
+   },
+   "want": null
+  },
+  {
+   "why": "not business",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "nonBusiness": true
+   },
+   "want": null
+  },
+  {
+   "why": "checked by the shop",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115,
+    "storeTotalCheckedAt": "2026-12-24T09:00:00.000Z"
+   },
+   "want": null
+  },
+  {
+   "why": "not from Salla or Zid",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "manual",
+    "sourceOrderId": "S1",
+    "status": "pending",
+    "price": 115
+   },
+   "want": null
+  },
+  {
+   "why": "split: its parts are what is billed",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "split",
+    "price": 115,
+    "splitInto": [
+     "A",
+     "B"
+    ]
+   },
+   "orders": [
+    {
+     "id": "A",
+     "status": "pending",
+     "price": 57.5,
+     "invoiceNumber": "INV-1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "price": 57.5
+    }
+   ],
+   "want": {
+    "platform": "salla",
+    "reported": 115,
+    "billed": 132.26,
+    "over": 17.26,
+    "invoiced": true
+   }
+  },
+  {
+   "why": "split, a part is missing: not known",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "source": "salla",
+    "sourceOrderId": "S1",
+    "status": "split",
+    "price": 115,
+    "splitInto": [
+     "A",
+     "C"
+    ]
+   },
+   "orders": [
+    {
+     "id": "A",
+     "status": "pending",
+     "price": 57.5,
+     "invoiceNumber": "INV-1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "price": 57.5
+    }
+   ],
+   "want": null
+  }
+ ]
+}

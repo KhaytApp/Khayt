@@ -1,0 +1,3 @@
+/* Settings: the one line that says what VAT the bills carry when the switch says otherwise
+   (lib/settings-edit.js vatShown). */
+#vatBillsLine { margin: 6px 0 0; font-size: var(--fs-meta, 12px); font-weight: 600; }

@@ -237,3 +237,10 @@ test('a failed request carries its HTTP status, so a caller can tell a refusal f
   });
   await assert.rejects(backend.push({ clients: [] }), (e) => e.status === 412 && /Update Khayt/.test(e.message));
 });
+
+test('a refused snapshot history says the server\'s own sentence; without one, its number', async () => {
+  const at = (res) => createCloudBackend({ transport: async () => res, shopId: 's1', getDek: () => Buffer.alloc(32), crypto: sc });
+  await assert.rejects(at({ status: 403, body: { error: 'Only the owner can see earlier versions.' } }).listSnapshots(), { message: 'Only the owner can see earlier versions.' });
+  await assert.rejects(at({ status: 403, body: { error: 'Only the owner can see earlier versions.' } }).getSnapshot('a'), { message: 'Only the owner can see earlier versions.' });
+  await assert.rejects(at({ status: 500, body: null }).listSnapshots(), /HTTP 500/);
+});

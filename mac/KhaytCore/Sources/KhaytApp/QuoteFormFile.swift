@@ -467,7 +467,7 @@ extension Shop {
         var put: PutOnline?
         do {
             try await StoreWriter.update(storeURL: storeURL, owns: owns, whoHasIt: whoHasIt) { root in
-                put = try await Self.putOnlineOrder(order, input: input, paid: paid, into: &root,
+                put = try await Self.putOnlineOrder(order, input: input, into: &root,
                                                     engine: engine, now: now, file: attach)
             }
         } catch {

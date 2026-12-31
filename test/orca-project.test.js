@@ -239,3 +239,25 @@ test('main.js wires it as the Mac\'s SlicerRun: the project\'s settings to needs
   assert.match(target, /SlicerProject\.plan\(modelPath, bare\.entries, bare\.foreign === true\)/);
   assert.match(target, /kind === 'add-config' \|\| kind === 'replace-config'\) return OrcaProject\.addProjectConfig/);
 });
+
+test('a project for a Bambu printer is signed as Bambu Studio\'s own, or it takes the shapes and drops the settings', () => {
+  const dir = tmpdir(), by = '<metadata name="Application">BambuStudio-02.01.01.52</metadata>';
+  const forBambu = JSON.stringify({ printer_model: 'Bambu Lab P1S', printer_settings_id: 'Bambu Lab P1S 0.4 nozzle' });
+  const modelOf = (f) => members(f)['3D/3dmodel.model'].toString('utf8');
+  try {
+    const stl = path.join(dir, 'c.stl'), out = path.join(dir, 'out.3mf'), src = path.join(dir, 'in.3mf');
+    fs.writeFileSync(stl, binaryStl(TRIS));
+    assert.equal(O.buildStlProject({ stlPath: stl, outPath: out, settingsJson: forBambu, machine: MACHINE }).ok, true);
+    assert.equal(modelOf(out), GOLDEN.replace(/<model\b[^>]*>/, (t) => t + by));
+    // é: the bytes around the signature stay; the long comment: the head read first ends inside a letter.
+    const title = '<metadata name="Title">Pi\u00e8ce ' + '\u00e9'.repeat(40000) + '</metadata>';
+    for (const [app, want] of [[null, by], ['PrusaSlicer-2.9.0', by], ['SnapmakerOrca-2.4.1', by], ['BambuStudio-02.09.02.65', '<metadata name="Application">BambuStudio-02.09.02.65</metadata>']]) {
+      const xml = (a) => GOLDEN.replace(/<model\b[^>]*>/, (t) => t + a + title);
+      fs.writeFileSync(src, ZipWrite.writeZip([{ name: '3D/3dmodel.model', data: xml(app ? `<metadata name="Application">${app}</metadata>` : '') }]));
+      assert.equal(O.addProjectConfig({ modelPath: src, outPath: out, settingsJson: forBambu }).ok, true);
+      assert.equal(modelOf(out), xml(want), String(app));
+      assert.equal(O.addProjectConfig({ modelPath: src, outPath: out, settingsJson: SETTINGS }).ok, true);
+      assert.equal(modelOf(out), xml(app ? `<metadata name="Application">${app}</metadata>` : ''), 'another maker\'s printer: untouched');
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

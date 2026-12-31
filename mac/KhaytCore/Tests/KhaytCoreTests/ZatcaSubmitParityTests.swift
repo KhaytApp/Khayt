@@ -41,6 +41,30 @@ struct ZatcaSubmitParityTests {
         }
     }
 
+    @Test("the notice that sending is off: due for the same books on both sides")
+    func offNoticeMatches() throws {
+        let js = try js()
+        let answers: [JSONValue?] = [nil, .bool(true), .bool(false), .string("true"), .number(1)]
+        let read: [JSONValue?] = [nil, .string(""), .null, .string("2026-12-24T09:00:00.000Z")]
+        var due = 0
+        for enabled in answers {
+            for was in answers {
+                for at in read {
+                    var z2: [String: JSONValue] = [:]
+                    z2["enabled"] = enabled; z2["wasEnabled"] = was; z2["offNoticeAt"] = at
+                    let s: [String: JSONValue] = ["zatcaPhase2": .object(z2)]
+                    let ours = ZatcaSubmit.offNoticeDue(settings: s)
+                    if ours { due += 1 }
+                    #expect(.bool(ours) == (try js.value("KhaytZatcaSubmit.zatcaOffNoticeDue(ARG0)", [.object(s)])),
+                            Comment(rawValue: "\(z2)"))
+                }
+            }
+        }
+        #expect(due == 27)
+        #expect(!ZatcaSubmit.offNoticeDue(settings: [:]))
+        #expect(!ZatcaSubmit.offNoticeDue(settings: ["zatcaPhase2": .object(["enabled": .bool(true)])], sending: true))
+    }
+
     @Test("Phase 2 in use: the same answer, and this build sends nothing on either side")
     func inUseMatches() throws {
         let js = try js()
@@ -107,7 +131,7 @@ struct ZatcaSubmitParityTests {
 
     @Test("a job still on the bench is not late to be reported")
     func eligibleMatches() throws {
-        let js = try js()
+        let js = try JSModule(["invoice-document", "zatca-submit"])
         var orders: [JSONValue] = []
         for status in ["completed", "delivered", "printing", "quote", "cancelled",
                        "on_hold", "", "COMPLETED"] {
@@ -118,10 +142,18 @@ struct ZatcaSubmitParityTests {
         }
         orders += [.object([:]), .null, .bool(false), .number(0), .string("x"),
                    .object(["status": .number(1)])]
-        for order in orders {
-            let theirs = try js.value("KhaytZatcaSubmit.orderEligibleForZatcaSubmit(ARG0)", [order])
-            #expect(.bool(ZatcaSubmit.eligible(order)) == theirs, Comment(rawValue: "\(order)"))
+        // Its paper is no ZATCA one: a plain "Invoice" is never reported.
+        orders += [.object(["status": .string("completed"), "invoiceTax": .object(["untaxed": .bool(true)])]),
+                   .object(["status": .string("completed"), "invoiceNumber": .string("INV-1")])]
+        let vat: [String: JSONValue] = ["enableZatca": .bool(true), "enableVat": .bool(true)]
+        for settings in [vat, ["enableZatca": .bool(true)], ["enableZatca": .bool(false), "enableVat": .bool(true)],
+                         vat.merging(["zatcaAssumed": .bool(true)]) { $1 }] {
+            for order in orders {
+                let theirs = try js.value("KhaytZatcaSubmit.orderEligibleForZatcaSubmit(ARG0, ARG1)", [order, .object(settings)])
+                #expect(.bool(ZatcaSubmit.eligible(order, settings: settings)) == theirs, Comment(rawValue: "\(settings) \(order)"))
+            }
         }
+        #expect(ZatcaSubmit.eligible(.object(["status": .string("completed")]), settings: vat))
     }
 
     // MARK: - Accepted

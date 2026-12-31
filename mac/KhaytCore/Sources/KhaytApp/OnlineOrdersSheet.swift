@@ -267,8 +267,8 @@ private struct OnlineOrderCard: View {
     /// typed request, which was never going to be, and needs no explaining.
     private var waitingKey: String? {
         guard let decision = order.decision, !decision.auto else { return nil }
+        if let said = StoreNotes.key(for: order.item.payload) { return said }
         switch decision.reason {
-        case "unpaid": return "mac.webstore_wait_unpaid"
         case "payment_unknown": return "mac.webstore_wait_payment_unknown"
         case "no_reference": return "mac.webstore_wait_no_reference"
         default: return nil

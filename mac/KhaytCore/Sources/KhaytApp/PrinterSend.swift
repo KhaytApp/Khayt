@@ -42,7 +42,7 @@ enum PrinterSend {
     /// Send `file` to `machine`. `key` is the machine's API key, OPENED — the
     /// caller opens it at the moment of sending and holds it nowhere else.
     static func send(_ file: URL, to machine: Machine, key: String, startPrint: Bool,
-                     engine: KhaytEngine, now: Date = Date(),
+                     engine: KhaytEngine, now: Date = Date(), named: ((String) -> Void)? = nil,
                      fetch: ((URLRequest) async throws -> (Data, URLResponse))? = nil) async throws -> Sent {
         guard let type = machine.printerApi?.type, !type.isEmpty else { throw Problem.noConnection }
         let fit = try await Self.fit(type: type, name: file.lastPathComponent, engine: engine)
@@ -55,6 +55,7 @@ enum PrinterSend {
         }
         if type == "bambu" { throw Problem.bambuNotYet }
         let name = try await engine.printerUploadName(fileName: file.lastPathComponent, now: now)
+        named?(name)
         guard let request = try await engine.printerUploadRequest(type: type, apiKey: key, name: name,
                                                                   startPrint: startPrint)
         else { throw Problem.unsupported(type) }

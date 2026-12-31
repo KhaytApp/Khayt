@@ -222,7 +222,7 @@ struct MoveJobTests {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "Sources/KhaytApp")
         let watch = try String(contentsOf: app.appending(path: "Shop+PortalWatch.swift"), encoding: .utf8)
-        #expect(watch.contains("moveJob(job.id, to: .pending, byPersonHere: false)"))
+        #expect(watch.contains("moveJob(job.id, to: .pending, byPersonHere: false, numberFor: .customerAccepted)"))
     }
 
     @Test("no Mac source reads the book's activeOperatorId, and the log's writer cannot be handed the settings")

@@ -187,9 +187,11 @@ struct LanServerTests {
                 }
                 return false
             }
-            host.approve = { id, nowIso in
+            host.approve = { id, nowIso, seen in
                 if recordFails { throw CocoaError(.fileWriteUnknown) }
-                let result = try await engine.lanQuoteApply(store: .object(book.value), orderId: id, nowIso: nowIso)
+                book.beforeApproval?()
+                let result = try await engine.lanQuoteApply(store: .object(book.value), orderId: id, nowIso: nowIso, seen: seen)
+                if result.error == "price_changed" { throw QuotePriceMoved() }
                 guard result.found, result.error == nil, let log = result.printLog else { return nil }
                 book.value["printLog"] = log
                 return result.order
@@ -451,6 +453,8 @@ struct LanServerTests {
 
     final class Book: @unchecked Sendable {
         var value: [String: JSONValue] = [:]
+        /// Run as a customer's approval is being written, on the book it is written to.
+        var beforeApproval: (() -> Void)?
         /// Put one job into the book, replacing any with the same id.
         func put(_ job: [String: JSONValue]) {
             var log: [JSONValue] = []
@@ -1427,6 +1431,48 @@ struct LanServerTests {
         let again = try await bench.post("/order/Q-77/approve", json: body)
         #expect(again.status == 409)
         #expect(again.text == (try await bench.engine.lanQuoteNotice("cannot_approve")))
+    }
+
+    @Test("an approval counts only for the price and currency the page showed")
+    func approveAtThePriceSeen() async throws {
+        let bench = try await Bench()
+        defer { bench.stop() }
+        let link = "/order/Q-77/quote?token=abcdef0123456789abcdef0123456789"
+        func yes(_ price: String, _ currency: String) -> String {
+            #"{"action":"approve","approvalToken":"abcdef0123456789abcdef0123456789","seenPrice":\#(price),"seenCurrency":"\#(currency)"}"#
+        }
+        var job = Self.quoteJob
+        job["currency"] = .string("USD")
+        job["clientId"] = .string("C-seen")
+        bench.book.put(job)
+        bench.book.value["clients"] = .array([.object(["id": .string("C-seen"), "messageLang": .string("ar")])])
+        // The page says the job's own currency, and hands back what it showed.
+        let page = try await bench.get(link)
+        #expect(page.text.contains("140 USD"))
+        #expect(page.text.contains(#"seenPrice: 140, seenCurrency: "USD""#))
+        // Raised, or in another currency, since they opened it: 412, in their language, and still a quote.
+        let changed = try await bench.engine.lanQuoteNotice("price_changed", lang: "ar")
+        #expect(changed.contains(#"dir="rtl""#))
+        for body in [yes("139.99", "USD"), yes("140", "SAR")] {
+            let reply = try await bench.post("/order/Q-77/approve", json: body)
+            #expect(reply.status == 412, Comment(rawValue: body))
+            #expect(reply.text == changed)
+            #expect(bench.book.job("Q-77")?["status"] == .string("quote"))
+        }
+        // Raised between the look and the write: the same answer, never "approved".
+        bench.book.beforeApproval = { [book = bench.book] in
+            var raised = job
+            raised["price"] = .number(200)
+            book.put(raised)
+        }
+        let late = try await bench.post("/order/Q-77/approve", json: yes("140", "USD"))
+        #expect(late.status == 412)
+        #expect(bench.book.job("Q-77")?["status"] == .string("quote"))
+        // Lowered since: they agreed to more, so it counts.
+        bench.book.beforeApproval = nil
+        let lower = try await bench.post("/order/Q-77/approve", json: yes("250", "USD"))
+        #expect(lower.status == 200)
+        #expect(bench.book.job("Q-77")?["status"] == .string("pending"))
     }
 
     @Test("the approve route's refusals are the Node route's: bad link, expired, wrong action, missing")

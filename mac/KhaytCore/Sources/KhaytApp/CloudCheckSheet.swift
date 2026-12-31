@@ -178,7 +178,7 @@ struct CloudCheckSheet: View {
                 // kept (lib/sync.js "TWO RECORDS, ONE ID"), so they are said
                 // apart, in their own words.
                 let twins = pulled.conflicts.filter(Self.isTwin).count
-                let lost = pulled.conflicts.count - twins
+                let lost = pulled.conflicts.filter(Self.isLostHere).count
                 if lost > 0 {
                     Label(shop.words.counting(lost, "mac.cloud_lost_edits"),
                           systemImage: "exclamationmark.triangle")
@@ -221,5 +221,12 @@ extension CloudCheckSheet {
     static func isTwin(_ conflict: JSONValue) -> Bool {
         if case .object(let c) = conflict, case .string("id_collision")? = c["kind"] { return true }
         return false
+    }
+
+    /// One that threw a change made HERE away. `ours_over_incoming` (lib/sync.js replacedByOurs) is the
+    /// other way round: this Mac's newer copy replaced another device's change.
+    static func isLostHere(_ conflict: JSONValue) -> Bool {
+        if case .object(let c) = conflict, case .string("ours_over_incoming")? = c["kind"] { return false }
+        return !isTwin(conflict)
     }
 }

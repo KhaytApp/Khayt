@@ -44,7 +44,7 @@
   function jobValues(order) {
     return {
       price: order.price == null ? '' : String(order.price),
-      currency: order.currency || (settings && settings.currency) || '',
+      currency: (typeof orderCurrency === 'function' && orderCurrency(order)) || order.currency || (settings && settings.currency) || '',
       due: order.dueDate || '',
     };
   }

@@ -148,6 +148,7 @@ extension Shop {
             let creds = try await portalCredentials()
             let note = try await PortalClient.publish(request, baseUrl: creds.url, shopId: creds.shopId,
                                                       token: creds.token, engine: engine)
+            let me = Self.linkedComputerId(), publishedMs = Self.nowMs(Date()), print = PagePublisher.print(of: settingsDict)
             // Forced: the page IS up now, so this must win the next merge
             // even when the book already said true (see changeRecord).
             try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id, forceStamp: true) { r in
@@ -155,6 +156,7 @@ extension Shop {
                 // The page went up: whatever was owed or given up is settled,
                 // as the desktop's publish settles it (#3067 review 2).
                 PortalRepublish.settled.apply(to: &r)
+                r[PagePublisher.key] = PagePublisher.published(r, by: me, nowMs: publishedMs, print: print)
             }
             await load(source)
             moveNotices = [words.callIt(note == nil ? "mac.portal_published" : "mac.portal_published_unlinked")]
@@ -166,17 +168,26 @@ extension Shop {
     }
 
     /// Take down the customer links of jobs that no longer exist. Best effort:
-    /// the job is gone either way, and a link left up is said, not swallowed.
-    func takeDownLinks(_ tokens: [String], engine: KhaytEngine) async {
-        guard !tokens.isEmpty else { return }
-        guard cloudRoleCanWrite, let creds = try? await portalCredentials() else {
-            moveProblem = words.callIt("mac.delete_portal_kept"); return
+    /// the job is gone either way, and a link left up is said and kept for later (`takeDownDeletedPages`).
+    /// `looked`: the pages were read for an answer just now. Not looked at, none comes down.
+    func takeDownLinks(_ pages: [PagesToTakeDown.Entry], looked: Bool, engine: KhaytEngine) async {
+        // Another job's page now, published: it stays up.
+        let pages = pages.filter { !pageIsWanted($0.token) }
+        guard !pages.isEmpty, let build = source.build else { return }
+        // A viewer's cloud never lets this computer take a page down: that is the owner's to do.
+        guard cloudRoleCanWrite else { moveProblem = words.callIt("mac.delete_portal_kept"); return }
+        guard looked, portalReachable, let creds = try? await portalCredentials() else {
+            keepPagesToTakeDown(pages); return
         }
-        let down = await Self.takeDown(tokens) { tok in
-            try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
-                                             token: creds.token, engine: engine)
+        rememberDown(pages.map(\.token), shop: pagesShop, build: build)
+        var held: [String: JSONValue] = [:]
+        let down = await Self.takeDown(pages.map(\.token)) { tok in
+            held[tok] = try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
+                                                         token: creds.token, engine: engine)
         }
-        if down != Set(tokens) { moveProblem = words.callIt("mac.delete_portal_kept") }
+        keepPagesToTakeDown(pages.filter { !down.contains($0.token) })
+        // Given between the look and the take-down.
+        for page in pages { if let h = held[page.token] { await heldAsItWentDown(page, held: h, engine: engine, build: build) } }
     }
 
     /// Each link in turn, a failure not stopping the rest. The tokens that
@@ -241,9 +252,14 @@ extension Shop {
             return
         }
         // lock: system — background: finishing a full erase a person confirmed; the pages must come down.
+        var held: [String: JSONValue] = [:]
         let down = await Self.takeDown(pending.map(\.token)) { tok in
-            try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
-                                             token: creds.token, engine: engine)
+            held[tok] = try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
+                                                         token: creds.token, engine: engine)
+        }
+        // Money the customer paid there belongs on the job, erased or not. An approval moves nothing any more.
+        for one in pending {
+            if let h = held[one.token] { await takeErasedPayment(one.id, token: one.token, held: h, build: build) }
         }
         if !down.isEmpty {
             do {
@@ -267,8 +283,9 @@ extension Shop {
         guard cloudRoleCanWrite else { moveProblem = words.callIt("mac.portal_viewer"); return }
         do {
             let creds = try await portalCredentials()
-            try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
-                                             token: creds.token, engine: engine)
+            let page = pageToTakeDown(id)
+            let held = try await PortalClient.unpublish(pubToken: tok, baseUrl: creds.url, shopId: creds.shopId,
+                                                        token: creds.token, engine: engine)
             // Forced: the page IS down now (see changeRecord).
             try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id, forceStamp: true) { r in
                 r["cloudPublished"] = .bool(false)
@@ -278,6 +295,7 @@ extension Shop {
             }
             await load(source)
             moveNotices = [words.callIt("cloud.portal_unpublished")]
+            if let held, let page { await heldAsItWentDown(page, held: held, engine: engine, build: build) }
         } catch {
             moveProblem = portalSentence(error)
         }
@@ -302,13 +320,14 @@ extension Shop {
             let creds = try await portalCredentials()
             let items = try await PortalClient.listPublished(baseUrl: creds.url, shopId: creds.shopId,
                                                              token: creds.token, engine: engine)
-            let said = try await engine.portalResponse(items: items, pubToken: tok, order: .object(raw))
+            let said = try await portalAnswer(items, token: tok, order: raw, engine: engine)
+            await noteHeldApproval(id, said, engine: engine)
             // The money first: a deposit paid with the approval is on the job
             // before the move, so the move's own messages see it paid.
             let deposit = said.paid ? await recordPortalDeposit(id, items: items, token: tok, quiet: false) : nil
             var moved = false
             if said.advance, cloudRoleCanWrite {
-                await moveJob(id, to: .pending)
+                await moveJob(id, to: .pending, numberFor: .customerAccepted)
                 moved = orders.first(where: { $0.id == id })?.status == "pending"
             }
             // The words for it come from the shared rule, after the move, so
@@ -444,7 +463,7 @@ extension Shop {
                         shopName: Self.plainString(settings["bizEn"])
                             ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
                         clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:], in: clients),
-                        currency: Self.shopCurrencyOf(settings),
+                        currency: PortalPaymentQuestion.jobCurrency(done.order, settings: settings, clients: clients),
                         at: ISO8601DateFormatter().string(from: Date()),
                         nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
                 }
@@ -655,17 +674,13 @@ extension Shop {
     /// `order-flows.js` does after each. Nothing when the job owes nothing
     /// (`requestFor` decides: published, connected, trial allows).
     @discardableResult
-    func republishPortalIfPublished(_ id: Order.ID, quiet: Bool = false) async -> Bool {
-        guard let engine, let raw = portalRecord(id) else { return false }
-        let settings = settingsDict
+    func republishPortalIfPublished(_ id: Order.ID, quiet: Bool = false, still: Bool = false) async -> Bool {
+        guard engine != nil, let raw = portalRecord(id) else { return false }
         let token = Self.plainString(raw["trackingToken"])
         let built: PortalRefresh?
         do {
-            built = try await engine.portalRefresh(
-                order: .object(raw), settings: settings, clients: clientRows,
-                shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-                shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
-                stages: portalStages, orders: orderRows, today: Self.localDay(), now: Date())
+            built = try await portalPage(.object(raw), settings: settingsDict, clients: clientRows,
+                                         orders: orderRows, now: Date())
         } catch {
             // The engine THREW: not "nothing to publish". Kept owed, tried again
             // on the ladder, never cleared (#3067 review 5).
@@ -677,6 +692,7 @@ extension Shop {
             if let token { await keepRepublish(token, PortalRepublish.settled) }
             return false
         }
+        await markPagePublisher(id, still: still)
         return await refresh(portal, quiet: quiet)
     }
 
@@ -689,22 +705,43 @@ extension Shop {
     /// Only on a book this Mac owns, by a role that may publish (#3067 review
     /// 3): a read-only Mac cannot keep the outcome, so it would PUT every owed
     /// job and expired quote again on every look, for ever.
-    func drainPortalRepublish(now: Date = Date()) async {
-        guard let build = source.build, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
-        let nowMs = now.timeIntervalSince1970 * 1000
-        let owed = orderRows.compactMap { r -> String? in
-            if case .object(let o) = r, PortalRepublish.due(o, nowMs: nowMs) { return Self.recordId(r) }
-            return nil
+    /// `pull`: for tests, in place of asking the cloud.
+    func drainPortalRepublish(now: Date = Date(), pull: (@MainActor () async -> Bool)? = nil) async {
+        guard let build = source.build, StoreLock.weOwnIt(build), cloudRoleCanWrite else {
+            if !pagesLeft.isEmpty { pagesLeft = [] }
+            return
         }
-        for id in owed { await republishPortalIfPublished(id, quiet: true) }
+        let nowMs = Self.nowMs(now)
+        readPageWaits(build)
+        let hadWaits = pageWaits
+        func due() -> [(id: String, others: Bool)] {
+            orderRows.compactMap { r in
+                guard case .object(let o) = r, PortalRepublish.due(o, nowMs: nowMs), let id = Self.recordId(r),
+                      pageTurn(o, key: Self.owedPageKey(id), nowMs: nowMs) else { return nil }
+                return (id, isOthersPage(o))
+            }
+        }
+        var owed = due()
+        if owed.contains(where: \.others) {
+            let answered: Bool
+            if let pull { answered = await pull() } else { answered = await pullBeforeTakingOver() }
+            guard source.build?.storeURL == build.storeURL, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
+            // As the book is now: a page sent elsewhere meanwhile is owed no more.
+            owed = due().filter {
+                !$0.others || Self.mayTakeOver(answered: answered, seenAt: pageWaits[Self.owedPageKey($0.id)], nowMs: nowMs)
+            }
+        }
+        for (id, _) in owed { await republishPortalIfPublished(id, quiet: true, still: true) }
         let expired = PortalRepublish.expiredQuotes(orderRows, today: Self.localDay(now)).compactMap { r -> (String, String)? in
             guard case .object(let o) = r, let id = Self.recordId(r), let day = Self.plainString(o["quoteExpiresAt"]) else { return nil }
             // A quote already owed a retry waits for it, through the same backoff;
             // one the cloud refused (given up) is not asked again here (portal-watch.js).
             if o["portalRepublishOwed"] == .bool(true) || o["portalRepublishGaveUp"] == .bool(true) { return nil }
+            guard pageTurn(o, key: Self.expiredPageKey(id, day: day), nowMs: nowMs) else { return nil }
             return (id, day)
         }
-        for (id, day) in expired where await republishPortalIfPublished(id, quiet: true) {
+        defer { keepPageWaits(build, had: hadWaits, nowMs: nowMs) }
+        for (id, day) in expired where await republishPortalIfPublished(id, quiet: true, still: true) {
             // lock: system — the page went up without the deposit; owed once per expiry date.
             _ = try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
                 r["portalExpiryPublished"] = .string(day)

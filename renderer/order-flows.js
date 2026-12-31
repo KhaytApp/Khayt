@@ -227,6 +227,7 @@ async function logPrintOnce(asQuote = false) {
   $('#discountPct').value = '0';
   if ($('#priceRoundStep')) $('#priceRoundStep').value = '0';
   if ($('#priceOverride')) $('#priceOverride').value = '';
+  if (typeof followNewJobPreset === 'function') setTimeout(followNewJobPreset, 0);   // a change held back while this job was open
   if ($('#shippingCost')) $('#shippingCost').value = '0';
   if ($('#depositAmount')) $('#depositAmount').value = '0';
   /* THE RUSH FEE IS PART OF ONE JOB, NOT A SETTING.
@@ -599,6 +600,36 @@ function restoreOrderSnapshot(snap) {
 }
 
 /**
+ * "This job has no price yet." said once before it starts printing and once before it leaves the shop, with
+ * the way to set one (Dev Hub, Dec 24). Never a block: a shop may print first. True when the question was
+ * put, and `go` runs if the shop continues; false when there is nothing to ask. What was answered is this
+ * computer's own note, not the job's. Nothing Khayt does by itself asks.
+ */
+const NO_PRICE_SAID = 'khayt.noPriceSaid.v1';
+function saidNoPrice(order, step, go) {
+  if (typeof priceIsTbd !== 'function' || !priceIsTbd(order)) return false;
+  if (typeof KhaytTiers !== 'undefined' && !KhaytTiers.showsBusiness(settings.mode)) return false;
+  const key = `${order.id}|${step}`;
+  const said = () => { try { const v = JSON.parse(localStorage.getItem(NO_PRICE_SAID) || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+  if (said().includes(key)) return false;
+  confirmModal(order.project || jobRef(order), {
+    title: t('job.no_price_yet'), okText: t('job.set_price'), cancelText: t('job.no_price_go'), dismissValue: null,
+  }).then((answer) => {
+    if (answer === null) return;   // closed: the job stays where it is, and it is asked again next time
+    if (answer) { openToSetPrice(order.id); return; }
+    try { localStorage.setItem(NO_PRICE_SAID, JSON.stringify([...said(), key].slice(-500))); } catch (_) { /* asked again */ }
+    go();
+  });
+  return true;
+}
+
+/** The job's sheet, at its price. */
+function openToSetPrice(id) {
+  openJobSheet(id);
+  setTimeout(() => { const el = document.querySelector('[data-js="price"]'); if (el && !el.disabled) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 60);
+}
+
+/**
  * Move several jobs at once, through the same rules as one move
  * (lib/order-status.js gate + apply): the timers, the stamps, the WIP and
  * assembly gates, the filament, the messages and webhooks. The bulk bar used
@@ -614,6 +645,7 @@ function restoreOrderSnapshot(snap) {
  */
 function moveOrdersTo(ids, newStatus) {
   let moved = 0, skipped = 0;
+  const unpricedNames = [];
   const quiet = new Set(['render', 'toast_updated', 'toast_delivered', 'toast_shipped', 'toast_updated_undoable']);
   for (const id of ids) {
     const order = printLog.find((o) => o && o.id === id);
@@ -628,24 +660,31 @@ function moveOrdersTo(ids, newStatus) {
     showStatusNotices(out.notices);
     runStatusEffects(order, out.effects.filter((e) => !quiet.has(e.type)), { prevTier });
     moved++;
+    if (typeof priceIsTbd === 'function' && priceIsTbd(order)) unpricedNames.push(order.project || jobRef(order));
   }
   saveAll();
+  // One line for them all: a question each would be a queue of dialogs.
+  if (newStatus === 'printing' && unpricedNames.length && (typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode))) {
+    const list = unpricedNames.slice(0, 3).join(', ');
+    toast(t('job.no_price_list', { list: unpricedNames.length > 3 ? t('sync.and_more', { list, n: unpricedNames.length - 3 }) : list }), 'warning', 9000);
+  }
   return { moved, skipped };
 }
 
-function updateStatus(id, newStatus) {
+function updateStatus(id, newStatus, { auto = false } = {}) {
   const order = printLog.find(o => o.id === id);
   if (!order) return;
 
   const decision = StatusRules().gate(order, newStatus, { orders: printLog, settings });
   reportStatusGate(decision, order);
   if (!decision.ok) return;
+  if (!auto && newStatus === 'printing' && saidNoPrice(order, 'printing', () => updateStatus(id, newStatus, { auto }))) return;
 
   // Completing a job is the moment the shop learns what it really cost, so it
   // is also the moment worth asking for the actual time and grams.
   if (decision.needsActuals) {
     promptActuals(order, () => {
-      ensureOrderInvoiceNumber(order, newStatus);
+      ensureOrderInvoiceNumber(order, newStatus, { auto });
       // The OLD tier has to be read before the job is finished — afterwards
       // there is nothing to compare the new one against.
       const prevTier = order.clientId ? getClientTier(order.clientId) : null;
@@ -658,7 +697,7 @@ function updateStatus(id, newStatus) {
 
   // Before the Undo snapshot: an Undo keeps the number on the quote, so moving
   // it out again reuses it instead of leaving a gap in the sequence.
-  ensureOrderInvoiceNumber(order, newStatus);
+  ensureOrderInvoiceNumber(order, newStatus, { auto });
   const _undoIdx = printLog.indexOf(order);
   const _undoSnap = structuredClone(order);
   // The move may write the shelf (reopening a finished job gives its filament
@@ -1196,18 +1235,23 @@ async function deleteLog(id) {
   }
   const ok = await confirmModal(`${id} — ${t('common.delete')}?`, { danger: true });
   if (!ok) return;
+  const kept = await answersBeforeDelete([order]);   // an approval or payment nobody here has seen
+  if (kept.size) { saidKept(kept, true); return; }
   const book = { printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger };
   const out = R.deleteOrders(book, [id]);
   if (!out.deleted.length) return;
   ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book);
   saveAll();
+  takeDownDeletedPages(out.deleted.map((d) => d.order));   // a deleted quote must not be approvable
   renderKanban(); renderLogs(); renderAnalytics(); renderPortfolio();
   // Toast with Undo — the job back at the same position, and what went with it.
   toast(t('oe.deleted'), 'success', 5000, {
     undo: () => {
+      const pages = unpublishRestored(out.deleted);
       const back = R.restoreOrders({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger }, out.deleted);
       ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back);
       saveAll();
+      saidUnpublished(pages);
       renderKanban(); renderLogs(); renderAnalytics(); renderPortfolio();
     }
   });
@@ -1225,6 +1269,7 @@ async function deleteLog(id) {
 function markDelivered(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (saidNoPrice(order, 'out', () => markDelivered(orderId))) return;
   const out = StatusRules().markDelivered(order, { now: Date.now() });
   if (!out.ok) return;   // not finished yet; the button is not offered there
   runStatusEffects(order, out.effects, { toastText: t('queue.delivered_toast', { id: order.id }) });
@@ -1242,6 +1287,7 @@ function markDelivered(orderId) {
 function markShipped(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (saidNoPrice(order, 'out', () => markShipped(orderId))) return;
   const out = StatusRules().markShipped(order, { now: Date.now() });
   if (!out.ok) return;   // not finished, or already arrived
   runStatusEffects(order, out.effects, { toastText: t('queue.shipped_toast', { id: order.id }) });
@@ -1357,6 +1403,7 @@ function applyShippingStatus(order, next, source) {
 function openShipModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (saidNoPrice(order, 'out', () => openShipModal(orderId))) return;
   const C = (typeof KhaytCarriers !== 'undefined') ? KhaytCarriers : null;
   if (!C) { toast(t('ship.unavailable') || 'Shipping unavailable', 'error'); return; }
   const carriers = C.configuredCarriers(settings);
@@ -1474,7 +1521,11 @@ function openShipModal(orderId) {
    ============================================================ */
 function paymentBadge(o) {
   const s = payStatus(o);
-  return `<span class="badge pay-${s}">${escapeHtml(t('pay.' + s))}</span>`;
+  if (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.storePaidWaits(o)) {
+    return `<span class="badge pay-unpaid">${escapeHtml(t(o.storePaidReserved === true ? 'pay.store_reserved' : 'pay.store_unknown'))}</span>`;
+  }
+  const said = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment.storeAsksFirst(o) : '';
+  return `<span class="badge pay-${s}">${escapeHtml(t(said ? 'pay.store_state_' + said : 'pay.' + s))}</span>`;
 }
 
 function openPaymentModal(orderId) {
@@ -1485,7 +1536,8 @@ function openPaymentModal(orderId) {
     paymentStatus: order.paymentStatus || 'paid',
     paidAmount:    order.paidAmount || fullAmount,
     paymentMethod: order.paymentMethod || 'cash',
-    paidAt:        order.paidAt || localDateStr()
+    paidAt:        order.paidAt || (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.storePaidDay
+      ? KhaytOrderPayment.storePaidDay(order, { today: localDateStr() }) : localDateStr())
   };
   // In the job's own currency, at its own digits (a dinar's fils, a yen's none).
   const payCode = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
@@ -1937,13 +1989,27 @@ function PaymentRules() {
   return PaymentRules.cached;
 }
 
-/** Perform what a payment asked for, in the order it asked. */
-function runPaymentEffects(order, effects) {
-  for (const e of effects || []) {
+/** Perform what a payment asked for, in the order it asked. `auto`: Khayt recorded it itself, as every open computer does. */
+function runPaymentEffects(order, effects, { auto = false } = {}) {
+  const list = effects || [];
+  const files = list.some((e) => e.type === 'number');
+  // Filed as a job by this payment: this computer asks for its number. Any other mark is claimed, never just named.
+  if (files && !auto && order.pendingNumber && !order.pendingNumberBy && typeof knownComputer === 'function' && knownComputer()) order.pendingNumberBy = knownComputer();
+  // In the save that files a store order as a job: a quit before its number still sends the invoice later.
+  if (list.some((e) => e.type === 'number') && list.some((e) => e.type === 'accounting') && typeof holdAccounting === 'function') holdAccounting(order);
+  for (const [i, e] of list.entries()) {
     switch (e.type) {
+      // A paid store order became a job: its invoice number first, then what goes out.
+      case 'number':
+        return Promise.resolve(typeof ensureNumberOnDisk === 'function' ? ensureNumberOnDisk(order.id, { mine: !auto }) : null)
+          .then(() => runPaymentEffects(order, list.slice(i + 1), { auto }));
       case 'save': saveAll(); break;
       case 'render': renderLogs(); renderKanban(); renderAnalytics(); break;
-      case 'toast_saved': toast(t('pay.saved'), 'success'); break;
+      case 'toast_saved':
+        // A part payment doesn't make a store order a job (only the whole does): said here, or it waits unseen.
+        if (typeof KhaytOrderNew !== 'undefined' && KhaytOrderNew.awaitingApproval(order) && +order.paidAmount > 0) toast(t('pay.saved_still_quote'), 'info', 9000);
+        else toast(t('pay.saved'), 'success');
+        break;
       case 'toast_cleared': toast(t('pay.cleared'), 'success'); break;
       case 'toast_refused': toast(t(e.key), 'error'); break;
       case 'webhook':
@@ -2132,7 +2198,7 @@ function openOrderEditor(orderId) {
           if (!draft.operatorId) return '';
           const cur = operators.find(o => o.id === draft.operatorId);
           if (cur && cur.active !== false) return '';
-          const label = cur ? `${cur.name} · ${t('op.inactive')}` : t('an.op_removed');
+          const label = cur ? `${cur.name} · ${t('op.inactive')}` : t('op.former');
           return `<option value="${escapeHtml(draft.operatorId)}" selected>${escapeHtml(label)}</option>`;
         })()}
       </select>
@@ -2146,7 +2212,7 @@ function openOrderEditor(orderId) {
       const isCompat = mach.compatMaterials.some(m => order.material.toLowerCase().includes(m.toLowerCase()));
       if (isCompat) return '';
       return `<div style="background:rgba(245,166,35,0.12);border:1px solid rgba(245,166,35,0.4);border-radius:var(--r-sm, 6px);padding:8px 12px;font-size:var(--fs-meta, 12.5px);color:var(--warning);margin-bottom:8px;">
-        ⚠ ${escapeHtml(order.material)} ${escapeHtml(t('mach.compat_warn'))} <em>${escapeHtml(mach.name)}</em> (supports: ${escapeHtml(mach.compatMaterials.join(', '))})
+        ⚠ ${escapeHtml(shownMaterial(order.material))} ${escapeHtml(t('mach.compat_warn'))} <em>${escapeHtml(mach.name)}</em> (supports: ${escapeHtml(mach.compatMaterials.join(', '))})
       </div>`;
     })()}
     ${/* A non-commercial model, or one whose bought licence ran out, printed
@@ -2200,11 +2266,11 @@ function openOrderEditor(orderId) {
         <input type="number" data-f="discountPct" value="${draft.discountPct}" min="0" max="100" step="1">
       </div>
       <div>
-        <label style="margin-top:0;">${escapeHtml(t('oe.shipping'))} (${currencySymbol()})</label>
+        <label style="margin-top:0;">${escapeHtml(t('oe.shipping'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
         <input type="number" data-f="shippingCost" value="${draft.shippingCost}" min="0" step="0.01">
       </div>
       <div>
-        <label style="margin-top:0;">${escapeHtml(t('pe.price_override'))} (${currencySymbol()})</label>
+        <label style="margin-top:0;">${escapeHtml(t('pe.price_override'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
         <input type="number" data-f="priceOverride" min="0" step="${1 / Math.pow(10, editPricePlaces(order))}" placeholder="${escapeHtml((+order.price || 0).toFixed(editPricePlaces(order)))}"
                title="${escapeHtml(t('pe.price_override_hint') || '')}">
       </div>
@@ -2953,14 +3019,14 @@ function openBatchPlannerModal() {
   const rowsHtml = candidates.map(o => {
     const totalWeight = (o.parts || []).reduce((s, p) => s + (+p.printWeight || 0) * (+p.qty || 1), 0);
     const machine = o.machineId ? (machines || []).find(m => m.id === o.machineId) : null;
-    const matNames = [...new Set((o.parts || []).map(p => p.material).filter(Boolean))].join(', ');
+    const matNames = [...new Set((o.parts || []).map(p => shownMaterial(p.material)).filter(Boolean))].join(', ');
     return `<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;border:1px solid transparent;transition:background .1s;" class="batch-row">
       <input type="checkbox" class="batch-cb" data-id="${o.id}" data-time="${+o.printTime || 0}" data-weight="${totalWeight.toFixed(1)}" data-mat="${escapeHtml(matNames)}" style="margin-top:2px;width:auto;flex-shrink:0;">
       <div style="flex:1;">
         <div style="font-weight:600;font-size:var(--fs-body, 13px);">${escapeHtml(o.project || jobRef(o))}</div>
         <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(jobRef(o))} · ${o.printTime}h · ${Math.round(totalWeight)}g${matNames ? ' · ' + escapeHtml(matNames) : ''}${machine ? ' · <span style="color:' + safeCssColor(machine.color) + ';">' + escapeHtml(machine.name) + '</span>' : ''}</div>
       </div>
-      <span style="font-weight:600;color:var(--success);white-space:nowrap;">${fmtOrderPrice(o.price, o)}</span>
+      <span style="font-weight:600;color:var(--success);white-space:nowrap;">${fmtJobPrice(o)}</span>
     </label>`;
   }).join('');
 
@@ -3048,7 +3114,7 @@ function openBatchPlannerModal() {
       const jobs = candidates.filter(o => !ids || ids.has(o.id)).map(o => ({
         id: o.id, project: o.project || jobRef(o), hours: +o.printTime || 0,
         grams: (o.parts || []).reduce((s, p) => s + (+p.printWeight || 0) * (+p.qty || 1), 0),
-        material: [...new Set((o.parts || []).map(p => p.material).filter(Boolean))][0] || o.material || '',
+        material: [...new Set((o.parts || []).map(p => shownMaterial(p.material)).filter(Boolean))][0] || o.material || '',
       }));
       const maxHours = Math.max(1, num(document.getElementById('batchMaxHours')?.value, 24));
       const maxGrams = Math.max(1, num(document.getElementById('batchMaxGrams')?.value, 1000));
@@ -3057,7 +3123,7 @@ function openBatchPlannerModal() {
       out.innerHTML = `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:6px;">${escapeHtml((t('batch.plates_n', { n: plates.length }) || `${plates.length} suggested plate(s)`))}</div>`
         + plates.map((p, i) => `
         <div style="border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;margin-bottom:8px;${p.oversize ? 'border-color:var(--warning,#d97706);' : ''}">
-          <div style="font-size:var(--fs-meta, 12.5px);font-weight:600;margin-bottom:4px;">${escapeHtml(t('batch.plate') || 'Plate')} ${i + 1}${p.material ? ' · ' + escapeHtml(p.material) : ''} <span style="color:var(--text-muted);font-weight:400;">· ${p.hours}h · ${p.grams}g${p.oversize ? ' · ⚠ ' + escapeHtml(t('batch.oversize') || 'oversize') : ''}</span></div>
+          <div style="font-size:var(--fs-meta, 12.5px);font-weight:600;margin-bottom:4px;">${escapeHtml(t('batch.plate') || 'Plate')} ${i + 1}${p.material ? ' · ' + escapeHtml(shownMaterial(p.material)) : ''} <span style="color:var(--text-muted);font-weight:400;">· ${p.hours}h · ${p.grams}g${p.oversize ? ' · ⚠ ' + escapeHtml(t('batch.oversize') || 'oversize') : ''}</span></div>
           <div style="font-size:var(--fs-meta, 12px);color:var(--text-soft,#c8ccd2);">${p.jobs.map(j => escapeHtml(j.project)).join(' · ')}</div>
         </div>`).join('');
     });
@@ -3176,18 +3242,19 @@ function duplicateOrder(orderId) {
   // totals each by its own once-cost mark (a hand part keeps its labour,
   // #2599), the order's once-costs carried, and a customer the book no longer
   // has dropped — the cart pointed at a deleted customer and looked linked.
-  const input = KhaytRecordDuplicate.jobInput(order, { settings, inventory, consumables, clients });
+  const input = KhaytRecordDuplicate.jobInput(order, { settings, inventory, consumables, clients, rates: newJobPresetRow() });
   // A copy is priced again. With no parts there is nothing to price: the cart
   // is left as it was. Parts with no cost of their own come into the cart
   // MARKED (`uncosted`): the cart names them and gives no price until they have
   // a weight or a print time, or a price is typed (build.js uncostedInCart).
   // A finished job cannot be edited, so its copy is the only place for them.
   const refused = KhaytRecordDuplicate.refusal(order, input);
+  if (refused && refused.reason === 'no_rate') { toast(t('calc.copy_no_rate', { currency: refused.currency }), 'error', 9000); return; }
   if (refused && !refused.parts) { toast(t('oe.dup_nothing'), 'error', 9000); return; }
   if (refused) {
     // With the shop's rates where the part names none, for the form to cost it by.
     input.parts = KhaytRecordDuplicate.markUncosted(order, input)
-      .map((p) => (p.uncosted ? KhaytPrintRates.withRates(p, { settings }) : p));
+      .map((p) => (p.uncosted ? KhaytPrintRates.withRates(p, { settings, preset: newJobPresetRow() }) : p));
   }
   const editBtn = $('#btnAddPart');
   if (editBtn && editBtn.dataset) delete editBtn.dataset.editingUncosted; // a part of the job copied before
@@ -3244,8 +3311,11 @@ function createLinkedReprint(original, reason, costMode) {
   if (!original) return;
   // A job billed in another currency carries its figures in that currency;
   // the calculator reads the shop's (lib/order-new.js inShopCurrency).
-  const shop = NewOrderRules() ? NewOrderRules().inShopCurrency(original, settings)
+  const inShop = NewOrderRules() ? NewOrderRules().inShopCurrency(original, settings)
     : { shippingCost: original.shippingCost, extraLines: original.extraLines || [], parts: original.parts || [] };
+  // Its shipping, lines or agreed price are in a currency nobody has a rate for (lib/reprint.js refusal).
+  if (inShop.noRate && costMode !== 'shop') { toast(t('calc.copy_no_rate', { currency: inShop.noRate }), 'error', 9000); return; }
+  const shop = inShop.noRate ? KhaytReprint.withoutUnrated(inShop) : inShop;
   // A once-labour job (labourCost / packagingCost at the order level) keeps
   // them there: its parts are costed without labour and packaging, which would
   // otherwise come back in every part.
@@ -3255,7 +3325,7 @@ function createLinkedReprint(original, reason, costMode) {
     ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
     : { labourCost: 0, packagingCost: 0 };
   const costed = (shop.parts || []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => {
-    const copy = { ...KhaytPrintRates.forCopy(p, { settings, inventory }), id: uid('PRT') };   // as lib/reprint.js input
+    const copy = { ...KhaytPrintRates.forCopy(p, { settings, inventory, preset: newJobPresetRow() }), id: uid('PRT') };   // as lib/reprint.js input
     // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
     // when the part is first added. Using the per-unit cost here re-quoted a duplicated
     // or reprinted order at 1/qty of its real cost while still printing every unit.
@@ -3271,7 +3341,7 @@ function createLinkedReprint(original, reason, costMode) {
   const refused = KhaytPartFromPrintFile.copyRefusal(original, costed);
   const uncosted = (refused && refused.parts) || [];
   currentBuild = KhaytPartFromPrintFile.copyMarked(original, costed)
-    .map(p => (p.uncosted ? KhaytPrintRates.withRates(p, { settings }) : p));
+    .map(p => (p.uncosted ? KhaytPrintRates.withRates(p, { settings, preset: newJobPresetRow() }) : p));
   const editBtn = $('#btnAddPart');
   if (editBtn && editBtn.dataset) delete editBtn.dataset.editingUncosted; // a part of the job copied before
   currentBuildFromProductId = original.productId || null;
@@ -3386,7 +3456,9 @@ async function generateOrderLabel(orderId) {
   const totalParts = (order.parts || []).length;
   const totalWeight = (order.parts || []).reduce((s, p) => s + (+p.printWeight || 0), 0);
   const weightStr = totalWeight > 0 ? `${Math.round(totalWeight)}g` : '';
-  const materialStr = order.material || (order.parts?.[0]?.material) || '';
+  const materialStr = shownMaterial(order.material || (order.parts?.[0]?.material)) || '';
+  // The label can go on a parcel: a person's notes, without the lines Khayt wrote about the payment or the print.
+  const ownNotes = window.KhaytRecordDuplicate.withoutStoreNotes(order.internalNotes);
 
   // Printed output must follow the shop's own language, not default to LTR English.
   const docLang = (typeof i18n !== 'undefined' && i18n.current === 'ar') ? 'ar' : 'en';
@@ -3449,7 +3521,7 @@ async function generateOrderLabel(orderId) {
       </div>
     </div>
   </div>
-  ${order.internalNotes ? `<div style="font-size:7pt;color:#444;border-top:0.3mm solid #eee;padding-top:1.5mm;">📝 ${escapeHtml(order.internalNotes.slice(0, 120))}</div>` : ''}
+  ${ownNotes ? `<div style="font-size:7pt;color:#444;border-top:0.3mm solid #eee;padding-top:1.5mm;">📝 ${escapeHtml(ownNotes.slice(0, 120))}</div>` : ''}
   <div class="footer">${escapeHtml(new Date().toLocaleDateString(localeTag()))} · Khayt</div>
 </div>
 <script>window.onload = () => { setTimeout(() => window.print(), 250); };<\/script>
@@ -3516,7 +3588,7 @@ function openPartialDeliveryModal(orderId) {
           <input type="checkbox" class="pd-part-cb" data-pi="${i}" style="width:auto; margin:0;" ${p.delivered ? 'checked' : ''}>
           <span style="flex:1;">
             <strong>${escapeHtml(p.name || 'Part ' + (i + 1))}</strong>
-            ${p.material ? `<span style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(p.material)}</span>` : ''}
+            ${p.material ? `<span style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(shownMaterial(p.material))}</span>` : ''}
           </span>
           ${p.delivered ? `<span style="font-size:var(--fs-eyebrow, 10px); color:var(--success);">✓ delivered</span>` : ''}
         </label>`).join('')}
@@ -3556,7 +3628,7 @@ function openSpoolSwitchModal(orderId) {
     ? parts.map((p, i) => `
         <div style="padding:10px 0; border-bottom:1px solid var(--border-soft);">
           <strong>${escapeHtml(p.name || 'Part ' + (i + 1))}</strong>
-          ${p.material ? `<span style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(p.material)}</span>` : ''}
+          ${p.material ? `<span style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(shownMaterial(p.material))}</span>` : ''}
           ${(p.additionalSpools || []).length > 0 ? `
             <div style="font-size:var(--fs-meta, 11.5px); color:var(--primary); margin-top:4px;">
               ${p.additionalSpools.map(s => {
@@ -3844,6 +3916,7 @@ async function splitOrderAcrossMachines(orderId) {
     const subOrder = {
       id: subId,
       parentOrderId: order.id,
+      trackingToken: randomCode(),
       project: `${order.project} — Parts ${partIndices.map(i => i + 1).join(',')}`,
       clientId: order.clientId,
       machineId: mid || null,
@@ -3859,6 +3932,10 @@ async function splitOrderAcrossMachines(orderId) {
       ...(order.currency ? { currency: order.currency } : {}),
       ...(order.fxRate != null ? { fxRate: order.fxRate } : {}),
       paidAmount: subPaid,
+      // Paid at the store, amount unknown: each part still waits for that answer.
+      ...(order.storePaidUnknown === true && !(+order.paidAmount > 0) ? { storePaidUnknown: true, ...(order.storePaidReserved === true ? { storePaidReserved: true } : {}) } : {}),
+      // And what the store said of the order is said of each part.
+      ...(KhaytOrderPayment.storeAsksFirst(order) ? { storePaymentState: order.storePaymentState } : {}),
       paymentStatus: KhaytSplitOrder.paymentStatusFor(subPrice, subPaid),
       // CARRIED, not issued: numbered from the tax sequence only when it is first printed or sent
       // (lib/invoice-reversal.js ensureCreditNoteNumber), so no gap is left for a paper never issued.
@@ -3906,7 +3983,7 @@ function openChangeOrderModal(orderId) {
       <div style="background:var(--surface-2);border-radius:var(--r-sm, 6px);padding:10px;font-size:var(--fs-meta, 12px);margin-bottom:12px;color:var(--text-muted);">
         <strong>Order:</strong> ${escapeHtml(jobRef(order))}<br>
         <strong>Project:</strong> ${escapeHtml(order.project || '—')}<br>
-        <strong>Current Price:</strong> ${fmtOrderPrice(order.price, order)}<br>
+        <strong>Current Price:</strong> ${fmtJobPrice(order)}<br>
         <strong>Current Due Date:</strong> ${escapeHtml(order.dueDate || '—')}
       </div>
       <label>What changed?</label>
@@ -3972,11 +4049,13 @@ async function captureFailurePhoto(orderId) {
 
   if (!filePath) return;
 
+  // Looked up when it is written: a sync may have put another copy of the job in its place meanwhile.
+  const jobNow = () => printLog.find((o) => o.id === orderId) || order;
   // If hubAPI.copyFileToVault exists, use it; otherwise read as dataURL
   if (window.hubAPI?.copyFileToVault && typeof filePath === 'string') {
     try {
       const filename = await window.hubAPI.copyFileToVault(filePath, orderId);
-      order.failurePhotoPath = filename;
+      jobNow().failurePhotoPath = filename;
       saveAll();
       toast(t('qc.photo_saved'), 'success');
       renderKanban();
@@ -3995,7 +4074,7 @@ async function captureFailurePhoto(orderId) {
       if (window.hubAPI?.saveOrderPhoto) {
         try {
           await window.hubAPI.saveOrderPhoto(orderId, 0, dataUrl);
-          order.failurePhotoPath = filename;
+          jobNow().failurePhotoPath = filename;
         } catch (e) {
           // The catch used to set the SAME field as success, so a failed save left the
           // order permanently pointing at a photo that does not exist.
@@ -4004,7 +4083,7 @@ async function captureFailurePhoto(orderId) {
           return;
         }
       } else {
-        order.failurePhotoPath = filename;
+        jobNow().failurePhotoPath = filename;
       }
       saveAll();
       toast(t('qc.photo_captured'), 'success');
@@ -4083,6 +4162,7 @@ async function captureFailurePhoto(orderId) {
     openChangeOrderModal,
     captureFailurePhoto,
     paymentBadge,
+    openToSetPrice,
   };
 
   Object.assign(global, api);

@@ -213,11 +213,16 @@ struct JobDetail: View {
                 Divider()
                 KitSection(shop: shop, job: job)
             }
-            // Only for an invoice that is actually owed a report. A job
-            // still on the bench is not late, and a shop that has not
-            // opted into Phase 2 is not subject to any of this — saying
-            // "not submitted" there would raise an alarm about a rule that
-            // does not apply to it.
+            // Said on the job too: its customer accepted, and it still has no invoice number.
+            if let waits = shop.numbersStuckText("cloud.numbers_wait", shop.numbersStuck.filter { Shop.recordId($0) == job.id }) {
+                Divider()
+                Label(waits, systemImage: "exclamationmark.icloud")
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // Only a result this job already has, while Khayt sends nothing
+            // to ZATCA: "Not submitted" on every finished job would ask for
+            // something no app here can do.
             if let zatca, zatca.eligible, zatca.status != "notConfigured" {
                 Divider()
                 ZatcaLine(state: zatca, shop: shop)
@@ -383,10 +388,21 @@ struct JobDetail: View {
             // The customer's page the cloud refused five times running: the
             // desktop's line, word for word (jp.portal_not_updated, Figma p31
             // G 319:243). Cleared by a publish that goes through.
-            if shop.portalPageNotUpdated(job.id) {
+            if let waits = shop.heldApprovalLine(job.id) {
+                // The customer said yes, and it waits on the shop.
+                Label(waits, systemImage: "hourglass")
+                    .font(TypeScale.body(weight: .semibold))
+                    .foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if shop.portalPageNotUpdated(job.id) {
                 Label(shop.words.callIt("jp.portal_not_updated"), systemImage: "exclamationmark.triangle.fill")
                     .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if shop.portalPageLeftToOther(job.id) {
+                Text(shop.words.callIt(shop.pageLeftKey(job.id)))
+                    .font(TypeScale.body())
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Money that came in after the invoice was voided or credited (a
@@ -419,25 +435,30 @@ struct JobDetail: View {
                     }
                 }
             }
+            PayLaterLines(job: job, shop: shop)
             // Tabby/Tamara payments confirmed on a job that was already paid in
             // full (#3141): NO money moved, so each stays here until the shop
             // applies it or says it was the same payment. The desktop's line
             // and buttons (renderer/job-page.js bnplHeld).
             ForEach(job.heldBnpl, id: \.self) { l in
                 VStack(alignment: .leading, spacing: 6) {
-                    Label(shop.words.callIt("bnpl.unapplied_line", [
-                        "service": .string(l.service),
-                        "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency))),
+                    Label(shop.words.callIt(Shop.bnplHeldKey(l.heldFor) ?? "bnpl.unapplied_line", [
+                        "service": .string(l.service), "amount": .string(Shop.bnplPaidText(l.amount, l.currency)),
+                        "project": .string(job.project.isEmpty ? job.reference : job.project),
                     ]), systemImage: "exclamationmark.triangle.fill")
                     .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
                     if shop.canReverseInvoices {
                         HStack(spacing: 8) {
-                            Button(shop.words.callIt("bnpl.apply")) {
-                                Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
+                            // Not offered where it can only be refused.
+                            if shop.canApplyHeld(l, on: job) {
+                                Button(shop.words.callIt("bnpl.apply")) {
+                                    Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
+                                }
                             }
-                            Button(shop.words.callIt("bnpl.same_payment")) {
+                            // Nothing was recorded for a held one, so "the same payment" would be untrue.
+                            Button(shop.words.callIt(l.heldFor == nil ? "bnpl.same_payment" : "bnpl.handled")) {
                                 Task { await shop.dismissHeldBnpl(job.id, linkId: l.id) }
                             }
                         }
@@ -557,6 +578,8 @@ struct JobDetail: View {
             // A portal payment a person has to answer: the same figure the shop
             // typed in (Figma page 31, E). Asked here as on the banner's list.
             PortalQuestionBlock(shop: shop, jobId: job.id)
+            StorePaidBlock(shop: shop, jobId: job.id)
+            StoreOverBlock(shop: shop, job: job)
             // A deposit the portal recorded, for the shop that had typed it in
             // by hand already: taken back, and never recorded again. Offered on
             // a voided invoice too — taking a duplicate back is not a payment.
@@ -761,9 +784,8 @@ struct JobDetail: View {
 /// thing a Saudi shop can be penalised for and could not see on this app: that
 /// the invoice in the customer's hand has not been reported.
 ///
-/// It does NOT offer to submit. Signing needs Node crypto and lives in the
-/// Electron app, and a button here that could not finish the job would be
-/// worse than the plain statement.
+/// It does NOT offer to submit: no Khayt app sends invoices to ZATCA
+/// (`ZatcaSubmit.sending`), so this tells what an earlier attempt ended in.
 struct ZatcaLine: View {
     let state: KhaytEngine.ZatcaReporting.Invoice
     let shop: Shop

@@ -48,7 +48,9 @@ test('every renderer/css file is linked from index.html, and each block is sorte
     for (const l of b.links) assert.ok(files.includes(l), `${page} links css/${l}, which does not exist`);
   }
   const main = featuresBlock(read('index.html')).links;
-  for (const f of files) assert.ok(main.includes(f), `renderer/css/${f} is not linked from renderer/index.html`);
+  const onlyBedReady = ['pipeline-demand.css'];   // its Inventory page kept the demand panel; Khayt's says it in a column
+  const beta = featuresBlock(read('bedready.html')).links;
+  for (const f of files) assert.ok((onlyBedReady.includes(f) ? beta : main).includes(f), `renderer/css/${f} is not linked from its page`);
   for (const f of files) assert.match(f, /^[a-z0-9]+(-[a-z0-9]+)*\.css$/, `renderer/css/${f}: lower-case, hyphens`);
 });
 

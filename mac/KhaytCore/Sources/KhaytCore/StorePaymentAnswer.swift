@@ -58,14 +58,23 @@ public struct StorePaymentAnswer: Equatable, Sendable {
         order["storePaidUnknown"] == .bool(true) && stands(order)
     }
 
-    /// "It wasn't paid": the shop answers the store's mark (`storeNotPaid`). The mark goes, paid or reserved,
-    /// and nothing else changes; a job with nothing waiting comes back as it was. Ask `paidWaits` first to
-    /// know whether there is anything to save, and publish the customer's page again after it is.
+    /// "It wasn't paid": the shop answers the store's mark (`storeNotPaid`), for every state the store gave,
+    /// refunded and cancelled too, or such a job could never be settled here. Every mark goes and nothing else
+    /// changes; a job with nothing waiting comes back as it was. Ask `notPaidWords` first: only the owner says
+    /// it, never Khayt by itself, and the customer's page is published again after it is saved.
     public static func notPaid(_ order: [String: JSONValue]) -> [String: JSONValue] {
-        guard paidWaits(order) else { return order }
+        guard !notPaidWords(order).isEmpty else { return order }
         var out = order
-        for field in ["storePaidUnknown", "storePaidReserved", "storePaidAt"] { out[field] = nil }
+        for field in ["storePaidUnknown", "storePaidReserved", "storePaymentState", "storePaidAt"] { out[field] = nil }
         return out
+    }
+
+    /// The question before it, as the desktop's keys (`storeNotPaidWords`): what the store said, then what
+    /// follows from "it wasn't paid". Empty: nothing is waiting for an answer.
+    public static func notPaidWords(_ order: [String: JSONValue]) -> [String] {
+        if paidWaits(order) { return ["store.paid_not_body"] }
+        let state = asksFirst(order)
+        return state.isEmpty ? [] : ["store.not_paid_" + state, "store.not_paid_again"]
     }
 
     /// The state the store gave, while it still matters, else empty (`storeAsksFirst`). One this

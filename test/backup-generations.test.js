@@ -232,6 +232,11 @@ test('a 0-byte, short, truncated, non-book or oversize file never counts as a go
     assert.equal(w.io.isGoodBackupCopy(put('notbook.json', JSON.stringify({ schemaVersion: 3, note: 'not a book at all' }))), false, 'JSON, not a book');
     assert.equal(w.io.isGoodBackupCopy(put('arr.json', JSON.stringify([{ settings: {} }, 1, 2, 3]))), false, 'an array');
     assert.equal(w.io.isGoodBackupCopy(path.join(w.dir, 'missing.json')), false, 'no file');
+    // How many jobs it holds: what "Delete all jobs" compares with the book.
+    const n = w.io.backupJobCount(path.join(w.dir, 'good.json'));
+    assert.equal(n, (JSON.parse(good).printLog || []).length || -1);
+    assert.equal(w.io.backupJobCount(put('three.json', JSON.stringify({ ...JSON.parse(good), printLog: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }))), 3);
+    assert.equal(w.io.backupJobCount(path.join(w.dir, 'cut.json')), -1);
     assert.equal(w.io.isGoodBackupCopy(w.dir), false, 'a folder');
   } finally { w.done(); }
 });
@@ -288,7 +293,7 @@ test('time-stamped copies are pruned in their own pool; the dailies keep their 3
 test('the handler: daily keeps a good copy, any other kind always writes; the auto backup says daily', () => {
   const src = read('main.js');
   const h = src.slice(src.indexOf("ipcMain.handle('hub:write-backup'"), src.indexOf('// Keep only the most recent 30 backups'));
-  assert.match(h, /const target = safeNames\.backupFileFor\(kind, new Date\(\), \(n\) => fs\.existsSync\(path\.join\(backupsDir\(\), n\)\)\);/);
+  assert.match(h, /const target = kind === 'pre-clear' \? \{ filename: upgradeBackup\.preWipeBackupName\([^\n]*\), keepIfGood: false \} : safeNames\.backupFileFor\(kind, new Date\(\), \(n\) => fs\.existsSync\(path\.join\(backupsDir\(\), n\)\)\);/);
   assert.match(h, /if \(target\.keepIfGood && isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/);
   assert.match(read('renderer/app-exports.js'), /window\.hubAPI\.writeBackup\(localJson, \{ kind: 'daily' \}\)/);
   assert.match(read('preload.js'), /writeBackup: +\(json, opts\) => ipcRenderer\.invoke\('hub:write-backup', json,/);

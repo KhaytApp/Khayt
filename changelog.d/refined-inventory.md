@@ -1,0 +1,6 @@
+- **Inventory is calmer, and says what to buy in one place.** The stock list comes first, with what is left of each spool, what open jobs still need of it, its reorder point and its cost. Below it, "Running short" lists every spool that is low, promised to more jobs than it can print, or about to be empty, with its supplier and about how much to order. "Reorder" opens the draft order, and "Draft orders" makes one for each spool on the list that has none yet, in whole spools.
+- When open jobs need more than you have, one line above the list says how much is missing, and of which spool. It used to stand in three places that could disagree.
+- Price on the shelf, purchase orders, other consumables and suppliers are folded below the list, each with a short word on how it stands. Khayt remembers which ones you left open on this computer.
+- "Add spool" opens the form, with the manufacturer catalogue and the label scan at the top. Everything a row's buttons did is in its "⋯" menu, and labels, imports, the export and lot recall are in the list's "⋯" menu. "Select spools" there lets you tick several at once.
+- An open "⋯" menu closes when you click elsewhere or press Escape.
+- A bottle of resin saved with less than 50 mL is asked back first, because the size is usually meant in litres then and every mL would cost far too much.

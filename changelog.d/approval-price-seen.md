@@ -1,0 +1,4 @@
+- **An approval counts only for the price the customer saw.** If a quote comes back at a higher price or in another currency, Khayt no longer moves the job on from the earlier approval. The job's link says that the customer approved the earlier price and hasn't answered the new one. The same goes for the quote page on your own Wi-Fi: if the price went up while the customer had it open, they are asked to look at it again.
+- The quote page on your own Wi-Fi shows the total in the job's own currency. A quote in another currency was shown with the shop's.
+- While a job's price is still to be set, no payment reminder is offered for it, and an AI reply draft is told that there is no price yet instead of 0.
+- An approval that waits on you (the price isn't set, or the customer's page is behind the job) is now said on the job and in Today, not only on the link sheet.

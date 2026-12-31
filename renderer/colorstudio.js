@@ -140,7 +140,7 @@
 
   // Files in the library with more than one colour can be planned into a costed part.
   function plannableFiles() {
-    return (Array.isArray(printFiles) ? printFiles : [])
+    return (window.KhaytLinkedUI ? window.KhaytLinkedUI.shown(printFiles) : Array.isArray(printFiles) ? printFiles : [])
       .filter((r) => Array.isArray(r.colors) && r.colors.filter((c) => c && c.hex).length > 1);
   }
 

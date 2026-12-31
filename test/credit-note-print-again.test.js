@@ -115,7 +115,7 @@ test('ensureCreditNote freezes a carried note in the SAME write as its number; a
 
 test('a carried note without main is numbered and frozen on this copy; Send stamps sentAt only once the share opened', () => {
   const inv = read('renderer/invoicing.js');
-  assert.match(inv, /R\.ensureCreditNoteNumber\(order, note, settings, printLog, new Date\(\)\.getFullYear\(\)\);\s*R\.freezeCarriedNote\(order, note, \{ issued, tax: taxProfile, settings, now \}\);/);
+  assert.match(inv, /R\.ensureCreditNoteNumber\(order, note, settings, printLog, new Date\(\)\.getFullYear\(\)\)\) \{[\s\S]{0,120}?return null;\s*\}\s*R\.freezeCarriedNote\(order, note, \{ issued, tax: taxProfile, settings, now \}\);/);
   assert.match(inv, /opened = \(await window\.hubAPI\.shareWhatsApp\(/);
   // The VAT number on the paper comes from the note's own facts.
   assert.match(inv, /const \{ vatNumber \} = R\.creditNotePaperFacts\(note, issued\);/);

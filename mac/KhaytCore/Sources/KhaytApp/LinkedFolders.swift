@@ -17,7 +17,8 @@ import KhaytCore
 /// picture goes into the vault. Nothing here copies, moves or removes a
 /// linked file: deleting the model deletes the RECORD (the vault folder holds
 /// only the picture, and the path is remembered in `notAdopted` so the next
-/// scan does not index it again), unlinking a folder removes its records,
+/// scan does not index it again), unlinking a folder removes its records
+/// (a shop that syncs keeps them both times, see `sharesLibrary`),
 /// and online storage and library moves walk the vault and never see a
 /// linked file.
 extension Shop {
@@ -133,6 +134,52 @@ extension Shop {
         return pathElsewhere(path, linked: linked)
     }
 
+    /// Does this book go to other computers? Also while signed out or paused:
+    /// a deletion written now is sent later.
+    ///
+    /// Two computers may link the same place (a NAS at /Volumes/nas/Models),
+    /// and neither can see it: links stand in the settings, and settings
+    /// never sync. A linked record deleted here is deleted there too, and
+    /// that computer's next scan adds its file as a new model without its
+    /// jobs, products and quotes. So in such a shop a linked record is never
+    /// deleted from the book, only forgotten on this Mac, until the record
+    /// itself says who links it (Dev Hub, Dec 24).
+    nonisolated static func sharesLibrary(_ settings: [String: JSONValue]) -> Bool {
+        LinkedFolderList.syncs(settings["cloud"])
+    }
+    var sharesLibrary: Bool { Self.sharesLibrary(settingsDict) }
+
+    /// The linked models deleted on this Mac and kept in the shop's book
+    /// (`settings.printLibrary.forgottenHere`, this Mac's own like `locatedHere`).
+    /// `decodeFiles` leaves them out, so no screen of this Mac shows them.
+    nonisolated static func forgottenHere(_ settings: [String: JSONValue]) -> Set<String> {
+        guard case .object(let library)? = settings["printLibrary"], library["forgottenHere"] != nil else { return [] }
+        let computer = linkedComputerId()
+        return Set(LinkedFolderList.hiddenHere(forgottenRows(library, computer: computer), computer: computer))
+    }
+    /// The list as it is written back: a row for each computer (`LinkedFolderList.hide`).
+    nonisolated static func forgottenRows(_ library: [String: JSONValue], computer: String) -> [JSONValue] {
+        LinkedFolderList.adoptingPlainIds(array(library["forgottenHere"]), computer: computer)
+    }
+
+    /// "Show again" at the end of the Library: every model hidden on this Mac.
+    func showHiddenModels() async {
+        guard permitted("inventory", "edit"), let build = source.build else { return }
+        let computer = Self.linkedComputerId()
+        do {
+            try await StoreWriter.updateOffMain(build) { root in
+                var settings = Self.settings(root)
+                guard case .object(var library)? = settings["printLibrary"] else { throw NothingToWrite() }
+                library["forgottenHere"] = .array(LinkedFolderList.showAll(Self.forgottenRows(library, computer: computer),
+                                                                           computer: computer))
+                settings["printLibrary"] = .object(library)
+                root["settings"] = .object(settings)
+            }
+            await load(source)
+        } catch is NothingToWrite {
+        } catch { importProblem = ErrorText.plain(error) }
+    }
+
     /// The models this Mac's Locate pointed at a file
     /// (`settings.printLibrary.locatedHere`). Settings never sync, so the
     /// list is this Mac's own, as `linked` is.
@@ -204,10 +251,32 @@ extension Shop {
             var settings = Self.settings(root)
             var library: [String: JSONValue] = [:]
             if case .object(let l)? = settings["printLibrary"] { library = l }
+            let before = Set(LinkedFolderList.own(Self.array(library["linked"]), computer: computer))
             library["linked"] = .array(Self.linkedRows(library, computer: computer, label: label, paths: paths))
+            // A folder linked again shows what is in it again, also a model
+            // that was deleted here and kept for the shop's other computers.
+            let new = paths.filter { !before.contains($0) }
+            if !new.isEmpty, library["forgottenHere"] != nil {
+                let records = Self.linkedRecords(root).map { (id: $0.id, path: $0.path) }
+                library["forgottenHere"] = .array(new.reduce(Self.forgottenRows(library, computer: computer)) {
+                    LinkedFolderList.showAgain($0, records: records, folder: $1, computer: computer)
+                })
+            }
             settings["printLibrary"] = .object(library)
             root["settings"] = .object(settings)
         }
+    }
+    /// Every linked model's id and path, as the book holds them.
+    nonisolated static func linkedRecords(_ root: [String: JSONValue]) -> [(id: String, path: String, found: Bool)] {
+        rows(root, "printFiles").compactMap { row in
+            guard case .object(let o) = row, case .string(let p)? = o["externalPath"], !p.isEmpty,
+                  let id = recordId(row) else { return nil }
+            return (id, p, false)
+        }
+    }
+    nonisolated private static func array(_ v: JSONValue?) -> [JSONValue] {
+        if case .array(let a)? = v { return a }
+        return []
     }
 
     /// The sentence for a refused folder: the library's own (or one in it),
@@ -246,7 +315,8 @@ extension Shop {
     }
 
     /// Stop indexing a folder. Its models leave the library; its FILES are
-    /// not touched.
+    /// not touched. In a shop that syncs the models stay in the book, and are
+    /// only no longer shown on this Mac (`sharesLibrary`).
     ///
     /// Not while a scan or a move runs (`libraryMoveBusy`): a linked scan
     /// that walked the folder before it was unlinked went on to add its
@@ -271,7 +341,7 @@ extension Shop {
             // remembered, together. Two writes left a refused second one with
             // the folder unlinked and its records still in the book.
             let computer = Self.linkedComputerId(), label = Self.linkedComputerLabel()
-            let gone = try await StoreWriter.updateOffMain(build) { root in
+            let (gone, stay) = try await StoreWriter.updateOffMain(build) { root in
                 Self.unlink(path, remaining: remaining, computer: computer, label: label, in: &root)
             }
             // The vault folders of those records hold only their pictures.
@@ -285,7 +355,9 @@ extension Shop {
                 }
             }
             await load(source)
-            libraryMoveNote = words.callIt("mac.linked_unlinked", ["n": .number(Double(gone.count))])
+            libraryMoveNote = stay > 0
+                ? words.callIt("plib.linked_unlinked_stay", ["n": .number(Double(stay))])
+                : words.callIt("mac.linked_unlinked", ["n": .number(Double(gone.count))])
         } catch {
             libraryMoveProblem = ErrorText.plain(error)
         }
@@ -296,10 +368,11 @@ extension Shop {
     /// folder that STAYS linked inside it. Unlinking `Drive` while
     /// `Drive/Prints` is linked too took the models of `Drive/Prints` with
     /// it. The deleted paths remembered under `path` are let go, so linking
-    /// it again indexes what is there. Returns the ids taken out.
+    /// it again indexes what is there. Returns the ids taken out, and how many
+    /// are only hidden here because the book goes to other computers too (`sharesLibrary`).
     nonisolated static func unlink(_ path: String, remaining: [String],
                                    computer: String = linkedComputerId(), label: String = linkedComputerLabel(),
-                                   in root: inout [String: JSONValue]) -> Set<String> {
+                                   in root: inout [String: JSONValue]) -> (gone: Set<String>, stay: Int) {
         var settings = Self.settings(root)
         var library: [String: JSONValue] = [:]
         if case .object(let l)? = settings["printLibrary"] { library = l }
@@ -312,19 +385,21 @@ extension Shop {
                 if case .string(let p) = $0 { !underPath(p) } else { true }
             })
         }
+        let hidden = Self.forgottenRows(library, computer: computer)
+        let out = LinkedFolderList.unlinked(linkedRecords(root), folder: path, cloud: settings["cloud"],
+                                            hidden: LinkedFolderList.hiddenHere(hidden, computer: computer), still: remaining)
+        if !out.hide.isEmpty { library["forgottenHere"] = .array(LinkedFolderList.hide(hidden, out.hide, computer: computer)) }
         settings["printLibrary"] = .object(library)
         root["settings"] = .object(settings)
+        if sharesLibrary(settings) { return ([], out.hide.count) }
 
-        var gone = Set<String>()
+        // A folder that stays linked inside it keeps its own models here too.
+        let records = linkedRecords(root).filter { underPath($0.path) }.map(\.id)
+        let gone = Set(out.leave).intersection(records)
         var rows = Self.rows(root, "printFiles")
-        rows.removeAll { row in
-            guard case .object(let o) = row, case .string(let p)? = o["externalPath"], !p.isEmpty,
-                  underPath(p), let id = Self.recordId(row) else { return false }
-            gone.insert(id)
-            return true
-        }
+        rows.removeAll { Self.recordId($0).map(gone.contains) ?? false }
         root["printFiles"] = .array(rows)
-        return gone
+        return (gone, 0)
     }
 
     /// Index what is new in every linked folder, in place. A file already

@@ -88,8 +88,8 @@ test('both apps build the QR from riyals, not from the job-currency figures', ()
   // The desktop through lib/zatca-qr.js invoiceQr (test/invoice-qr.test.js), which asks qrAmounts.
   assert.match(inv, /ZatcaQr\(\)\.invoiceQr\(order, \{[\s\S]{0,160}total: _tax\.total, vatAmount: vatAmt \}\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/Invoice.swift');
-  assert.match(mac, /engine\.zatcaAmounts\(/);
-  assert.match(mac, /total: Self\.amount\(total\),\s+vatAmount: Self\.amount\(vat\)\)/);
+  // The Mac through the same shared rule, which asks qrAmounts itself.
+  assert.match(mac, /engine\.invoiceQr\([\s\S]{0,400}total: paper\.subtotal \+ paper\.taxTotal, vatAmount: paper\.taxTotal\)/);
   assert.match(read('mac/KhaytCore/Sources/KhaytCore/KhaytEngine.swift'), /KhaytZatcaQr\.qrAmounts\(ARG0, ARG1/);
 });
 
@@ -115,12 +115,12 @@ test('fmtOrderPrice: the shop currency is unchanged, a foreign job carries its o
   assert.doesNotMatch(eur, /SAR|⃁|ر\.س/);
 });
 
-test('the job lists format a job price through fmtOrderPrice', () => {
+test('the job lists format a job price through fmtJobPrice (the amount in fmtOrderPrice, or "Price to be set")', () => {
   const sites = {
-    'renderer/logs.js': /fmtOrderPrice\(log\.price, log\)/,
-    'renderer/kanban.js': /fmtOrderPrice\(log\.price, log\)/,
-    'renderer/clients.js': /fmtOrderPrice\(o\.price, o\)/,
-    'renderer/dashboard.js': /fmtOrderPrice\(o\.price, o\)/,
+    'renderer/logs.js': /fmtJobPrice\(log\)/,
+    'renderer/kanban.js': /fmtJobPrice\(log\)/,
+    'renderer/clients.js': /fmtJobPrice\(o\)/,
+    'renderer/dashboard.js': /fmtJobPrice\(o\)/,
     'renderer/expenses.js': /fmtOrderPrice\(order\.price, order\)/,
   };
   for (const [file, re] of Object.entries(sites)) {
@@ -224,22 +224,22 @@ test('the reminder, the credit-note reference and the change-price dialog wear t
   assert.match(inv, /function reminderMessage\(order, client\)/);
   assert.match(inv, /<strong>\$\{escapeHtml\(jobRef\(order\)\)\}<\/strong> · \$\{fmtOrderPrice\(order\.price, order\)\}\n/);
   assert.match(inv, /cn\.credit_amount'\)\)\} \(\$\{escapeHtml\(orderCurrencySymbol\(order\)\)\}\)/);
-  assert.match(read('renderer/order-flows.js'), /Current Price:<\/strong> \$\{fmtOrderPrice\(order\.price, order\)\}/);
+  assert.match(read('renderer/order-flows.js'), /Current Price:<\/strong> \$\{fmtJobPrice\(order\)\}/);
   assert.match(read('renderer/app-state.js'), /currency: unpriced \? '' : \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/WhatsApp.swift');
-  assert.match(mac, /"currency": job\.currency\.isEmpty \? currency : job\.currency/);
+  assert.match(mac, /"price": Money\.figure\(job\.price, in: code\), "currency": code/);
   assert.match(read('mac/KhaytCore/Sources/KhaytApp/EditJobSheet.swift'),
     /Money\.text\(job\.price, job\.currency\.isEmpty \? shop\.currency : job\.currency\)/);
 });
 
-test('"Amount in SAR" on the invoice uses the saved rate, not today\'s', () => {
+test('"Total in SAR" on the invoice uses the saved rate, not today\'s', () => {
   const { render } = require('./helpers/invoice-harness.js');
   const settings = { currency: 'SAR', exchangeRates: { EUR: 9 } };
   const base = { id: 'INV-1', date: '2026-09-01', project: 'P', price: 100, currency: 'EUR', status: 'completed' };
   const saved = render(Object.assign({ fxRate: 4 }, base), { settings });
-  assert.match(saved, /Amount in SAR/);
+  assert.match(saved, /Total in SAR/);
   assert.match(saved, /400\.00/);
   assert.doesNotMatch(saved, /900\.00/);
   const unsaved = render(base, { settings });
-  assert.doesNotMatch(unsaved, /Amount in SAR/);
+  assert.doesNotMatch(unsaved, /Total in SAR/);
 });

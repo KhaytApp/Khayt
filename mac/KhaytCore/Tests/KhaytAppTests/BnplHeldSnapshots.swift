@@ -18,7 +18,7 @@ struct BnplHeldSnapshots {
             shop.pretendsControl = true   // as the app's own snapshot mode: the buttons show
             await shop.words.load(lang, engine: try KhaytEngine())
             var job = try #require(shop.orders.first)
-            job.heldBnpl = [Order.HeldBnpl(provider: "tabby", id: "pay_tabby_1", amount: 1000)]
+            job.heldBnpl = [Order.HeldBnpl(provider: "tabby", id: "pay_tabby_1", amount: 1000, currency: "SAR")]
             for dark in [false, true] {
                 try Self.capture(job: job, shop: shop, lang: lang, dark: dark, dir: dir)
             }

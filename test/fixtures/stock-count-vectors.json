@@ -1,0 +1,111 @@
+{
+ "about": "The \"In stock\" box of the online store. lib/storefront-catalog.js stockCount(text, bad).",
+ "cases": [
+  {
+   "name": "empty: made to order",
+   "text": "",
+   "expect": {
+    "count": null
+   }
+  },
+  {
+   "name": "spaces are empty",
+   "text": "  ",
+   "expect": {
+    "count": null
+   }
+  },
+  {
+   "name": "nothing at all",
+   "text": null,
+   "expect": {
+    "count": null
+   }
+  },
+  {
+   "name": "0 is sold out",
+   "text": "0",
+   "expect": {
+    "count": 0
+   }
+  },
+  {
+   "name": "twenty",
+   "text": "20",
+   "expect": {
+    "count": 20
+   }
+  },
+  {
+   "name": "spaces around it",
+   "text": " 7 ",
+   "expect": {
+    "count": 7
+   }
+  },
+  {
+   "name": "3.0 is three",
+   "text": "3.0",
+   "expect": {
+    "count": 3
+   }
+  },
+  {
+   "name": "3.5",
+   "text": "3.5",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "name": "-1",
+   "text": "-1",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "name": "-0 is 0",
+   "text": "-0",
+   "expect": {
+    "count": 0
+   }
+  },
+  {
+   "name": "a word",
+   "text": "ten",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "name": "too large to count",
+   "text": "99999999999999999999",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "name": "endless",
+   "text": "Infinity",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "name": "the box holds something the browser gives back as empty",
+   "text": "",
+   "bad": true,
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "name": "a number, not a text",
+   "text": 4,
+   "expect": {
+    "count": 4
+   }
+  }
+ ]
+}

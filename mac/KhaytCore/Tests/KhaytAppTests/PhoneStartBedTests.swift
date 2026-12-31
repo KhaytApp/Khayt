@@ -351,8 +351,10 @@ struct PhoneStartBedTests {
         #expect(await CloudPrinterCommands.lateControl(inTime, .cancel, shop: shop, now: now) == nil)
         // Asked before the command goes.
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "CloudPrinterCommands.swift" }?.text)
-        let asked = try #require(src.range(of: "if let refused = await Self.lateControl(command, verb, shop: shop, now: now)"))
-        let sent = try #require(src.range(of: "await shop.phonePrinterCommand("))
+        #expect(src.contains("late: { at in await Self.lateControl(command, verb, shop: shop, now: at) }"))
+        let door = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhoneStops.swift" }?.text)
+        let asked = try #require(door.range(of: "if let refused = await relayed.late("))
+        let sent = try #require(door.range(of: "try await PrinterControl.send("))
         #expect(asked.lowerBound < sent.lowerBound)
     }
 }

@@ -1,0 +1,11 @@
+- **The Calculator is easier to read: the part on the left, the price always in view on the right.** Name, quantity, filament, printer, weight and time are there at once. Everything else is folded below, each group with a short word on what it holds and what it costs, and Khayt remembers which ones you left open on this computer. The price card shows cost, profit and margin, and stays in view with "Create job" while you scroll.
+- The parts of a job now stand above the price, each with its material, hours and printer. The part still in the form is named as the last one, "counted in the price".
+- Choose or drop a file and its row shows the name, with "Estimate from 3D model" and "Slice for exact quote" beside it. The figures inside the file are read by themselves, so the "Parse from file" button is gone. Slicing uses the file you chose, without asking for it again.
+- A STEP file can be chosen or dropped too. Khayt can't read its shape, so only slicing is offered.
+- FDM and Resin are a switch at the top. With Resin, the exposure settings appear and the amounts are named volume, in mL.
+- "Printer" on the part is also the printer of the job. Only when parts are on different printers does Job details ask for one. "Another printer…" at the end of the list takes a name that isn't in Machines.
+- Printer presets, job templates, quote templates and the AI quote are in the "⋯" menu of the part.
+- Fixed: with a quantity above 1, the Calculator showed too high a price while the part was still in the form. It counted the preparation time for every piece, and the price fell when the part was added to the job. Preparation now counts once from the start, as it always did in the saved job.
+- Fixed: another file chosen in place of the first kept the first one's name on the part, and a file without figures of its own kept its weight and time. The new file now brings its own name, and figures it doesn't have are left empty. A name, weight or time you typed stays.
+- Fixed: Settings › Team & Access showed no operators until one was added or changed. With the lock on and nobody signed in, it now says so instead of "all features accessible".
+- Fixed: after "Slice for exact quote", choosing another printer or infill could put the earlier estimate back over the slicer's figures.

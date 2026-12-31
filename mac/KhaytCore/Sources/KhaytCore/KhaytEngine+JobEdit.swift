@@ -78,6 +78,8 @@ extension KhaytEngine {
         public var ratesFilled: [String]? = nil
         /// The parts a reprice left at their saved cost: no price is known for their filament.
         public var costKept: [String]? = nil
+        /// The job's currency, when nobody has a rate for it (`no_rate`).
+        public var currency: String? = nil
     }
 
     /// What a reprice costs a part again from. Without it nothing is filled in, and an online
@@ -117,7 +119,7 @@ extension KhaytEngine {
                        marginPct: typeof r.marginPct === 'number' ? r.marginPct : null,
                        parts: Array.isArray(r.parts) ? r.parts : null,
                        ratesFilled: Array.isArray(r.ratesFilled) ? r.ratesFilled : null,
-                       costKept: Array.isArray(r.costKept) ? r.costKept : null };
+                       costKept: Array.isArray(r.costKept) ? r.costKept : null, currency: r.currency || null };
             })(ARG0, ARG1, { clients: ARG2, settings: ARG3, keepPrice: ARG4, marginPct: ARG5,
                              ids: ARG6, now: ARG7, id: ARG8, priceId: ARG9, priceSeenOk: ARG10,
                              milestonesOk: ARG11, overheadPerHour: ARG12 === null ? undefined : ARG12,

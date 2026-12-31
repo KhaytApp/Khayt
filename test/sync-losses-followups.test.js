@@ -126,7 +126,7 @@ test('(c) a view that cannot be kept is said', async () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('(d) losses past 500 are counted, kept in the file, and said', async () => {
+test('(d) losses past 500 in one file are counted; the window sends them a file at a time', async () => {
   const dir = tmp('more');
   try {
     const losses = Array.from({ length: 503 }, (_, i) => ({ kind: 'replaced', collection: 'clients', recordId: 'C' + i, record: { id: 'C' + i } }));
@@ -136,10 +136,7 @@ test('(d) losses past 500 are counted, kept in the file, and said', async () => 
     const back = SL.parse(fs.readFileSync(path.join(dir, r.file), 'utf8'), null);
     assert.equal(back.more, 3);
     const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'cloud-sync.js'), 'utf8');
-    assert.match(src, /if \(kept && kept\.more > 0 && typeof deps\.onLossesOverflow === 'function'\) deps\.onLossesOverflow\(kept\.more\);/);
-    for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
-      assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', `${lang}.js`), 'utf8'), /"sync\.losses_more": "[^"]*\{n\}/, lang);
-    }
+    assert.match(src, new RegExp(`const A_FILE = ${SL.MAX_LOSSES};`));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -161,7 +158,7 @@ test('the window: commit after the save landed, discard when it did not; Restore
   const fn = st.slice(st.indexOf('async function commitOrDiscardPull('), st.indexOf('\n}\n', st.indexOf('async function commitOrDiscardPull(')));
   assert.match(fn, /const saved = await flushSave\(\);\s*if \(saved === true\) await window\.hubAPI\.cloudCommitView\?\.\(pullId\);\s*else await window\.hubAPI\.cloudDiscardPull\?\.\(pullId\);/);
   const restore = st.slice(st.indexOf("#btnCloudRestore')?.addEventListener"), st.indexOf("#btnCloudRestore')?.addEventListener") + 3200);
-  assert.match(restore, /if \(!ok\) \{ await forget\(\); return; \}/, 'a cancelled Restore forgets its pull');
+  assert.match(restore, /if \(!people\) \{ await forget\(\); return; \}/, 'a cancelled Restore forgets its pull');
   // Since #3078 main writes the restored book in its chain and answers after it is on disk, so the view
   // is kept by id once that answer is a book; never flushSave, which would write the window's copy.
   assert.match(restore, /const data = await restoreThroughMain\([^\n]*\n\s*if \(!data\) \{ await forget\(\); return; \}/, 'a restore main refused forgets its pull');
@@ -169,8 +166,8 @@ test('the window: commit after the save landed, discard when it did not; Restore
   assert.match(restore, /catch \(e\) \{\s*console\.error\('cloud restore:', e\);\s*if \(!committed\) await forget\(\);/);
   assert.doesNotMatch(restore.slice(0, restore.indexOf('catch (e)')), /\bsaveAll\(\)|commitOrDiscardPull/, 'the window never saves its own copy of a restore');
   const cs = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'cloud-sync.js'), 'utf8');
-  assert.match(cs, /if \(!merged\.applied && !merged\.removed && !merged\.recorded\) return \{ ok: true, rev: r\.rev, merged, unchanged: true \};/, 'an unchanged pull neither saves nor commits');
-  assert.match(cs, /deps\.save\(\);\s*await commitView\(r\.pullId\);/);
+  assert.match(cs, /if \(!merged\.applied && !merged\.removed && !merged\.recorded && !\(merged\.resend \|\| \[\]\)\.length\) \{ owed = null; return \{ ok: true, rev: r\.rev, merged, unchanged: true \}; \}/, 'an unchanged pull neither saves nor commits');
+  assert.match(cs, /deps\.save\(\);\s*owed = null;\s*await commitView\(r\.pullId\);/);
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert.match(main, /if \(_flushedForQuit\) return \{ ok: false, skipped: 'quit-flush-already-completed' \};/, 'nothing written is not ok');
   assert.match(main, /ipcMain\.handle\('hub:cloud-discard-pull'/);

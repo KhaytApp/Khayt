@@ -41,7 +41,12 @@ import KhaytCore
         let engine = try KhaytEngine()
         let en = try await engine.translations(language: "en")
         let theirs = try await engine.translations(language: code)
-        #expect(theirs.count == en.count, "\(code): \(theirs.count) of \(en.count) shared strings")
+        #expect(en.count > 7000)
+        let missing = Set(en.keys).subtracting(theirs.keys)
+        #expect(missing.isEmpty, "\(code) lacks \(missing.sorted().prefix(5))")
+        // A language may have a form for one that English doesn't need; anything else extra is a stray.
+        let stray = Set(theirs.keys).subtracting(en.keys).filter { !$0.hasSuffix("_one") }
+        #expect(stray.isEmpty, "\(code) has \(stray.sorted().prefix(5))")
         #expect(theirs["ord.gen_proforma"] != nil)
         #expect(theirs["ord.gen_proforma"] != en["ord.gen_proforma"], "\(code) proforma reads as English")
     }

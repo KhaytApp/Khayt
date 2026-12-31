@@ -187,7 +187,8 @@ extension Shop {
         var failed: [String] = []
         var written = 0
         for id in ids {
-            switch await invoiceDocument(for: id) {
+            // A batch asks nobody: a job the store has its say on is left out, and named.
+            switch await invoiceDocument(for: id, quiet: true) {
             case .refused:
                 failed.append(orders.first { $0.id == id }?.reference ?? id)
             case .paper(let doc, let number):

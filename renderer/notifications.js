@@ -55,63 +55,58 @@ function buildNotifications() {
     if (until === 'forever') return true;
     return until > now;
   }
+  /* The first `max` of a list, and one row that counts the rest: snoozed ones are left out before
+     the cut, so snoozing one brings the next one in, and the count is true. `keys` is what that
+     last row stands for, for "Snooze all" and for what is new. */
+  function firstOf(list, keyOf, max, make) {
+    const open = list.filter((x) => !isDismissed(keyOf(x)));
+    const rows = open.slice(0, max).map((x) => Object.assign({ key: keyOf(x) }, make(x)));
+    alerts.push(...rows);
+    const rest = open.slice(max);
+    if (rest.length) alerts.push({ type: rows[0].type, icon: rows[0].icon, title: '', body: t('dash.more_n', { n: rest.length }), n: rest.length, keys: rest.map(keyOf), action: rows[0].action });
+  }
 
   // 1. Overdue orders
   const overdue = printLog.filter(o =>
     o.dueDate && KhaytOrderStatus.isOpen(o) &&
     new Date(o.dueDate + 'T00:00:00') < today
-  );
-  for (const o of overdue.slice(0, 8)) {
-    const key = 'overdue:' + o.id;
-    if (!isDismissed(key)) {
-      alerts.push({
-        key,
-        type: 'overdue', icon: '🔴',
-        title: t('notif.overdue') || 'Overdue',
-        body:  o.project || jobRef(o),
-        action() { switchTab('queue-tab'); }
-      });
-    }
-  }
-  if (overdue.length > 8) alerts.push({ key: 'overdue:more', type: 'overdue', icon: '🔴', title: '', body: `+${overdue.length - 8} more overdue`, action() { switchTab('queue-tab'); } });
+  ).sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));   // the longest late first: only eight show
+  // `name` and `sub` are the refined look's two lines; the other looks read `title` and `body`.
+  const customerOf = (o) => { const c = biz && o.clientId ? clients.find((x) => x && x.id === o.clientId) : null; return c ? localName(c) : (biz && o.client) || ''; };
+  firstOf(overdue, (o) => 'overdue:' + o.id, 8, (o) => ({
+    type: 'overdue', icon: '🔴',
+    title: t('notif.overdue') || 'Overdue',
+    body:  o.project || jobRef(o),
+    sub:   [customerOf(o), counted('dash.days_late', Math.round((today - new Date(o.dueDate + 'T00:00:00')) / 86400000))].filter(Boolean).join(' · '),
+    action() { switchTab('queue-tab'); }
+  }));
 
   // 2. Expiring quotes (≤ 2 days) — commerce only.
   if (biz) {
     const expiringQuotes = printLog
       .filter(o => o.status === 'quote' && o.quoteExpiresAt)
-      .filter(o => Math.round((new Date(o.quoteExpiresAt + 'T00:00:00') - today) / 86400000) <= 2)
-      .slice(0, 5);
-    for (const o of expiringQuotes) {
-      const key = 'quote:' + o.id;
-      if (!isDismissed(key)) {
-        const d = Math.round((new Date(o.quoteExpiresAt + 'T00:00:00') - today) / 86400000);
-        alerts.push({
-          key,
-          type: 'quote', icon: '📋',
-          title: t('notif.quote_expiring') || 'Quote expiring',
-          body:  `${o.project || jobRef(o)} — ${d <= 0 ? (t('oe.due_overdue', {n: Math.abs(d)}) || 'expired') : d + 'd left'}`,
-          action() { switchTab('logs-tab'); }
-        });
-      }
-    }
+      .filter(o => Math.round((new Date(o.quoteExpiresAt + 'T00:00:00') - today) / 86400000) <= 2);
+    firstOf(expiringQuotes, (o) => 'quote:' + o.id, 5, (o) => {
+      const d = Math.round((new Date(o.quoteExpiresAt + 'T00:00:00') - today) / 86400000);
+      return {
+        type: 'quote', icon: '📋',
+        title: t('notif.quote_expiring') || 'Quote expiring',
+        body:  `${o.project || jobRef(o)} — ${d <= 0 ? (t('oe.due_overdue', {n: Math.abs(d)}) || 'expired') : d + 'd left'}`,
+        action() { switchTab('logs-tab'); }
+      };
+    });
   }
 
   // 3. Low stock spools
   const lowSpools = inventory.filter(i =>
     i.weight <= (i.reorderPoint ?? settings.lowStockThreshold ?? 200)
-  ).slice(0, 6);
-  for (const spool of lowSpools) {
-    const key = 'stock:' + spool.id;
-    if (!isDismissed(key)) {
-      alerts.push({
-        key,
-        type: 'stock', icon: '🧵',
-        title: t('notif.low_stock') || 'Low stock',
-        body:  `${spool.material} — ${Math.round(spool.weight)}g remaining`,
-        action() { switchTab('inventory-tab'); }
-      });
-    }
-  }
+  );
+  firstOf(lowSpools, (spool) => 'stock:' + spool.id, 6, (spool) => ({
+    type: 'stock', icon: '🧵',
+    title: t('notif.low_stock') || 'Low stock',
+    body:  `${spool.material} — ${Math.round(spool.weight)}g remaining`,
+    action() { switchTab('inventory-tab'); }
+  }));
 
   // 4. Machines due for service
   for (const m of machines) {
@@ -120,10 +115,11 @@ function buildNotifications() {
       const key = 'service:' + m.id;
       if (!isDismissed(key)) {
         alerts.push({
-          key,
+          key, stage: svc.due ? 'due' : 'soon',
           type: 'service', icon: '🔧',
           title: svc.due ? (t('notif.service_due') || 'Service due') : (t('notif.service_soon') || 'Service soon'),
           body:  m.name,
+          name:  m.name, sub: svc.due ? t('notif.service_due') : t('notif.service_soon'),
           action() { switchTab('settings-tab'); }
         });
       }
@@ -139,13 +135,14 @@ function buildNotifications() {
     for (const task of KhaytMaintenance.dueTasks(machMaintTasks, hoursByMachine, Date.now(), machines)) {
       const key = 'mtask:' + task.id;
       if (isDismissed(key)) continue;
-      const overdue = task.status === 'overdue';
+      const overdue = KhaytMaintenance.statusWord(task) === 'overdue';
       alerts.push({
-        key,
+        key, stage: overdue ? 'overdue' : 'due',
         type: 'service', icon: '🔧',
         title: (overdue ? (t('notif.maint_overdue') || 'Maintenance overdue')
                         : (t('notif.maint_due') || 'Maintenance due')) + ': ' + (task.name || ''),
         body: machineName(task.machineId),
+        name: task.name || t('notif.maint_due'), sub: [machineName(task.machineId), overdue ? t('notif.maint_overdue') : t('notif.maint_due')].filter(Boolean).join(' · '),
         action() { switchTab('settings-tab'); },
       });
     }
@@ -164,6 +161,7 @@ function buildNotifications() {
         key, type: 'service', icon: '🔁',
         title: t('notif.recurring_due') || 'Recurring order due',
         body: sub._name || '',
+        name: sub._name || t('notif.recurring_due'), sub: sub._name ? t('notif.recurring_due') : '',
         action() { switchTab('clients-tab'); },
       });
     }
@@ -183,7 +181,8 @@ function buildNotifications() {
       const key = 'instdue:' + o.id;
       if (isDismissed(key)) continue;
       alerts.push({
-        key, type: 'overdue', icon: '💸',
+        key, stage: String(due.length), type: 'overdue', pay: true, icon: '💸',
+        name: o.orderName || o.project || jobRef(o), sub: customerOf(o),
         title: t('notif.installment_due') || 'Installment due',
         body: (o.orderName || o.project || jobRef(o)) + ' · ' + due.length,
         action() { switchTab('logs-tab'); },
@@ -192,34 +191,22 @@ function buildNotifications() {
   }
 
   // 5. Stale orders (uses existing helper)
-  const stale = typeof getStaleOrders === 'function' ? getStaleOrders().slice(0, 5) : [];
-  for (const o of stale) {
-    const key = 'stale:' + o.id;
-    if (!isDismissed(key)) {
-      alerts.push({
-        key,
-        type: 'stale', icon: '⚠️',
-        title: t('notif.stale_order') || 'Order stalled',
-        body:  `${o.project || jobRef(o)} — ${t('queue.' + o.status) || o.status}`,
-        action() { switchTab('queue-tab'); }
-      });
-    }
-  }
+  firstOf(typeof getStaleOrders === 'function' ? getStaleOrders() : [], (o) => 'stale:' + o.id, 5, (o) => ({
+    type: 'stale', icon: '⚠️',
+    title: t('notif.stale_order') || 'Order stalled',
+    body:  `${o.project || jobRef(o)} — ${t('queue.' + o.status) || o.status}`,
+    name:  o.project || jobRef(o), sub: [customerOf(o), t('queue.' + o.status) || o.status].filter(Boolean).join(' · '),
+    action() { switchTab('queue-tab'); }
+  }));
 
   // 6. Consumables low stock
-  const lowCons = consumables.filter(c => c.minStock > 0 && c.stock <= c.minStock).slice(0, 4);
-  for (const c of lowCons) {
-    const key = 'cons:' + (c.id || c.name);
-    if (!isDismissed(key)) {
-      alerts.push({
-        key,
-        type: 'stock', icon: '📦',
-        title: t('notif.low_consumable') || 'Low consumable',
-        body:  `${c.name} — ${c.stock} ${c.unit || ''}`,
-        action() { switchTab('inventory-tab'); }
-      });
-    }
-  }
+  const lowCons = consumables.filter(c => c.minStock > 0 && c.stock <= c.minStock);
+  firstOf(lowCons, (c) => 'cons:' + (c.id || c.name), 4, (c) => ({
+    type: 'stock', icon: '📦',
+    title: t('notif.low_consumable') || 'Low consumable',
+    body:  `${c.name} — ${c.stock} ${c.unit || ''}`,
+    action() { switchTab('inventory-tab'); }
+  }));
 
   // 7. Recurring order reminders — commerce only.
   if (biz) clients.filter(c => c.recurring?.enabled && c.recurring?.intervalDays).forEach(c => {
@@ -246,16 +233,48 @@ function buildNotifications() {
   return alerts;
 }
 
+const noticeCount = (alerts) => alerts.reduce((n, a) => n + (a.n || 1), 0);
+
+/** "5 days late", in the language's own plural. */
+function counted(key, n) {
+  let form = 'other';
+  try { form = new Intl.PluralRules(i18n.current).select(n); } catch (_) { /* the plain text */ }
+  const k = key + '_' + form, v = t(k, { n });
+  return v && v !== k ? v : t(key, { n });
+}
+const noticesText = (n) => counted('notif.count', n);
+
+/* What this computer has already shown in the open list. A key that is gone is dropped, so a notice
+   that comes back is new again; a stage (service soon, then due) makes a known one new. */
+const NOTIF_SEEN = 'khayt.notifSeen.v1';
+const seenKeys = (alerts) => alerts.flatMap((a) => a.keys || [a.stage ? a.key + '/' + a.stage : a.key]);
+function readSeen() {
+  try { const v = JSON.parse(localStorage.getItem(NOTIF_SEEN)); return new Set(Array.isArray(v) ? v : []); } catch (_) { return new Set(); }
+}
+function writeSeen(keys) {
+  try { localStorage.setItem(NOTIF_SEEN, JSON.stringify(keys)); } catch (_) { /* only the dot depends on it */ }
+}
+
 function updateNotifBadge() {
   const badge = $('#notifBadge');
   if (!badge) return;
-  const count = buildNotifications().length;
-  if (count === 0) {
-    badge.style.display = 'none';
-  } else {
-    badge.style.display = '';
-    badge.textContent = count > 99 ? '99+' : String(count);
-  }
+  const alerts = buildNotifications(), count = noticeCount(alerts), keys = seenKeys(alerts);
+  // The refined look has no number on the bar: a dot, and only when something new has come.
+  const dot = document.body.classList.contains('khayt-workbench');
+  const seen = readSeen(), known = keys.filter((k) => seen.has(k));
+  if (known.length !== seen.size) writeSeen(known);
+  const fresh = known.length < keys.length;
+  badge.classList.toggle('is-dot', dot);
+  badge.style.display = (dot ? fresh : count > 0) ? '' : 'none';
+  badge.textContent = dot || !count ? '' : count > 99 ? '99+' : String(count);
+  // The number is for the eye: the button says it.
+  badge.setAttribute('aria-hidden', 'true');
+  const said = [t('notif.title'), count ? noticesText(count) : t('notif.all_clear'), dot && fresh ? t('notif.has_new') : ''];
+  $('#btnNotifBell')?.setAttribute('aria-label', said.filter(Boolean).join(t('notif.sep')));
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  // The name holds a count, so no `data-i18n-aria` writes it: this does.
+  document.addEventListener('languagechange', () => { if (typeof settings !== 'undefined' && settings) updateNotifBadge(); });
 }
 
 function setNotifBellExpanded(open) {
@@ -273,16 +292,20 @@ function openNotifPanel() {
   }
 
   const alerts = buildNotifications();
+  writeSeen(seenKeys(alerts));
+  updateNotifBadge();
 
   const html = HT().html;
   if (alerts.length === 0) {
     panel.innerHTML = html`<div style="padding:24px 16px;text-align:center;color:var(--text-muted);font-size:13px;">
-      ✅ ${t('notif.all_clear') || 'All clear — no active alerts'}
+      ${document.body.classList.contains('khayt-workbench') ? '' : '✅ '}${t('notif.all_clear') || 'All clear — no active alerts'}
     </div>`;
     panel.style.display = 'block';
     setNotifBellExpanded(true);
     return;
   }
+
+  if (document.body.classList.contains('khayt-workbench')) { openRefinedList(panel, alerts); return; }
 
   // Group by type
   const groups = [
@@ -295,9 +318,9 @@ function openNotifPanel() {
   ];
 
   // Alert titles and bodies are plain text; they are escaped here, once.
-  const parts = [html`<div style="padding:10px 14px 6px;font-size:13px;font-weight:700;border-bottom:1px solid var(--border-soft);">
-    🔔 ${t('notif.title') || 'Notifications'}
-    <span style="margin-inline-start:auto;font-size:11px;font-weight:400;color:var(--text-muted);">${alerts.length} alert${alerts.length !== 1 ? 's' : ''}</span>
+  const parts = [html`<div style="display:flex;align-items:baseline;gap:8px;padding:10px 14px 6px;font-size:13px;font-weight:700;border-bottom:1px solid var(--border-soft);">
+    <span aria-hidden="true">🔔</span> ${t('notif.title') || 'Notifications'}
+    <span style="margin-inline-start:auto;font-size:11px;font-weight:400;color:var(--text-muted);">${noticesText(noticeCount(alerts))}</span>
   </div>`];
 
   for (const g of groups) {
@@ -330,7 +353,7 @@ function openNotifPanel() {
   panel.innerHTML = html`${parts}`;
   panel.style.display = 'block';
   panel.setAttribute('role', 'region');
-  panel.setAttribute('aria-label', t('notif.title') || 'Notifications');
+  panel.setAttribute('aria-label', (t('notif.title') || 'Notifications') + t('notif.sep') + noticesText(noticeCount(alerts)));
   setNotifBellExpanded(true);
 
   // Attach click handlers
@@ -357,29 +380,71 @@ function openNotifPanel() {
   panel.querySelectorAll('.notif-dismiss-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const key = btn.dataset.key;
-      if (!settings.dismissedNotifs) settings.dismissedNotifs = {};
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      tomorrow.setHours(8, 0, 0, 0);
-      settings.dismissedNotifs[key] = tomorrow.toISOString();
-      saveAll();
-      updateNotifBadge();
+      snooze([btn.dataset.key]);
+      panel.style.display = 'none';   // it is a toggle: the list stays open, without this row
       openNotifPanel();
     });
   });
 
   panel.querySelector('#notifDismissAll')?.addEventListener('click', () => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(8, 0, 0, 0);
-    const exp = tomorrow.toISOString();
-    if (!settings.dismissedNotifs) settings.dismissedNotifs = {};
-    alerts.forEach(a => { if (a.key) settings.dismissedNotifs[a.key] = exp; });
-    saveAll();
-    updateNotifBadge();
+    snooze(alerts.flatMap((a) => a.keys || [a.key]));
     panel.style.display = 'none';
   });
+}
+
+/** Hidden until tomorrow, eight in the morning. */
+function snooze(keys) {
+  const until = new Date();
+  until.setDate(until.getDate() + 1);
+  until.setHours(8, 0, 0, 0);
+  if (!settings.dismissedNotifs) settings.dismissedNotifs = {};
+  for (const k of keys) settings.dismissedNotifs[k] = until.toISOString();
+  saveAll();
+  updateNotifBadge();
+}
+
+/**
+ * The open list in the refined look (approved Dec 25): what it is about first, under it who and how late; Today's small dot
+ * for a mark. Every row and every ✕ is a button, so the keyboard reaches them all.
+ */
+function openRefinedList(panel, alerts) {
+  const html = HT().html;
+  const groups = [
+    ['dash.late_jobs', (a) => a.type === 'overdue' && !a.pay], ['notif.installment_due', (a) => a.pay], ['notif.group_quotes', (a) => a.type === 'quote'],
+    ['notif.group_stock', (a) => a.type === 'stock'], ['notif.group_service', (a) => a.type === 'service'],
+    ['notif.group_recurring', (a) => a.type === 'recurring'], ['notif.group_stale', (a) => a.type === 'stale'],
+  ];
+  const row = (a) => html`<li class="nl-row${a.type === 'overdue' ? ' is-late' : ''}">
+    <span class="td-dot" aria-hidden="true"></span>
+    <button type="button" class="nl-main" data-at="${alerts.indexOf(a)}"><bdi class="nl-name">${a.name || a.body}</bdi>${a.sub ? html`<span class="nl-sub">${a.sub}</span>` : ''}</button>
+    ${a.type === 'recurring' && a.clientId ? html`<button type="button" class="nl-new" data-client="${a.clientId}">${t('common.new_order')}</button>` : ''}
+    ${a.key ? html`<button type="button" class="nl-hide" data-key="${a.key}" title="${t('notif.dismiss')}" aria-label="${t('notif.dismiss') + t('notif.sep') + (a.name || a.body)}"><span aria-hidden="true">×</span></button>` : ''}
+  </li>`;
+  const parts = groups.map(([label, is]) => [label, alerts.filter(is)]).filter(([, list]) => list.length)
+    .map(([label, list]) => html`<h3 class="nl-group">${t(label)}</h3><ul class="nl-rows">${list.map(row)}</ul>`);
+  panel.innerHTML = html`<div class="nl"><div class="nl-head"><h2>${t('notif.title')}</h2><span>${noticesText(noticeCount(alerts))}</span></div>
+    ${parts}<div class="nl-foot"><button type="button" id="notifDismissAll">${t('notif.dismiss_all')}</button></div></div>`;
+  panel.style.display = 'block';
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-label', t('notif.title') + t('notif.sep') + noticesText(noticeCount(alerts)));
+  setNotifBellExpanded(true);
+  const close = () => { panel.style.display = 'none'; setNotifBellExpanded(false); };
+  panel.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); $('#btnNotifBell')?.focus(); } };
+  panel.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    e.stopPropagation();   // the row may be gone by the time the page asks where the click was
+    if (b.id === 'notifDismissAll') { snooze(alerts.flatMap((a) => a.keys || [a.key])); close(); $('#btnNotifBell')?.focus(); return; }
+    if (b.dataset.client != null) { close(); logClientFilter = b.dataset.client; switchTab('calculator-tab'); return; }
+    if (b.dataset.at != null) { close(); alerts[+b.dataset.at]?.action(); return; }
+    const at = [...panel.querySelectorAll('.nl-hide')].indexOf(b), top = panel.scrollTop;
+    snooze([b.dataset.key]);
+    panel.style.display = 'none';
+    openNotifPanel();   // the list stays open, without this row
+    panel.scrollTop = top;
+    const next = [...panel.querySelectorAll('.nl-hide')];
+    (next[Math.min(at, next.length - 1)] || $('#btnNotifBell'))?.focus();
+  };
 }
 
 function updateTabBadges() {

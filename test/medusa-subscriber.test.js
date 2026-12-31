@@ -203,7 +203,7 @@ test('FIELDS hashes to the value khayt-cloud must pin', () => {
    * THIS side as well: a change to the list fails here first, with the number
    * the other lane needs. */
   const sha = createHash('sha256').update(JSON.stringify(FIELDS)).digest('hex');
-  assert.equal(sha, '3db7e319a97baeee6cc3b3aecfacb7ec9b22f9f86639ad997e29a591dea0cecb');
+  assert.equal(sha, '922cab8200fac90dd8b86bfd2211e6d44be072c15d3dcd358e124398e7875a66');
 });
 
 test('payment status is asked of the workflow, because a bare graph query cannot answer it', () => {
@@ -394,7 +394,7 @@ test('what is sent: payment status in, bookkeeping out, lines trimmed', { skip: 
   await h.run();
   const body = JSON.parse(h.calls[0].init.body);
   assert.equal(body.payment_status, 'captured');
-  assert.ok(!('payment_collections' in body) && !('fulfillments' in body));
+  assert.ok(!('fulfillments' in body));
   const line = body.items[0];
   assert.deepEqual(line.product, { external_id: 'cat_1' });
   assert.equal(line.metadata.material, 'PLA');
@@ -403,4 +403,18 @@ test('what is sent: payment status in, bookkeeping out, lines trimmed', { skip: 
   const gone = load({}, { order: null });
   await gone.run();
   assert.equal(gone.calls.length, 0, 'a vanished order is a warning, not a send');
+});
+
+test('of the payments only when each was taken or cancelled is sent', { skip: !canRun }, async () => {
+  const take = async (payment_collections) => {
+    const h = load({}, { order: { id: 'order_1', display_id: 7, items: [], canceled_at: null, summary: { paid_total: 50, refunded_total: 0 }, payment_collections } });
+    await h.run();
+    return JSON.parse(h.calls[0].init.body);
+  };
+  const body = await take([{ id: 'pc', amount: 50, payments: [{ id: 'pay', captured_at: '2026-12-24T10:00:00.000Z', data: { card: 'x' }, amount: 50 }, null] }, null]);
+  assert.deepEqual(body.payment_collections, [{ payments: [{ captured_at: '2026-12-24T10:00:00.000Z', canceled_at: null }, { captured_at: null, canceled_at: null }] }, { payments: [] }]);
+  assert.equal(JSON.stringify(body).includes('card'), false);
+  assert.equal(body.summary.paid_total, 50);
+  assert.deepEqual((await take(undefined)).payment_collections, []);
+  for (const f of ['payment_collections.payments.*', 'payment_collections.*']) assert.ok(!FIELDS.includes(f), f);
 });

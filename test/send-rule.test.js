@@ -25,6 +25,7 @@ for (const v of V.rule) test(`sendRule: ${v.why}`, () => assert.deepEqual(S.send
 test('the vectors reach every route, every added code and every verdict', () => {
   assert.deepEqual([...new Set(V.rule.map((v) => v.route))].filter((r) => S.ROUTES.includes(r)).sort(), S.ROUTES.slice().sort());
   const said = new Set(V.rule.flatMap((v) => (v.want.findings || []).concat(v.want.blocked)).map((f) => f.code));
+  for (const v of require('./fixtures/file-start-vectors.json').rule) for (const f of S.sendRule(v).blocked) said.add(f.code);
   for (const c of S.RULE_CODES) assert.ok(said.has(c), c);
   assert.deepEqual([...new Set(V.samePrinter.map((v) => v.verdict))].sort(), ['other', 'same', 'unknown']);
 });

@@ -1,0 +1,26 @@
+/* What Slice & print asks (renderer/slice-questions.js; Figma 438:169). The dialog itself is .sc-dialog. */
+.sq-dialog > * { flex: none; }
+/* Only the list scrolls: title, warning, yes and buttons stay. In a window too low even for that, the dialog does. */
+.sq-dialog > .sq-scroll { flex: 0 1 auto; min-height: 88px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  margin-inline: -8px; padding: 4px 8px; border-block: 1px solid transparent; }
+.sq-scroll.is-cut { border-block-color: var(--border); }
+.sq-scroll > * { flex: none; }
+.sq-note { font-size: var(--fs-body, 13px); color: var(--text-muted); line-height: 1.45; }
+.sq-label { font-size: var(--fs-meta, 12px); font-weight: 600; color: var(--text-muted); }
+.sq-other { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--fs-meta, 12px); font-weight: 600; color: var(--text-muted); }
+.sq-opts { display: flex; flex-direction: column; gap: 10px; }
+.sq-opt { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 14px; border: 1px solid var(--border);
+  border-radius: 8px; font-size: var(--fs-body, 13px); color: var(--text); cursor: pointer; }
+.sq-opt input { width: auto; margin: 0; flex: none; }
+.sq-opt b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.sq-sub { display: block; margin-top: 2px; font-size: var(--fs-meta, 12px); color: var(--text-muted); }
+.sq-opt:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.sq-opt:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sq-opt.is-off { background: var(--surface-2); cursor: not-allowed; }
+.sq-opt.is-off b { color: var(--text-muted); }
+.sq-differs:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+/* Whose list this is stays above it while it scrolls. */
+.sq-scroll .sq-label { position: sticky; top: -4px; z-index: 1; padding-block: 4px; background: var(--surface); }
+
+/* The way out under a stop in the send checks (Edit printer). */
+.sc-act { align-self: flex-start; margin-block-start: 6px; }

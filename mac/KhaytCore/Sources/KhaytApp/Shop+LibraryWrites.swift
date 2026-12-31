@@ -201,7 +201,7 @@ extension Shop {
             // this edit was still drawn over them as pending.
             libraryRows = libraryShownRows
             fileRows = libraryShownRows
-            changed = Self.decoded(touched, in: libraryShownRows)
+            changed = Self.decoded(touched.subtracting(Self.forgottenHere(settingsDict)), in: libraryShownRows)
         }
         var next = files
         // Gone from the book: gone from the screen (a delete, or the other

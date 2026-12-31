@@ -40,18 +40,21 @@ function recv(cur, inc) {
   return out;
 }
 
-const key = (o) => JSON.stringify([o.invoiceNumber, o.renumberedFrom || null, (o.voidedNumbers || []).map((v) => v.number + (v.used ? 'u' : ''))]);
+const key = (o) => JSON.stringify([o.invoiceNumber, o.renumberedFrom || null, (o.voidedNumbers || []).map((v) => v.number + (v.used ? 'u' : '') + (v.accounts ? 'a' : '') + (v.zatca ? 'z' : '')),
+  o.accountingPushedAt || null, o.accountingPushedFor || null, (o.zatcaSubmission || {}).status || null, o.zatcaSubmittedFor || null]);
 
-function trial(rnd, mix) {
+function trial(rnd, mix, flag = true) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const ats = ['2026-12-20T08:00:00.000Z', '2026-12-21T08:00:00.000Z', '2026-12-22T08:00:00.000Z', null, '2026-12-20T08:00:00.000Z'];
   const mk = (i) => {
     const n = 'INV-2026-00' + (10 + i);
-    const o = { id: 'X', invoiceNumber: n, invoiceNum: n, numberedOnArrival: true, rev: 1 + Math.floor(rnd() * 3), updatedAt: 'u' + i };
+    const o = { id: 'X', invoiceNumber: n, invoiceNum: n, ...(flag ? { numberedOnArrival: true } : {}), rev: 1 + Math.floor(rnd() * 3), updatedAt: 'u' + i };
     const at = pick(ats);
     if (at !== null) { o.issuedAt = at; o.issueDate = at.slice(0, 10); o.numberedBy = 'comp' + i; }
-    const used = pick([null, null, 'z', 'cn']);
+    const used = pick([null, null, null, 'z', 'cn', 'qr', 'acc']);
     if (used === 'z') o.zatcaSubmission = { status: 'accepted' };
+    if (used === 'qr') o.invoiceQr = { text: 'q' + i };
+    if (used === 'acc') o.accountingPushedAt = `2026-12-22T1${i}:00:00.000Z`;
     if (used === 'cn') o.creditNotes = [{ id: 'n' + i, issuedAt: '2026-12-22' }];
     if (mix === 'foreign' && rnd() < 0.3) o.renumberedFrom = 'INV-2026-0099';
     return o;
@@ -80,16 +83,20 @@ function trial(rnd, mix) {
   const fin = reps[0];
   const accounted = new Set([fin.invoiceNumber, fin.renumberedFrom].concat(...(fin.voidedNumbers || []).map((v) => [v.number, v.replaced])));
   const lost = [...new Set(start.map((o) => o.invoiceNumber))].filter((n) => !accounted.has(n));
-  return { converged: new Set(reps.map(key)).size === 1 && steps < 3000, lost, start, fin };
+  // What says the job was sent is never lost, whichever copy had it (Fable F1).
+  const unsent = (start.some((o) => o.accountingPushedAt) && !fin.accountingPushedAt) || (start.some((o) => o.zatcaSubmission) && !fin.zatcaSubmission);
+  return { unsent, converged: new Set(reps.map(key)).size === 1 && steps < 3000, lost, start, fin };
 }
 
-for (const [mix, seed] of [['plain', 1], ['foreign', 2], ['real', 3]]) {
-  test(`gossip (${mix} renumberedFrom mix): ${RUNS} seeded runs converge and lose no number unrecorded`, () => {
+// Any job since Dec 24, not only a phone's (`flag` false).
+for (const [mix, seed, flag] of [['plain', 1, true], ['foreign', 2, true], ['real', 3, true], ['plain', 4, false], ['foreign', 5, false], ['real', 6, false]]) {
+  test(`gossip (${flag ? 'phone' : 'other'} jobs, ${mix} renumberedFrom mix): ${RUNS} seeded runs converge and lose no number unrecorded`, () => {
     const rnd = lcg(seed);
     for (let t = 0; t < RUNS; t++) {
-      const r = trial(rnd, mix);
+      const r = trial(rnd, mix, flag);
       const at = () => `run ${t}: ${JSON.stringify(r.start.map((o) => [o.invoiceNumber, o.rev, o.issuedAt || null, o.renumberedFrom || null]))} -> ${key(r.fin)}`;
       assert.ok(r.converged, 'did not converge, ' + at());
+      assert.ok(!r.unsent, 'a send forgotten, ' + at());
       assert.deepEqual(r.lost, [], 'a number lost unrecorded, ' + at());
     }
   });

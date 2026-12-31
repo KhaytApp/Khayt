@@ -150,7 +150,7 @@ enum AiClient {
     /// shop to read, change and send itself, which is also the only honest
     /// scope while this app cannot email.
     static func draftReply(order: JSONValue, clientName: String, intent: String,
-                           note: String, shop: Shop) async throws -> String {
+                           note: String, currency: String, shop: Shop) async throws -> String {
         guard let engine = shop.engine else { throw Failure.refused("no engine") }
         let settings = shop.settingsDict
 
@@ -164,7 +164,7 @@ enum AiClient {
         do {
             request = try await engine.aiReplyRequest(
                 settings: settings, order: order, clientName: clientName,
-                intent: intent, note: note, currency: shop.currency,
+                intent: intent, note: note, currency: currency,
                 shopName: shop.shopName, language: shop.words.language, apiKey: key)
         } catch {
             let said = String(describing: error)

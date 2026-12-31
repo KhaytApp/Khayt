@@ -44,6 +44,13 @@ enum PortalQuestions {
         var id: String { jobId + "|" + key }
     }
 
+    /// The portal's item with the payment alone: without the customer's answer and what they typed with it.
+    /// All a question reads of it is the payment (`paymentKey`, `recordPortalDeposit`).
+    static func paymentOnly(_ item: JSONValue) -> JSONValue {
+        guard case .object(let o) = item else { return item }
+        return .object(o.filter { ["kind", "payment", "token"].contains($0.key) })
+    }
+
     struct File: Codable, Equatable, Sendable {
         var entries: [Entry] = []
     }

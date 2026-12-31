@@ -1,0 +1,1874 @@
+{
+ "cases": [
+  {
+   "why": "every app knows the rule",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "one says who it is and doesn't know the rule",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [],
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "b",
+      "kind": "desktop",
+      "rules": [],
+      "last": "2027-02-09T12:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "an old app says nothing: only its sign-in and last use are known",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2027-01-20T12:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "a new app on the same sign-in doesn't take that use away",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2027-01-20T12:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "an updated app was put back to an old version: its own row still says it knows, its use without closes",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2027-02-09T18:00:00Z"
+      }
+     ],
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2027-02-09T18:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "97 days ago to the second still counts",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2026-11-05T08:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2026-11-05T08:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "a second more doesn't",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [],
+       "last": "2026-11-05T07:59:59Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2026-11-05T07:59:59Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "no longer used",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [],
+       "last": "2027-02-09T12:00:00Z",
+       "ended": true
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2027-01-20T12:00:00Z",
+       "ended": true
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "it came back: the cloud took the mark away",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2027-02-10T08:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "the shared key can't be ended",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00Z",
+       "ended": true
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "shared": true,
+      "last": "2027-01-20T12:00:00Z",
+      "ended": true
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "a rule by another name isn't this one",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [
+        "library-parts-2",
+        "ties"
+       ],
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "b",
+      "kind": "desktop",
+      "rules": [
+       "library-parts-2",
+       "ties"
+      ],
+      "last": "2027-02-09T12:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "this book syncs, and nobody is signed in now: the other devices can't be seen",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": false,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "signed-out",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "the same with a word in the book: it is no answer there",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": false,
+    "online": true,
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "signed-out",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "nobody said whether this book ever synced: as if it had",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "signed-out",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "offline",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": false,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "offline",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "no list, or one without even this app",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "no-list",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "the list's moment written with milliseconds: not the agreed form",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00.000Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "no-list",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "this app's own row written with a fraction",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T07:00:00.5Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "a",
+      "kind": "mac",
+      "rules": [
+       "library-parts"
+      ],
+      "last": "2027-02-10T07:00:00.5Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "a book from a backup made before its first sync, with the owner's word, and signed in to the shop: the cloud answers",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": false,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [],
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ],
+     "without": []
+    },
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "b",
+      "kind": "desktop",
+      "rules": [],
+      "last": "2027-02-09T12:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "a list whose own moment can't be read",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "no-list",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "this computer's clock is ahead: said as that",
+   "state": {
+    "now": "2027-02-10T09:00:01Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "clock",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "a few minutes ahead are nothing",
+   "state": {
+    "now": "2027-02-10T08:07:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "this computer's clock is a year behind: counted from the list's own moment",
+   "state": {
+    "now": "2026-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2027-01-20T12:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "only a year: not read as its January 1",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2026"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "b",
+      "kind": "desktop",
+      "rules": [
+       "library-parts"
+      ],
+      "last": "2026"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "only a day",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2026-01-01"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2026-01-01"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "with milliseconds",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00.000Z"
+      }
+     ],
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "shared": true,
+      "last": "2027-01-20T12:00:00.000Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "without a zone, or with another one",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2026-01-01T00:00:00"
+      },
+      {
+       "id": "c",
+       "kind": "desktop",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2026-01-01T00:00:00+03:00"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "b",
+      "kind": "desktop",
+      "rules": [
+       "library-parts"
+      ],
+      "last": "2026-01-01T00:00:00"
+     },
+     {
+      "id": "c",
+      "kind": "desktop",
+      "rules": [
+       "library-parts"
+      ],
+      "last": "2026-01-01T00:00:00+03:00"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "a February 30, and an hour 24",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2026-02-30T00:00:00Z"
+      },
+      {
+       "id": "c",
+       "kind": "desktop",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2026-01-01T24:00:00Z"
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "b",
+      "kind": "desktop",
+      "rules": [
+       "library-parts"
+      ],
+      "last": "2026-02-30T00:00:00Z"
+     },
+     {
+      "id": "c",
+      "kind": "desktop",
+      "rules": [
+       "library-parts"
+      ],
+      "last": "2026-01-01T24:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "no last use at all",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "x",
+       "rules": [
+        "library-parts"
+       ]
+      }
+     ],
+     "without": []
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "x",
+      "rules": [
+       "library-parts"
+      ]
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "an old app used the shared key: the owner may say all are updated",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "shared": true,
+      "last": "2027-01-20T12:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "the owner said so: for the key and for every sign-in",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00Z"
+      },
+      {
+       "account": "sara",
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ],
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "used on the same day before the word",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-02-01T08:59:59Z"
+      }
+     ],
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "used on the same day after it: closed again",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-02-01T15:00:00Z"
+      }
+     ],
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "shared": true,
+      "last": "2027-02-01T15:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "in the very second of the word: after it",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "account": "sara",
+       "last": "2027-02-01T09:00:00Z"
+      }
+     ],
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2027-02-01T09:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "one of two was used since: only that one is named",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00Z"
+      },
+      {
+       "account": "sara",
+       "last": "2027-02-02T12:00:00Z"
+      }
+     ],
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "account": "sara",
+      "last": "2027-02-02T12:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "the word is no answer for a device that says it doesn't know the rule",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [],
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ],
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "b",
+      "kind": "desktop",
+      "rules": [],
+      "last": "2027-02-09T12:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "both are missing",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "b",
+       "kind": "desktop",
+       "rules": [],
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "b",
+      "kind": "desktop",
+      "rules": [],
+      "last": "2027-02-09T12:00:00Z"
+     },
+     {
+      "shared": true,
+      "last": "2027-01-20T12:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "a word dated ahead is none",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ],
+     "confirmedAt": "2028-01-01T12:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "shared": true,
+      "last": "2027-01-20T12:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "a word kept with the book or the computer, while the shop has the cloud: only the cloud's counts",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": [
+      {
+       "shared": true,
+       "last": "2027-01-20T12:00:00Z"
+      }
+     ]
+    },
+    "confirmedAt": "2027-02-01T09:00:00Z",
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [
+     {
+      "shared": true,
+      "last": "2027-01-20T12:00:00Z"
+     }
+    ],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "no cloud: the owner says so once",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": false,
+    "book": {}
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "no cloud, and said",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": false,
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "said for another shop's book on this computer: not for this one",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": false,
+    "book": {},
+    "confirmedAt": "2027-02-01T09:00:00Z"
+   },
+   "want": {
+    "open": false,
+    "why": "confirm",
+    "waiting": [],
+    "mayConfirm": true
+   }
+  },
+  {
+   "why": "no cloud, and a phone that doesn't know the rule",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": false,
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z",
+     "phones": [
+      {
+       "id": "p",
+       "kind": "iphone",
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "p",
+      "kind": "iphone",
+      "last": "2027-02-10T08:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "last seen a year ago: still there, only the owner forgets it",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": false,
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z",
+     "phones": [
+      {
+       "id": "p",
+       "kind": "iphone",
+       "last": "2026-02-10T12:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "p",
+      "kind": "iphone",
+      "last": "2026-02-10T12:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "the owner did",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": false,
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z",
+     "phones": [
+      {
+       "id": "p",
+       "kind": "iphone",
+       "last": "2027-02-10T08:00:00Z",
+       "ended": true
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "this computer's date can't be read",
+   "state": {
+    "now": "today",
+    "cloud": false,
+    "book": {
+     "confirmedAt": "2027-02-01T09:00:00Z"
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "clock",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "a Wi-Fi phone the cloud doesn't list",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    },
+    "book": {
+     "phones": [
+      {
+       "id": "p",
+       "kind": "iphone",
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "p",
+      "kind": "iphone",
+      "last": "2027-02-10T08:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "the cloud heard from it later, updated",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "p",
+       "kind": "iphone",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    },
+    "book": {
+     "phones": [
+      {
+       "id": "p",
+       "kind": "iphone",
+       "last": "2027-02-08T12:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": true,
+    "why": null,
+    "waiting": [],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "it was put back since: the later note here counts",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "p",
+       "kind": "iphone",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-08T12:00:00Z"
+      }
+     ],
+     "without": []
+    },
+    "book": {
+     "phones": [
+      {
+       "id": "p",
+       "kind": "iphone",
+       "last": "2027-02-09T12:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "p",
+      "kind": "iphone",
+      "last": "2027-02-09T12:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "the cloud says it doesn't know: a better note here changes nothing, and it is named once",
+   "state": {
+    "now": "2027-02-10T08:00:00Z",
+    "cloud": true,
+    "signedIn": true,
+    "online": true,
+    "list": {
+     "at": "2027-02-10T08:00:00Z",
+     "devices": [
+      {
+       "id": "a",
+       "kind": "mac",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      },
+      {
+       "id": "p",
+       "kind": "iphone",
+       "rules": [],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ],
+     "without": []
+    },
+    "book": {
+     "phones": [
+      {
+       "id": "p",
+       "kind": "iphone",
+       "rules": [
+        "library-parts"
+       ],
+       "last": "2027-02-10T08:00:00Z"
+      }
+     ]
+    }
+   },
+   "want": {
+    "open": false,
+    "why": "devices",
+    "waiting": [
+     {
+      "id": "p",
+      "kind": "iphone",
+      "rules": [],
+      "last": "2027-02-10T08:00:00Z"
+     }
+    ],
+    "mayConfirm": false
+   }
+  },
+  {
+   "why": "nothing at all",
+   "state": null,
+   "want": {
+    "open": false,
+    "why": "signed-out",
+    "waiting": [],
+    "mayConfirm": false
+   }
+  }
+ ]
+}

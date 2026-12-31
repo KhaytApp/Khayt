@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import KhaytCore
 @testable import KhaytApp
 
 /// A count of one must read as one, not as "1 1".
@@ -98,5 +99,41 @@ struct CountedOneTests {
         let words = Words()
         #expect(words.counting(1, "mac.to_order") == "1 thing to order")
         #expect(words.counting(4, "mac.to_order") == "4 things to order")
+    }
+
+    /// Dev Hub, Dec 25 2026: "1 One customer deleted…". Whole sentences, so the count stands inside them, and Arabic
+    /// has its own form for two and for three to ten.
+    @Test("the sentences before a restore say each count once, in all nine languages")
+    func restoreCounts() async throws {
+        let engine = try KhaytEngine(), words = Words()
+        for language in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh"] {
+            await words.load(language, engine: engine)
+            #expect(words.language == language)
+            for key in ["mac.restore_deleted_customers", "mac.restore_maybe_twice"] {
+                var said: [String] = []
+                for n in [1, 2, 3, 10, 11, 25] {
+                    let text = words.counting(n, key), number = words.numeral(n), what = Comment(rawValue: "\(language) \(n): \(text)")
+                    #expect(!text.contains("{n}"), what)
+                    let times = text.components(separatedBy: number).count - 1
+                    if n == 1 {
+                        // "One customer", or the numeral inside the sentence; never in front of a sentence that says it.
+                        #expect(times <= 1 && !text.hasPrefix(number + " "), what)
+                    } else if language == "ar", n == 2 {
+                        #expect(times == 0, what)
+                    } else {
+                        #expect(times == 1, what)
+                    }
+                    said.append(text)
+                }
+                #expect(said[0] != said[1], Comment(rawValue: "\(language): one is said as two"))
+            }
+        }
+        await words.load("ar", engine: engine)
+        #expect(words.counting(2, "mac.restore_deleted_customers").contains("عميلان"))
+        #expect(words.counting(3, "mac.restore_deleted_customers").contains("عملاء"))
+        #expect(words.counting(11, "mac.restore_deleted_customers").contains("عميلًا"))
+        #expect(words.counting(2, "mac.restore_maybe_twice").contains("طلبان"))
+        #expect(words.counting(3, "mac.restore_maybe_twice").contains("طلبات"))
+        #expect(words.counting(11, "mac.restore_maybe_twice").contains("طلبًا"))
     }
 }

@@ -22,6 +22,7 @@ function app() {
   globalThis.KhaytStoreValidate = require('../lib/store-validate.js');
   require('../renderer/util.js');
   globalThis.KhaytInvoiceLanguage = require('../lib/invoice-language.js');
+  globalThis.window.KhaytInvoiceDocument = require('../lib/invoice-document.js');
   const S = require('../renderer/app-state.js');
   for (const f of ['saveAll', 'applyTheme', 'applyMode', 'loadSettingsIntoForm', 'applyOperatorPermissions', 'initialRender', 'refreshCurrencyLabels', 'toast']) globalThis[f] = () => {};
   return { dom, S };
@@ -59,15 +60,18 @@ test('D1: Arabic + SAR, clicking straight through setup: the VAT box is never ti
 
 test('D2: enthusiast mode clears VAT and its rate along with ZATCA', () => {
   const boot = read('renderer/app-boot.js');
-  assert.match(boot, /if \(selectedMode === 'enthusiast'\) \{\n\s+settings\.enableZatca = false;\n\s+settings\.onlineEnabled = false;[\s\S]{0,160}settings\.enableVat = false;\n\s+settings\.vatRate = 0;/);
+  assert.match(boot, /if \(selectedMode === 'enthusiast'\) \{\n\s+settings\.enableZatca = false;\n\s+settings\.onlineEnabled = false;[\s\S]{0,160}settings = KhaytSettingsEdit\.setVat\(settings, false\);/);
   assert.doesNotMatch(boot, /zatcaDefaultFor\(/, 'no auto-tick left in the wizard');
 });
 
-test('the real load path: a book saved before (no key) keeps ZATCA on; an explicit choice is kept; a new book is off', () => {
+test('the real load path: a book saved before (no key) has ZATCA on when it charges VAT; an explicit choice is kept; a new book is off', () => {
   const { dom, S } = app();
   try {
-    S.applyStoreFromSnapshot({ settings: { currency: 'SAR', businessName: 'Old shop' } });
-    assert.equal(globalThis.settings.enableZatca, true, 'loaded old book');
+    S.applyStoreFromSnapshot({ settings: { currency: 'SAR', businessName: 'Old shop', enableVat: true, vatRate: 15 } });
+    assert.deepEqual([globalThis.settings.enableZatca, globalThis.settings.zatcaAssumed], [true, true], 'loaded old book, VAT charged');
+    assert.equal(SE.apply(globalThis.settings, { enableZatca: true, bizEn: 'New name' }, {}).zatcaAssumed, true, 'a save of Settings keeps the mark');
+    S.applyStoreFromSnapshot({ settings: { currency: 'SAR', enableVat: false, vatRate: 15 } });
+    assert.deepEqual([globalThis.settings.enableZatca, globalThis.settings.zatcaAssumed], [false, undefined], 'no VAT: off, and nothing is marked');
     S.applyStoreFromSnapshot({ settings: { currency: 'SAR', enableZatca: false } });
     assert.equal(globalThis.settings.enableZatca, false, 'an explicit off stays off');
     S.applyStoreFromSnapshot({ settings: { currency: 'USD', enableZatca: true } });
@@ -79,13 +83,13 @@ test('the real load path: a book saved before (no key) keeps ZATCA on; an explic
 test('a restored book and a cloud-pulled book go through the same rule', () => {
   const { dom, S } = app();
   try {
-    assert.equal(S.replaceStoreFromSnapshot({ settings: { currency: 'SAR' }, printLog: [] }), true);
-    assert.equal(globalThis.settings.enableZatca, true, 'restored old book keeps ZATCA on');
+    assert.equal(S.replaceStoreFromSnapshot({ settings: { currency: 'SAR', enableVat: true, vatRate: 15 }, printLog: [] }), true);
+    assert.equal(globalThis.settings.enableZatca, true, 'restored old book, VAT charged');
     S.replaceStoreFromSnapshot({ settings: { currency: 'SAR', enableZatca: false }, printLog: [] });
     assert.equal(globalThis.settings.enableZatca, false);
   } finally { dom.teardown(); }
   // The cloud pull applies the pulled book with applyStoreFromSnapshot itself.
-  assert.match(read('renderer/settings.js'), /applySnapshot: \(snap\) => applyStoreFromSnapshot\(snap\),/);
+  assert.match(read('renderer/settings.js'), /applySnapshot: \(snap\) => \{\s*const before = printLog;\s*applyStoreFromSnapshot\(snap\);/);
 });
 
 const Z2 = { enabled: true, environment: 'production', csid: 'C', pcsid: 'P', cn: 'cn', invoiceCounter: 9, lastInvoiceHash: 'H', submissions: [{ id: 'S' }] };
@@ -126,5 +130,5 @@ test('D4c: switching the currency to SAR later asks the same VAT question; yes t
   assert.match(src, /const currencyBefore = settings\.currency;/);
   assert.match(src, /askVatRegisteredIfNowSaudi\(currencyBefore\);\n\}/);
   assert.match(src, /if \(currencyBefore === 'SAR' \|\| settings\.currency !== 'SAR' \|\| settings\.enableZatca\) return;/);
-  assert.match(src, /settings\.enableVat = true;\n\s+if \(!\(\+settings\.vatRate > 0\)\) settings\.vatRate = 15;\n\s+settings\.enableZatca = true;/);
+  assert.match(src, /if \(!yes\) return;\n\s+settings = KhaytSettingsEdit\.saudiVat\(settings\);/);
 });

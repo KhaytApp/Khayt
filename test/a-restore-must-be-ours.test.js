@@ -61,7 +61,7 @@ test('replaceStoreFromSnapshot checks it BEFORE it zeroes anything', () => {
   assert.ok(at > -1, 'replaceStoreFromSnapshot is gone');
   const body = src.slice(at, src.indexOf('\nfunction ', at + 10));
   const guard = body.indexOf('looksLikeStore(store)');
-  const firstWipe = body.indexOf('printLog = [];');
+  const firstWipe = body.indexOf('emptyBook();');   // the one list a restore and a reset share
   assert.ok(guard > -1, 'the import path no longer checks that the file is ours');
   assert.ok(firstWipe > -1, 'the wipe moved — re-check the ordering below');
   assert.ok(guard < firstWipe,

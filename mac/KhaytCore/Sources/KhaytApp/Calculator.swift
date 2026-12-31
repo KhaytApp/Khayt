@@ -485,8 +485,12 @@ struct Calculator: View {
     }
 
     private func make(asQuote: Bool) {
-        guard let seed = model.jobSeed(shop, asQuote: asQuote) else { return }
-        shop.takeJob(seed)
+        Task {
+            // Pressed before the last figure typed was costed: cost it first.
+            if model.costedKey != model.key { await model.recompute(shop) }
+            guard let seed = model.jobSeed(shop, asQuote: asQuote) else { return }
+            shop.takeJob(seed)
+        }
     }
 
     private var nothingYet: some View {

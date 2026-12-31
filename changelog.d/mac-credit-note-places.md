@@ -1,0 +1,1 @@
+- **Mac: a credit note is typed, shown and printed in its job's own currency.** A Kuwaiti, Bahraini or Omani job takes three decimals, a yen job none, also when the currency comes from the customer. A job of 1.234 could only be credited 1.23.

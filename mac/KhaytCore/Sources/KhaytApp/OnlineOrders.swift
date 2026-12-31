@@ -254,13 +254,9 @@ extension Shop {
             return
         }
 
-        // Paid only when the store says so (or cannot place an unpaid order):
+        // Paid only when the store says so (`StoreOrderPayment`, in the write):
         // a button press is not a payment.
-        // A quote-form request is never paid, whatever its payload claims: the
-        // payload is a visitor's, and `paid` would record a payment and fire
-        // its webhooks for a stranger's request.
-        let paid = order.item.isQuoteForm ? false : (order.decision?.paid ?? false)
-        switch await writeOnlineOrder(order, paid: paid) {
+        switch await writeOnlineOrder(order) {
         case .failure(let problem):
             onlineProblem = problem.sentence
             return
@@ -369,8 +365,7 @@ extension Shop {
     /// The write, for the button and for the automatic pass alike, so an
     /// order that arrives by itself is recorded exactly as one a person
     /// pressed for. Does not reload and does not drain; the caller does both.
-    func writeOnlineOrder(_ order: OnlineOrder, paid: Bool,
-                          now: Date = Date()) async -> Result<Recorded, OnlineWriteFailure> {
+    func writeOnlineOrder(_ order: OnlineOrder, now: Date = Date()) async -> Result<Recorded, OnlineWriteFailure> {
         guard case .store(let build) = source, let engine else {
             return .failure(OnlineWriteFailure(words.callIt("mac.move_sample")))
         }
@@ -384,8 +379,7 @@ extension Shop {
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
-                let put = try await Self.putOnlineOrder(order, input: input, paid: paid,
-                                                        into: &root, engine: engine, now: now)
+                let put = try await Self.putOnlineOrder(order, input: input, into: &root, engine: engine, now: now)
                 outcome = put.recorded
                 owed = put.webhooks
             }
@@ -433,11 +427,10 @@ extension Shop {
     /// automatic pass run every couple of minutes, and a failed drain be
     /// retried by simply running again, without a second job or a second
     /// deduction from the shelf.
-    static func putOnlineOrder(_ order: OnlineOrder, input: [String: JSONValue], paid: Bool,
+    static func putOnlineOrder(_ order: OnlineOrder, input: [String: JSONValue],
                                into root: inout [String: JSONValue],
                                engine: KhaytEngine, now: Date,
                                file: QuoteFormFile.Attach? = nil) async throws -> PutOnline {
-        let paid = order.item.isQuoteForm ? false : paid
         let orders = rows(root, "printLog")
         let source = order.source.isEmpty ? "online" : order.source
         if await alreadyInBook(order, source: source, orders: orders, engine: engine) {
@@ -495,6 +488,9 @@ extension Shop {
                 input["clientId"] = .string(clientId)
                 input["client"] = .string(who.name)
             }
+        }
+        if let shown = storeCurrency(input, isQuoteForm: order.item.isQuoteForm, settings: settings(root), clients: clients) {
+            input["currency"] = .string(shown)
         }
 
         let out = try await engine.newOrder(
@@ -559,6 +555,14 @@ extension Shop {
             record["price"] = .number(0)
             record["priceToSet"] = .bool(true)
             for key in ["priceSource", "priceOverride"] { record.removeValue(forKey: key) }
+        } else if !order.item.isQuoteForm,
+                  let received = StoreOrderPayment.receivedPrice(order.item.payload, settings: out.settings) {
+            // At its currency's own decimals: `newOrder` keeps two, and 12.345 dinars paid left 0.005 owed.
+            record["price"] = .number(received)
+        } else if !order.item.isQuoteForm, let had = Self.plainNumber(record["price"]),
+                  let paid = StoreOrderPayment.totalPrice(order.item.payload, settings: out.settings), abs(paid - had) <= 0.0051 {
+            // The order's own total, the price it was asked at: its third decimal back, too.
+            record["price"] = .number(paid)
         }
         if allFromShelf {
             // Nothing about this waits on a machine. A shelf sale under
@@ -575,12 +579,6 @@ extension Shop {
             record["dueDate"] = .null
         }
 
-        // ── PAID ONLINE ────────────────────────────────────────────────────
-        //
-        // The customer paid the store, so the job is recorded as paid in full
-        // through the shared payment rule — not by setting a flag, which is
-        // how a book ends up with a job that says paid and a balance that
-        // says owed. `other`, because the store did not say which card.
         // ── THE VISITOR'S MODEL, WHEN THE QUOTE FORM CARRIED ONE ──────────
         //
         // In this same write: the library record (when the file is new to the
@@ -598,41 +596,43 @@ extension Shop {
         var job: JSONValue = .object(record)
         var webhooks: [KhaytEngine.WebhookDelivery] = []
         let settingsNow = out.settings
-        // WHAT THE CUSTOMER PAID, where the platform said — a keyed import
-        // carries each line's price — else what the job bills. The platform's
-        // figure is the money that moved; a job priced differently (a discount
-        // the store ran, a price changed since it was published) is left with
-        // the honest balance either way rather than recorded as settled.
+        // ── PAID ONLINE ────────────────────────────────────────────────────
         //
-        // BOTH ARE GROSS. On a shop that adds tax on top, the job's price and a
-        // line's price are the pre-tax figures and the customer paid them plus
-        // the tax: recorded bare, a paid web order read short by the tax and
-        // could never settle. `orderGrossRaw` (and `paidTotal` with the
-        // settings) add it; an inclusive shop's price already holds it.
-        let platformPaid = (try? await engine.webStorePaidTotal(order.item.payload, settings: settingsNow)) ?? nil
-        let billed = (try? await engine.grossRaw(order: job, settings: settingsNow))
-            ?? plainNumber(record["price"]) ?? 0
-        let amount = platformPaid ?? billed
-        if paid, amount > 0 {
-            let day = localDay(now)
+        // WHAT THE STORE SAYS WAS PAID, and never what the job bills: a price
+        // out of the catalogue is not the money that moved. Recorded through
+        // the shared payment rule, not by setting a flag, which is how a book
+        // ends up with a job that says paid and a balance that says owed.
+        // `other`, because the store did not say which card. A payload of a
+        // quote-form request is a visitor's: whatever it claims, nothing is paid.
+        let said: StoreOrderPayment.Said = order.item.isQuoteForm ? .nothing
+            : StoreOrderPayment.said(order.item.payload, order: job, settings: settingsNow, clients: clients)
+        var recorded = false
+        if case .record(let amount, _) = said {
+            let today = localDay(now)
             // A NEW web order: nothing can have been carried onto it yet, so
             // there is no book to net (#2981).
             let done = try await engine.recordPayment(order: job, amount: amount, method: "other",
-                                                      paidAt: day, today: day, settings: settingsNow,
+                                                      paidAt: StoreOrderPayment.day(order.item.payload, filedAt: record["intakeAt"], today: today),
+                                                      today: today, settings: settingsNow,
                                                       orders: [], clients: clients)
             // A new web order has no plan to refuse against; if the rule ever
-            // refuses, the order is filed unpaid rather than marked paid.
-            if done.refused == nil { job = done.order }
+            // refuses, the job says the store was paid and asks how much.
+            if done.refused == nil, done.ask == nil { job = done.order; recorded = true }
             if let asked = done.webhookEffects, !asked.isEmpty, case .object(let o) = job {
                 webhooks = (try? await engine.webhookDeliveries(
                     order: job, effects: asked, settings: DevConnectors.withDev(settingsNow),
                     shopName: plainString(settingsNow["bizEn"])
                         ?? plainString(settingsNow["bizAr"]) ?? "Khayt",
                     clientName: emailClientName(for: o, in: clients),
-                    currency: shopCurrencyOf(settingsNow),
+                    currency: PortalPaymentQuestion.jobCurrency(job, settings: settingsNow, clients: clients),
                     at: ISO8601DateFormatter().string(from: now),
                     nowMs: now.timeIntervalSince1970 * 1000)) ?? []
             }
+        }
+        // What nobody could record is kept as a mark, not only as a note, so nothing here asks the
+        // customer for it once somebody types a price.
+        if !order.item.isQuoteForm, case .object(let o) = job {
+            job = .object(StoreOrderPayment.mark(o, said, recorded: recorded, payload: order.item.payload))
         }
         root["printLog"] = .array([job] + orders)
         if newCustomer { root["clients"] = .array(clients) }
@@ -659,7 +659,7 @@ extension Shop {
         }
         root["settings"] = .object(settings)
         return PutOnline(recorded: .made(jobId: jobId, clientId: clientId,
-                                         newCustomer: newCustomer, paid: paid && amount > 0),
+                                         newCustomer: newCustomer, paid: recorded),
                          webhooks: webhooks, fileFiled: fileFiled)
     }
 
@@ -730,10 +730,12 @@ extension Shop {
 
     func onlinePricing(_ order: OnlineOrder) async -> KhaytEngine.WebStorePricing? {
         guard let engine else { return nil }
+        // A price in another currency isn't read: 30 dollars is not 30 riyals.
+        let ours = StoreOrderPayment.linePricesCount(order.item.payload, settings: settingsDict)
         let lines: [JSONValue] = order.lines.map { line in
             var row: [String: JSONValue] = ["qty": .number(Double(max(1, line.qty)))]
             if let id = line.productId { row["productId"] = .string(id) }
-            if let paid = line.unitPrice { row["unitPrice"] = .number(paid) }
+            if ours, let paid = line.unitPrice { row["unitPrice"] = .number(paid) }
             return .object(row)
         }
         // What this app's catalogue prices each product at — the fallback for a
@@ -782,10 +784,9 @@ extension Shop {
     ///
     /// Each line at the price the shop's catalogue published for it, times the
     /// quantity (`onlinePricing`). The parts carry the COST; the price is the
-    /// figure the customer was shown. What the platform says was actually
-    /// PAID — a keyed import carries each line's price — is the payment
-    /// recorded, in `putOnlineOrder`; it is not the job's price, because it is
-    /// after whatever discount the store was running.
+    /// figure the customer was shown. When the store says what it RECEIVED for
+    /// an order paid in full, that is the price instead: its discount and its
+    /// shipping are in it, and the job owes nothing.
     ///
     /// A line that names nothing this shop sells is a part with the customer's
     /// own words and no cost, which is what a request is. It prices at zero
@@ -798,11 +799,16 @@ extension Shop {
     /// What the order is asked for, whole or not at all (`AskingPrice`). nil for a quote-form
     /// request, which is priced from its model's figures.
     func onlineAsking(_ order: OnlineOrder) async -> AskingPrice.Asked? {
-        guard !order.item.isQuoteForm, let pricing = await onlinePricing(order) else { return nil }
+        guard !order.item.isQuoteForm else { return nil }
+        // The money that moved comes first: a store discount or shipping is in it.
+        if let got = StoreOrderPayment.receivedPrice(order.item.payload, settings: settingsDict) {
+            return AskingPrice.Asked(price: got, unpriced: [])
+        }
+        guard let pricing = await onlinePricing(order) else { return nil }
+        let ours = StoreOrderPayment.linePricesCount(order.item.payload, settings: settingsDict)
         return AskingPrice.of(pricing.lines.map { .init(unit: $0.unit, total: $0.total, source: $0.source) },
-                              anyPaid: order.lines.contains { $0.unitPrice != nil },
-                              paid: AskingPrice.paidTotal(order.item.payload,
-                                                          saysPaid: order.decision?.paid ?? false))
+                              anyPaid: ours && order.lines.contains { $0.unitPrice != nil },
+                              paid: StoreOrderPayment.totalPrice(order.item.payload, settings: settingsDict))
     }
 
     /// What `putOnlineOrder` reads off the input: the price waits, and for which lines.
@@ -920,6 +926,11 @@ extension Shop {
             noPrice = [noPrice, words.callIt("mac.online_paid_unknown")].filter { !$0.isEmpty }.joined(separator: "\n")
         }
 
+        // Partly paid, refunded, cancelled or not paid at the store: what the shop must look at there.
+        if !order.item.isQuoteForm, let key = StoreNotes.key(for: order.item.payload) {
+            noPrice = [noPrice, words.callIt(key)].filter { !$0.isEmpty }.joined(separator: "\n")
+        }
+
         var input = newJobInput(
             parts: drafts, project: order.title, clientId: nil,
             margin: margin, discountPct: 0, shippingCost: 0, deposit: 0,
@@ -999,14 +1010,14 @@ extension Shop {
         words.callIt("mac.online_no_price", ["products": .string(products.joined(separator: ", "))])
     }
 
-    /// `notes` without the two sentences above, in whichever language they were written: they are
+    /// `notes` without the sentences above, in whichever language they were written: they are
     /// about that order, and its copy or reprint was not paid at the store.
     nonisolated static func withoutOnlineToDo(_ notes: String) -> String {
         let paid = Set(Words.supported.compactMap { Words.mine("mac.online_paid_unknown", $0) })
         let noPrice = Words.supported.compactMap { Words.mine("mac.online_no_price", $0) }
             .map { $0.components(separatedBy: "{products}") }.filter { $0.count == 2 }
         return notes.components(separatedBy: "\n").filter { line in
-            !paid.contains(line) && !noPrice.contains {
+            !paid.contains(line) && !StoreNotes.sentences.contains(line) && !noPrice.contains {
                 line.count > $0[0].count + $0[1].count && line.hasPrefix($0[0]) && line.hasSuffix($0[1])
             }
         }.joined(separator: "\n")
@@ -1046,6 +1057,21 @@ extension Shop {
             total = total + ProductOnceCosts(labour: built.labourCost, packaging: built.packagingCost)
         }
         return any ? total : nil
+    }
+
+    /// The currency to write on a web order's job, or nil to leave it to `newOrder`.
+    ///
+    /// The store shows, and is paid in, the shop's currency. A buyer matched to a customer kept
+    /// in another one would have the order's total read as THEIR money: 50 SAR became a 50 USD
+    /// job. So the job stays in what the buyer was shown, and its deposit, tax and payment links
+    /// follow the job's own currency. A quote request with no price yet is worked out from cost,
+    /// which `newOrder` converts.
+    static func storeCurrency(_ input: [String: JSONValue], isQuoteForm: Bool,
+                              settings: [String: JSONValue], clients: [JSONValue]) -> String? {
+        guard !isQuoteForm || input["priceOverride"] != nil else { return nil }
+        let shop = JobCurrency.shopCode(settings)
+        let money = JobCurrency.of(clientId: plainString(input["clientId"]), settings: settings, clients: clients)
+        return money.code == shop && money.withoutRate == nil ? nil : shop
     }
 
     static let lineKey = "_onlineLine"

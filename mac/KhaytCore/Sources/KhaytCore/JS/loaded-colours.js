@@ -47,15 +47,26 @@
    * the name says no material Khayt knows, or two of them. `family` stays the looser question.
    */
   function kind(material) {
-    const s = String(material || '').toUpperCase();
+    // "PET-G" is PETG. "Support for PLA" is what comes off the part, not the part's PLA.
+    const s = String(material || '').toUpperCase().replace(/(^|[^A-Z])PET[ -]G(?=$|[^A-Z])/g, '$1PETG');
+    if (/(^|[^A-Z])SUPPORT/.test(s)) return '';
     const bases = new Set();
     for (const m of s.matchAll(/(?:^|[^A-Z])(PETG|PCTG|PET|PLA|ABS|ASA|TPU|PC|PAHT|PPA|PPS|PA[ -]?(?:612|66|6|11|12)|PA|NYLON|PVA|BVOH|HIPS|PP|PE)(?=$|[^A-Z])/g)) {
       bases.add(m[1] === 'NYLON' ? 'PA' : m[1].replace(/[ -]/, ''));
     }
+    // "PA6 Nylon" and "Nylon PA12" say one material twice.
+    if (bases.size === 2 && [...bases].some((b) => /^PA\d/.test(b))) bases.delete('PA');
     if (bases.size !== 1) return '';
-    const mixed = /(^|[^A-Z])(CF\d*|CARBON)($|[^A-Z])/.test(s) ? '-CF' : /(^|[^A-Z])(GF\d*|GLASS)($|[^A-Z])/.test(s) ? '-GF'
+    // "Carbon" and "Glass" alone are colours ("PLA Carbon Black"): filled only when the name says so.
+    const filled = (word) => new RegExp('(^|[^A-Z])' + word + '[ -]?(FIB(RE|ER)S?|FILLED)($|[^A-Z])').test(s);
+    const mixed = /(^|[^A-Z])CF\d*($|[^A-Z])/.test(s) || filled('CARBON') ? '-CF' : /(^|[^A-Z])GF\d*($|[^A-Z])/.test(s) || filled('GLASS') ? '-GF'
       : /(^|[^A-Z])(AERO|LW|FOAM(ING)?)($|[^A-Z])/.test(s) ? '-AERO' : '';
     return [...bases][0] + mixed;
+  }
+  /** The types to look for, best first: "Nylon 12" is PA12 where the maker has that type, else PA. */
+  function kinds(material) {
+    const k = kind(material), n = /(?:^|[^A-Z])NYLON[ -]?(612|66|6|11|12)(?=$|[^0-9])/.exec(String(material || '').toUpperCase());
+    return !k ? [] : n && /^PA($|-)/.test(k) ? [k.replace(/^PA/, 'PA' + n[1]), k] : [k];
   }
 
   function hex(value) {
@@ -161,7 +172,7 @@
   function total(f) { return f.matched.reduce((n, m) => n + m.deltaE, 0); }
   function round1(n) { return Math.round(n * 10) / 10; }
 
-  const api = { DEFAULT_TOLERANCE, family, kind, normalizeLoaded, fromPrintTaskConfig, needed, fit, rank };
+  const api = { DEFAULT_TOLERANCE, family, kind, kinds, normalizeLoaded, fromPrintTaskConfig, needed, fit, rank };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytLoadedColours = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -325,7 +325,7 @@ struct Books: Sendable {
             let reclaims = (try? await engine.taxProfile(settings: settings))?.isRegistered == true
             part["spoolCost"] = .number(CalculatorPart.netCost(
                 paid: Self.plain(spool["cost"]), vatAmount: Self.plain(spool["vatAmount"]), reclaims: reclaims))
-            part["spoolWeight"] = .number(max(1, Self.plain(spool["spoolWeight"]) ?? 1000))
+            part["spoolWeight"] = .number(CalculatorPart.size(grams: Self.plain(spool["spoolWeight"])))
             spoolLabel = [spool["material"], spool["color"]].compactMap {
                 if case .string(let s)? = $0, !s.isEmpty { return s } else { return nil }
             }.joined(separator: " ")

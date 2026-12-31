@@ -206,4 +206,40 @@ struct RepriceRatesFilledTests {
         await words.load("ar", engine: engine)
         #expect(RecalculateSheet.named(["A", "B", "C", "D", "E"], words: words) == "A، B، C و2 غيرها")
     }
+
+    /// A job in pounds, and Settings has no rate: said with the currency, never priced from riyals.
+    @Test("no rate for the job's currency: recalculating, a markup, a copy and a reprint each say which")
+    func noRate() async throws {
+        let engine = try KhaytEngine()
+        let shop = Shop(source: .sample)
+        await shop.words.load("en", engine: engine)
+        shop.engine = engine
+        let part: JSONValue = .object(["id": .string("a"), "name": .string("Lamp"), "qty": .number(1), "printWeight": .number(50),
+                                       "printTime": .number(3), "baseCost": .number(20), "spoolCost": .number(80), "spoolWeight": .number(1000)])
+        let job: JSONValue = .object(["id": .string("J1"), "project": .string("Lamp"), "status": .string("pending"), "price": .number(26),
+                                      "currency": .string("GBP"), "shippingCost": .number(10), "marginPct": .number(30), "parts": .array([part])])
+        let settings: [String: JSONValue] = ["currency": .string("SAR"), "exchangeRates": .object([:])]
+        let refusals = Shop.repriceRefusalWords(shop.words)
+        guard case .refused(let said) = await Shop.repriced(job, marginPct: nil, priceSeenOk: true, milestonesOk: true, clients: [],
+                                                            settings: settings, overheadPerHour: nil, engine: engine, refusals: refusals) else {
+            Issue.record("priced without a rate"); return
+        }
+        #expect(said.contains("GBP") && !said.contains("{"))
+        #expect(Shop.jobSaveRefusalWords(shop.words)["no_rate"]?.contains("{currency}") == true)
+        var root: [String: JSONValue] = ["printLog": .array([job]), "settings": .object(settings)]
+        let made = try await Shop.linkReprint(&root, of: "J1", orders: Shop.rows(root, "printLog"), reason: "manual",
+                                              cost: "billable", engine: engine, now: Date())
+        #expect(made == Shop.ReprintDone(noRate: "GBP") && made.waits)
+        #expect(Shop.rows(root, "printLog").count == 1)
+        #expect(shop.reprintWaitsText(uncosted: [], noRate: made.noRate)?.contains("GBP") == true)
+        // With a rate the price is the job's, and is shown in its currency.
+        var rated = settings
+        rated["exchangeRates"] = .object(["GBP": .number(5)])
+        guard case .ready(let out, _, _, _, _) = await Shop.repriced(job, marginPct: nil, priceSeenOk: true, milestonesOk: true, clients: [],
+                                                                      settings: rated, overheadPerHour: nil, engine: engine, refusals: refusals) else {
+            Issue.record("not priced with a rate"); return
+        }
+        #expect(Shop.repricedCurrency(out, else: "SAR") == "GBP")
+        #expect(Shop.repricedCurrency(.object([:]), else: "SAR") == "SAR")
+    }
 }

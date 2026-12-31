@@ -112,7 +112,8 @@ enum ShelfLabels {
         let named = shop.customers.first { $0.id == text("clientId") }?.name ?? ""
         let who = named.isEmpty ? text("client") : named
         if !who.isEmpty { lines.append(.string(who)) }
-        if !text("material").isEmpty { lines.append(.string(text("material"))) }
+        let material = MaterialWords.shown(text("material"))
+        if !material.isEmpty { lines.append(.string(material)) }
         if !text("dueDate").isEmpty {
             lines.append(.string(shop.words.callIt("lbl.due") + " " + text("dueDate")))
         }

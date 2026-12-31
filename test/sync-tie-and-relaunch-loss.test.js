@@ -177,7 +177,7 @@ test('the desktop wires it: the pull carries baseRevs into the merge, and the lo
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const cs = read('renderer/cloud-sync.js');
   assert.match(cs, /r\.baseRevs && typeof r\.baseRevs === 'object' \? \{ baseRevs: r\.baseRevs \} : \{\}/);
-  assert.match(cs, /const losses = global\.KhaytSync\.lossesFromConflicts\(merged\.conflicts, local\);/);
+  assert.match(cs, /losses = global\.KhaytSync\.lossesFromConflicts\(merged\.conflicts, local\);/);
   assert.ok(cs.indexOf('deps.keepLosses(losses)') < cs.indexOf("deps.onConflicts(merged.conflicts)"), 'kept before reported');
   assert.match(read('renderer/settings.js'), /keepLosses: \(losses\) => \(window\.hubAPI\.syncKeepLosses \? window\.hubAPI\.syncKeepLosses\(losses\) : null\)/);
   assert.match(read('preload.js'), /syncKeepLosses: \(losses\) => ipcRenderer\.invoke\('hub:sync-keep-losses', losses\)/);

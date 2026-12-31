@@ -84,7 +84,7 @@ test('the renderer keeps the replacement rather than dropping it', () => {
   const security = read('app-security.js');
   assert.match(security, /answer\.upgraded/,
     'app-security.js ignores the replacement hash');
-  assert.match(security, /admin\.pinHash = upgraded/,
+  assert.match(security, /o\.pinHash = upgraded/,
     'the admin PIN upgrade is never written back');
   assert.match(security, /settings\.recoveryCodeHash = upgraded/,
     'the recovery code upgrade is never written back');

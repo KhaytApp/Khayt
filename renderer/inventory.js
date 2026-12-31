@@ -976,7 +976,15 @@ async function openFilamentScanner() {
   });
 }
 
-function addInventoryItem() {
+/** A bottle of resin under 50 mL is most likely litres typed in the mL field, and each mL would cost a thousand times too much. */
+async function smallBottleOk(type, size) {
+  const n = num(size, 0);
+  if (type !== 'resin' || !(n > 0 && n < 50)) return true;
+  return !!(await confirmModal(t('inv.small_bottle_q', { n: fmtCount(n) }), { okText: t('inv.small_bottle_yes', { n: fmtCount(n) }), focusCancel: true }));
+}
+
+async function addInventoryItem() {
+  if ($('#invMaterial').value.trim() && !(await smallBottleOk($('#invMaterialType')?.value, $('#invWeight').value))) { $('#invWeight').focus(); return; }
   // The record is lib/spool-edit.js's, so the Mac app writes the same one.
   const made = SpoolEdit.newSpool({
     material:     $('#invMaterial').value,
@@ -1144,7 +1152,9 @@ function openInventoryEditor(id) {
     title: t('inv.edit_title'),
     saveLabel: t('common.save'),
     bodyHtml,
-    onSave() {
+    async onSave() {
+      const size = document.getElementById('ieSpoolWeightInput'), type = document.getElementById('ieMaterialType')?.value;
+      if (size && (num(size.value, 0) !== num(item.spoolWeight, 0) || type !== item.materialType) && !(await smallBottleOk(type, size.value))) { size.focus(); return false; }
       // The rule is lib/spool-edit.js: the same clamps, the same "a blank
       // optional field is absent", the same price history when the cost moves,
       // and the same colour added to the shop's library. It was fifty lines
@@ -1250,12 +1260,7 @@ function partGramsConsumed(p) {
 // grams are split across the assigned colour filaments (× qty); for a normal part
 // it's the whole part when the spool matches its chosen spool/filament, else 0.
 function partGramsForSpool(p, spoolId) {
-  if (p && p.colours && p.colours.length) {
-    const q = +p.qty || 1;
-    return p.colours.filter(c => c.filamentId === spoolId)
-      .reduce((s, c) => s + (+c.grams || 0) * q, 0);
-  }
-  return ((p.spoolId || p.filamentId) === spoolId) ? partGramsConsumed(p) : 0;
+  return KhaytReorder.partGramsForSpool(p, spoolId, partGramsConsumed);
 }
 
 /** Consumption-aware reorder suggestions modal (uses lib/reorder.js). */
@@ -1276,8 +1281,8 @@ function resolveReorderPrice(item) {
  *  on boot; no-op unless settings.autoDraftPo is on. Returns the count created. */
 function maybeAutoDraftPurchaseOrders() {
   if (!settings.autoDraftPo || typeof KhaytReorder === 'undefined') return 0;
-  const items = (typeof filterInventoryByLocation === 'function')
-    ? filterInventoryByLocation(inventory, settings.activeLocationId) : inventory;
+  // The whole shop, whichever location is on screen: this runs by itself, once, at the start.
+  const items = inventory;
   const sug = KhaytReorder.reorderSuggestions(items, printLog, {
     now: Date.now(), windowDays: 30, partGrams: partGramsConsumed, isLow: isLowStock, leadDays: 14, targetDays: 45,
   });
@@ -1331,7 +1336,7 @@ function maybeAutoDraftPurchaseOrders() {
 function openReorderSuggestions() {
   if (typeof KhaytReorder === 'undefined') { toast(t('common.feature_missing'), 'error'); return; }
   const items = (typeof filterInventoryByLocation === 'function')
-    ? filterInventoryByLocation(inventory, settings.activeLocationId) : inventory;
+    ? filterInventoryByLocation(inventory, typeof activeLocation !== 'undefined' ? activeLocation : null) : inventory;
   const sug = KhaytReorder.reorderSuggestions(items, printLog, {
     now: Date.now(), windowDays: 30, partGrams: partGramsConsumed, isLow: isLowStock, leadDays: 14, targetDays: 45,
   });
@@ -1472,33 +1477,11 @@ function openReorderSuggestions() {
  * one Map lookup a row instead of scanning every job once per spool.
  */
 function spoolReservedIndex() {
-  const out = new Map();
-  const add = (id, g) => { if (id && g) out.set(id, (out.get(id) || 0) + g); };
-  for (const o of (typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [])) {
-    if (!o || o.archived || !KhaytOrderStatus.isOpen(o)) continue;
-    for (const p of (o.parts || [])) {
-      if (!p) continue;
-      if (p.colours && p.colours.length) {
-        const q = +p.qty || 1;
-        for (const c of p.colours) if (c) add(c.filamentId, (+c.grams || 0) * q);
-      } else {
-        add(p.spoolId || p.filamentId, partGramsConsumed(p));
-      }
-    }
-  }
-  return out;
+  return new Map(Object.entries(KhaytReorder.committedByItem(printLog, { partGrams: partGramsConsumed })));
 }
 
 function getSpoolReservedGrams(spoolId, index) {
-  if (index instanceof Map) return index.get(spoolId) || 0;
-  // Key on the same id the deduction uses: the explicitly chosen spool when set,
-  // otherwise the part's filament (most parts only carry filamentId).
-  return printLog
-    .filter(o => KhaytOrderStatus.isOpen(o) && !o.archived)
-    .reduce((s, o) =>
-      s + (o.parts || [])
-        .reduce((ps, p) => ps + partGramsForSpool(p, spoolId), 0)
-    , 0);
+  return (index instanceof Map ? index : spoolReservedIndex()).get(String(spoolId)) || 0;
 }
 
 // Helper: return YYYY-MM-DD string n days from now
@@ -1558,69 +1541,30 @@ function renderMaterialCostCard() {
 function renderPipelineDemand() {
   const el = $('#pipelineDemand');
   if (!el) return;
-
-  const activeOrders = printLog.filter(o => KhaytOrderStatus.isOpen(o) && !o.archived);
-  if (activeOrders.length === 0) {
-    el.innerHTML = '';
-    return;
-  }
-
-  // Aggregate by material + colour
-  const demand = {};
-  for (const o of activeOrders) {
-    for (const p of (o.parts || [])) {
-      const mat = p.material || p.filament || '';
-      const col = p.colour || p.color || '';
-      const key = mat ? (col ? `${mat} / ${col}` : mat) : (col || t('inv.unknown_material') || 'Unknown');
-      const grams = +(p.printWeight || p.weight || 0);
-      if (!demand[key]) demand[key] = { grams: 0, count: 0, mat, col };
-      demand[key].grams += grams;
-      demand[key].count++;
-    }
-  }
-
-  const entries = Object.entries(demand)
-    .filter(([, d]) => d.grams > 0)
-    .sort((a, b) => b[1].grams - a[1].grams);
-
-  if (entries.length === 0) {
-    el.innerHTML = '';
-    return;
-  }
-
-  const rows = entries.map(([key, d]) => {
-    // Check if we have enough stock
-    const totalStock = inventory
-      .filter(spool => {
-        const spoolMat = spool.material || spool.filament || '';
-        const spoolCol = spool.colour || spool.color || '';
-        return spoolMat.toLowerCase() === d.mat.toLowerCase() &&
-               (!d.col || spoolCol.toLowerCase() === d.col.toLowerCase());
-      })
-      .reduce((s, spool) => s + (+spool.remaining || +spool.weight || 0), 0);
-    const deficit = totalStock - d.grams;
-    const color = deficit >= 0 ? 'var(--success)' : 'var(--danger)';
-    const icon  = deficit >= 0 ? _iIco('check', '✅') : _iIco('alert', '⚠');
-    return html`<div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--border);">
-      <span style="font-size:var(--fs-body, 13px);color:${color};">${icon}</span>
-      <div style="flex:1;min-width:0;">
-        <span style="font-size:var(--fs-meta, 12.5px);font-weight:500;">${key}</span>
-      </div>
-      <div style="font-size:var(--fs-meta, 12px);text-align:end;white-space:nowrap;">
-        <span style="color:var(--text);">${d.grams.toFixed(0)}g ${t('inv.needed') || 'needed'}</span>
-        <span style="color:${color};margin-inline-start:8px;font-size:var(--fs-eyebrow, 11px);">${deficit >= 0 ? `${totalStock.toFixed(0)}g ${t('inv.in_stock') || 'in stock'}` : `${Math.abs(deficit).toFixed(0)}g ${t('inv.short') || 'short'}`}</span>
-      </div>
-    </div>`;
+  // By spool, by the reorder list's own rule (lib/reorder.js demandByItem).
+  const here = (typeof filterInventoryByLocation === 'function')
+    ? new Set(filterInventoryByLocation(inventory, typeof activeLocation !== 'undefined' ? activeLocation : null).map((i) => i.id)) : null;
+  const d = KhaytReorder.demandByItem(printLog, inventory, { partGrams: partGramsConsumed, shows: (i) => !here || here.has(i.id) });
+  const spools = d.spools;
+  if (!spools.length && !d.unchosen) { el.innerHTML = ''; return; }
+  const row = (cls, name, sub, figures) => html`<div class="pd-row ${cls}">
+      <div class="pd-name">${name}${sub ? html`<span class="pd-sub">${sub}</span>` : ''}</div>
+      <div class="pd-figures">${figures}</div></div>`;
+  const rows = spools.map((r) => {
+    const unit = r.item.materialType === 'resin' ? 'mL' : t('common.grams');
+    const g = (n) => html`<bdi>${fmtCount(Math.round(n))} ${unit}</bdi>`;
+    const colour = spoolColourWord(r.item), name = r.item.material || r.item.name || t('inv.unknown_material');
+    return row(r.shortG > 0 ? 'short' : '', name, colour && !name.toLowerCase().includes(colour.toLowerCase()) ? colour : '',
+      html`${g(r.needG)} ${t('inv.needed')} <span class="pd-stock">${r.shortG > 0 ? html`${g(Math.max(1, r.shortG))} ${t('inv.short')}` : html`${g(r.haveG)} ${t('inv.in_stock')}`}</span>`);
   });
-
-  el.innerHTML = html`
-    <div class="card" style="margin-bottom:16px;border-inline-start:3px solid var(--primary);">
-      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch" style="background:var(--primary);"></span>
-        ${t('inv.pipeline_title')}
-        <span class="count" style="margin-inline-start:6px;">${activeOrders.length}</span>
-      </h3>
-      ${rows}
-    </div>`;
+  if (d.unchosen) {
+    const names = d.unchosen.jobs.map((j) => j.project || j.id), more = names.length - 3;
+    rows.push(row('unchosen', t('inv.no_spool_chosen'), names.slice(0, 3).map((n) => `\u2068${n}\u2069`).join(', ') + (more > 0 ? ' ' + t('plib.lh_more', { n: fmtCount(more) }) : ''),
+      html`<bdi>${fmtCount(Math.round(d.unchosen.needG))} ${t('common.grams')}</bdi> ${t('inv.needed')}`));
+  }
+  el.innerHTML = html`<div class="card pd-card">
+      <h3 class="card-head"><span class="swatch"></span>${t('inv.pipeline_title')} <span class="count">${countPhrase('dash.pstat_jobs_n', d.jobs, fmtCount(d.jobs))}</span></h3>
+      ${rows}</div>`;
 }
 
 // Feature F2: Render a prominent amber alert banner listing all low-stock items
@@ -1643,13 +1587,13 @@ function renderReorderAlerts() {
   const itemRows = lowItems.map(item => {
     const daysLeft = estimateDaysRemaining(item);
     const daysHtml = daysLeft !== null
-      ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:${daysLeft <= 3 ? 'var(--danger)' : 'var(--warning)'};margin-inline-start:6px;" title="${t('inv.usage_prediction') || 'Usage prediction'}">${_iIcoL('clock', '⏱', 12)}${t('inv.est_days_remaining') || 'Est.'} ${daysLeft}d</span>`
+      ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:${daysLeft <= 3 ? 'var(--danger)' : 'var(--warning)'};margin-inline-start:6px;" title="${t('inv.usage_prediction') || 'Usage prediction'}">${_iIcoL('clock', '⏱', 12)}${t('inv.est_days_remaining') || 'Est.'} ${t('maint.days_n', { n: daysLeft })}</span>`
       : '';
     const threshold = item.reorderPoint ?? settings.lowStockThreshold ?? 200;
     return html`<div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:rgba(245,166,35,0.08);border-radius:var(--radius-sm);margin-bottom:4px;flex-wrap:wrap;">
       ${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(item.color, 10))}
       <span style="flex:1;font-size:var(--fs-meta, 12.5px);font-weight:600;">${item.material}${spoolColourWord(item) ? ` — ${spoolColourWord(item)}` : ''}</span>
-      <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${Math.round(item.weight)}g / ${Math.round(threshold)}g</span>
+      <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${t('ca.grams', { n: Math.round(item.weight) })} / ${t('ca.grams', { n: Math.round(threshold) })}</span>
       ${daysHtml}
       <button class="btn small primary" data-act="reorder-alert-item" data-simple-pro="inventory" data-id="${item.id}" style="font-size:var(--fs-eyebrow, 11px);padding:2px 8px;">${t('inv.draft_po') || 'Draft PO'}</button>
     </div>`;
@@ -1702,6 +1646,17 @@ function renderInventoryLocationScopeBanner(activeLoc, shownCount, totalCount) {
 }
 
 function renderInventory() {
+  const View = window.KhaytInventoryView;
+  if (View && View.here()) {   // Khayt's own page (refined look); below is Bed Ready's
+    const loc = (typeof activeLocation !== 'undefined') ? activeLocation : null;
+    renderInventoryLocationScopeBanner(loc, filterInventoryByLocation(inventory, loc).length, inventory.length);
+    renderMaterialCostCard();
+    View.draw(invSearchTerm);
+    populateFilamentDropdown();
+    populateInvLocationField();
+    updateNotifBadge();
+    return;
+  }
   window.KhaytBedReadyUI?.renderInventoryStudioStats?.();
   renderReorderAlerts();
   renderSupplierReorderList();
@@ -1726,8 +1681,8 @@ function renderInventory() {
       const totalGrams = scopedInventory.reduce((s, item) => s + Math.max(0, +item.weight || 0), 0);
       const lowCount = scopedInventory.filter(isLowStock).length;
       valEl.innerHTML = html`
-        <span>${t('inv.total_value')}: <strong style="color:var(--success);">${fmtMoney(totalValue)}</strong></span>
-        <span style="margin-inline-start:16px;">${t('inv.total_stock')}: <strong>${fmtCount(Math.round(totalGrams))}g</strong></span>
+        <span>${t('inv.total_value')}: <strong style="color:var(--success);">${fmtPrice(totalValue)}</strong></span>
+        <span style="margin-inline-start:16px;">${t('inv.total_stock')}: <strong>${t('ca.grams', { n: fmtCount(Math.round(totalGrams)) })}</strong></span>
         ${lowCount > 0 ? html`<span style="margin-inline-start:16px; color:var(--low-stock);">${_iIcoL('alert', '⚠')}${t(lowCount === 1 ? 'inv.low_stock_count_one' : 'inv.low_stock_count_many', { n: lowCount })}</span>` : ''}
       `;
       valEl.style.display = 'flex';
@@ -1801,7 +1756,7 @@ function renderInventory() {
       const runoutBadge = fc
         ? fc.available < 0
           ? html` <span style="font-size:var(--fs-eyebrow, 10px);background:var(--danger);color:#fff;padding:1px 5px;border-radius:3px;font-weight:600;">${_iIcoL('alert', '⚠', 12)}${t('inv.overcommit_warn')}</span>`
-          : html` <span style="font-size:var(--fs-eyebrow, 10px);color:${fc.urgent ? 'var(--danger)' : 'var(--warning)'};font-weight:600;" title="${t('inv.runout_in') || 'Run-out in'} ${fc.daysRemaining} ${t('common.days') || 'days'}">${_iIcoL('trend', '📉', 12)}${fc.daysRemaining}d</span>`
+          : html` <span style="font-size:var(--fs-eyebrow, 10px);color:${fc.urgent ? 'var(--danger)' : 'var(--warning)'};font-weight:600;" title="${t('inv.runout_in') || 'Run-out in'} ${fc.daysRemaining} ${t('common.days') || 'days'}">${_iIcoL('trend', '📉', 12)}${t('maint.days_n', { n: fc.daysRemaining })}</span>`
         : '';
       const isResin = item.materialType === 'resin';
       const weightUnit = isResin ? 'mL' : t('common.grams');
@@ -2506,6 +2461,7 @@ function renderConsCategoryFilter() {
 function renderConsumables() {
   const el = $('#consumablesTable tbody');
   if (!el) return;
+  window.KhaytInventoryView?.folds?.();
   renderConsCategoryFilter();
   if (consumables.length === 0) {
     el.innerHTML = html`<tr><td colspan="5" class="empty-state">${t('cons.empty')}</td></tr>`;
@@ -2694,8 +2650,8 @@ function renderSupplierReorderList() {
       return html`<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--bg-elev);border-radius:var(--radius-sm);margin-bottom:4px;">
         ${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(item.color, 10))}
         <span style="flex:1;font-size:var(--fs-meta, 12.5px);">${[item.material, spoolColourWord(item)].filter(Boolean).join(' · ')}${item.brand ? ` — ${item.brand}` : ''}</span>
-        <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${Math.round(item.weight)}g left</span>
-        <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);white-space:nowrap;">need ~${Math.round(needed)}g</span>
+        <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${t('fm.low_left', { g: Math.round(item.weight) })}</span>
+        <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);white-space:nowrap;">${t('inv.need_about', { g: Math.round(needed) })}</span>
         <button class="btn small primary" data-act="reorder-item" data-id="${item.id}" style="font-size:var(--fs-eyebrow, 11px);padding:2px 8px;">${t('inv.reorder') || 'Order'}</button>
       </div>`;
     });
@@ -2703,7 +2659,7 @@ function renderSupplierReorderList() {
     return html`<div style="margin-bottom:10px;">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
         <span style="font-size:var(--fs-meta, 12px);font-weight:700;color:var(--text);display:inline-flex;align-items:center;">${_iIcoL('factory', '🏭')}${supName}</span>
-        ${sup?.leadDays ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${sup.leadDays}d lead time</span>` : ''}
+        ${sup?.leadDays ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('sup.lead_time')}: ${countPhrase('maint.days_n', +sup.leadDays)}</span>` : ''}
         ${phoneBtn}${webBtn}
       </div>
       ${itemRows}
@@ -2730,6 +2686,7 @@ function renderSupplierReorderList() {
 function renderSuppliers() {
   const tbody = $('#suppliersTable tbody');
   if (!tbody) return;
+  window.KhaytInventoryView?.folds?.();
   const filtered = supplierSearchTerm
     ? suppliers.filter(s => {
         const term = supplierSearchTerm.toLowerCase();
@@ -3135,12 +3092,12 @@ function appendProductParts(p) {
   const marked = (parts) => KhaytPartFromPrintFile.bareMarked(parts);
   // A product with its own rates (labour once): its parts as a job takes them,
   // without labour and packaging, which go to the order level
-  // (lib/product-pricing.js productJobParts), so the job costs what the
-  // catalogue says.
+  // (lib/product-pricing.js productJobParts): the job carries them once. A rate the product doesn't say is the one for new jobs, so with a preset
+  // marked the job can cost another figure than the catalogue shows.
   const PPr = (typeof window !== 'undefined' && window.KhaytProductPricing) || null;
   if (PPr && PPr.usesProductRates && PPr.usesProductRates(p) && p.labourPerPart !== true && PPr.productJobParts) {
     const book = { inventory, settings: typeof settings !== 'undefined' ? settings : {},
-      consumables: typeof consumables !== 'undefined' ? consumables : [] };
+      consumables: typeof consumables !== 'undefined' ? consumables : [], preset: typeof newJobPresetRow === 'function' ? newJobPresetRow() : null };
     // The same product added AGAIN is one line of N (Turki, Nov 19): prep
     // once and post per finished piece only work out if the cart holds one
     // group for it. Merged only when that group's parts are still exactly as
@@ -3176,7 +3133,7 @@ function appendProductParts(p) {
     // never carried. Written onto the job's part, as the calculator writes all
     // seven on every part it saves, so the job records what it was charged.
     const PRt = (typeof window !== 'undefined' && window.KhaytPrintRates) || null;
-    const rated = PRt ? PRt.withRates(part, { settings: typeof settings !== 'undefined' ? settings : {} }) : part;
+    const rated = PRt ? PRt.withRates(part, { settings: typeof settings !== 'undefined' ? settings : {}, preset: typeof newJobPresetRow === 'function' ? newJobPresetRow() : null }) : part;
     // Unmarked (no labourPerLine): a product without rates keeps the old
     // labour sum, as the catalogue costs it, until "Use the new cost".
     const partCopy = { ...rated, id: uid('PRT') };
@@ -3254,7 +3211,7 @@ function mergeProductAgain(p, PPr, book) {
 let cartCatalogPrice = null; // { text, products, ids, taken }
 let catalogPriceEnded = false; // the cart changed, so the calculated price took over: said until a price is typed or the cart is empty
 /** The cart's parts now, a part still in the form included (it has no id, so it is never one of ours). */
-const cartBefore = () => currentBuild.slice().concat(typeof formHasPendingPart === 'function' && formHasPendingPart() ? [{}] : []);
+const cartBefore = () => currentBuild.slice().concat(typeof formHasPendingPart === 'function' && formHasPendingPart() && !formIsExample() ? [{}] : []);
 
 /** The price of these products in the job's currency, as the field holds it, or null. */
 function catalogPriceText(list) {
@@ -3839,7 +3796,8 @@ function openProductEditor(productId = null) {
               <option value="">${t('pe.no_print_file') || '— none —'}</option>
               ${(typeof printFiles !== 'undefined' ? printFiles : [])
                 // An archived model is offered only to the part that already names it.
-                .filter((f) => part.printFileId === f.id || !(typeof KhaytLibraryArchive !== 'undefined' && KhaytLibraryArchive.isArchived(f)))
+                .filter((f) => part.printFileId === f.id || !(typeof KhaytLibraryArchive !== 'undefined' && KhaytLibraryArchive.isArchived(f))
+                  && (typeof KhaytLinkedUI === 'undefined' || KhaytLinkedUI.shown([f]).length > 0))
                 .map((f) =>
                 html`<option value="${f.id}"${part.printFileId === f.id ? ' selected' : ''}>${f.name || f.originalName || f.id}</option>`)}
             </select>
@@ -4567,18 +4525,13 @@ function computeMaterialForecast() {
   const now = new Date();
   const thirtyDaysAgo = new Date(now); thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
   const thirtyAgoStr = localDateStr(thirtyDaysAgo);
+  const reserved = spoolReservedIndex();
 
   for (const item of inventory) {
     // Sum weight queued (non-completed, non-quote orders using this material)
-    let queued = 0;
+    let queued = getSpoolReservedGrams(item.id, reserved);
     for (const o of printLog) {
-      if (KhaytOrderStatus.isFinished(o) || o.status === 'quote') continue;
-      for (const p of (o.parts || [])) {
-        queued += partGramsForSpool(p, item.id); // colour-aware: splits multicolour parts per spool
-      }
-      if (!o.parts || o.parts.length === 0) {
-        if (o.material && o.material === item.material) queued += (+o.weight || 0);
-      }
+      if (KhaytReorder.reserves(o) && !(o.parts || []).length && o.material && o.material === item.material) queued += (+o.weight || 0);
     }
     const available = (item.weight || 0) - queued;
 
@@ -4633,18 +4586,22 @@ function renderProductTierChips(product) {
 /* ============================================================
    Reorder reminder (inventory low-stock)
    ============================================================ */
-async function batchGenPOs() {
+/** `rows`: Khayt's Running short list (lib/reorder.js runningShort), each with its amount; what is already on order is left out. */
+async function batchGenPOs(rows) {
   // Scope reorder generation to the active location (+ unassigned stock).
   const activeLoc = (typeof activeLocation !== 'undefined') ? activeLocation : null;
-  const lowStockItems = filterInventoryByLocation(inventory, activeLoc).filter(isLowStock);
+  const amounts = new Map((rows || []).map((r) => [r.item.id, r.orderG]));
+  const lowStockItems = rows ? rows.filter((r) => !r.ordered).map((r) => r.item)
+    : filterInventoryByLocation(inventory, activeLoc).filter(isLowStock);
   if (lowStockItems.length === 0) {
-    toast(t('po.none_needed'), 'info');
+    toast(t(rows && rows.length ? 'inv.all_on_order' : 'po.none_needed'), 'info');
     return;
   }
+  const amountOf = (item) => amounts.get(item.id) || item.reorderQty || 1000;
   // Group by supplier
   const bySupplier = {};
   for (const item of lowStockItems) {
-    const key = item.supplier || '—';
+    const key = (suppliers.find((s) => s.id === item.supplierId) || {}).name || item.supplier || '—';
     if (!bySupplier[key]) bySupplier[key] = [];
     bySupplier[key].push(item);
   }
@@ -4654,7 +4611,7 @@ async function batchGenPOs() {
         <td>${sup}</td>
         <td>${item.material}</td>
         <td>${Math.round(item.weight || 0)}g</td>
-        <td>${Math.round(item.reorderQty || 1000)}g</td>
+        <td>${Math.round(amountOf(item))}g</td>
       </tr>`)
   );
   const confirmed = await new Promise(resolve => {
@@ -4684,9 +4641,10 @@ async function batchGenPOs() {
   });
   if (!confirmed) return;
   for (const item of lowStockItems) {
-    createPurchaseOrder(item);
+    if (rows) createPurchaseOrder(item, { qty: amountOf(item), silent: true }); else createPurchaseOrder(item);
   }
   saveAll();
+  if (rows) renderInventory();
   renderPurchaseOrders();
   toast(t('po.batch_done', { n: lowStockItems.length }), 'success');
 }
@@ -4710,6 +4668,7 @@ function createPurchaseOrder(item, opts) {
   purchaseOrders.unshift(po);
   if (opts && opts.silent) return po; // caller batches save/render/toast
   saveAll();
+  if (window.KhaytInventoryView?.here?.()) renderInventory();   // the row says "On order"
   renderPurchaseOrders();
   toast(t('po.created_toast'), 'success');
   return po;
@@ -4754,6 +4713,7 @@ function poSuspectBannerHtml() {
 function renderPurchaseOrders() {
   const sec = $('#poSection');
   if (!sec) return;
+  window.KhaytInventoryView?.folds?.();
   const relevant = purchaseOrders.filter(po => {
     if (poStatusFilter && po.status !== poStatusFilter) return false;
     if (poSearchTerm) {
@@ -4870,10 +4830,10 @@ function renderPurchaseOrders() {
   if (poStatusSelEl) poStatusSelEl.addEventListener('change', (e) => { poStatusFilter = e.target.value; renderPurchaseOrders(); });
 }
 
-function openReorderModal(itemId) {
+function openReorderModal(itemId, qty) {
   const item = inventory.find(i => i.id === itemId);
   if (!item) return;
-  const orderQty = item.reorderQty || 1000;
+  const orderQty = qty > 0 ? qty : item.reorderQty || 1000;
   const defaultMsg = t('inv.reorder_msg', { material: item.material, weight: Math.round(item.weight) })
     .replace(/\.$/, '') + `. Please send ${orderQty}g. Thank you!`;
   const supplierOptions = suppliers.map(s =>
@@ -5043,7 +5003,8 @@ function exportInventoryCsv() {
       spool.colorName || spool.color || '',
       spool.brand || '',
       +spool.weight  || 0,
-      +spool.remaining !== undefined ? +spool.remaining : +spool.weight || 0,
+      // `weight` is what's left, the figure every print lowers; `remaining` is only the phone's copy of it.
+      +spool.weight || 0,
       spool.costPerGram != null ? (+spool.costPerGram).toFixed(4) : '',
       spool.location || '',
       isLowStock(spool) ? 'Yes' : 'No'   // use the shared check (<=, per-item reorderPoint)

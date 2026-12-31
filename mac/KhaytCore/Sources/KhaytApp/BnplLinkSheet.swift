@@ -30,7 +30,8 @@ struct BnplLinkSheet: View {
             if let job {
                 HStack {
                     Text(shop.words.callIt("bnpl.amount_label")).foregroundStyle(.secondary)
-                    Text(Money.text(job.owedInOwnCurrency, job.currency)).monospacedDigit()
+                    let code = shop.jobMoneyCode(job)
+                    Text(Money.text(job.owedInOwnCurrency, code, digits: CurrencyDigits.minor(code))).monospacedDigit()
                 }
             }
             let offered = shop.bnplProvidersOffered
@@ -68,6 +69,11 @@ struct BnplLinkSheet: View {
             }
             if let out = made[provider] {
                 if let url = out.url {
+                    if let asks = out.asks {
+                        Text(shop.words.callIt("bnpl.asks", ["amount": .string(asks)]))
+                            .font(TypeScale.body())
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text(verbatim: url)
                         .font(TypeScale.caption().monospaced())
                         .textSelection(.enabled)

@@ -402,3 +402,24 @@ test('the worker lists plates and writes a split plate to the path it is given',
     assert.ok(!fs.existsSync(out + '2'), 'nothing written for a refusal');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the boxes of parts measured outside travel with the plate that is taken out', () => {
+  const box = (x, y) => [x, y, x + 10, y + 10];
+  const at = (m) => itemsOf(m.data.toString('utf8')).map((i) => [i.t[9], i.t[10]]);
+  const members = () => hostileGeometry(SRC);
+  const rootOf = (list) => list.find((m) => /3D\/3dmodel\.model$/.test(m.name));
+  const src = members(), all = at(rootOf(src));
+  const boxes = all.map(([x, y]) => box(x, y));
+  for (const plate of [1, 2, 3]) {
+    const list = members();
+    rootOf(list).boxes = boxes.map((b, i) => (plate === 2 && i === 2 ? null : b));
+    const r = plates.extractPlateMembers(list, plate);
+    assert.ok(r.ok, r.error);
+    const root = rootOf(r.members), now = at(root);
+    assert.equal(root.boxes.length, now.length, `plate ${plate}`);
+    root.boxes.forEach((b, i) => { if (b) assert.deepEqual(b.map((v) => Math.round(v * 1e6) / 1e6), box(...now[i]), `plate ${plate} item ${i}`); });
+  }
+  const list = members();
+  rootOf(list).boxes = boxes.slice(1);   // not one per item: it can't be said whose they are
+  assert.equal(rootOf(plates.extractPlateMembers(list, 2).members).boxes, undefined);
+});

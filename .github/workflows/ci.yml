@@ -434,6 +434,9 @@ jobs:
 
       - name: E2E smoke (a saved product price never changes silently)
         run: xvfb-run -a npm run test:e2e:pricekeep
+
+      - name: E2E smoke (the calculator's example is no part of a copied job)
+        run: xvfb-run -a npm run test:e2e:calcexample
       - name: E2E smoke (Simple mode follows SIMPLE_MAP)
         run: xvfb-run -a npm run test:e2e:simplemap
       - name: E2E smoke (Simple's Loyalty, Expenses and Money)

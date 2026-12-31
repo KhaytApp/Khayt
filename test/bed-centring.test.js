@@ -91,10 +91,13 @@ test('a host that keeps the mesh: a bigger bed needs no measuring; a smaller one
   assert.deepEqual(xyz(go(byName(down, [[105, 105, 165, 165]]), 'bambu-a1-mini')), xyz(go(down, 'bambu-a1-mini')));
 });
 
+/** Without the signature a file for a Bambu gets: Bambu Studio reads the settings of its own files only. */
+const unsigned = (xml) => xml.replace('<metadata name="Application">BambuStudio-02.01.01.52</metadata>', '');
+
 test('the same bed size changes no item, no tower and says nothing', () => {
   const src = project(256, [[0, 40, 40, 20, 20], [1, 40, 40, 20, 20]], { wipe_tower_x: ['200'], wipe_tower_y: ['250'] });
   const r = go(src, 'bambu-x1c');
-  assert.equal(text(r, /3dmodel\.model$/), String(src[0].data));
+  assert.equal(unsigned(text(r, /3dmodel\.model$/)), String(src[0].data));
   assert.deepEqual([cfg(r).wipe_tower_x, cfg(r).wipe_tower_y, r.report.centred, codes(r)], [['200'], ['250'], undefined, []]);
 });
 
@@ -207,4 +210,16 @@ test('a preset\'s excluded area: rectangles by four, anything else as one outlin
   const ring = ['0x0', '255x0', '255x255', '0x255', '2x2', '2x253', '253x253', '253x2'];
   assert.equal(MF.excludedAreas(ring).length, 1, 'one inside the other is a ring, not two boxes');
   assert.deepEqual([MF.excludedAreas(['0x0']), MF.excludedAreas(null)], [[], []]);
+});
+
+test('a big model split over files keeps what the host measured of it when its producer is written', () => {
+  // The Mac hands such a root model over as text, with the boxes it measured: writing Application in dropped them.
+  const root = '<?xml version="1.0"?><model unit="millimeter"><resources><object id="2"><components><component p:path="/3D/Objects/a.model" objectid="1"/></components></object></resources><build><item objectid="2" transform="1 0 0 0 1 0 0 0 1 135 135 0"/></build></model>';
+  const r = go([
+    { name: 'Metadata/project_settings.config', data: JSON.stringify({ printer_model: 'Snapmaker U1', nozzle_diameter: ['0.4'], printable_area: bed(270, 270), enable_prime_tower: '0', filament_colour: ['#FF0000'], filament_type: ['PLA'] }) },
+    { name: 'Metadata/model_settings.config', data: '<?xml version="1.0"?><config><plate><metadata key="plater_id" value="1"/><model_instance><metadata key="object_id" value="2"/><metadata key="instance_id" value="0"/></model_instance></plate></config>' },
+    { name: '3D/3dmodel.model', size: root.length, data: root, unit: 'millimeter', boxes: [[105, 105, 165, 165]] },
+    { name: '3D/Objects/a.model', size: 5e6 },
+  ], 'bambu-a1-mini');
+  assert.deepEqual([xyz(r), codes(r)], [[[90, 90, 0]], []]);
 });

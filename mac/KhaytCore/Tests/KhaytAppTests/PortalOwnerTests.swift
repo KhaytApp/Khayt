@@ -140,13 +140,15 @@ struct PortalOwnerTests {
     func ownerRoutes() async throws {
         let engine = try KhaytEngine()
         CloudStub.reset([
-            "DELETE /v1/shops/S1/published/t1": (200, #"{"ok":true}"#),
+            "DELETE /v1/shops/S1/published/t1": (200, #"{"ok":true,"held":{"kind":"quote","action":null,"payment":{"status":"paid"}}}"#),
             "GET /v1/shops/S1/published": (200, #"{"items":[{"token":"t1","action":{"type":"approve"},"payment":{"status":"paid"}}]}"#),
             "GET /v1/shops/S1/published/t1/messages": (200, #"{"messages":[{"from":"shop","text":"b","at":2},{"from":"customer","text":"a","at":1}]}"#),
             "POST /v1/shops/S1/published/t1/message": (200, #"{"ok":true}"#),
         ])
         let s = CloudStub.session()
-        try await PortalClient.unpublish(pubToken: "t1", baseUrl: Self.base, shopId: "S1", token: "b", engine: engine, session: s)
+        let held = try await PortalClient.unpublish(pubToken: "t1", baseUrl: Self.base, shopId: "S1", token: "b", engine: engine, session: s)
+        #expect(held == .object(["token": .string("t1"), "kind": .string("quote"), "action": .null,
+                                 "payment": .object(["status": .string("paid")])]), "what the page held as it went")
         let items = try await PortalClient.listPublished(baseUrl: Self.base, shopId: "S1", token: "b", engine: engine, session: s)
         let thread = try await PortalClient.messages(pubToken: "t1", baseUrl: Self.base, shopId: "S1", token: "b", engine: engine, session: s)
         try await PortalClient.reply(pubToken: "t1", text: "hello", baseUrl: Self.base, shopId: "S1", token: "b", engine: engine, session: s)
@@ -189,7 +191,9 @@ struct PortalOwnerTests {
             let words = Words()
             await words.load(lang, engine: engine)
             for key in ["cloud.portal_approved", "cloud.portal_approved_advanced", "cloud.portal_declined",
-                        "cloud.portal_declined_earlier", "cloud.portal_deposit_paid", "cloud.portal_no_response"] {
+                        "cloud.portal_declined_earlier", "cloud.portal_deposit_paid", "cloud.portal_no_response",
+                        "cloud.portal_approved_earlier", "cloud.portal_approved_behind", "cloud.portal_approved_gave_up",
+                        "cloud.portal_approved_unpriced", "cloud.portal_declined_new"] {
                 #expect(words.callIt(key) != key, "\(lang): \(key)")
             }
         }

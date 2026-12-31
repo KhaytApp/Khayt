@@ -86,7 +86,7 @@ extension Shop {
         return words.callIt("quote.followup_msg", [
             "name": .string(name), "id": .string(job.id),
             "project": .string(job.project.isEmpty ? job.reference : job.project),
-            "total": .string(Money.text(job.price, job.currency.isEmpty ? currency : job.currency)),
+            "total": .string(Money.text(job.price, jobMoneyCode(job), digits: CurrencyDigits.minor(jobMoneyCode(job)))),
             "expires": .string(expires),
         ])
     }
@@ -101,6 +101,7 @@ extension Shop {
             moveProblem = words.callIt("mac.move_gone"); return
         }
         if let why = priceNotSet(id) { moveProblem = why; return }
+        if let why = await storeRefuses(id, .followUp) { moveProblem = why.isEmpty ? nil : why; return }
         guard let phone = clientRecord(for: job)?.client.phone,
               !phone.filter(\.isNumber).isEmpty else {
             moveProblem = words.callIt("quote.followup_no_phone"); return

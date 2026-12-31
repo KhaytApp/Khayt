@@ -227,20 +227,36 @@ extension Shop {
         return PaymentPlanRules.rowPayment(plan, rowId: rowId, owedNow: c.owedNow, places: c.places)
     }
 
+    /// Money goes onto the row the person SAW: a plan that changed elsewhere since the sheet
+    /// opened takes no payment through it, whether or not anything was typed here.
+    private func planUnmoved(_ opened: [JSONValue]?, _ c: PlanContext) throws {
+        if let opened, opened != PaymentPlanRules.rows(c.before) {
+            throw MoveRefused(sentence: ListClash.sentence(.plan, words))
+        }
+    }
+
     /// Save the draft (`applyPlan`). Refused: nothing written, the rule's words in `moveProblem`.
     @discardableResult
-    func savePlan(_ id: Order.ID, rows: [PlanDraftRow]) async -> Bool {
+    func savePlan(_ id: Order.ID, rows: [PlanDraftRow], opened: [JSONValue]? = nil) async -> Bool {
         await writeToOneOrder(id, named: words.callIt("ppd.title"), as: .person("invoicing", "edit")) { order, engine, root in
             let c = try await self.planContext(order, root, engine)
+            let stored = PaymentPlanRules.rows(c.before), typed = rows.map(\.json)
+            if let opened, opened != stored {
+                // Nothing typed here, or the same typed there: the book's plan is the plan.
+                if typed == opened || typed == stored { return OneOrderEdit(order: order) }
+                throw MoveRefused(sentence: ListClash.sentence(.plan, self.words))
+            }
             return OneOrderEdit(order: .object(try self.planSaved(rows, c)))
         }
     }
 
     /// Stamp a row that money already recorded pays (`coverRow`): no money moves.
     @discardableResult
-    func coverPlanRow(_ id: Order.ID, rows: [PlanDraftRow], rowId: JSONValue, today: String? = nil) async -> Bool {
+    func coverPlanRow(_ id: Order.ID, rows: [PlanDraftRow], rowId: JSONValue, today: String? = nil,
+                      opened: [JSONValue]? = nil) async -> Bool {
         await writeToOneOrder(id, named: words.callIt("ppd.cover"), as: .person("invoicing", "edit")) { order, engine, root in
             let c = try await self.planContext(order, root, engine)
+            try self.planUnmoved(opened, c)
             var after = try self.planForRow(rows, c)
             if let code = PaymentPlanRules.cover(&after, rowId: rowId, today: today ?? Self.localDay(), places: c.places) {
                 throw MoveRefused(sentence: self.planRefusal(code, currency: c.currency))
@@ -254,11 +270,14 @@ extension Shop {
     /// Record payment's own write, then the row stamped paid by it. One write:
     /// the plan, its base, the payment, its status and its payment log row.
     @discardableResult
-    func recordPlanRow(_ id: Order.ID, rows: [PlanDraftRow], rowId: JSONValue, method: String, paidAt: String) async -> Bool {
+    func recordPlanRow(_ id: Order.ID, rows: [PlanDraftRow], rowId: JSONValue, method: String, paidAt: String,
+                       opened: [JSONValue]? = nil) async -> Bool {
         guard permitted("invoicing", "edit") else { return false }
+        await storeOrderFirstSynced(id)
         var outward = PaymentOutward()
         let wrote = await writeToOneOrder(id, named: words.callIt("ppd.record"), as: .person("invoicing", "edit")) { order, engine, root in
             let c = try await self.planContext(order, root, engine)
+            try self.planUnmoved(opened, c)
             let plan = try self.planForRow(rows, c)
             let total: Double
             let taken: Double
@@ -277,7 +296,7 @@ extension Shop {
             guard case .object(var after) = done.order else { throw MoveRefused(sentence: self.words.callIt("mac.move_gone")) }
             PaymentPlanRules.stamp(&after, rowId: rowId, method: method, paidAt: paidAt, taken: taken, places: c.places)
             outward = out
-            return OneOrderEdit(order: .object(after))
+            return OneOrderEdit(order: .object(after), settings: out.settings)
         }
         guard wrote else { return false }
         await afterPayment(id, outward)

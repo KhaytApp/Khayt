@@ -564,6 +564,33 @@ extension Shop {
         return .ok
     }
 
+    /// An owner's PIN, or this shop's recovery code, for one thing done now (a restore that brings other people).
+    /// Asked of the book on disk, the lock on or off, and of an owner signed in too, as `switchLockOff` does.
+    func proveOwner(_ typed: String, recovery: Bool, now: Date = Date()) async -> (SignInResult, OwnerProof?) {
+        guard let build = source.build else { return (.noPin, nil) }
+        if let until = await lockCooldown(now: now) { return (.coolingDown(until: until), nil) }
+        let book = await Shop.readBookOffMain(build.storeURL)
+        let hashes: [(id: String, hash: String)], plain: String
+        if recovery {
+            guard case .object(let s)? = book["settings"], case .string(let code)? = s["recoveryCodeHash"],
+                  PinHash.isManaged(code) else { return (.noPin, nil) }
+            hashes = [("", code)]
+            plain = Self.normalizeRecoveryCode(typed)
+        } else {
+            hashes = PeopleOwner.ownerPins(book).filter { PinHash.isManaged($0.hash) }
+            plain = typed
+            guard !hashes.isEmpty else { return (.unreadable, nil) }
+        }
+        let matched = await PinWork.run { hashes.filter { PinHash.verify(plain, $0.hash) }.map(\.id) }
+        guard !matched.isEmpty else {
+            await recordWrongPin(now: now)
+            if let until = await lockCooldown(now: now) { return (.coolingDown(until: until), nil) }
+            return (.wrong, nil)
+        }
+        clearWrongPins()
+        return (.ok, OwnerProof(people: matched.filter { !$0.isEmpty }))
+    }
+
     private func writeLockSwitch(_ on: Bool) async {
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return }
         do {
@@ -607,6 +634,13 @@ extension Shop {
         if case .string(let h)? = settingsDict["recoveryCodeHash"] { return PinHash.isManaged(h) }
         return false
     }
+}
+
+/// An owner's PIN was given a moment ago. Only `Shop.proveOwner` makes one, and it serves one restore.
+struct OwnerProof: Sendable {
+    /// Whose PIN it was; nobody's for the recovery code. Two owners may have the same one.
+    let people: [String]
+    fileprivate init(people: [String]) { self.people = people }
 }
 
 /// PIN hashing off the main actor AND off the cooperative pool.

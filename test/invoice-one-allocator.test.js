@@ -151,7 +151,7 @@ test('the window takes every number from main (source pins)', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const inv = read('renderer/invoicing.js');
   assert.match(inv, /async function nextInvoiceNumber\(\) \{\s*if \(hasMainNumbers\(\)\) return \(await numbersFromMain\(\{ op: 'invoice'/);
-  assert.match(inv, /if \(hasMainNumbers\(\)\) \{ Promise\.resolve\(\)\.then\(\(\) => ensureNumberOnDisk\(order\.id\)\); return true; \}/);
+  assert.match(inv, /if \(hasMainNumbers\(\)\) \{[\s\S]{0,400}?ensureNumberOnDisk\(order\.id, \{ person: !auto \}\)\)\);\s*return true;/);
   assert.match(read('renderer/app-boot.js'), /if \(!\(order\.invoiceNum \|\| order\.invoiceNumber\) && typeof ensureNumberOnDisk === 'function'\) await ensureNumberOnDisk\(id\);/);
   assert.doesNotMatch(read('renderer/app-boot.js'), /order\.invoiceNum = nextInvoiceNumber\(\)/);
   assert.match(read('renderer/lan-owed-drain.js'), /await ensureNumberOnDisk\(order\.id\)/);

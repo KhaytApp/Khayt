@@ -76,6 +76,7 @@ struct LibraryGrid: View {
             } else {
                 grid
             }
+            LibraryHiddenLine(shop: shop)
         }
     }
 
@@ -1055,6 +1056,29 @@ enum PaletteTips {
     static func swaps(_ file: LibraryFile, _ words: Words) -> String? {
         guard file.swapsKnownGuess, file.swaps > 0 else { return nil }
         return words.callIt("mac.lib_swaps_tip", ["n": .number(Double(file.swaps))])
+    }
+}
+
+/// The end of the Library: how many of the shop's linked models this Mac doesn't show, and the way back
+/// (the desktop's line, plib.hidden_here).
+struct LibraryHiddenLine: View {
+    let shop: Shop
+
+    var body: some View {
+        let hidden = shop.hiddenModels.count
+        if hidden > 0 {
+            HStack(spacing: 10) {
+                Text(shop.words.callIt("plib.hidden_here", ["n": .string(Format.count(hidden))]))
+                    .font(TypeScale.body())
+                    .foregroundStyle(.secondary)
+                Button(shop.words.callIt("plib.hidden_show")) { Task { await shop.showHiddenModels() } }
+                    .controlSize(.small)
+                    .disabled(!shop.canWrite || shop.libraryMoveBusy)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Metric.screen)
+            .padding(.vertical, 8)
+        }
     }
 }
 

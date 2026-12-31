@@ -35,6 +35,13 @@ struct IntakeSheet: View {
         var estimatedValue = 0.0
         var reminderDate = ""
         var status = "active"
+
+        /// As the shared rule reads them (`lib/intake-queue.js saveItem`).
+        var record: [String: JSONValue] {
+            ["project": .string(project), "clientId": .string(clientId), "priority": .string(priority),
+             "notes": .string(notes), "estimatedValue": .number(estimatedValue),
+             "reminderDate": .string(reminderDate), "status": .string(status)]
+        }
     }
 
     struct Reminding: Identifiable {
@@ -310,15 +317,14 @@ struct IntakeEditor: View {
     private func save() {
         var out = f
         out.reminderDate = hasReminder ? Shop.localDay(reminder) : ""
-        let fields: [String: JSONValue] = [
-            "project": .string(out.project), "clientId": .string(out.clientId),
-            "priority": .string(out.priority), "notes": .string(out.notes),
-            "estimatedValue": .number(out.estimatedValue), "reminderDate": .string(out.reminderDate),
-            "status": .string(out.status),
-        ]
+        let fields = out.record
         let id = editing.itemId
+        // As the form shows it: a stored date the picker can't read is no change of anybody's.
+        var was = editing.fields
+        was.reminderDate = Order.day(was.reminderDate).map(Shop.localDay) ?? ""
+        let opened = id == nil ? nil : was.record
         Task {
-            if let refused = await shop.saveIntake(id, fields: fields) { problem = refused; return }
+            if let refused = await shop.saveIntake(id, fields: fields, opened: opened) { problem = refused; return }
             said(nil)
             dismiss()
         }

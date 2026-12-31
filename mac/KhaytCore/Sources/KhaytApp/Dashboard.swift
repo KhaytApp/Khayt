@@ -137,7 +137,8 @@ struct Dashboard: View {
         // Quotes sent and not approved, invoices past their grace: the shop's
         // own chase lists, which are opt-in and absent when empty.
         if shop.lockAllows("analytics", "view"), ToChase(shop: shop).hasRows {
-            TodaySection(shop.words.callIt("mac.waiting_customers")) { ToChase(shop: shop) }
+            // Each list has its own heading; one more above both stood there with nothing under it.
+            ToChase(shop: shop)
         }
     }
 }
@@ -596,6 +597,8 @@ enum NeedsAttentionAction {
         case "nozzle": "wrench.adjustable"
         case "stock": "circle.dashed"
         case "portal": "exclamationmark.icloud"
+        case "approval_held": "hourglass"
+        case "store_over": "percent"
         case "bnpl_unapplied": "creditcard.trianglebadge.exclamationmark"
         default: "clock.badge.exclamationmark"
         }
@@ -659,7 +662,7 @@ private struct NeedsAttention: View {
         /// attention, a machine is the shop's own business.
         private var tint: Color {
             switch item.kind {
-            case "stock": Khayt.attention
+            case "stock", "approval_held", "store_over": Khayt.attention
             case "machine", "nozzle": Khayt.brand
             default: Khayt.late
             }
@@ -676,7 +679,7 @@ private struct NeedsAttention: View {
                 TodayTile(symbol: NeedsAttentionAction.symbol(item.kind), tint: tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(TypeScale.title()).lineLimit(1)
+                        .font(TypeScale.title()).lineLimit(item.kind == "store_over" ? 3 : 1)
                     HStack(spacing: 6) {
                         Text(subtitle).monospacedDigit().foregroundStyle(.secondary)
                         if let late = item.daysLate, late > 0 {
@@ -688,7 +691,8 @@ private struct NeedsAttention: View {
                                 .monospacedDigit().foregroundStyle(ink)
                         }
                     }
-                    .font(TypeScale.body()).lineLimit(1)
+                    // A sentence that says what to do is never cut to one line.
+                    .font(TypeScale.body()).lineLimit(item.kind == "approval_held" ? 3 : 1)
                 }
                 Spacer(minLength: 8)
                 // And the thing that fixes it: every row knows which screen.
@@ -704,7 +708,7 @@ private struct NeedsAttention: View {
         /// refused, the desktop's sentence about it (dash.attn_portal).
         private var title: String {
             let name = item.name.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
-            if item.kind == "bnpl_unapplied", let said = item.variant { return said }
+            if ["bnpl_unapplied", "portal", "store_over"].contains(item.kind), let said = item.variant { return said }
             return item.kind == "portal" ? shop.words.callIt("dash.attn_portal", ["name": .string(name)]) : name
         }
 
@@ -713,7 +717,7 @@ private struct NeedsAttention: View {
         /// machine, the figure it went past for a nozzle.
         private var subtitle: String {
             switch item.kind {
-            case "stock": return item.variant ?? ""
+            case "stock", "approval_held": return item.variant ?? ""
             case "machine":
                 return item.state.map { shop.words.callIt("mac.attn_state_\($0)") } ?? ""
             case "nozzle":

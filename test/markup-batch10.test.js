@@ -23,6 +23,10 @@ const alertIcons = (doc) => doc.querySelectorAll('#reorderAlertsSection svg, #in
 
 function page(state) {
   const dom = setupDom();
+  // The low-stock alert and the reorder list by supplier are Bed Ready's page now (bedready.html);
+  // Khayt's own says both in Running short (test/inventory-refined.test.js).
+  document.getElementById('invRunningShort')?.remove();
+  document.getElementById('inventory-tab').insertAdjacentHTML('afterbegin', '<div id="reorderAlertsSection"></div><div id="supplierReorderList"></div>');
   dom.loadI18n();
   require('../renderer/format.js');
   require('../renderer/currency.js');

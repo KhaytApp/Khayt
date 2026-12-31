@@ -1,0 +1,1 @@
+- Medusa: the file for your store now also sends whether an order was cancelled, how much was paid or given back, and when. Copy it again from Khayt's Integrations page to get this; the file you have now keeps working.

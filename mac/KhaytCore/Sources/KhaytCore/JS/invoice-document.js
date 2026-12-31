@@ -25,6 +25,15 @@
 (function (global) {
 
   /**
+   * A PART'S MATERIAL, AS IT IS SHOWN (material words). Up to 4.17.2 the calculator saved the text of its spool list
+   * as the part's material, and that list marks a low spool with a warning sign: jobs hold "PLA Black ⚠", and
+   * invoices printed it (Dev Hub, Dec 24 2026). The saved record is never changed; whatever shows, prints, sends or
+   * groups by a material asks here. Only that sign, at the end of a material: a job's own text joins its parts'
+   * with commas. Cases: test/fixtures/material-words-vectors.json, shared with the Mac and the iPhone.
+   */
+  const shownMaterial = (m) => (typeof m === 'string' ? m.replace(/\s*\u26a0\ufe0f?\s*(?=,|$)/g, '') : m);
+
+  /**
    * The date formatter, however this file happens to be loaded. Both hosts
    * assign `KhaytPrintDate` onto the global before this module runs; `require`
    * is the Node path, and there is no `require` under JavaScriptCore.
@@ -533,13 +542,44 @@ function chargesNoTax(settings) {
 }
 
 /**
+ * Is this paper a ZATCA one: "Simplified tax invoice" or "Tax invoice", with its QR (Dev Hub, Dec 24 2026)? The switch
+ * is on AND VAT is charged. With no VAT it is a plain "Invoice" without the QR. An ISSUED invoice keeps what its paper
+ * said: only one stamped `untaxed` (stampInvoiceTax, invoices issued from this version on) is a plain one; a numbered
+ * one without that mark was printed as a tax invoice and still is. Not issued yet: today's settings.
+ * Two were given out WITHOUT the code and stay so: one first issued with ZATCA off (`ownWords`), and in a book whose
+ * missing switch Khayt filled in (`zatcaAssumed`, sayZatca) a numbered one without a kind.
+ */
+function zatcaPaper(order, settings) {
+  if (!(settings && settings.enableZatca)) return false;
+  const o = order || {}, st = o.invoiceTax && typeof o.invoiceTax === 'object' ? o.invoiceTax : null;
+  const numbered = !!(o.invoiceNumber || o.invoiceNum);
+  if (numbered && settings.zatcaAssumed === true && !o.invoiceType) return false;
+  if (st) return st.untaxed !== true && st.ownWords !== true;
+  return numbered || !chargesNoTax(settings);
+}
+
+/**
+ * A book from before the default changed never stored the ZATCA switch: it is On only when the book charges VAT
+ * (Dev Hub, Dec 25). Written out once, in place, with `zatcaAssumed` beside it, which stays for good: it is what
+ * tells an invoice a Mac gave out without the code. Nothing is written otherwise. Returns whether the switch is on.
+ */
+function sayZatca(settings) {
+  if (!settings || typeof settings !== 'object') return false;
+  if (settings.enableZatca !== undefined && settings.enableZatca !== null) return !!settings.enableZatca;
+  if (settings.settingsLostAt || chargesNoTax(settings)) return false;
+  settings.enableZatca = true;
+  settings.zatcaAssumed = true;
+  return true;
+}
+
+/**
  * What the invoice is called, by the type the ZATCA XML reports for it (#2930 read: the title must
  * never say "Tax invoice" on an invoice reported as simplified). Under ZATCA: 'standard' →
  * doc.tax_invoice, anything else (the stamp, or today's default) → doc.simplified_tax_invoice.
- * Without ZATCA: doc.invoice.
+ * Without ZATCA, or when no VAT is charged (zatcaPaper): doc.invoice.
  */
 function invoiceTitleKeyOf(order, settings) {
-  if (!(settings && settings.enableZatca)) return 'doc.invoice';
+  if (!zatcaPaper(order, settings)) return 'doc.invoice';
   return order && order.invoiceType === 'standard' ? 'doc.tax_invoice' : 'doc.simplified_tax_invoice';
 }
 
@@ -741,7 +781,8 @@ function invoicePaidRows(order, profile, ctx) {
   const carried = P && typeof P.carriedInOf === 'function' ? (+P.carriedInOf(o, book) || 0) : 0;
   const received = (+o.paidAmount || 0) + (+o.giftCardDiscount || 0) + carried;
   const Cur = (typeof globalThis !== 'undefined') ? globalThis.KhaytCurrencies : undefined;
-  const code = o.currency || (book.settings && book.settings.currency) || '';
+  const code = (typeof M.orderCurrency === 'function' ? M.orderCurrency(o, book) : o.currency)
+    || (book.settings && book.settings.currency) || '';
   let digits = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
   if (!Number.isInteger(digits) || digits < 0) digits = 2;
   // The slack: half a unit (what the owed rule forgives: JPY 999.6 received prints Paid 1000) plus the half
@@ -944,6 +985,15 @@ function invoiceHtml(order, ctx) {
   // site, nor used anywhere a plain string is wanted.
   const invCurrSym = currencyMarkHtml(invCurrencyCode || settings.currency || 'SAR',
                                       invCurObj.symbol, escapeHtml);
+  /**
+   * One written amount: the figure, a space, the currency, each keeping its own direction, so an Arabic
+   * invoice doesn't read "$ 35.00" on a line and "35.00$" on its total. The riyal's drawn sign keeps the
+   * markup it had (`open` and `close` are what stood around it); invoice.css spaces it. `sym` is markup already (currencyMarkHtml).
+   */
+  const amountIn = (code, sym, figure, open = ' ', close = '') => (String(code).toUpperCase() === 'SAR'
+    ? `${isAr && String(figure).startsWith('−') ? `<bdi dir="ltr">${figure}</bdi>` : figure}${open}${sym}${close}`
+    : `<bdi dir="ltr">${figure}</bdi>\u00a0<bdi class="cur">${sym}</bdi>`);
+  const amount = (figure, open, close) => amountIn(invCurrencyCode || settings.currency || 'SAR', invCurrSym, figure, open, close);
 
   // Direction follows the current app language, and the primary label (larger,
   // bolder) matches it.
@@ -1022,7 +1072,7 @@ function invoiceHtml(order, ctx) {
     qrLabel:    L2("doc.qr_label"),
     // A sentence, not a label — it is set once in the working language and has
     // no second-language twin on the page.
-    legal:      settings.enableZatca
+    legal:      zatcaPaper(order, settings)
                   ? (isAr ? "فاتورة متوافقة مع المرحلة الأولى من هيئة الزكاة والضريبة والجمارك"
                            : "ZATCA Phase 1 compliant invoice with TLV-encoded QR code.")
                   : (isAr ? `صادرة بواسطة Khayt · ${t("inv.generated_by") || "Professional Invoice"}`
@@ -1102,7 +1152,7 @@ function invoiceHtml(order, ctx) {
   const orderExtraTotal = orderExtraLines.reduce((s, l) => s + (+l.amount || 0), 0);
   const lines = (order.parts && order.parts.length > 0)
     ? order.parts
-    : [{ name: t('inv.services_default'), material: order.material, printTime: order.printTime, baseCost: order.price }];
+    : [{ name: t('inv.services_default'), material: shownMaterial(order.material), printTime: order.printTime, baseCost: order.price }];
   // Pool for parts = total price minus shipping minus extra lines (fixed fees)
   // PLUS the discount: the rows are at LIST price, as the Subtotal under them
   // is (`invoiceSummary`), and the Discount row then takes it off. Shared out
@@ -1145,12 +1195,12 @@ function invoiceHtml(order, ctx) {
           <div class="meta">${escapeHtml(msMeta)}</div>
         </td>
         <td class="center">${num('1')}</td>
-        <td class="amount">${fmtMoney(msAmount)} <span style="color:var(--ink-mute); font-weight:500;">${invCurrSym}</span></td>
+        <td class="amount">${amount(fmtMoney(msAmount), ' <span style="color:var(--ink-mute); font-weight:500;">', '</span>')}</td>
       </tr>` : lines.map(p => {
     const share = isAgreed(p) ? agreedLine(p)
       : totalBase > 0 ? (p.baseCost / totalBase) * costedPool : costedPool / costedLines.length;
     const meta = [
-      p.material,
+      shownMaterial(p.material),
       p.printTime ? `${hoursForPrint(p.printTime)} hrs` : '',
       p.printWeight ? `${Math.round(p.printWeight)} g` : '',
       p.layerHeight ? `${p.layerHeight}mm` : '',
@@ -1164,7 +1214,7 @@ function invoiceHtml(order, ctx) {
           ${meta ? `<div class="meta">${meta}</div>` : ''}
         </td>
         <td class="center">${num(String(p.qty || 1))}</td>
-        <td class="amount">${fmtMoney(share)} <span style="color:var(--ink-mute); font-weight:500;">${invCurrSym}</span></td>
+        <td class="amount">${amount(fmtMoney(share), ' <span style="color:var(--ink-mute); font-weight:500;">', '</span>')}</td>
       </tr>`;
   }).join('');
   // Extra charge lines
@@ -1177,7 +1227,7 @@ function invoiceHtml(order, ctx) {
           (+l.pct > 0) ? ` <span style="color:var(--ink-mute);">(${escapeHtml(String(l.pct))}%)</span>` : ''
         }</div></td>
         <td class="center">1</td>
-        <td class="amount">${fmtMoney(+l.amount || 0)} <span style="color:var(--ink-mute); font-weight:500;">${invCurrSym}</span></td>
+        <td class="amount">${amount(fmtMoney(+l.amount || 0), ' <span style="color:var(--ink-mute); font-weight:500;">', '</span>')}</td>
       </tr>`).join('');
 
   // Compact contact line in the header. Each datum isolated — see `isolate`:
@@ -1313,7 +1363,7 @@ function invoiceHtml(order, ctx) {
               <span class="label-en">${escapeHtml(pairL[0])}</span>
               ${bi ? `<span class="label-ar ${isAr ? 'ltr' : 'ar'}">${escapeHtml(pairL[1])}</span>` : ''}
             </span>
-            <span class="v">${value}<span class="unit">${invCurrSym}</span></span>
+            <span class="v">${amount(value, '<span class="unit">', '</span>')}</span>
           </div>`;
 
   const invTmpl = ['classic', 'modern', 'minimal'].includes(settings.invTemplate) ? settings.invTemplate : 'classic';
@@ -1411,7 +1461,7 @@ function invoiceHtml(order, ctx) {
       </table>
 
       <div class="totals">
-        ${settings.enableZatca && !proforma ? `
+        ${zatcaPaper(order, settings) && !proforma ? `
         <div class="qr-box">
           <div class="qr-svg">${qrSvg || `<div style="font-size:11px;color:#b91c1c;padding:18px 8px;line-height:1.5;">
             <strong>${escapeHtml(t('inv.qr_not_compliant'))}</strong><br>${escapeHtml(qrProblem || t('inv.qr_failed'))}</div>`}</div>
@@ -1423,27 +1473,27 @@ function invoiceHtml(order, ctx) {
         <div class="summary">
           <div class="row">
             <span class="label-en">${escapeHtml(L.subtotal[0])}</span>
-            <span class="v">${ms ? fmtMoney(msAmount) : subtotalShown} ${invCurrSym}</span>
+            <span class="v">${amount(ms ? fmtMoney(msAmount) : subtotalShown)}</span>
           </div>
           ${!ms && order.discountPct > 0 ? `
           <div class="row" style="color:#22c55e;">
             <span class="label-en">${escapeHtml(isAr ? `خصم (${order.discountPct}%)` : `Discount (${order.discountPct}%)`)}</span>
-            <span class="v">−${fmtMoney(Math.max(0, (+order.priceBeforeDiscount || 0) * (+order.discountPct || 0) / 100))} ${invCurrSym}</span>
+            <span class="v">${amount(`−${fmtMoney(Math.max(0, (+order.priceBeforeDiscount || 0) * (+order.discountPct || 0) / 100))}`)}</span>
           </div>` : ''}
           ${!ms && (+order.rushFeeAmount || 0) > 0 ? `
           <div class="row">
             <span class="label-en">${escapeHtml(t("doc.rush_fee"))}</span>
-            <span class="v">${fmtMoney(+order.rushFeeAmount)} ${invCurrSym}</span>
+            <span class="v">${amount(fmtMoney(+order.rushFeeAmount))}</span>
           </div>` : ''}
           ${!ms && (+order.shippingCost || 0) > 0 ? `
           <div class="row">
             <span class="label-en">${escapeHtml(t("doc.shipping"))}</span>
-            <span class="v">${fmtMoney(+order.shippingCost)} ${invCurrSym}</span>
+            <span class="v">${amount(fmtMoney(+order.shippingCost))}</span>
           </div>` : ''}
           ${vatRate > 0 ? `
           <div class="row">
             <span class="label-en">${vatLabelHtml}${taxAdded ? '' : ` ${t("doc.incl")}`}</span>
-            <span class="v">${ms ? fmtMoney(msTax.taxTotal) : vatAmount} ${invCurrSym}</span>
+            <span class="v">${amount(ms ? fmtMoney(msTax.taxTotal) : vatAmount)}</span>
           </div>` : ''}
           ${paidRows ? `
           ${moneyRow(L.total, total, 'row total')}
@@ -1454,7 +1504,7 @@ function invoiceHtml(order, ctx) {
               <span class="label-en">${escapeHtml(L.totalDue[0])}</span>
               ${bi ? `<span class="label-ar ${isAr ? 'ltr' : 'ar'}">${escapeHtml(L.totalDue[1])}</span>` : ''}
             </span>
-            <span class="v">${ms ? fmtMoney(msTax.total) : total}<span class="unit">${invCurrSym}</span></span>
+            <span class="v">${amount(ms ? fmtMoney(msTax.total) : total, '<span class="unit">', '</span>')}</span>
           </div>`}
           ${(() => {
             const orderCur = invCurrencyCode;
@@ -1468,9 +1518,9 @@ function invoiceHtml(order, ctx) {
               const convertedAmt = fmtMoney((ms ? msAmount : (+order.price || 0)) * xrate);
               const baseSym = currencyMarkHtml(baseCur,
                                 (CURRENCIES[baseCur] || CURRENCIES.SAR).symbol, escapeHtml);
-              return `<div class="row" style="opacity:0.65;font-size:11px;border-top:1px dashed rgba(0,0,0,0.1);padding-top:4px;margin-top:4px;">
-                <span class="label-en">${escapeHtml(isAr ? `المبلغ بـ ${baseCur}` : `Amount in ${baseCur}`)}</span>
-                <span class="v">${convertedAmt}<span class="unit">${escapeHtml(baseSym)}</span></span>
+              return `<div class="row" style="font-size:11px;border-top:1px dashed rgba(0,0,0,0.1);padding-top:4px;margin-top:4px;">
+                <span class="label-en">${escapeHtml(t(taxAdded ? 'doc.total_in_before_tax' : 'doc.total_in', { cur: baseCur }))}</span>
+                <span class="v">${amountIn(baseCur, baseSym, convertedAmt, '<span class="unit">', '</span>')}</span>
               </div>`;
             }
             return '';
@@ -1505,7 +1555,7 @@ function invoiceHtml(order, ctx) {
             <tr style="border-top:1px solid rgba(0,0,0,.06);">
               <td style="padding:3px 6px;">${i + 1}</td>
               <td style="padding:3px 6px;">${escapeHtml(ins.dueDate ? formatPrintDate(ins.dueDate) : '—')}</td>
-              <td style="padding:3px 6px;text-align:right;">${fmtMoney(+ins.amount || 0)} ${invCurrSym}</td>
+              <td style="padding:3px 6px;text-align:right;">${amount(fmtMoney(+ins.amount || 0))}</td>
               <td style="padding:3px 6px;text-align:center;color:${paid ? 'var(--ink-success,#15803d)' : 'var(--ink-mute)'}">${paid ? (t("doc.paid_check")) : (t("doc.pending"))}</td>
             </tr>`).join('')}
           </tbody>
@@ -1539,7 +1589,7 @@ function invoiceHtml(order, ctx) {
            selector: NUMERAL_SELECTOR };
 }
 const api = { invoiceTaxOf, stampInvoiceTax, taxWordsOf, ownTaxLine, ownTaxLineHtml, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, invoicePaidRows, payQrAmount, groupDigits, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
-  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf };
+  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, shownMaterial, sayZatca, chargesNoTax };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -84,6 +84,7 @@ body:not(.bedready-ui) .kanban .kanban-col-meta {
 .kc-warn { color: var(--warn); }
 .kc-money { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .kc-price { font-family: var(--font-num); font-size: var(--fs-body); font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+.kc-price.is-tbd { font-family: inherit; color: var(--text-muted); }
 .kc-chip { padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-meta); font-weight: 500; white-space: nowrap; }
 .kc-chip.is-owes { background: var(--st-move-bg); color: var(--st-unpaid-ink); }
 .kc-chip.is-paid { background: var(--st-done-bg); color: var(--st-done-ink); }

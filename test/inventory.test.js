@@ -6,6 +6,7 @@ require('../renderer/format.js');
 require('../lib/order-status.js'); // globalThis.KhaytOrderStatus — 'delivered' is finished too
 
 test('computeMaterialForecast flags overcommitted spools', () => {
+  require('../lib/reorder.js');
   global.inventory = [{ id: 'S1', material: 'PLA', weight: 100 }];
   global.printLog = [{
     status: 'printing',

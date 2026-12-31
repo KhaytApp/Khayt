@@ -54,6 +54,18 @@ test('the calculator: the product again adds up; a part being edited doesn’t e
   assert.deepEqual([c.active(), c.ended()], [false, true]);
 });
 
+test('the calculator: the product’s price stands beside the page’s untouched example, not beside a part somebody is filling in', () => {
+  const src = read('renderer/inventory.js');
+  const line = src.split('\n').find((l) => l.startsWith('const cartBefore'));
+  for (const [example, want] of [[true, '50'], [false, '']]) {
+    const c = calc();
+    // Asked before the product goes in: the cart is empty, so the form counts (build.js formHasPendingPart).
+    const before = vm.runInNewContext(`${line}; cartBefore()`, { currentBuild: [], formHasPendingPart: () => true, formIsExample: () => example });
+    c.set([{ id: 'a', qty: 1 }]); c.carry([fifty], [...before]);
+    assert.equal(c.els['#priceOverride'].value, want);
+  }
+});
+
 test('a price below 0 is refused and changes nothing', () => {
   const o = waiting(), was = JSON.stringify(o);
   assert.deepEqual({ ...E.applyJobEdit(o, { price: -5, notes: 'x' }, { settings, clients: [] }) }, { ok: false, reason: 'bad_price', step: 'price', changed: false });

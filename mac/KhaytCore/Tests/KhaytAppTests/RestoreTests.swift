@@ -282,6 +282,13 @@ struct RestoreTests {
         #expect(Restore.value(at: ["settings", "bizEn"], in: out) == .string("The Shop"))
     }
 
+    @Test("a person's PIN that was left out stays marked: blank, anybody could be them")
+    func dropMasksLeavesPins() {
+        let who: JSONValue = .object(["id": .string("OP-1"), "pinHash": .string(Restore.secretMask)])
+        let (out, dropped) = Restore.dropMasks(["operators": .array([who])])
+        #expect(dropped.isEmpty && out["operators"] == .array([who]))
+    }
+
     @Test("the printer completion history survives a restore")
     func mainOwnedKeysSurvive() async throws {
         // `printerCompletions` is written by the poll timer in the main process

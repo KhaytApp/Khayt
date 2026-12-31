@@ -22,6 +22,10 @@ struct MoneyBlockTests {
         let typed = try Self.job(#"{"id":"J1","status":"pending","price":50,"priceToSet":true,"priceSource":"override"}"#)
         #expect(!typed.needsPrice)
         #expect(try !Self.job(#"{"id":"J1","status":"pending","price":0}"#).needsPrice)
+        // 4.0.0-beta.49 worked it out from the parts and kept the mark; a gift-wrap line alone is no price.
+        let marked = #"{"id":"J1","status":"pending","price":40,"priceToSet":true,"parts":[{"id":"p1","name":"Shade","qty":1,"printTime":2,"printWeight":50,"baseCost":40}],"editHistory":[{"fields":{"parts":{"from":"a","to":"b"}"#
+        #expect(try !Self.job(marked + #","price":{"from":0,"to":40}}}]}"#).needsPrice)
+        #expect(try Self.job(marked + "}}]}").needsPrice)
     }
 
     /// The frame's sample: a 468.52 job, half paid.

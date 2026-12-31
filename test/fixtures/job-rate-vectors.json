@@ -1,0 +1,21 @@
+{
+ "about": "A saved job in another currency than the shop's (SAR), whose parts cost 15.9075 SAR and whose markup is 30%: lib/order-edit.js repriceFromParts and applyMarkup, lib/record-duplicate.js jobInput + refusal, lib/reprint.js input + refusal. `order` is laid over `base`, `rates` is settings.exchangeRates. want.reprice: { price, currency, fxRate } or { reason, currency }; want.copy: null (may be copied) or the refusal, for Duplicate and for a reprint the customer pays for; want.carried: the shipping the copy starts from, in riyals. A reprint the shop pays for is never refused. Written by hand.",
+ "base": {
+  "id": "J1", "status": "pending", "project": "Lamp", "price": 0, "priceToSet": true,
+  "parts": [{ "id": "a", "name": "Lamp", "qty": 1, "printWeight": 50, "printTime": 3, "baseCost": 15.9075, "spoolCost": 80, "spoolWeight": 1000, "wearRate": 1, "powerDraw": 100, "elecRate": 0.5, "prepTime": 0.1, "postTime": 0.1, "laborRate": 40, "failureRate": 5 }]
+ },
+ "clients": [{ "id": "UK", "nameEn": "Dana", "currency": "GBP" }],
+ "cases": [
+  { "why": "in the shop's currency", "order": {}, "rates": {}, "want": { "reprice": { "price": 20.68 }, "copy": null, "carried": 0 } },
+  { "why": "in pounds, and nobody has a rate: riyals are not pounds", "order": { "currency": "GBP" }, "rates": { "USD": 3.75 }, "want": { "reprice": { "reason": "no_rate", "currency": "GBP" }, "copy": null, "carried": 0 } },
+  { "why": "a customer in pounds, and nobody has a rate", "order": { "clientId": "UK" }, "rates": {}, "want": { "reprice": { "reason": "no_rate", "currency": "GBP" }, "copy": null, "carried": 0 } },
+  { "why": "in pounds, the shop has added a rate since", "order": { "currency": "GBP" }, "rates": { "GBP": 4.7 }, "want": { "reprice": { "price": 4.4, "currency": "GBP", "fxRate": 4.7 }, "copy": null, "carried": 0 } },
+  { "why": "a customer in pounds, with a rate", "order": { "clientId": "UK" }, "rates": { "GBP": 4.7 }, "want": { "reprice": { "price": 4.4, "currency": "GBP", "fxRate": 4.7 }, "copy": null, "carried": 0 } },
+  { "why": "the job's own rate, not today's", "order": { "currency": "GBP", "fxRate": 4.6 }, "rates": { "GBP": 4.7 }, "want": { "reprice": { "price": 4.5, "currency": "GBP", "fxRate": 4.6 }, "copy": null, "carried": 0 } },
+  { "why": "shipping of 10 pounds without a rate: a copy would charge 10 riyals", "order": { "currency": "GBP", "shippingCost": 10 }, "rates": {}, "want": { "reprice": { "reason": "no_rate", "currency": "GBP" }, "copy": { "reason": "no_rate", "currency": "GBP" }, "carried": 10 } },
+  { "why": "a line of 5 pounds without a rate", "order": { "currency": "GBP", "extraLines": [{ "label": "Box", "amount": 5 }] }, "rates": {}, "want": { "reprice": { "reason": "no_rate", "currency": "GBP" }, "copy": { "reason": "no_rate", "currency": "GBP" }, "carried": 0 } },
+  { "why": "a percent line needs no rate", "order": { "currency": "GBP", "extraLines": [{ "label": "Care", "pct": 10 }] }, "rates": {}, "want": { "reprice": { "reason": "no_rate", "currency": "GBP" }, "copy": null, "carried": 0 } },
+  { "why": "shipping of 10 pounds, only the job has a rate: a copy uses it", "order": { "currency": "GBP", "fxRate": 4.6, "shippingCost": 10 }, "rates": {}, "want": { "reprice": { "price": 14.5, "currency": "GBP", "fxRate": 4.6 }, "copy": null, "carried": 46 } },
+  { "why": "shipping of 10 pounds, both have a rate: a copy uses today's", "order": { "currency": "GBP", "fxRate": 4.6, "shippingCost": 10 }, "rates": { "GBP": 4.7 }, "want": { "reprice": { "price": 14.5, "currency": "GBP", "fxRate": 4.6 }, "copy": null, "carried": 47 } }
+ ]
+}

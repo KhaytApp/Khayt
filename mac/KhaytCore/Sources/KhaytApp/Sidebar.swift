@@ -232,22 +232,19 @@ struct Sidebar: View {
         /// colour before the count.
         var live = false
         @Environment(\.accessibilityReduceMotion) private var reduced
-        /// `.increased` while the system draws the selection FILLED in the
-        /// accent (the sidebar has focus). Its text is white then; forcing the
-        /// brand blue on top of a blue capsule made the selected row unreadable
-        /// (beta.19, every screen, whenever the sidebar was clicked).
-        @Environment(\.backgroundProminence) private var prominence
-
-        /// The brand ink on a quiet selection, the system's own on a filled one.
-        private var ink: AnyShapeStyle {
-            selected && prominence != .increased ? AnyShapeStyle(Khayt.brand) : AnyShapeStyle(.primary)
-        }
+        /// The plain text colour, selected or not: the system itself turns it white on
+        /// a selection it draws FILLED in the accent, as it does for the count beside it.
+        ///
+        /// The brand blue stood here for a quiet selection, switched off by
+        /// `backgroundProminence`. That value isn't always the one the system draws
+        /// with: on Dec 24, six pictures out of 51 had the filled blue capsule with the
+        /// brand blue on it, and nobody could read which screen was open (first seen in beta.19).
+        private var ink: HierarchicalShapeStyle { .primary }
 
         var body: some View {
             HStack {
-                // The selected row's icon and label take the brand colour; the
-                // system draws the selection itself (an inset glass capsule on
-                // macOS 26) and this is the only ink the app adds to it.
+                // The system draws the selection itself (an inset glass capsule on
+                // macOS 26), and the app adds no ink of its own to it.
                 // The app's own mark where it has one. `Label` is kept for the
                 // group rows, so the two kinds of row still line up: a drawn
                 // mark is given the same 16pt box a symbol takes.
@@ -400,6 +397,8 @@ private struct Provenance: View {
         var lines: [String] = []
         // The line itself has room for "Sign in again" only; the why is here.
         if shop.cloudNeedsSignIn { lines.append(shop.words.callIt("mac.cloud_sign_in_again")) }
+        else if let large = shop.cloudTooLargeText { lines.append(large) }
+        if let waits = shop.numbersStuckText("cloud.numbers_wait", shop.numbersStuck) { lines.append(waits) }
         lines.append(shop.lastSavedLabel)
         lines.append(shop.words.callIt("mac.book") + " " + shop.bookFileName)
         lines.append(shop.words.callIt("mac.sync_auto_why"))
@@ -523,7 +522,7 @@ private struct Provenance: View {
                     guard shop.cloudConnected, shop.lockAllows("cloud", "edit") else { return }
                     // Refused sign-in (a 401): straight to Settings › Khayt
                     // Cloud, where Sign in is (cloud #256).
-                    if shop.cloudNeedsSignIn { shop.openCloudSettings(); return }
+                    if shop.cloudNeedsSignIn || shop.cloudTooLarge != nil { shop.openCloudSettings(); return }
                     if shop.cloudUnlocked { shop.checkingCloud = true } else { shop.signingIntoCloud = true }
                 }
                 .contextMenu {

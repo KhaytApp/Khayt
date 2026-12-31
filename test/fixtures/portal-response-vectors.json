@@ -1,0 +1,1562 @@
+{
+ "token": "T",
+ "cases": [
+  {
+   "name": "approved: a quote moves on",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved, and the job was already moved on",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "pending"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved, but the page still shows an earlier version of the job",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote",
+    "portalRepublishOwed": true
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved, and the cloud refused the newer version",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote",
+    "portalRepublishGaveUp": true
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "gave_up",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_gave_up",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved and already moved on, with an update owed: nothing is held",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "pending",
+    "portalRepublishOwed": true
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved at an earlier price: the job stays a quote",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": true
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved at an earlier price, with the deposit paid",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": true,
+    "payment": {
+     "status": "paid"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": true,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": true
+   }
+  },
+  {
+   "name": "approved again after an earlier price: the new answer counts",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "previous": [
+      {
+       "type": "approve",
+       "at": 1,
+       "amount": "100.00",
+       "currency": "SAR"
+      }
+     ]
+    },
+    "actionStale": false
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "actionStale that is not true is not stale",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": "true"
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "a lapsed approval in the newer shape: no action, and the answer beside it",
+   "item": {
+    "token": "T",
+    "action": null,
+    "actionStale": true,
+    "lapsedAction": {
+     "type": "approve",
+     "at": 1,
+     "note": "",
+     "quoteSig": "q1",
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the newer shape without actionStale is a lapsed approval all the same",
+   "item": {
+    "token": "T",
+    "action": null,
+    "lapsedAction": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "a new answer stands before a lapsed one",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": false,
+    "lapsedAction": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved, while the price is still to be set: never moved on",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": false
+   },
+   "order": {
+    "status": "quote",
+    "price": 0,
+    "priceToSet": true,
+    "parts": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "unpriced",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_unpriced",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "a lapsed approval, while the price is still to be set: there is no new price to answer",
+   "item": {
+    "token": "T",
+    "action": null,
+    "actionStale": true,
+    "lapsedAction": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote",
+    "price": 0,
+    "priceToSet": true,
+    "parts": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "unpriced",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_unpriced",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the price to be set is said before the page being behind",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote",
+    "price": 0,
+    "priceToSet": true,
+    "parts": [],
+    "portalRepublishOwed": true
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "unpriced",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_unpriced",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved an earlier price, then declined the new one",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject",
+     "note": "Too much",
+     "previous": [
+      {
+       "type": "approve",
+       "at": 1,
+       "amount": "100.00",
+       "currency": "SAR"
+      }
+     ]
+    },
+    "actionStale": false
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": true,
+    "note": "Too much"
+   },
+   "line": {
+    "key": "cloud.portal_declined_new",
+    "tone": "late",
+    "mark": "✗",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "and that decline is itself of an earlier version now",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject",
+     "previous": [
+      {
+       "type": "approve"
+      }
+     ]
+    },
+    "actionStale": true
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_declined_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "declined twice: an ordinary decline",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject",
+     "previous": [
+      {
+       "type": "reject"
+      },
+      {
+       "type": "approve"
+      }
+     ]
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_declined",
+    "tone": "late",
+    "mark": "✗",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "declined, with a note",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject",
+     "note": "Too much"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": "Too much"
+   },
+   "line": {
+    "key": "cloud.portal_declined",
+    "tone": "late",
+    "mark": "✗",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "declined, by the older word",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "decline"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_declined",
+    "tone": "late",
+    "mark": "✗",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "declined an earlier version",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject"
+    },
+    "actionStale": true
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_declined_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "no answer yet: nothing is stale",
+   "item": {
+    "token": "T",
+    "action": null,
+    "actionStale": true
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "none",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_no_response",
+    "tone": "muted",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "no answer, deposit paid",
+   "item": {
+    "token": "T",
+    "action": null,
+    "payment": {
+     "status": "paid"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "none",
+    "paid": true,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_deposit_paid",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "saw 100, the job is 150 and its page has not caught up, with no mark on the job",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 150,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "saw 100, the job is 100",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved at 0 with the 0 confirmed: nothing was held back from them",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "0.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 0,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "saw 100, the job is 150 and the cloud refused the new page: it is not on its way",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 150,
+    "currency": "SAR",
+    "portalRepublishGaveUp": true
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "gave_up",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_gave_up",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "saw 100, the job is 90",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 90,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "saw 1,250.00 written with a separator",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "1,250.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 1250,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "a comma that does not part thousands (\"1,50\"): not known, so held",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "1,50",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the page they saw had no amount, and the job has a price",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": null,
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "saw 100 riyals, the job is 90 dollars",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 90,
+    "currency": "USD"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the job is in its customer's currency, and so was the page",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "$",
+      "code": "USD"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "clientId": "C"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the code is compared whatever its case",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "sar",
+      "code": "sar"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the customer saw the price with tax: 115 for a job of 100",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "115.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR",
+     "tax": {
+      "name": "VAT",
+      "mode": "exclusive",
+      "rates": [
+       {
+        "id": "vat",
+        "label": "VAT",
+        "percent": 15
+       }
+      ]
+     }
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "saw 100, and tax on top makes it more",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR",
+     "tax": {
+      "name": "VAT",
+      "mode": "exclusive",
+      "rates": [
+       {
+        "id": "vat",
+        "label": "VAT",
+        "percent": 15
+       }
+      ]
+     }
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "thousandths of a dinar",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "10.250",
+      "currency": "KWD",
+      "code": "KWD"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 10.251,
+    "currency": "KWD"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "a cloud from before priceSeen: as before",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 150,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "already moved on: nothing is held, whatever was seen",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "100.00",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 150,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "another link",
+   "item": {
+    "token": "OTHER",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": false,
+    "response": "none",
+    "paid": false,
+    "advance": false,
+    "stale": false
+   },
+   "line": {
+    "key": "cloud.portal_no_response",
+    "tone": "muted",
+    "mark": "",
+    "paidNote": false
+   }
+  }
+ ]
+}

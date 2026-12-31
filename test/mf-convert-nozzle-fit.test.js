@@ -42,7 +42,7 @@ test('a 0.6 source for a 0.4 printer gets 0.4-sized lines', () => {
   assert.equal(c.initial_layer_print_height, '0.2');
   assert.deepEqual(c.max_layer_height, ['0.28']);
   assert.deepEqual(c.min_layer_height, ['0.08']);
-  assert.equal(c.skin_infill_line_width, '100%', 'a percentage is already nozzle-relative');
+  assert.equal(c.skin_infill_line_width, '0.4', 'Bambu Studio reads millimetres: 100% of the new nozzle');
   assert.ok(r.report.nozzleFit.some((f) => f.key === 'line_width' && f.from === '0.63' && f.to === '0.42'));
 });
 

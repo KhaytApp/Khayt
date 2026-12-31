@@ -48,9 +48,13 @@ test('the renderer never hand-writes "not finished and not a quote"', () => {
 test('the spool reservation and over-commit check leave a cancelled job out', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'inventory.js'), 'utf8');
   const body = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)));
-  for (const fn of ['getSpoolReservedGrams', 'renderPipelineDemand']) {
-    assert.match(body(fn), /KhaytOrderStatus\.isOpen\(o\)/, fn);
+  // All three ask the shared rule (lib/reorder.js), never a filter of their own.
+  for (const [fn, rule] of [['spoolReservedIndex', 'committedByItem'], ['getSpoolReservedGrams', 'spoolReservedIndex'], ['renderPipelineDemand', 'demandByItem']]) {
+    assert.ok(body(fn).includes(rule + '('), fn);
+    assert.doesNotMatch(body(fn), /\.status/, fn);
   }
+  const R = require('../lib/reorder.js');
+  for (const status of ['cancelled', 'quote', 'completed', 'delivered']) assert.equal(R.reserves({ status }), false, status);
   // The over-commit check is the shared rule (lib/reorder.js), whose OPEN_STATUSES
   // has no 'cancelled' or 'quote' — the same answer the Mac gets.
   assert.match(body('checkSpoolOvercommit'), /KhaytReorder\.overcommitWarnings\(/);

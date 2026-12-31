@@ -1,0 +1,5 @@
+- A credit note that came to a job through a split prints with its own number or not at all. When it couldn't be numbered, or another computer had numbered it, the paper could say "CN-" and the job's number.
+- When the credit note counter can't be counted on from, no credit note is issued and Khayt says why.
+- With VAT off and ZATCA on, a new invoice is titled "Invoice" and carries no ZATCA QR code. Invoices already issued keep their title and code.
+- A very old book that never stored the ZATCA switch now has it on only when the shop charges VAT. An invoice first issued with ZATCA off prints again without the ZATCA title and code, also after ZATCA is switched on.
+- Update all your computers: an older Khayt can still print the code on an invoice of a shop without VAT.

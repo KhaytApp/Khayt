@@ -26,6 +26,15 @@ struct DepositAuditTests {
         ])
     }
 
+    /// 100 USD and 50 SAR were said as 150 of the shop's.
+    @Test("deposits in two currencies are two sums, never one")
+    func eachCurrencyApart() {
+        #expect(Shop.eachCurrency([("SAR", 50), ("USD", 100), ("SAR", 25.5)])
+                == Money.text(75.5, "SAR") + " + " + Money.text(100, "USD"))
+        #expect(Shop.eachCurrency([]) == "")
+        #expect(Shop.eachCurrency([("KWD", 0.125)]) == Money.text(0.125, "KWD"))
+    }
+
     // MARK: - Finding them
 
     @Test("an order whose deposit was erased is found, with both figures")

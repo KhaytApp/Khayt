@@ -120,6 +120,10 @@
       const part = (order.parts || []).find((p) => !(Math.round(+p.printWeight || 0) >= 1));
       return { title: t('qpl.why_no_weight'), body: t('qpl.why_no_weight_body', { name: (part && part.name) || order.project || '—' }) };
     }
+    if (code === 'store_paid_unknown') {
+      const held = order.storePaidReserved === true;
+      return { title: t(held ? 'pay.store_reserved' : 'pay.store_unknown'), body: t(held ? 'store.reserved_hint' : 'store.paid_hint') };
+    }
     const known = ['not_set_up', 'not_a_quote', 'closed', 'paid', 'milestones', 'currency', 'tax', 'reference', 'no_parts', 'negative', 'too_many', 'amount'];
     const k = known.includes(code) ? code : 'amount';
     return { title: t('qpl.why_' + k), body: t('qpl.why_' + k + '_body') };
@@ -204,9 +208,12 @@
       </div>`;
   }
 
-  function openSendSheet(orderId) {
+  async function openSendSheet(orderId) {
     const order = printLog.find((o) => o.id === orderId);
     if (!order || !PL()) return;
+    const may = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment.storePaymentAnswer(order, 'pay_link').answer : 'allow';
+    // Refused is said in the sheet, with its other reasons.
+    if (may === 'ask' && typeof storeLetsAsk === 'function' && !(await storeLetsAsk(order, 'pay_link', () => money(PL().sums(order).total)))) return;
     closeSheet();
     const P = PL();
     const blockers = P.blockers(order, { settings, clients, config: config() });

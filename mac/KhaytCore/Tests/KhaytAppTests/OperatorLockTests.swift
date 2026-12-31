@@ -146,6 +146,9 @@ struct OperatorLockTests {
         #expect(shop.lockAllows("settings", "view"))
         #expect(!shop.lockAllows("settings", "edit"), "and changes no settings")
         #expect(!shop.lockAllows("destructive", "create"))
+        // A store order that wasn't paid is the owner's word.
+        await shop.storeOrderNotPaid("any", asked: ["store.paid_not_body"])
+        #expect(shop.moveProblem == shop.words.callIt("store.not_paid_owner"))
 
         shop.lockNow()
         #expect(await shop.signIn("OP-o", pin: "1111") == .ok)

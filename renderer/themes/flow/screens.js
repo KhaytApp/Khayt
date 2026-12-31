@@ -107,7 +107,8 @@
     if (late.has(o.id)) {
       chips.push(`<span class="flow-chip late">${esc(tr('flow.late', 'late'))}</span>`);
     }
-    if (money && typeof payStatus === 'function') {
+    const tbd = typeof priceIsTbd === 'function' && priceIsTbd(o);
+    if (money && !tbd && typeof payStatus === 'function') {
       const ps = payStatus(o);
       if (ps === 'paid') chips.push(`<span class="flow-chip ok">${esc(tr('flow.paid', 'paid'))}</span>`);
       else if (ps === 'partial') chips.push(`<span class="flow-chip unpaid">${esc(tr('flow.part_paid', 'part-paid'))}</span>`);
@@ -117,6 +118,7 @@
     const meta = [];
     if (o.client) meta.push(esc(String(o.client)));
     if (machine) meta.push(esc(String(machine)));
+    if (money && tbd) meta.push(esc(priceTbdText()));
     if (money && typeof fmtPrice === 'function' && +o.price) meta.push(esc(fmtPrice(+o.price)));
 
     return `<article class="flow-card" draggable="true" tabindex="0"

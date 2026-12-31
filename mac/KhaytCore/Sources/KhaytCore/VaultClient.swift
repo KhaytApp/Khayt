@@ -20,17 +20,25 @@ public struct VaultClient: Sendable {
     public let connection: CloudReader.Connection
     let token: String
     let fetch: S3.Fetch
+    /// Asked before every request, whichever transport carries it: a shop locked meanwhile throws here.
+    let gate: (@Sendable () async throws -> Void)?
 
     /// `token` is the shop token already opened (`Secrets`), held only for
     /// the life of this value.
-    public init(connection: CloudReader.Connection, token: String, fetch: @escaping S3.Fetch) {
-        self.connection = connection; self.token = token; self.fetch = fetch
+    public init(connection: CloudReader.Connection, token: String, fetch: @escaping S3.Fetch,
+                gate: (@Sendable () async throws -> Void)? = nil) {
+        self.connection = connection; self.token = token; self.fetch = fetch; self.gate = gate
     }
 
     /// The same client over another transport, e.g. the bounded one a caller
     /// of `LibraryRemote` passes.
     public func with(fetch: @escaping S3.Fetch) -> VaultClient {
-        VaultClient(connection: connection, token: token, fetch: fetch)
+        VaultClient(connection: connection, token: token, fetch: fetch, gate: gate)
+    }
+
+    private func ask(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        try await gate?()
+        return try await fetch(request)
     }
 
     // MARK: - Errors
@@ -314,7 +322,7 @@ public struct VaultClient: Sendable {
         r.httpBody = body
         r.timeoutInterval = 300
         r.setValue(String(body.count), forHTTPHeaderField: "Content-Length")
-        let (_, response) = try await fetch(r)
+        let (_, response) = try await ask(r)
         let code = S3.status(response)
         guard (200..<300).contains(code) else { throw Failure.transfer(method: "PUT", index: part.index, status: code) }
     }
@@ -359,7 +367,7 @@ public struct VaultClient: Sendable {
         var r = URLRequest(url: try presigned(chunk.url))
         r.httpMethod = "GET"
         r.timeoutInterval = 300
-        let (data, response) = try await fetch(r)
+        let (data, response) = try await ask(r)
         let code = S3.status(response)
         guard (200..<300).contains(code) else { throw Failure.transfer(method: "GET", index: chunk.index, status: code) }
         guard data.count <= VaultCrypto.chunkBytes + VaultCrypto.tagBytes else {
@@ -434,7 +442,7 @@ public struct VaultClient: Sendable {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await fetch(request)
+        let (data, response) = try await ask(request)
         let code = S3.status(response)
         if expect.contains(code) { return (data, code) }
         throw Self.failure(code, data)

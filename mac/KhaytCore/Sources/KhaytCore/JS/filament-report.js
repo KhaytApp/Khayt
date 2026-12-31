@@ -1,6 +1,9 @@
 'use strict';
 (function (global) {
 
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
+
 /**
  * What each filament earned, and how much of each material the shop used.
  *
@@ -55,9 +58,9 @@ function profitByFilament(orders, inventory, opts) {
       const price = revenueOf(o);
       const totalBase = parts.reduce((s, p) => s + (+p.baseCost || 0), 0);
       parts.forEach((p) => {
-        const key = p.filamentId || p.material || 'unknown';
+        const key = p.filamentId || shownMaterial(p.material) || 'unknown';
         const filItem = shelf.find((i) => i && i.id === p.filamentId);
-        const label = p.material || (filItem && filItem.material) || key;
+        const label = shownMaterial(p.material) || (filItem && filItem.material) || key;
         if (!agg[key]) {
           agg[key] = { key, label, color: (filItem && filItem.color) || '#888',
             orderIds: new Set(), revenue: 0, matCost: 0, timePerGrams: [] };

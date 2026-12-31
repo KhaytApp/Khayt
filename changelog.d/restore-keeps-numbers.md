@@ -1,0 +1,1 @@
+- After you restore or import an older book, the next invoice, quote and credit note number now also follows the numbers your other computers gave.

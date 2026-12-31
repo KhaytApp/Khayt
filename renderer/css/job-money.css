@@ -7,6 +7,7 @@
 .jp-money-label { font-size: var(--fs-body, 14px); color: var(--text-muted); }
 .jp-money-amount { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-figure, 20px); font-weight: 600;
   color: var(--text); white-space: nowrap; }
+.jp-money-amount.is-tbd { font-family: inherit; white-space: normal; }
 .jp-money-figure.is-late .jp-money-amount,
 .jp-money-late { color: var(--st-move-ink); }
 .jp-money-late { font-size: var(--fs-meta, 12px); font-weight: 500; }
@@ -29,3 +30,6 @@
 .jp-money-rows { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); font-size: var(--fs-body, 14px); }
 .jp-money-rows .jp-row { padding: 3px 0; }
 .jp-money-rows.is-shop { color: var(--text-muted); }
+
+/* The job page: its invoice number is waiting because syncing is down. */
+.jp-number-waits { font-size: var(--fs-meta, 12.5px); color: var(--danger); }

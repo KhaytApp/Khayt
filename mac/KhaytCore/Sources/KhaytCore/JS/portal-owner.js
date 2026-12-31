@@ -119,6 +119,26 @@
     return { ok: true, cloudDeposit, cloudPayUrl: cloudPayUrl || null, lastPayUrl: cloudPayUrl || null };
   }
 
+  /** Has nobody set this job's price yet (lib/part-from-print-file.js priceNeeded)? */
+  function priceToSet(order) {
+    const F = (typeof globalThis !== 'undefined' && globalThis.KhaytPartFromPrintFile) || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
+    return !!(F && F.priceNeeded(order));
+  }
+
+  /** Does the job ask for more than the customer saw when they approved, or in another currency? */
+  function askedAbove(order, seen, ctx) {
+    const P = sibling('KhaytPortalRefresh');
+    if (!ctx || !seen || typeof seen !== 'object' || !P || typeof P.payloadFor !== 'function') return false;
+    // Plain digits, or thousands written with commas. Anything else ("1,50") is not known, and held.
+    const said = String(seen.amount == null ? '' : seen.amount).trim();
+    const saw = /^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(said) ? Number(said.replace(/,/g, '')) : NaN;
+    const page = P.payloadFor(order, ctx).payload;
+    if (!(+page.amount > 0)) return false;   // nothing is asked for
+    const same = (a, b) => !a || !b || String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+    if (seen.code && page.currencyCode ? !same(seen.code, page.currencyCode) : !same(seen.currency, page.currency)) return true;
+    return !Number.isFinite(saw) || +page.amount > saw + 0.0005;
+  }
+
   /**
    * What the customer did with this link: the "Check response" answer.
    *
@@ -140,19 +160,49 @@
    * #209); nothing here computes a signature. `response` stays 'declined', so
    * every count and filter that asks for a decline is unchanged, and only the
    * wording looks at `stale`.
+   *
+   * AN APPROVAL BELONGS TO THE PRICE THE CUSTOMER SAW (Dev Hub, Dec 24). The
+   * cloud says `actionStale` for an approval too, when the quote came back at a
+   * higher price or in another currency. `response` stays 'approved', and the
+   * job is NOT moved on: the customer is being asked again. A newer cloud
+   * hands such an approval out as `lapsedAction` with `action: null`, so that
+   * an app from before this rule reads "no response yet"; both shapes are read.
+   *
+   * `held` says why an approval doesn't move the job on by itself:
+   *   'unpriced'  the job's price is still to be set (priceNeeded); said for a
+   *               lapsed one too, as there is no new price to answer yet;
+   *   'gave_up'   the cloud refused the page's update and Khayt no longer tries
+   *               (`portalRepublishGaveUp`): the shop has to send the quote again;
+   *   'behind'    the page still owes a republish (`portalRepublishOwed`), or the job asks for
+   *               more than the customer saw (`priceSeen` on the approval), or in another
+   *               currency: they may have approved a price the job no longer has, and the
+   *               cloud can't tell until its page is up to date. The marks alone miss a
+   *               republish still on its way, and a price that came from another device.
+   * `ctx` ({ settings, clients, orders }) is what the job's own page figure is worked out
+   * from (lib/portal-refresh.js payloadFor); without it, or without `priceSeen` (a cloud
+   * from before it), only the marks are read.
+   * `declinedNew`: they approved an earlier price and declined this one.
+   * test/fixtures/portal-response-vectors.json.
    */
-  function responseFor(items, pubToken, order) {
+  function responseFor(items, pubToken, order, ctx) {
     const list = Array.isArray(items) ? items : [];
     const item = list.find((x) => x && String(x.token) === String(pubToken || '')) || null;
     if (!item) return { found: false, response: 'none', paid: false, advance: false, stale: false };
-    const act = item.action && typeof item.action === 'object' ? item.action : null;
+    const is = (a) => a && typeof a === 'object' && !!a.type;
+    const lapsed = !is(item.action) && is(item.lapsedAction);
+    const act = is(item.action) ? item.action : (lapsed ? item.lapsedAction : null);
     const paid = !!(item.payment && item.payment.status === 'paid');
     const type = act && act.type ? String(act.type) : '';
     const declined = type === 'reject' || type === 'decline';
     const response = type === 'approve' ? 'approved' : (declined ? 'declined' : 'none');
-    const advance = response === 'approved' && !!order && order.status === 'quote';
-    const stale = response === 'declined' && item.actionStale === true;
-    return { found: true, response, paid, advance, stale, note: act && act.note ? String(act.note) : '' };
+    const stale = response !== 'none' && (lapsed || item.actionStale === true);
+    const quote = response === 'approved' && !!order && order.status === 'quote';
+    const held = !quote ? '' : priceToSet(order) ? 'unpriced'
+      : stale ? '' : order.portalRepublishGaveUp === true ? 'gave_up'
+        : order.portalRepublishOwed === true || askedAbove(order, act.priceSeen, ctx) ? 'behind' : '';
+    const before = declined && Array.isArray(act.previous) ? act.previous[0] : null;
+    const declinedNew = !!(declined && !stale && before && before.type === 'approve');
+    return { found: true, response, paid, advance: quote && !stale && !held, stale, held, declinedNew, note: act && act.note ? String(act.note) : '' };
   }
 
   /**
@@ -162,13 +212,17 @@
    *
    * { key, tone, mark, paidNote }: `key` is a locale key, `tone` is 'live' |
    * 'late' | 'wait' | 'muted', `mark` is '✓' | '✗' | '', and `paidNote` is true
-   * when "deposit paid" should follow the line. A decline of an EARLIER
-   * version (`stale`) is not a refusal of this quote: it is waiting, in steel.
+   * when "deposit paid" should follow the line. An answer to an EARLIER
+   * version (`stale`) is not an answer to this quote: it is waiting, in steel.
    */
   function responseLine(said) {
     const s = said || {};
     const paid = !!s.paid;
     if (s.response === 'approved') {
+      if (s.held === 'unpriced') return { key: 'cloud.portal_approved_unpriced', tone: 'wait', mark: '', paidNote: paid };
+      if (s.stale) return { key: 'cloud.portal_approved_earlier', tone: 'wait', mark: '', paidNote: paid };
+      if (s.held === 'gave_up') return { key: 'cloud.portal_approved_gave_up', tone: 'wait', mark: '', paidNote: paid };
+      if (s.held === 'behind') return { key: 'cloud.portal_approved_behind', tone: 'wait', mark: '', paidNote: paid };
       return s.advanced
         ? { key: 'cloud.portal_approved_advanced', tone: 'live', mark: '✓', paidNote: paid }
         : { key: 'cloud.portal_approved', tone: 'live', mark: '✓', paidNote: paid };
@@ -176,7 +230,7 @@
     if (s.response === 'declined') {
       return s.stale
         ? { key: 'cloud.portal_declined_earlier', tone: 'wait', mark: '', paidNote: paid }
-        : { key: 'cloud.portal_declined', tone: 'late', mark: '✗', paidNote: paid };
+        : { key: s.declinedNew ? 'cloud.portal_declined_new' : 'cloud.portal_declined', tone: 'late', mark: '✗', paidNote: paid };
     }
     return paid
       ? { key: 'cloud.portal_deposit_paid', tone: 'live', mark: '✓', paidNote: false }

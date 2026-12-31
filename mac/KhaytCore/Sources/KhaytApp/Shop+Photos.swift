@@ -263,11 +263,12 @@ extension Shop {
     /// One event, sealed and posted. Nil when the cloud is locked here.
     func postShopEvent(kind: String, at: String, payload: [String: JSONValue],
                        id: String? = nil) async -> ShopEventPublisher.Outcome? {
+        let turn = cloudTurn
         guard let build = source.build, let dek = cloudDek else { return nil }
         do {
             let connection = try CloudReader.connection(settingsDict)
             let token = try await Secrets.open(connection.storedToken, for: build)
-            guard !token.isEmpty else { return nil }
+            guard !token.isEmpty, cloudTurn == turn else { return nil }
             let session = CloudReader.session
             let outcome = try await ShopEventPublisher.send(
                 connection, token: token, dek: dek, kind: kind, at: at, payload: payload, id: id) {

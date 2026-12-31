@@ -103,9 +103,28 @@ test('Delete on a model of this computer still asks the ordinary question', asyn
 test('a bulk delete holding any model linked elsewhere deletes nothing, before any question', () => {
   const pf = read('renderer/printfiles.js');
   const body = pf.slice(pf.indexOf('  function bulkDelete() {'), pf.indexOf('  function bulkDeletePlain(recs) {'));
-  const iGuard = body.indexOf('if (away.length) { explainLinkedElsewhere(away, recs.length); return; }');
-  assert.ok(iGuard > 0 && iGuard < body.indexOf('askWhereToDelete(recs)'), 'refused before the delete question');
+  const iGuard = body.indexOf('if (stuck.length) { explainLinkedElsewhere(stuck, recs.length); return; }');
+  assert.ok(iGuard > 0 && iGuard < body.indexOf('askToHide(') && iGuard < body.indexOf('askWhereToDelete('), 'refused before the delete question');
   assert.match(body, /const away = recs\.filter\(isLinkedElsewhere\);/);
+});
+
+test('Delete on a model linked HERE in a shop that syncs hides it here: no file and no record goes', async () => {
+  const touched = [];
+  const w = loadWindow({ printLibDeletePlan: async () => { touched.push('plan'); }, printLibList: async () => { touched.push('list'); }, printLibDelete: async () => { touched.push('delete'); } });
+  const hidden = [];
+  global.KhaytLinkedUI = { isHere: () => true, canHide: (r) => r.id === MAC_LINKED.id, hide: (ids) => hidden.push(...ids), shown: (l) => l };
+  try {
+    global.printFiles = [Object.assign({}, MAC_LINKED), Object.assign({}, OWN)];
+    await w.pf.deletePrintFile(MAC_LINKED.id);
+    const m = w.modal();
+    assert.equal(m.title, 'plib.linked_hide_title');
+    assert.deepEqual(hidden, [], 'asked first');
+    m.onSave();
+    assert.deepEqual(hidden, [MAC_LINKED.id]);
+    assert.deepEqual(global.printFiles.map((r) => r.id), [MAC_LINKED.id, 'V1'], 'the record stays, so no tombstone syncs');
+    assert.deepEqual(touched, []);
+    assert.match(global.toasts[0][0], /plib\.linked_hidden .*"n":"1"/);
+  } finally { delete global.KhaytLinkedUI; }
 });
 
 test('the words, in all nine languages', () => {

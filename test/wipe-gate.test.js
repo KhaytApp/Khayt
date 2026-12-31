@@ -59,8 +59,8 @@ test('a book that cannot be read is not wiped', async () => {
 test('main notes the proof only after the check passed, from the book on disk', () => {
   const at = main.indexOf("ipcMain.handle('hub:verify-pin'");
   const body = main.slice(at, main.indexOf('ipcMain.handle(', at + 20));
-  assert.match(body, /if \(ok && stored\) \{\s*try \{\s*const disk = readStoreDecryptedFromDisk\(\) \|\| \{\};\s*if \(require\('\.\/lib\/main\/wipe-gate\.js'\)\.provesOwner\(disk, stored, forOperatorId\)\) ownerProvenAt = Date\.now\(\);/);
-  assert.equal(main.split('ownerProvenAt = Date.now()').length, 2, 'noted in one place');
+  assert.match(body, /if \(ok && stored\) \{\s*try \{\s*const disk = readStoreDecryptedFromDisk\(\) \|\| \{\};\s*if \(require\('\.\/lib\/main\/wipe-gate\.js'\)\.provesOwner\(disk, stored, forOperatorId\)\) ownerProvenAt = peopleProvenAt = Date\.now\(\);/);
+  assert.equal(main.split('ownerProvenAt = peopleProvenAt = Date.now()').length, 2, 'noted in one place');
 });
 
 test('whose PIN the window asks for: the owner by role, in an old book by title, never just anyone with one', () => {

@@ -58,7 +58,8 @@ struct BnplTests {
         ])
         let r = try await BnplClient.run("check", args: Self.args(["provider": .string("tamara"), "id": .string("ord-12345678")]),
                                          key: "sk_disk", engine: engine, fetch: fake.fetch)
-        #expect(r == BnplResult(ok: true, state: "paid", remoteStatus: "authorised", step: "authorised"))
+        #expect(r == BnplResult(ok: true, state: "paid", remoteStatus: "authorised", step: "authorised",
+                               received: .null), "Tamara did not say how much: null, never absent")
         #expect(fake.seen.map { "\($0.method) \($0.url)" } == [
             "GET https://api.tamara.co/merchants/orders/ord-12345678",
             "POST https://api.tamara.co/orders/ord-12345678/authorise"])
@@ -75,7 +76,8 @@ struct BnplTests {
         let r = try await BnplClient.run("check", args: Self.args([
             "provider": .string("tabby"), "id": .string("pay-12345678"), "currency": .string("SAR")]),
             key: "k", engine: engine, fetch: fake.fetch)
-        #expect(r == BnplResult(ok: true, state: "paid", remoteStatus: "CLOSED", step: "captured"))
+        #expect(r == BnplResult(ok: true, state: "paid", remoteStatus: "CLOSED", step: "captured",
+                               received: .object(["amount": .number(172.5), "currency": .string("SAR")])))
         #expect(fake.seen.last?.body == .object(["amount": .string("172.50"),
                                                  "reference_id": .string("khayt-capture-pay-12345678")]))
     }

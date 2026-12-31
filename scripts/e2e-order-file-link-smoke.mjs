@@ -40,6 +40,7 @@ async function seed(window) {
 /** Pick the file in the calculator and confirm the setup picker follows. */
 async function testPickerLinksAPart(window) {
   await switchTab(window, 'calculator-tab');
+  await window.click('#btnCalcLibrary');   // the list is behind "From your print library"
   await window.waitForSelector('#partPrintFile');
 
   const options = await window.evaluate(() =>

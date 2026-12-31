@@ -608,6 +608,7 @@ async function openBnplModal(orderId) {
   const owedCode = orderCurrency(order);
   const owedAsk = KhaytBnplRequests.asked(order, owedCode, bnplCtx);
   const amount = owedAsk.refused ? 0 : owedAsk.jobAmount;
+  if (typeof storeLetsAsk === 'function' && !(await storeLetsAsk(order, 'pay_link', () => fmtMoneyMinor(amount, owedCode)))) return;
   const b      = settings.bnpl || {};
 
   const apiSvcs = BNPL_CATALOG.filter(s => s.hasApi && b[s.id]?.enabled && b[s.id]?.apiKey);
@@ -1303,7 +1304,7 @@ async function aiDraftReply(orderId) {
   }
   if (typeof KhaytAiReply === 'undefined') { toast(t('common.feature_missing'), 'error'); return; }
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
-  const cur = (typeof currencySymbol === 'function') ? currencySymbol() : '';
+  const cur = (typeof orderCurrencySymbol === 'function') ? orderCurrencySymbol(order) : ((typeof currencySymbol === 'function') ? currencySymbol() : '');
   const intents = KhaytAiReply.REPLY_INTENTS;
 
   const generate = async (intent, extra, statusEl) => {
@@ -1397,28 +1398,9 @@ function buildPortalPayload(order) {
   });
 }
 
-/** Keep a published portal link current: re-publish when the order changes
- *  (e.g. status advances). No-op unless the order is published + cloud is on.
- *  Fire-and-forget; never blocks the caller. */
-/**
- * Publish the job's portal page again, when it is published. → a promise of 'published' (the cloud
- * answered 2xx), 'skipped' (nothing to publish: not published, cloud off, trial out, no job) or
- * 'failed' (#3049 review). A FAILED republish marks the job `portalRepublishOwed` (saved), and the
- * portal look (renderer/portal-watch.js) tries it again until it goes through: the page and the
- * `due` the cloud matches payments against must not stay on an old figure because one PUT failed.
- */
-function republishPortalIfPublished(orderId) {
-  const order = printLog.find(o => o.id === orderId);
-  if (!order) return Promise.resolve('skipped');
-  // The guards are `lib/portal-refresh.js`'s now — published at all, a token to
-  // publish under, cloud on with a shop id, and a portal trial that has not run
-  // out. They were written out here AND in `order-status.outboundFor`, which
-  // never checked the trial, so the two disagreed about whether a move on a
-  // published job reached anybody. One rule, asked by both.
-  //
-  // Still silent on a no: this fires on every status change, and a toast per
-  // kanban drag would be its own bug.
-  const req = KhaytPortalRefresh.requestFor(order, {
+/** What every published page is built from. */
+function portalPageCtx() {
+  return {
     settings, clients, orders: printLog, today: localDateStr(),
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
@@ -1430,7 +1412,66 @@ function republishPortalIfPublished(orderId) {
       t('track.ready') || 'Ready for pickup',
     ],
     now: Date.now(),
-  });
+  };
+}
+
+/** Every published job's page as it stands (lib/portal-refresh.js pageOf): id to text. */
+function publishedPages() {
+  const ctx = portalPageCtx();
+  const pages = new Map();
+  for (const o of printLog) { const page = o && KhaytPortalRefresh.pageOf(o, ctx); if (page) pages.set(o.id, page); }
+  return pages;
+}
+
+/**
+ * A phone's change was just read into the book: the phone publishes nothing itself, so each page it
+ * changed (a payment, "it wasn't paid", a status) is published again here. `before` is publishedPages()
+ * from before the read. One at a time; a failure is retried like any other. A page another computer
+ * published last is only marked: that one sends it, or this one later (portal-watch.js portalPageTurn).
+ * Resolves to the ids sent.
+ */
+async function republishMovedPages(before) {
+  const moved = [...publishedPages()].filter(([id, page]) => before.get(id) !== page).map(([id]) => id);
+  if (moved.length && typeof adoptSelf === 'function') await adoptSelf();
+  const sent = [];
+  let marked = false;
+  for (const id of moved) {
+    const o = printLog.find((x) => x && x.id === id);
+    const by = typeof portalPageTurn === 'function' ? KhaytPortalRefresh.pageBy(o) : null;
+    if (by && by.id !== knownComputer()) {
+      // Marked first: the shorter wait of a phone's change runs from here, and its look is set by the mark.
+      if (o.portalRepublishOwed !== true) { o.portalRepublishOwed = true; marked = true; }
+      if (!portalPageTurn(o, Date.now())) continue;
+    }
+    sent.push(id);
+    await republishPortalIfPublished(id, { still: true });
+  }
+  if (marked) saveAll();
+  return sent;
+}
+
+/** Keep a published portal link current: re-publish when the order changes
+ *  (e.g. status advances). No-op unless the order is published + cloud is on.
+ *  Fire-and-forget; never blocks the caller. */
+/**
+ * Publish the job's portal page again, when it is published. → a promise of 'published' (the cloud
+ * answered 2xx), 'skipped' (nothing to publish: not published, cloud off, trial out, no job) or
+ * 'failed' (#3049 review). A FAILED republish marks the job `portalRepublishOwed` (saved), and the
+ * portal look (renderer/portal-watch.js) tries it again until it goes through: the page and the
+ * `due` the cloud matches payments against must not stay on an old figure because one PUT failed.
+ */
+function republishPortalIfPublished(orderId, { still = false } = {}) {
+  const order = printLog.find(o => o.id === orderId);
+  if (!order) return Promise.resolve('skipped');
+  // The guards are `lib/portal-refresh.js`'s now — published at all, a token to
+  // publish under, cloud on with a shop id, and a portal trial that has not run
+  // out. They were written out here AND in `order-status.outboundFor`, which
+  // never checked the trial, so the two disagreed about whether a move on a
+  // published job reached anybody. One rule, asked by both.
+  //
+  // Still silent on a no: this fires on every status change, and a toast per
+  // kanban drag would be its own bug.
+  const req = KhaytPortalRefresh.requestFor(order, portalPageCtx());
   // Assign a lib/portal-refresh.js answer onto the job (undefined = remove), and save when it moved.
   const settle = (fields) => {
     let moved = false;
@@ -1446,6 +1487,14 @@ function republishPortalIfPublished(orderId) {
     return Promise.resolve('skipped');
   }
   const c = settings.cloud || {};
+  // This computer's page from here on, saved with the change that moved it (lib/portal-refresh.js publishedBy).
+  // `still`: nothing here changed the job, so its own mark stays as it is and nothing is written, unless the
+  // shop's details have changed since.
+  const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  const by = KhaytPortalRefresh.pageBy(order);
+  const print = KhaytPortalRefresh.shopPrint(settings);
+  const marked = by && by.id === self && order.portalPageBy.shop === print.shop && order.portalPageBy.pay === print.pay;
+  if (self && !(still && marked)) settle(KhaytPortalRefresh.publishedBy(order, self, Date.now(), print));
   return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
@@ -1455,6 +1504,7 @@ function republishPortalIfPublished(orderId) {
       settle(KhaytPortalRefresh.republishSettled());
       return 'published';
     })
+    .then((said) => { if (typeof takeDownIfDeleted === 'function') takeDownIfDeleted(order); return said; })
     .catch((e) => {
       console.error('portal auto-refresh:', e);
       // Retried later with a growing wait; refused (4xx) five times running, it stops and the job
@@ -1563,15 +1613,21 @@ function portalTrialAllows() {
 }
 
 async function publishOrderToCloudPortal(orderId) {
-  const order = printLog.find(o => o.id === orderId);
+  let order = printLog.find(o => o.id === orderId);
   if (!order) return;
   if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   const c = settings.cloud || {};
   if (!(c.enabled && c.shopId)) { toast(t('cloud.portal_need_connect') || 'Connect Khayt Cloud first (Settings)', 'error'); return; }
-  const pubToken = order.trackingToken;
+  // Made here, for a job that came without one (a store's order, a phone's): on use, never at start, where every
+  // computer made its own before the first sync and the sync took it away again with a notice of a lost edit.
+  const pubToken = ensureTrackingToken(order);
   if (!pubToken) { toast(t('cloud.portal_no_token') || 'This order has no tracking token yet', 'error'); return; }
   // Its customer was fully erased and the page is still coming down: never put it back up.
-  if (order.portalTakedownPending) { toast(t('cloud.portal_takedown_pending'), 'error'); return; }
+  if (order.portalTakedownPending) {
+    if (pageKnownElsewhere(order)) sayPageElsewhere(pubToken, order.id);
+    else toast(t('cloud.portal_takedown_pending'), 'error');
+    return;
+  }
   if (!portalTrialAllows()) return;
 
   // For a quote, first let the owner attach an optional deposit + their own pay link.
@@ -1617,9 +1673,14 @@ async function publishOrderToCloudPortal(orderId) {
 
   const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
+  const self = typeof adoptSelf === 'function' ? await adoptSelf() : null;   // this computer's page now
+  if (typeof takeDownIfDeleted === 'function' && takeDownIfDeleted(order)) return;
+  // Looked up again after the waiting: a sync may have put another computer's copy of the job in its place.
+  order = printLog.find(o => o.id === orderId) || order;
   order.cloudPublished = true;
   // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
   for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
+  if (self) Object.assign(order, KhaytPortalRefresh.publishedBy(order, self, Date.now(), KhaytPortalRefresh.shopPrint(settings)));
   saveAll(); // track so status changes auto-refresh the link
 
   const portalUrl = KhaytPortalOwner.portalUrl(c.url, pubToken);
@@ -1673,7 +1734,8 @@ async function publishOrderToCloudPortal(orderId) {
       });
       modal.querySelector('#cpUnpub')?.addEventListener('click', async () => {
         const u = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken });
-        if (u.ok) { order.cloudPublished = false; saveAll(); toast(t('cloud.portal_unpublished') || 'Link unpublished', 'success'); }
+        if (pageOfAnotherShop(u)) sayPageElsewhere(pubToken, order.id);   // still online: the job keeps its mark
+        else if (u.ok) { order.cloudPublished = false; saveAll(); heldAsItWentDown(pubToken, u.held); toast(t('cloud.portal_unpublished') || 'Link unpublished', 'success'); }
         else toast(t('cloud.unpublish_failed', { error: u.error || '—' }), 'error', 8000);
       });
     },
@@ -1689,24 +1751,113 @@ async function publishOrderToCloudPortal(orderId) {
  * look (portal-watch.js) alike.
  *
  * `opts.quiet`: the automatic look says only what changed (a toast for an
- * advanced quote). `opts.mayMove`: false leaves an approved quote for the
+ * advanced quote; not even that with `opts.told`, whose caller says it). `opts.mayMove`: false leaves an approved quote for the
  * person who may move jobs. Returns `responseFor`'s answer plus `advanced`.
  */
 function applyPortalResponse(order, items, pubToken, opts) {
   const o = opts || {};
   // `lib/portal-owner.js responseFor` reads the customer's answer.
-  const said = KhaytPortalOwner.responseFor(items, pubToken, order);
+  const said = KhaytPortalOwner.responseFor(items, pubToken, order, { settings, clients, orders: printLog, today: localDateStr() });
+  noteHeldApproval(order, said);
   if (said.paid) recordPortalDepositFrom(items, pubToken, order);
   let advanced = false;
   if (said.advance && o.mayMove !== false && typeof updateStatus === 'function') {
-    updateStatus(order.id, 'pending');
+    updateStatus(order.id, 'pending', { auto: o.quiet === true });
     advanced = order.status === 'pending';
-    if (advanced && o.quiet) {
+    if (advanced && o.quiet && !o.told) {
       const ref = order.project || (typeof jobRef === 'function' ? jobRef(order) : order.id);
       toast(`${t('cloud.portal_approved_advanced')} · ${ref}`, 'success', 8000);
     }
   }
   return { ...said, advanced };
+}
+
+/**
+ * BEFORE PUBLISHED JOBS ARE DELETED (Dev Hub, Dec 24): one look at their pages for an answer this computer
+ * has not seen. Taking a page down also deletes what the customer did on it, so an approval or a payment
+ * given since the last look went with it. What is found is taken in as any answer is, and the job stays.
+ *
+ * → Map of job id to 'approved' | 'paid' | 'unchecked', the jobs to keep. 'unchecked' (Dev Hub, Dec 25): the
+ * look was tried and failed (too slow, refused, no connection), so every published job stays, page and all:
+ * taking the page down a moment later could delete an answer nobody has seen. Empty when there is nothing new,
+ * and when there is no cloud to ask (signed out, or no page).
+ * Seen counts per answer, so a second delete goes through; an approval that moved the job on, and a payment
+ * on it, are the delete rule's own matter from then on.
+ */
+const ANSWER_WAIT_MS = 5000;
+const _answersSaid = new Set();
+async function answersBeforeDelete(orders) {
+  const kept = new Map();
+  if (typeof KhaytPortalOwner === 'undefined' || !window.hubAPI?.cloudPublishedList) return kept;
+  const c = settings.cloud || {};
+  if (!(c.enabled && c.shopId)) return kept;
+  const asked = (orders || []).filter((o) => o && o.id && o.trackingToken && o.cloudPublished === true)
+    .map((o) => ({ id: o.id, token: String(o.trackingToken), wasQuote: o.status === 'quote', notes: Array.isArray(o.portalPayments) ? o.portalPayments.length : 0 }));
+  if (!asked.length) return kept;
+  const slow = setTimeout(() => toast(t('cloud.portal_checking'), 'info', 3000), 700);
+  let over;
+  const lst = await Promise.race([
+    Promise.resolve().then(() => window.hubAPI.cloudPublishedList({ url: c.url, shopId: c.shopId, token: c.token })).catch(() => null),
+    new Promise((done) => { over = setTimeout(() => done(null), ANSWER_WAIT_MS); }),
+  ]);
+  clearTimeout(slow); clearTimeout(over);
+  if (!lst || !lst.ok || !Array.isArray(lst.items)) { for (const a of asked) kept.set(a.id, 'unchecked'); return kept; }
+  const ctx = { settings, clients, orders: printLog, today: localDateStr() };
+  const mayMove = typeof operatorCan !== 'function' || operatorCan('orders', 'edit');
+  for (const a of asked) {
+    // The job as it is now: a merge, or the automatic look, may have changed it while we waited.
+    const order = printLog.find((o) => o && o.id === a.id);
+    if (!order || String(order.trackingToken) !== a.token) continue;
+    const item = (Array.isArray(lst.items) ? lst.items : []).find((x) => x && String(x.token) === a.token);
+    if (!item) continue;
+    const pay = KhaytPortalOwner.portalPaymentQuestion(lst.items, a.token, order, ctx);
+    const paid = pay.ask || pay.outcome === 'record' || pay.outcome === 'no_amount'
+      || (Array.isArray(order.portalPayments) ? order.portalPayments.length : 0) > a.notes;
+    const said = KhaytPortalOwner.responseFor(lst.items, a.token, order, ctx);
+    const key = `${a.token}|${(item.action && item.action.at) || ''}`;
+    const approved = a.wasQuote && said.response === 'approved' && !said.stale && !_answersSaid.has(key);
+    if (!paid && !approved) continue;
+    if (approved) _answersSaid.add(key);
+    kept.set(a.id, paid ? 'paid' : 'approved');
+    applyPortalResponse(order, lst.items, a.token, { quiet: true, told: true, mayMove });
+  }
+  return kept;
+}
+/** What the shop is told about jobs that stayed: the answer itself for one, a count for several, and names where
+ *  the cloud couldn't be asked. */
+function saidKept(kept, one) {
+  if (!kept.size) return;
+  const unchecked = [...kept].filter(([, why]) => why === 'unchecked').map(([id]) => id);
+  let text;
+  if (unchecked.length && one) text = t('oe.not_checked');
+  else if (unchecked.length) {
+    const names = unchecked.slice(0, 3).map((id) => { const o = printLog.find((x) => x && x.id === id); return (o && o.project) || jobRef(id); }).join(' · ');
+    text = t('oe.kept_unchecked', { list: unchecked.length > 3 ? t('sync.and_more', { list: names, n: unchecked.length - 3 }) : names });
+  } else text = one ? t([...kept.values()][0] === 'paid' ? 'oe.just_paid' : 'oe.just_approved') : countPhrase('oe.kept_answered', kept.size);
+  toast(text, 'warning', 12000);
+  renderLogs(); renderKanban();
+}
+
+/**
+ * The approvals that wait on the shop (responseFor `held`), by job: the job's page and Today say them, not
+ * the link sheet alone. In memory only: every look at the portal works them out again (the first 20 seconds
+ * after launch), and a mark on the job would be an edit of it on every device.
+ */
+const _heldApprovals = new Map();
+function noteHeldApproval(order, said) {
+  const key = said.held ? KhaytPortalOwner.responseLine(said).key : '';
+  if ((_heldApprovals.get(order.id) || '') === key) return;
+  if (key) _heldApprovals.set(order.id, key); else _heldApprovals.delete(order.id);
+  if (typeof renderDashboard === 'function') renderDashboard();
+}
+/** The line for a job whose approval waits, or '' (gone once the job is no longer a quote). */
+function heldApprovalLine(order) {
+  const key = order && order.status === 'quote' && !order.voidedAt ? _heldApprovals.get(order.id) : '';
+  return key ? t(key) : '';
+}
+/** Those jobs in a list, for Today: [{ order, line }]. */
+function heldApprovalsOf(orders) {
+  return (Array.isArray(orders) ? orders : []).map((order) => ({ order, line: heldApprovalLine(order) })).filter((x) => x.line);
 }
 
 /**
@@ -1730,7 +1881,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
     ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
   const amount = fmtMoneyIn(out.amount, code);
   if (out.outcome === 'recorded') {
-    runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
+    runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'), { auto: true });
     if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
     // More came in than the bill: the rest is owed back to the customer (lib/order-payment.js overpaid).
     if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtMoneyIn(out.overpaid, code) }), 'warning', 12000);
@@ -1774,7 +1925,7 @@ async function openQuoteApprovalLinkModal(orderId) {
     // with it off the sheet only said so. It now says why, and offers the other ways to send the quote: a cloud
     // link (the portal's, when Khayt Cloud is connected and the job can be published) or the quote as a PDF.
     const c = settings.cloud || {};
-    const canCloud = !!(c.enabled && c.shopId && order.trackingToken && !order.portalTakedownPending
+    const canCloud = !!(c.enabled && c.shopId && !order.portalTakedownPending
       && typeof publishOrderToCloudPortal === 'function');
     openFormModal({
       title: t('ord.quote_approval_link_title') || 'Quote Approval Link',
@@ -1844,13 +1995,58 @@ async function openQuoteApprovalLinkModal(orderId) {
   });
 }
 
+/** What "Delete all jobs" is about to take: shown in its question. */
+function clearAllCounts() {
+  const jobs = printLog.filter((o) => o && typeof o === 'object'), rows = jobs.flatMap((o) => (Array.isArray(o.paymentLog) ? o.paymentLog : []));
+  const owed = jobs.filter((o) => !o.voidedAt && o.status !== 'quote' && payStatus(o) !== 'paid').map((o) => orderOwedBase(o)).filter((n) => n > 0);
+  return { jobs: fmtCount(jobs.length), invoices: fmtCount(jobs.filter((o) => o.invoiceNumber).length), payments: fmtCount(rows.filter((p) => p && +p.amount > 0).length),
+    unpaid: `${fmtPrice(owed.reduce((a, b) => a + b, 0))} (${fmtCount(owed.length)})` };
+}
+
+/**
+ * Linked to Khayt Cloud, now or before (signing out keeps the shop's id): the deletions would go to every device, at the
+ * latest at the next sign-in, and a deletion always wins there, so no backup could bring a job back (review of Dec 25).
+ */
+function clearAllAnswer() { return (settings.cloud || {}).shopId ? 'linked' : 'ok'; }
+/** The button in Settings, Data: grey, with the reason under it, in such a shop. */
+function drawClearAll() {
+  const b = $('#btnClearLogs'), why = $('#clearLogsWhy');
+  if (!b || !why) return;
+  const no = clearAllAnswer() !== 'ok';
+  b.disabled = no;
+  why.hidden = !no;
+}
+
+/**
+ * Settings, Data: every job goes. Not in a shop that syncs (clearAllAnswer). The owner only (Dev Hub, Dec 24 2026). A backup of the
+ * book as it is now is written and read back FIRST; without it nothing is deleted. A job that isn't in it as it stands stays.
+ */
 async function clearAllLogs() {
-  const ok = await confirmModal(t('log.clear_q'), { danger: true });
+  if (typeof currentOperatorRoleKey === 'function' && currentOperatorRoleKey() !== 'owner') { toast(t('log.clear_owner_only'), 'error', 7000); return; }
+  if (clearAllAnswer() !== 'ok') { drawClearAll(); toast(t('log.clear_linked'), 'error', 9000); return; }
+  const biz = typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode), n = clearAllCounts();
+  const ok = await confirmModal([t('log.clear_q'), t(biz ? 'log.clear_counts' : 'log.clear_counts_jobs', n), t('log.clear_backup_first')].join('\n\n'), { danger: true, okText: t('log.clear_yes'), focusCancel: true });
   if (!ok) return;
-  printLog = [];
+  const saved = new Map(printLog.map((o) => [o && o.id, JSON.stringify(o)]));
+  // The counters read the highest number in the book: past it first, or the next invoice would get a used one.
+  try { await numbersFromMain({ op: 'pastBook', orders: printLog }); } catch (e) { console.warn('delete all jobs: the counters:', e); toast(t('log.clear_numbers_failed'), 'error', 9000); return; }
+  let file = null;
+  try { file = await window.hubAPI.writeBackup(JSON.stringify(buildExportPayload({ redactSecrets: false })), { kind: 'pre-clear', jobs: printLog.length }); } catch (_) { file = null; }
+  if (typeof file !== 'string' || !file) { toast(t('log.clear_failed'), 'error', 9000); return; }
+  // A job that came in or changed while the backup was written is not one the shop said to clear.
+  if (clearAllAnswer() !== 'ok') { drawClearAll(); toast(t('log.clear_linked'), 'error', 9000); return; }   // signed in meanwhile
+  const stays = (o) => !!o && saved.get(o.id) !== JSON.stringify(o);
+  const gone = printLog.filter((o) => !stays(o));
+  printLog = printLog.filter(stays);
+  /* NOT WRITTEN DOWN AS DELETED (review of Dec 25). This book has no shop to tell. Kept, the deletions would wait in it: a copy
+   * of a shop's book used for a trial, or a backup from before the link, signed in later, would delete the jobs everywhere. */
+  const ids = new Set(gone.map((o) => String(o.id)));
+  if (window.KhaytSync && KhaytSync.markKnown) KhaytSync.markKnown('printLog', [], undefined, [...ids]);
+  tombstones = tombstones.filter((x) => !(x && x.collection === 'printLog' && ids.has(String(x.id))));
   saveAll();
+  takeDownDeletedPages(gone);
   renderLogs(); renderKanban(); renderAnalytics();
-  toast(t('log.cleared'), 'success');
+  toast(printLog.length ? t('log.cleared_some', { gone: fmtCount(gone.length), left: fmtCount(printLog.length), file }) : t('log.cleared', { file }), 'success', 0, { sticky: true });
 }
 
 const CARRIER_TRACKING_URLS = {
@@ -2005,7 +2201,10 @@ async function captureFinishPhotos(currCache) {
       if (!snap || !snap.ok || !snap.dataUrl) continue;   // no camera, or it did not answer
       const filename = await window.hubAPI.saveOrderPhoto(job.id, 'finish-' + Date.now().toString(36), snap.dataUrl);
       const thumb = await _finishThumb(snap.dataUrl);
-      job.printPhotos = [...(Array.isArray(job.printPhotos) ? job.printPhotos : []), { thumb, filename, source: 'printer' }];
+      // Looked up again: a sync may have put another copy of the job in its place while the camera answered.
+      const now = printLog.find((o) => o && o.id === jobId);
+      if (!now) continue;
+      now.printPhotos = [...(Array.isArray(now.printPhotos) ? now.printPhotos : []), { thumb, filename, source: 'printer' }];
       saveAll();
       const name = (machines.find((m) => m.id === mid) || {}).name || '';
       toast(t('finphoto.taken', { name, job: job.project || job.jobNumber || job.id }), 'success', 6000);
@@ -2368,7 +2567,7 @@ function trackShipment(trackingNumber, carrier) {
     const when = it.createdAt ? new Date(it.createdAt).toLocaleString() : '';
     const meta = [
       p.qty ? `× ${escapeHtml(p.qty)}` : '',
-      p.material ? `🧵 ${escapeHtml(p.material)}` : '',
+      p.material ? `🧵 ${escapeHtml(shownMaterial(p.material))}` : '',
       // Several files (khayt-cloud #237): how many came with it; each is listed below.
       Array.isArray(p.files) && p.files.length > 1 ? `📎 ${escapeHtml(t('intake.file_count', { n: p.files.length }))}` : '',
       p.name ? `👤 ${escapeHtml(p.name)}` : '',
@@ -2386,8 +2585,9 @@ function trackShipment(trackingNumber, carrier) {
       ${(Array.isArray(p.files) && p.files.length ? p.files : [p.file]).map(intakeFileLine).join('')}
       ${intakeChoiceNotes(p).map((line) => `<div style="font-size:var(--fs-meta, 12.5px);margin-top:4px;color:var(--text-muted);">${escapeHtml(line)}</div>`).join('')}
       ${intakeShelfLine(p)}
+      ${((said) => (said ? `<div role="note" style="font-size:var(--fs-meta, 12.5px);margin-top:4px;">${escapeHtml(said)}</div>` : ''))(intakeStoreSaid(p))}
       <div style="display:flex;gap:8px;margin-top:10px;">
-        <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t('intake.import'))}</button>
+        <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t(intakeMakesJob(p) ? 'intake.import_job' : 'intake.import'))}</button>
         <button class="btn ghost small" data-intake-dismiss="${escapeHtml(it.id)}">${escapeHtml(t('intake.dismiss'))}</button>
       </div>
     </div>`;
@@ -2540,6 +2740,12 @@ function trackShipment(trackingNumber, carrier) {
     if (!order || !order.contactSuggestion) return false;
     if (link && s) {
       const was = order.clientId;
+      // The job keeps the currency it is in: with none written it is read in its customer's, so a 50 SAR
+      // request linked to a customer kept in dollars became 50 USD. The desk's own rule for a changed
+      // customer (lib/order-edit.js changeCustomer).
+      if (!order.currency && typeof orderCurrency === 'function' && orderCurrency(order) !== clientCurrency(s.target.id)) {
+        order.currency = orderCurrency(order);
+      }
       order.clientId = s.target.id;
       const made = s.madeClientId && s.madeClientId === was ? clients.find((c) => c && c.id === s.madeClientId) : null;
       if (made) {
@@ -2633,7 +2839,8 @@ function trackShipment(trackingNumber, carrier) {
     const cfg = (settings.lanApi && settings.lanApi.intakeQuote) || {};
     const inv = (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [];
     const presets = (typeof printers !== 'undefined' && Array.isArray(printers)) ? printers : [];
-    const preset = cfg.presetId ? presets.find((x) => x && x.id === cfg.presetId) : null;
+    // The form's own preset; none chosen there (or it is gone): the one for new jobs.
+    const preset = (cfg.presetId && presets.find((x) => x && x.id === cfg.presetId)) || PR.newJobPreset(presets);
     const spool = intakeSpool(Q && Q.choiceOf ? Q.choiceOf(p) : null);
     const qty = Math.max(1, Math.round(+p.qty || +q.qty || 1));
     const ok = (n) => Number.isFinite(+n) && +n > 0;
@@ -2708,6 +2915,22 @@ function trackShipment(trackingNumber, carrier) {
     return (sf.stockQty && typeof sf.stockQty === 'object') ? sf.stockQty : {};
   }
 
+  /** Partly paid, refunded, cancelled or not paid at the store: what the shop must look at, or ''. The state is
+   *  the one at import; a later payment there never reaches Khayt. */
+  function intakeStoreSaid(p) {
+    const W = global.KhaytWebstoreOrder;
+    if (!W || (p && p.quote) || !W.platformOf(p)) return '';
+    const key = W.storeState(p) === 'unknown' ? 'store.unknown'
+      : { partly_paid: 'store.partly_paid', refunded: 'store.refunded', cancelled: 'store.cancelled', unpaid: 'store.unpaid' }[W.paidState(p)];
+    return key ? t(key) : '';
+  }
+
+  /** A store order paid in full comes in as a job; its button says so. */
+  function intakeMakesJob(p) {
+    const W = global.KhaytWebstoreOrder;
+    return !!W && !(p && p.quote) && W.comesInAsJob(p, null, { settings, clients });
+  }
+
   /** What the shelf would answer for a request, for its row: "2 off the
    *  shelf, 1 to print", or nothing when no line comes off the shelf. */
   function intakeShelfLine(p) {
@@ -2735,7 +2958,7 @@ function trackShipment(trackingNumber, carrier) {
       products: list,
       inventory: (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [],
       consumables: (typeof consumables !== 'undefined' && Array.isArray(consumables)) ? consumables : [],
-      settings,
+      settings, printers: typeof printers !== 'undefined' ? printers : [],
     }, orderId);
     return Object.assign(job, { reading });
   }
@@ -2752,7 +2975,7 @@ function trackShipment(trackingNumber, carrier) {
       const r = await takeIntakeAsQuote(it, c, false);
       if (!r.ok) { toast(intakeRefusalText(r), 'error', 8000); return false; }
       if (r.already) toast(t('intake.already_recorded'), 'info');
-      else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
+      else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t(r.asJob ? 'intake.imported_job' : 'intake.imported'), 'success');
       if (typeof switchTab === 'function') switchTab('logs-tab');
       // The question is asked once the requests list has closed (it shares
       // the one modal mount); unanswered, it waits as the job's badge.
@@ -2947,6 +3170,9 @@ function trackShipment(trackingNumber, carrier) {
       // cannot say, keeps the request.
       const saved = await intakeSavedToDisk();
       if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: had.id };
+      // Made as a job by a first import whose save failed: its number was never asked for. Maybe on another
+      // computer, so by whose turn it is.
+      if (had.pendingNumber && typeof sweepUnnumbered === 'function') await sweepUnnumbered();
       // Several files: level 4 here too (#2948 read). A retried import (the quote made, its delete
       // refused or unconfirmed) sent 3, the cloud answered 409 needs 4, and the request stayed for ever.
       return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
@@ -3016,7 +3242,7 @@ function trackShipment(trackingNumber, carrier) {
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
-      p.material ? `Material: ${p.material}` : '',
+      p.material ? `Material: ${shownMaterial(p.material)}` : '',
       p.link ? `Model: ${p.link}` : '',
       p.contact ? `Contact: ${p.contact}` : '',
       ...goneNames.map((name) => t('intake.file_gone_note', { name })),
@@ -3032,6 +3258,9 @@ function trackShipment(trackingNumber, carrier) {
     // matched products' parts the way a job from the catalogue does
     // (lib/store-order-job.js), as both webhook paths and the Mac's queue do.
     const storeJob = quotedPart ? null : intakeStoreJob(p, orderId);
+    const W = global.KhaytWebstoreOrder;
+    const fromStore = !quotedPart && !!W && !!W.platformOf(p);
+    const storeSaid = fromStore ? intakeStoreSaid(p) : '';
     const order = {
       id: orderId,
       ...(orderId !== jobNumber ? { jobNumber } : {}),
@@ -3048,7 +3277,7 @@ function trackShipment(trackingNumber, carrier) {
       paymentStatus: 'unpaid',
       paidAmount: 0,
       notes: notes,
-      internalNotes: automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`,
+      internalNotes: [automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`, storeSaid].filter(Boolean).join('\n'),
       // On a customer of its own, though its email or phone is a customer
       // already in the book: who it looks like, for the shop to Link or Keep
       // separate (openContactSuggestion). Never linked by the import.
@@ -3081,11 +3310,21 @@ function trackShipment(trackingNumber, carrier) {
         products: (typeof products !== 'undefined' && Array.isArray(products)) ? products : [],
         inventory: (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [],
         consumables: (typeof consumables !== 'undefined' && Array.isArray(consumables)) ? consumables : [],
-        settings,
+        settings, printers: typeof printers !== 'undefined' ? printers : [],
       }, (cost) => intakeQuotePrice({ baseCost: cost }));
       order.price = ask.price === null ? 0 : ask.price;
       priced = ask.price !== null;
       order.storeLines = order.storeLines.map((l, i) => (ask.unpriced.includes(i) ? { ...l, unpriced: true } : l));
+    } else if (fromStore && global.KhaytStoreOrderJob) {
+      // A store order with no line Khayt can read: what the store received is still its price.
+      const ask = global.KhaytStoreOrderJob.askingPrice({ lines: [] }, p, { settings }, () => 0);
+      if (ask.price !== null) { order.price = ask.price; priced = true; }
+    }
+    // THE BUYER SAW THE SHOP'S CURRENCY: put on a customer kept in another one, a job that says none is
+    // read in the customer's, and 50 SAR became 50 USD (test/fixtures/job-currency-vectors.json, 'web').
+    if (order.clientId && typeof clientCurrency === 'function') {
+      const shopCur = settings.currency || 'SAR';
+      if (clientCurrency(order.clientId) !== shopCur) order.currency = shopCur;
     }
     if (!priced) order.priceToSet = true;   // lib/part-from-print-file.js priceNeeded: no invoice, link or approval at 0
     // What came off the shelf: the count goes down (and is re-dated, because
@@ -3122,6 +3361,13 @@ function trackShipment(trackingNumber, carrier) {
     // Its price is the shop's (cost plus margin, or the catalogue's), so it
     // says so: unstamped, a customer who bills in EUR read it as EUR.
     stampJobCurrency(order);
+    // WHAT THE STORE SAYS OF THE PAYMENT, on the job before it is saved, so one import records it once.
+    const paid = fromStore && global.KhaytOrderPayment
+      ? global.KhaytOrderPayment.applyStorePayment(order, p, { settings, clients, orders: printLog, today: localDateStr(now) }) : { effects: [] };
+    // Paid in full: a job, with an invoice number, not a quote (lib/store-order-job.js fileAsJob).
+    const bought = fromStore && global.KhaytWebstoreOrder.comesInAsJob(p, order, { settings, clients });
+    if (bought && global.KhaytStoreOrderJob) global.KhaytStoreOrderJob.fileAsJob(order, now.toISOString(), localDateStr(now), typeof knownComputer === 'function' ? knownComputer() : undefined);
+    if (order.pendingNumber && typeof holdAccounting === 'function') holdAccounting(order);
     printLog.unshift(order);
     // ON DISK before the request is deleted. This used to delete first and
     // save 300 ms later: a crash or a failed write in between lost the request
@@ -3133,6 +3379,12 @@ function trackShipment(trackingNumber, carrier) {
     // and the request waits in the list, where Import finds the quote and only
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
+    // Its number first: what goes to the accounts carries it. One that fails is asked for again by itself.
+    if (order.pendingNumber && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(order.id, { mine: true });
+    // The payment's webhooks and the customer's page, as the Mac sends them. No receipt by mail (the store
+    // sent the buyer one), and nothing to the accounts for what is still a quote.
+    const later = paid.effects.filter((e) => ['webhook', 'order_webhook', 'republish_portal'].includes(e.type) || (e.type === 'accounting' && order.status !== 'quote'));
+    if (later.length && typeof runPaymentEffects === 'function') runPaymentEffects(order, later);
     // A sale, or an order for this shop's products, whose price waits: say which lines, now.
     if (!priced && (soldFromShelf || (storeJob && storeJob.parts.length)) && typeof priceNeededText === 'function') {
       toast(priceNeededText(order, global.KhaytPartFromPrintFile.priceNeeded(order)), 'warning', 9000);
@@ -3140,7 +3392,7 @@ function trackShipment(trackingNumber, carrier) {
     rememberImported(it);
     // Every file is saved with the quote, so the request (and its files on the cloud) may go: a
     // several-file request at level 4, which only this path sends (khayt-cloud #237).
-    return { ok: true, jobId: order.id, soldFromShelf, priceToSet: !priced, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
+    return { ok: true, jobId: order.id, soldFromShelf, asJob: order.status === 'pending', priceToSet: !priced, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
   }
 
   /**
@@ -3199,7 +3451,7 @@ function trackShipment(trackingNumber, carrier) {
           const product = list.find((pr) => pr.id === sel.value);
           if (!product) continue;
           const placed = J.assignLine(next, +sel.dataset.line, product,
-            { settings, inventory, consumables: (typeof consumables !== 'undefined' ? consumables : []) });
+            { settings, inventory, consumables: (typeof consumables !== 'undefined' ? consumables : []), printers: typeof printers !== 'undefined' ? printers : [] });
           if (placed) next = placed;
         }
         if (next === order) return true;
@@ -3253,9 +3505,12 @@ function trackShipment(trackingNumber, carrier) {
     aiDraftReply,
     publishOrderToCloudPortal,
     republishPortalIfPublished,
+    publishedPages, republishMovedPages,
     openPortalMessages,
     openQuoteApprovalLinkModal,
-    clearAllLogs,
+    clearAllLogs, drawClearAll,
+    answersBeforeDelete,
+    saidKept,
     sendTelegramForOrder,
     checkTelegramLowStock,
     dispatchPrinterAlerts,
@@ -3267,6 +3522,9 @@ function trackShipment(trackingNumber, carrier) {
     // which was always false from outside this IIFE, so that path never
     // delivered a webhook.
     deliverWebhook,
+    // The dashboard and the job page ask for these behind a typeof guard: unexported, the notice never showed.
+    heldApprovalLine,
+    heldApprovalsOf,
   };
   Object.assign(global, api);
   // NOTE: do NOT set global.KhaytIntegrations here — that name is owned by the

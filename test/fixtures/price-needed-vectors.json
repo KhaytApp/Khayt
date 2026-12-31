@@ -159,6 +159,567 @@
    "why": "not a record",
    "job": null,
    "needed": null
+  },
+  {
+   "why": "the mark kept by 4.0.0-beta.49, which worked the price out from the parts",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "at": "2026-12-24T10:00:00.000Z",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "the same, shipping added after",
+   "job": {
+    "priceToSet": true,
+    "price": 45,
+    "shippingCost": 5,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "at": "2026-12-24T10:00:00.000Z",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     },
+     {
+      "id": "e1",
+      "at": "2026-12-24T10:00:00.000Z",
+      "fields": {
+       "shippingCost": {
+        "to": 5
+       }
+      }
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "the same, a part without a cost added after",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "at": "2026-12-24T10:00:00.000Z",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "why": "an extra charge is not a price",
+   "job": {
+    "priceToSet": true,
+    "price": 20,
+    "extraLines": [
+     {
+      "label": "Gift wrap",
+      "amount": 20
+     }
+    ],
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "at": "2026-12-24T10:00:00.000Z",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "worked out to 0 is still nobody's price",
+   "job": {
+    "priceToSet": true,
+    "price": 0,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "at": "2026-12-24T10:00:00.000Z",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 10,
+        "to": 0
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "no parts left",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "parts": [],
+    "editHistory": [
+     {
+      "id": "e1",
+      "at": "2026-12-24T10:00:00.000Z",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "a history that is not a list",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": "x"
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "worked out, then back to 0 by other parts; the 20 is only gift wrap",
+   "job": {
+    "priceToSet": true,
+    "price": 20,
+    "extraLines": [
+     {
+      "label": "Gift wrap",
+      "amount": 20
+     }
+    ],
+    "parts": [
+     {
+      "name": "New",
+      "qty": 1,
+      "agreedPrice": 0
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     },
+     {
+      "id": "e2",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "New ×1"
+       },
+       "price": {
+        "from": 40,
+        "to": 0
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "back to 0 by an entry without parts",
+   "job": {
+    "priceToSet": true,
+    "price": 20,
+    "extraLines": [
+     {
+      "label": "Gift wrap",
+      "amount": 20
+     }
+    ],
+    "parts": [
+     {
+      "name": "New",
+      "qty": 1,
+      "agreedPrice": 0
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     },
+     {
+      "id": "e2",
+      "fields": {
+       "price": {
+        "from": 40,
+        "to": 0
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "worked out, a discount after: still that price",
+   "job": {
+    "priceToSet": true,
+    "price": 36,
+    "discountPct": 10,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     },
+     {
+      "id": "e2",
+      "fields": {
+       "discountPct": {
+        "from": 0,
+        "to": 10
+       },
+       "price": {
+        "from": 40,
+        "to": 36
+       }
+      }
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "worked out twice, the newest counts",
+   "job": {
+    "priceToSet": true,
+    "price": 55,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e0",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 10,
+        "to": 0
+       }
+      }
+     },
+     {
+      "id": "e1",
+      "fields": {
+       "parts": {
+        "from": "Shade ×1",
+        "to": "Shade ×1"
+       },
+       "price": {
+        "from": 0,
+        "to": 55
+       }
+      }
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "a history cut short, its price entry gone: asked again",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e9",
+      "fields": {
+       "dueDate": {
+        "from": "",
+        "to": "2026-12-30"
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "Recalculate on desktop 4.17.1: somebody asked for this price",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "marginPct": 0,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "price": {
+        "from": 0,
+        "to": 40
+       },
+       "marginPct": {
+        "from": null,
+        "to": 0
+       }
+      }
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "the same, a part without a cost added after",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "marginPct": 0,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "price": {
+        "from": 0,
+        "to": 40
+       },
+       "marginPct": {
+        "from": null,
+        "to": 0
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "why": "a price changed alone, by neither parts nor markup",
+   "job": {
+    "priceToSet": true,
+    "price": 40,
+    "parts": [
+     {
+      "name": "Shade",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 2,
+      "baseCost": 40
+     }
+    ],
+    "editHistory": [
+     {
+      "id": "e1",
+      "fields": {
+       "price": {
+        "from": 0,
+        "to": 40
+       }
+      }
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
   }
  ]
 }

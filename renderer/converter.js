@@ -610,6 +610,7 @@
     if (r && r.code === 'too_large') return tf('conv.plate_too_large', 'This file is too large to convert in one piece. If it has several plates, pick one in the plate list to convert or save it on its own.');
     if (r && r.code === 'unclear_filaments') return t('conv.unclear_filaments');
     if (r && r.code === 'two_nozzles') return t('conv.two_nozzles');
+    if (r && r.code === 'bed_unknown') return t('conv.bed_unknown', r.vars);
     if (r && r.code === 'unclear_heights') return t('conv.unclear_heights');
     if (r && /^band_(own_filament|heights_unread|raft|by_object)$/.test(r.code)) return t('conv.' + r.code);
     if (r && (r.code === 'stop_lost_ask' || r.code === 'stops_unread_ask')) return t('conv.' + r.code, r.vars);
@@ -1022,7 +1023,7 @@
               _orcaProfileCache[name] = {
                 id, name: info.printerModel || name, vendor: ((_orcaPrinters || []).find((p) => p.name === name) || {}).vendor || '',
                 flavour: 'orca', bed: info.bed, nozzle: info.nozzle, maxColors: info.colors,
-                orcaMachine: name, printableArea: info.printableArea, printableHeight: info.printableHeight,
+                orcaMachine: name, printableArea: info.printableArea, printableHeight: info.printableHeight, bedExclude: info.bedExclude,
                 printerModel: info.printerModel, printerSettingsId: name,
                 process: r.defaultProcess || info.defaultProcess || null,
                 system: info.colors > 1 ? info.colors + '-colour' : '', fromOrca: true,

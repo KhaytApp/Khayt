@@ -68,21 +68,77 @@ async function allocateForNewJob(asQuote) {
  * after a quote becomes an order (moved on, approved here, by the customer's link or the API). This
  * window's change is saved first, so main reads the job as it now is. Idempotent: a job that already
  * has a number keeps it, so a re-read that failed, or two paths at once, never give it a second one.
+ * Every ask comes through ensureNumberOnDisk, which says whose turn it is.
  */
 const _ensuring = new Map();
 /**
- * AT LAUNCH: every job whose ask for a number failed (marked `pendingNumber`) is asked again, once each.
+ * AT LAUNCH, and every few minutes (app-boot.js): every job whose ask for a number failed (marked
+ * `pendingNumber`) is asked again, by the computer whose turn it is (lib/order-new.js numberTurn).
  */
-async function sweepUnnumbered() {
+/** Does this shop sync between computers, and when did the last completed sync start (renderer/settings.js onSynced)? */
+function numberSync() {
+  const c = settings.cloud || {};
+  let syncedAt = null;
+  try { syncedAt = localStorage.getItem(syncedAtKey()); } catch (e) { /* private mode: never confirmed */ }
+  return { on: !!(c.enabled && c.shopId), syncedAt };
+}
+/** A sync went through: the jobs that wait for a number are looked at with what the other computers have. */
+async function askClaimedNumbers() {
+  if ((typeof printLog !== 'undefined' ? printLog : []).some((o) => o && o.pendingNumber === true)) await sweepUnnumbered({ synced: true });
+}
+/** Is it this computer's turn to ask for this waiting job's number? Writes its claim, or its date, on the job. */
+function takeTurn(order, self) {
+  const N = OrderNew(), sync = numberSync(), at = new Date();
+  const turn = N.numberTurn(order, self, at.getTime(), sync);
+  if (turn === 'claim') N.claimNumber(order, self, at.toISOString(), sync.syncedAt);
+  else if (turn === 'date') order.pendingNumberAt = at.toISOString();
+  else return { ask: turn === 'ask', wrote: false };
+  return { ask: false, wrote: true };
+}
+/**
+ * `synced`: a sync has just gone through. In a shop that syncs, a number is only asked for then: another
+ * computer may have given one since this book last heard (Fable, M1). Without `synced` this starts a sync,
+ * and onSynced (renderer/settings.js) comes back here.
+ */
+async function sweepUnnumbered({ synced = false } = {}) {
   if (!hasMainNumbers()) return 0;
   const N = OrderNew();
   if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
   // ONLY jobs a failed ask marked (pendingNumber), never every job the rule calls owed: the Mac does not
   // number old jobs on open either (Shop+Jobs.swift), and a 2024 job must not take a number from today.
-  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
-  let n = 0;
-  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  const waiting = () => (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
+  if (!waiting().length) return 0;
+  const self = await adoptSelf();
+  const on = numberSync().on;
+  let n = 0, changed = false;
+  const mine = [];
+  for (const o of waiting()) {
+    const t1 = takeTurn(o, self);
+    if (t1.wrote) changed = true;
+    if (t1.ask && (synced || !on)) mine.push(o.id);
+  }
+  if (changed) saveAll();   // and synced: a claim is asked for after it (onSynced)
+  if (on && !synced) syncFirst().catch(() => {});
+  for (const id of mine) if (await ensureNumberOnDisk(id, { synced })) n++;
   return n;
+}
+/**
+ * WHAT THE OTHER COMPUTERS HAVE, FIRST: one sync, waited for eight seconds at most. Resolves in any case. A
+ * number that comes in later than that meets the one given here (lib/order-new.js keepNumbers).
+ */
+let _syncingFirst = null;
+function syncFirst() {
+  const C = typeof window !== 'undefined' ? window.KhaytCloudSync : null;
+  if (!C || !C.isOn() || !numberSync().on) return Promise.resolve();
+  if (!_syncingFirst) {
+    const goes = Promise.resolve().then(async () => {
+      const r = await C.flush();
+      // One was under way: that one, to its end.
+      if (r && r.error === 'in-flight') await new Promise((res) => { let off = null; off = C.onStatus((s) => { if (s !== 'syncing') { res(); if (off) off(); } }); });
+    }).catch(() => {});
+    _syncingFirst = Promise.race([goes, new Promise((res) => setTimeout(res, 8000))]).finally(() => { _syncingFirst = null; });
+  }
+  return _syncingFirst;
 }
 /**
  * PHONE JOBS FROM THE CLOUD (Dev Hub, Dec 18). A job a phone made offline arrives marked `numberOwed`;
@@ -105,35 +161,82 @@ async function numberArrivedPhoneJobs(ids) {
   const brought = new Set((Array.isArray(ids) ? ids : []).map((x) => String(x)));
   const owed = self ? waiting.filter((o) => N.owedTo(o) === self && brought.has(String(o.id))).reverse() : [];
   let n = 0;
-  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  for (const o of owed) { if (await ensureNumberOnDisk(o.id, { synced: true })) n++; }
   // The ones another computer is to number: this computer notes when it first saw them (adopt waits
   // a day from then, lib/main/owed-seen.js). Asked here, as they arrive, not only when Settings opens.
   if (waiting.length > n) await adoptSeen();
   return n;
 }
-function ensureNumberOnDisk(orderId) {
-  if (!hasMainNumbers()) return Promise.resolve(null);
+/** The job with this id as the window has it now: a merge replaces the rows. */
+const rowOf = (id) => (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === String(id));
+/**
+ * MAY THIS ASK FOR THE JOB'S NUMBER (Fable M1; Dev Hub Dec 24)? In a shop that syncs, by numberTurn, and only
+ * right after a sync (`synced`), or in the act that marked it (`mine`: a store order just paid or imported here,
+ * named if it isn't yet). A job nobody marked is marked first, naming nobody. Without sync: yes, by numberTurn.
+ */
+async function mayAskNumber(key, { mine = false, synced = false }) {
+  const self = await adoptSelf();
+  const N = OrderNew(), o = rowOf(key);
+  if (!o) return true;
+  let wrote = false;
+  if (!o.pendingNumber) {
+    // A phone's job goes by the computer it names (main), and one owed no number gets none there.
+    if (!numberSync().on || N.owedTo(o) != null || !N.invoiceNumberOwed(o, settings)) return true;
+    wrote = N.markNumberPending(o, new Date().toISOString());
+  }
+  if (mine && !o.pendingNumberBy && self) { o.pendingNumberBy = self; wrote = true; }
+  const turn = takeTurn(o, self);
+  if (wrote || turn.wrote) saveAll();
+  if (!turn.ask) return false;
+  if (mine || synced || !numberSync().on) return true;
+  syncFirst().catch(() => {});   // asked for after it (onSynced)
+  return false;
+}
+/**
+ * A PERSON WANTS THE INVOICE (print, share, Approve): what the other computers have comes first, if it can; a
+ * number already given is taken, else the job is numbered here, whoever's name is on it. Marked meanwhile, so
+ * a quit in those seconds leaves nothing unnumbered. The number, when a sync brought one.
+ */
+async function numberFirstSynced(key) {
+  if (!numberSync().on) return null;
+  const N = OrderNew(), o = rowOf(key);
+  if (!o || N.hasInvoiceNumber(o)) return null;
+  if (N.invoiceNumberOwed(o, settings) && N.owedTo(o) == null && N.markNumberPending(o, new Date().toISOString(), knownComputer())) saveAll();
+  await syncFirst();
+  const now = rowOf(key);
+  return now && N.hasInvoiceNumber(now) ? now.invoiceNumber || now.invoiceNum : null;
+}
+/** `person`: somebody asks for this invoice now; else see mayAskNumber. */
+async function ensureNumberOnDisk(orderId, { person = false, mine = false, synced = false } = {}) {
+  if (!hasMainNumbers()) return null;
   const key = String(orderId);
-  if (_ensuring.has(key)) return _ensuring.get(key);
+  if (_ensuring.has(key)) {
+    const got = await _ensuring.get(key);
+    if (got || !person) return got;      // an ask that wasn't this computer's turn: the person's own now
+    if (_ensuring.has(key)) return _ensuring.get(key);
+  }
   const run = (async () => {
     try {
+      if (person) { const had = await numberFirstSynced(key); if (had) return had; }
+      else if (!(await mayAskNumber(key, { mine, synced }))) return null;
       if (typeof flushSave === 'function') await flushSave();
       // A FAILED ASK IS ASKED AGAIN (#3178 review 6): three tries a moment apart; still failing, the job
       // is left for the launch sweep (sweepUnnumbered), never silently unnumbered for good.
       let r = null, lastErr = null;
       for (let attempt = 0; attempt < 3 && !r; attempt++) {
         if (attempt) await new Promise((res) => setTimeout(res, 400 * attempt));
-        try { r = await numbersFromMain({ op: 'ensure', orderId: key }); } catch (e) { lastErr = e; }
+        try { r = await numbersFromMain({ op: 'ensure', orderId: key, ...(person ? { person: true } : {}) }); } catch (e) { lastErr = e; }
       }
       if (!r) {
         // Still failing: MARKED, so the launch sweep numbers this job, and only jobs so marked (#3178
         // re-check 2: a sweep of every job "owed" one gave today's numbers to old and archived jobs).
         const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && String(x.id) === key);
-        if (o && !o.pendingNumber) { o.pendingNumber = true; saveAll(); }
+        if (o && OrderNew().markNumberPending(o, new Date().toISOString(), knownComputer())) saveAll();
         throw lastErr || new Error('numbers_failed');
       }
+      if (r.held) return null;   // another computer is giving it
       const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
-      if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
+      if (order && order.pendingNumber) OrderNew().clearNumberPending(order);   // asked and answered: unmarked
       // A phone job, numbered: main's flag with it, or this window's save would drop it and the paper
       // would print the phone's id again (lib/invoice-document.js documentNumber).
       if (order && order.numberOwed && r.number) {
@@ -152,6 +255,8 @@ function ensureNumberOnDisk(orderId) {
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
       }
+      // Its invoice was held for this number: it goes to the accounts now.
+      if (order && r.number && typeof pushReleased === 'function') pushReleased(order);
       return r.number || null;
     } catch (e) {
       console.warn('[numbers] could not number', key, e && e.message);
@@ -180,15 +285,16 @@ function ensureNumberOnDisk(orderId) {
  * The Mac (Shop+Jobs.swift invoiceNumbering, `.notIssued`) and the phone refuse it; so does this. It is
  * asked of main first, as the Mac asks issueInvoiceNumberIfOwed: main numbers it only when this computer
  * is the one named. Still owed, it is refused in the Mac's words. True when refused.
+ * Any other job marked as waiting for its number (`pendingNumber`) is numbered here first, on the same terms.
  */
 function invoiceWaitsForNumber(order) {
   const N = OrderNew();
   return !!order && !!N && typeof N.owedTo === 'function' && typeof N.invoiceNumberOwed === 'function'
-    && N.owedTo(order) != null && N.invoiceNumberOwed(order, settings);
+    && (N.owedTo(order) != null || order.pendingNumber === true) && N.invoiceNumberOwed(order, settings);
 }
 async function refuseInvoiceWithoutNumber(order, { quiet = false } = {}) {
   if (!invoiceWaitsForNumber(order)) return false;
-  try { await ensureNumberOnDisk(order.id); } catch (_) { /* left owed: refused below */ }
+  try { await ensureNumberOnDisk(order.id, { person: true }); } catch (_) { /* left owed: refused below */ }
   const now = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && o.id === order.id) || order;
   if (!invoiceWaitsForNumber(now)) return false;
   if (!quiet && typeof toast === 'function') toast(t('inv.not_issued'), 'warning');
@@ -205,6 +311,22 @@ function refuseWithoutPrice(order, { quiet = false } = {}) {
   if (!quiet && typeof toast === 'function') toast(priceNeededText(order, needed), 'warning', 9000);
   return true;
 }
+
+/**
+ * May this ask the customer for money (lib/order-payment.js storePaymentAnswer)? Refused is said; `ask` puts the
+ * question with `amount()`, the text of what would be asked for. True to go on. `quiet`: nobody is there to
+ * answer, so only a plain yes goes on.
+ */
+async function storeLetsAsk(order, act, amount, { quiet = false } = {}) {
+  const a = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment.storePaymentAnswer(order, act) : null;
+  if (!a || a.answer === 'allow') return true;
+  if (quiet) return false;
+  if (a.answer === 'refuse') { toast(t(a.key), 'warning', 9000); return false; }
+  return confirmModal(t(a.key, { amount: amount() }), { okText: t('store.ask_go'), focusCancel: true });
+}
+/** All that is owed on the job, as text in its currency. */
+const owedText = (order) => fmtMoneyIn(typeof orderOwedRaw === 'function' ? orderOwedRaw(order) : +order.price || 0, orderCurrency(order));
+
 function priceNeededText(order, needed) {
   const project = order.project || jobRef(order);
   return needed.parts.length ? t('job.price_to_set', { project, parts: needed.parts.join(', ') }) : t('job.price_to_set_bare', { project });
@@ -226,7 +348,8 @@ function stampNewlyIssuedInvoice(order) {
   OrderNew().stampNewlyIssued(order, typeof settings !== 'undefined' ? settings : {}, typeof clients !== 'undefined' ? clients : []);
 }
 
-function ensureOrderInvoiceNumber(order, newStatus) {
+/** `auto`: Khayt moves the job itself (a customer's answer online), which every open computer of the shop does. */
+function ensureOrderInvoiceNumber(order, newStatus, { auto = false } = {}) {
   if (!order || order.status !== 'quote' || newStatus === 'quote' || newStatus === 'cancelled') return false;
   const had = order.invoiceNum || order.invoiceNumber;
   if (had) {
@@ -235,7 +358,12 @@ function ensureOrderInvoiceNumber(order, newStatus) {
     return false;
   }
   // Numbered by main once this move is saved (ensureNumberOnDisk). Without main, here, as before.
-  if (hasMainNumbers()) { Promise.resolve().then(() => ensureNumberOnDisk(order.id)); return true; }
+  if (hasMainNumbers()) {
+    // One computer gives it: named by nobody, claimed, asked for after a sync.
+    const waits = auto && numberSync().on && OrderNew().markNumberPending(order, new Date().toISOString());
+    Promise.resolve().then(() => (waits ? sweepUnnumbered() : ensureNumberOnDisk(order.id, { person: !auto })));
+    return true;
+  }
   order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
   order.invoiceNumber = order.invoiceNum;
   stampNewlyIssuedInvoice(order);
@@ -369,7 +497,7 @@ function approveQuote(orderId) {
   order.quoteAcceptedAt = localDateStr();
   // Numbered by main once this approval is saved (ensureNumberOnDisk, #3166 review); without main, here.
   if (!OrderNew().hasInvoiceNumber(order)) {
-    if (hasMainNumbers()) Promise.resolve().then(() => ensureNumberOnDisk(order.id));
+    if (hasMainNumbers()) Promise.resolve().then(() => ensureNumberOnDisk(order.id, { person: true }));
     else {
       order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
       order.invoiceNumber = order.invoiceNum;
@@ -402,18 +530,23 @@ async function rejectQuote(orderId) {
   }
   const ok = await confirmModal(t('quote.reject_q'), { danger: true });
   if (!ok) return;
+  const kept = await answersBeforeDelete([order]);
+  if (kept.size) { saidKept(kept, true); return; }
   // The same delete as deleteLog: the quote goes, and anything booked to it
   // (an expense, time, waste) stays with its link cleared; Undo relinks it.
   const out = R.deleteOrders({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger }, [orderId]);
   if (!out.deleted.length) return;
   ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book);
   saveAll();
+  takeDownDeletedPages(out.deleted.map((d) => d.order));
   renderKanban(); renderLogs();
   toast(t('quote.rejected'), 'success', 5000, {
     undo: () => {
+      const pages = unpublishRestored(out.deleted);
       const back = R.restoreOrders({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger }, out.deleted);
       ({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back);
       saveAll(); renderKanban(); renderLogs();
+      saidUnpublished(pages);
     },
   });
 }
@@ -510,6 +643,19 @@ function renderInvoiceNumberingSection() {
    (lib/order-new.js keepNumbers), never given again, so it shows as a gap. Each waits here for the
    owner's OK (voidedToCheck / okVoided). Settings/edit only.
    ============================================================ */
+/** Where a voided number had already gone, and that it is to be corrected there; '' when it went nowhere. */
+function voidedSentText(r) {
+  return [r.accounts ? t('inv.twice_sent_accounts', { other: r.number }) : '', r.zatca ? t('inv.twice_sent_zatca', { other: r.number }) : ''].filter(Boolean).join(' ');
+}
+/** What is said when a merge settled two numbers on one job: which stands. `ids`: the jobs it touched. */
+function numberedTwiceText(ids) {
+  const N = OrderNew();
+  const rows = N && typeof N.voidedToCheck === 'function' ? N.voidedToCheck(typeof printLog !== 'undefined' ? printLog : []).filter((r) => ids.has(String(r.id))) : [];
+  if (!rows.length) return '';
+  const first = rows.length === 1 ? t('inv.twice_toast', { number: rows[0].kept, other: rows[0].number })
+    : t('inv.twice_toast_many', { n: new Set(rows.map((r) => String(r.id))).size, where: t('set.inv_num_title') });
+  return [first, ...rows.map(voidedSentText).filter(Boolean).slice(0, 3), rows.length === 1 ? t('inv.twice_paper', { other: rows[0].number }) : ''].filter(Boolean).join(' ');
+}
 function renderVoidedBlock() {
   const host = typeof document !== 'undefined' ? document.querySelector('#invVoidedBlock') : null;
   if (!host) return;
@@ -521,7 +667,7 @@ function renderVoidedBlock() {
   // The adopt block's look (renderer/css/invoice-adopt.css): the same section, the same rows.
   const rowHtml = rows.map((r, i) => {
     const btn = !refused ? html`<button class="btn small ghost" data-act="inv-voided-ok" data-i="${String(i)}">${t('inv.twice_ok')}</button>` : '';
-    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${t('inv.twice_row', { kept: r.kept, number: r.number })}</div></div>${btn}</div>`;
+    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${t('inv.twice_row', { kept: r.kept, number: r.number })}</div><div class="inv-adopt-sub">${[voidedSentText(r), t('inv.twice_paper', { other: r.number })].filter(Boolean).join(' ')}</div></div>${btn}</div>`;
   });
   host.innerHTML = html`
     <div class="inv-adopt">
@@ -561,13 +707,15 @@ async function adoptSeen() {
     return r && r.ok && r.seen && typeof r.seen === 'object' ? r.seen : {};
   } catch (_) { return {}; }
 }
+/** This computer's id, when it has been asked for (app-boot.js asks at launch). */
+function knownComputer() { return _adoptSelf || undefined; }
 async function adoptSelf() {
   if (_adoptSelf !== undefined) return _adoptSelf;
   try {
     const r = window.hubAPI && typeof window.hubAPI.linkedComputer === 'function' ? await window.hubAPI.linkedComputer() : null;
-    _adoptSelf = r && typeof r.id === 'string' && r.id ? r.id : null;
-  } catch (_) { _adoptSelf = null; }
-  return _adoptSelf;
+    if (r && typeof r.id === 'string' && r.id) _adoptSelf = r.id;
+  } catch (_) { /* asked again the next time: a failed look is not remembered (Fable M2) */ }
+  return _adoptSelf || null;
 }
 /** Why this operator may not number them here, in the Mac's words; null when they may. */
 function adoptRefusal() {
@@ -663,7 +811,7 @@ async function adoptFrom(computer) {
         order.invoiceNum = g.number;
         order.invoiceNumber = g.number;
         delete order.numberOwed;
-        if (order.pendingNumber) delete order.pendingNumber;
+        if (order.pendingNumber) OrderNew().clearNumberPending(order);
       }
       _adoptLine = given.length
         ? { kind: 'good', text: t('inv.adopt_done', { n: String(given.length), numbers: adoptRange(given.map((g) => g.number)) }) }
@@ -749,14 +897,14 @@ function markQuoteShared(order) {
   return true;
 }
 
-async function exportInvoicePDF(orderId, { askWhere = true, openAfter = true } = {}) {
+async function exportInvoicePDF(orderId, { askWhere = true, openAfter = true, quiet = false } = {}) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return null;
   const btn = document.querySelector(`[data-act="inv-pdf"][data-id="${orderId}"]`);
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
   try {
     // Render invoice into print area, then call printToPDF via IPC (refused: a phone job not yet numbered)
-    if (await renderInvoiceForOrder(order) === false) return null;
+    if (await renderInvoiceForOrder(order, { quiet }) === false) return null;
     await new Promise(r => setTimeout(r, 60)); // let layout settle
     if (!window.hubAPI?.exportPDF) return null;
     const finalPath = await window.hubAPI.exportPDF({
@@ -834,10 +982,12 @@ async function sendPaymentReminder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return false;
   sendPaymentReminder.lastBlocked = false;
+  if (refuseWithoutPrice(order)) return false;
   const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const channel = R ? R.reminderChannel(settings, client) : (client?.phone ? 'whatsapp' : 'none');
   if (channel === 'none') { toast(t('pay.remind_no_phone'), 'info', 3200); return false; }
+  if (!(await storeLetsAsk(order, 'reminder', () => reminderAsks(order, client)))) return false;
 
   const text = reminderMessage(order, client);
   let sent = false;
@@ -876,6 +1026,16 @@ async function sendPaymentReminder(orderId) {
   return true;
 }
 
+/** What a reminder asks for: `asked.amount` in `code`, the job's own currency. */
+function reminderFigure(order, client) {
+  const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
+  const code = typeof orderCurrency === 'function' ? orderCurrency(order) : settings.currency;
+  const owed = typeof orderOwedRaw === 'function'
+    ? orderOwedRaw(order) : Math.max(0, (+order.price || 0) - (+order.paidAmount || 0));
+  return { code, asked: R ? R.reminderAmount(order, owed, settings, Date.now(), client, printLog) : { amount: owed } };
+}
+const reminderAsks = (order, client) => { const { asked, code } = reminderFigure(order, client); return fmtMoneyIn(asked.amount, code); };
+
 /**
  * The reminder's words: the shop's `tpl-payment`, else Khayt's default, asking
  * for what the reminder is FOR (`reminderAmount`) in the job's own currency,
@@ -884,10 +1044,7 @@ async function sendPaymentReminder(orderId) {
  */
 function reminderMessage(order, client) {
   const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
-  const code = typeof orderCurrency === 'function' ? orderCurrency(order) : settings.currency;
-  const owed = typeof orderOwedRaw === 'function'
-    ? orderOwedRaw(order) : Math.max(0, (+order.price || 0) - (+order.paidAmount || 0));
-  const asked = R ? R.reminderAmount(order, owed, settings, Date.now(), client, printLog) : { amount: owed };
+  const { asked, code } = reminderFigure(order, client);
   const symbol = ((typeof CURRENCIES !== 'undefined' && CURRENCIES[code]) || {}).symbol || code;
   const name = client ? localName(client) : (order.project || '');
   const tpl = waTemplates.find(w => w.id === 'tpl-payment');
@@ -914,6 +1071,7 @@ async function sendQuoteFollowUp(orderId, opts = {}) {
   const order = printLog.find(o => o.id === orderId);
   if (!order || order.status !== 'quote') return false;
   if (refuseWithoutPrice(order, { quiet: opts.silent === true })) return false;
+  if (!(await storeLetsAsk(order, opts.silent ? 'auto_follow_up' : 'follow_up', () => owedText(order), { quiet: opts.silent === true }))) return false;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const phone = (client?.phone || '').replace(/\D/g, '');
   if (!phone) {
@@ -923,9 +1081,9 @@ async function sendQuoteFollowUp(orderId, opts = {}) {
   const name = client ? localName(client) : (order.project || jobRef(order));
   const message = t('quote.followup_msg', {
     name,
-    id: order.id,
+    id: jobRef(order),
     project: order.project || jobRef(order),
-    total: fmtPrice(order.price),
+    total: fmtMoneyMinor(order.price, orderCurrency(order)),
     expires: order.quoteExpiresAt || '',
   });
   if (window.hubAPI?.shareWhatsApp) {
@@ -1045,7 +1203,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   // `orderEligibleForZatcaSubmit` is the same two conditions, named — and the
   // named one is what the tests exercise. The messages stay separate so a shop
   // is told which of the two stopped it.
-  if (!ZatcaSubmit().orderEligibleForZatcaSubmit(order)) {
+  if (!ZatcaSubmit().orderEligibleForZatcaSubmit(order, settings)) {
     return { ok: false, error: 'Order must be completed before ZATCA submission' };
   }
   if (order.zatcaSubmission?.status === 'accepted' && !manual) {
@@ -1161,6 +1319,12 @@ async function renderInvoiceForOrder(order, opts = {}) {
     if (area) area.innerHTML = '';
     return false;
   }
+  // Paid at the store and not recorded here, or a state to check there: refused, or asked first. A batch asks nobody.
+  if (!(await storeLetsAsk(order, 'invoice', () => (milestone ? fmtMoneyIn(+milestone.amount || 0, orderCurrency(order)) : owedText(order)), { quiet: opts.quiet === true }))) {
+    const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
+    if (area) area.innerHTML = '';
+    return false;
+  }
   if (!proforma && await refuseInvoiceWithoutNumber(order, { quiet: opts.quiet === true })) {
     const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
     if (area) area.innerHTML = '';
@@ -1209,7 +1373,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // to say what is missing, and the shop needs telling before it hands the
   // document over — not by noticing grey text on a PDF.
   let qrProblem = null;
-  if (S.enableZatca && !proforma && window.hubAPI?.generateQR) {
+  if (InvoiceDocument().zatcaPaper(order, S) && !proforma && window.hubAPI?.generateQR) {
     // A QR missing a required tag SCANS and is invalid, which is worse than an
     // empty box: a code that reads invites no question. Refuse to draw one.
     // The shared rule (lib/zatca-qr.js invoiceQr): riyals at the rate stored on the job, refused without
@@ -1734,6 +1898,7 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
     jobRef: jobRef(order) || '',
     currencySymbol: String(orderCurrencySymbol(order) || ''),
     currency: String(orderCurrency(order) || ''),
+    digits: String(creditAmountPlaces(order)),
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
     shopName: String(sellerField('biz') || ''),
@@ -1774,9 +1939,10 @@ function creditNoteStale(order, seenRoom) {
 function creditNoteRefusal(out, order) {
   if (out.error === 'changed') return t('cn.room_changed', { amount: fmtOrderPrice(out.room, order) });
   if (out.error === 'voided') return t('inv.already_voided');
+  if (out.error === 'counter') return t('cn.counter_stuck');
   return t(out.error === 'no_amount' ? 'cn.no_amount' : 'cn.nothing_left');
 }
-const CN_MAIN_REFUSALS = ['changed', 'voided', 'not_found', 'nothing_to_credit'];
+const CN_MAIN_REFUSALS = ['changed', 'voided', 'not_found', 'nothing_to_credit', 'counter'];
 
 /**
  * A credit-note number taken for a note then refused, given back (#3317 follow-up: the sequence stays
@@ -1855,6 +2021,7 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
   } else if (canIssue) {
     const before = { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext };
     cnNumber = R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []);
+    if (cnNumber === null) { toast(creditNoteRefusal({ error: 'counter' }, order), 'warning', 9000); return; }
     taken = { number: cnNumber, before, after: { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext } };
   }
   // AFTER THE NUMBER (#3317 review MED): the allocation awaits main, and a change can reach this window
@@ -1933,9 +2100,15 @@ async function renderCreditNotePaper(order, note, { R, S, taxProfile, digits, is
  * with the Mac and the phone. → the note, or null (said) when it could not be numbered.
  */
 async function prepareCreditNotePaper(orderId, noteId) {
-  const order = printLog.find((o) => o && String(o.id) === String(orderId));
-  const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === String(noteId));
-  if (!note) return null;
+  // THE NOTE AS THE BOOK HOLDS IT, read again after every wait: a sync puts another object in its place.
+  const live = () => {
+    const o = printLog.find((x) => x && String(x.id) === String(orderId));
+    const n = o && (o.creditNotes || []).find((x) => x && String(x.id) === String(noteId));
+    return n ? { order: o, note: n } : null;
+  };
+  const got = live();
+  if (!got) return null;
+  let { order, note } = got;
   const R = Reversal();
   const S = InvoiceDocument().issuedSettings(order, settings);
   const linkedClient = order.clientId ? clients.find((c) => c.id === order.clientId) : null;
@@ -1945,6 +2118,7 @@ async function prepareCreditNotePaper(orderId, noteId) {
   // the paper says and its VAT, in main's write with the number, as a new note is stamped at issue.
   const unnumbered = !(typeof note.number === 'string' && note.number);
   if (note.carried === true && (unnumbered || !note.issuedAt)) {
+    let why = '';
     const now = new Date().toISOString();
     if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
       try {
@@ -1952,11 +2126,20 @@ async function prepareCreditNotePaper(orderId, noteId) {
         const r = await numbersFromMain({ op: 'ensureCreditNote', orderId: order.id, noteId: note.id, issued, tax: taxProfile });
         if (!r || !r.number || r.number === R.creditNoteNumber(order, {})) throw new Error('no_number');
         // The note as main saved it: the window keeps what is on disk.
-        if (r.note && typeof r.note === 'object') Object.assign(note, r.note);
-        else note.number = r.number;
-      } catch (_) { toast(t('num.alloc_failed'), 'error', 9000); return null; }
+        const now = live();
+        if (now) Object.assign(now.note, r.note && typeof r.note === 'object' ? r.note : { number: r.number });
+      } catch (e) { why = e && e.result && e.result.error === 'counter' ? 'cn.counter_stuck' : 'cn.not_numbered'; }
+      // Whatever came of it, the note is read once more: another computer may have numbered it meanwhile. It
+      // prints with its own number or not at all, never as CN-<job id> (lib/invoice-reversal.js paperNumber).
+      const now = live();
+      if (!now) { toast(t('cn.gone'), 'warning', 9000); return null; }
+      ({ order, note } = now);
+      if (!R.paperNumber(order, note)) { toast(t(why || 'cn.not_numbered'), 'error', 9000); return null; }
     } else {
-      R.ensureCreditNoteNumber(order, note, settings, printLog, new Date().getFullYear());
+      if (!R.ensureCreditNoteNumber(order, note, settings, printLog, new Date().getFullYear())) {
+        toast(t('cn.counter_stuck'), 'error', 9000);
+        return null;
+      }
       R.freezeCarriedNote(order, note, { issued, tax: taxProfile, settings, now });
       saveAll();
     }
@@ -1964,7 +2147,7 @@ async function prepareCreditNotePaper(orderId, noteId) {
   await renderCreditNotePaper(order, note, {
     R, S, taxProfile, digits: creditNoteDigits(order), issued, reprint: true,
   });
-  return { order, note };
+  return live() || { order, note };
 }
 
 /** "Print again": the note as issued, on paper. */
@@ -2142,13 +2325,14 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     numbersFromMain,
     nextInvoiceNumbers,
     sweepUnnumbered,
+    knownComputer, adoptSelf, adoptLinked, numberedTwiceText,
     allocateForNewJob,
-    ensureNumberOnDisk,
+    ensureNumberOnDisk, askClaimedNumbers, numberSync,
     reprintCreditNote,
     sendCreditNote,
     ensureOrderInvoiceNumber, numberArrivedPhoneJobs, renderVoidedBlock,
     invoiceDocNumber,
-    nextQuoteSeq,
+    nextQuoteSeq, numbersFromMain,
     generateClientStatement,
     openStatementRange,
     exportClientInvoices,
@@ -2161,6 +2345,8 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     exportInvoicePDF,
     refuseInvoiceWithoutNumber,
     refuseWithoutPrice,
+    storeLetsAsk,
+    owedText,
     priceNeededText,
     shareInvoiceWhatsApp,
     sendStatusWhatsApp,

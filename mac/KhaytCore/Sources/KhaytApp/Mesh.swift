@@ -424,32 +424,8 @@ enum Mesh {
             // named more than once is read ONCE, keeping just the objects the
             // plan asks for, and each component is then served from that.
             // A part named once is streamed as before, holding nothing.
-            let resolved = plan.map { step in
-                (step, entries.first(where: { equalPath($0.name, step.0) }))
-            }
-            var objectsIn: [String: Set<String>] = [:]
-            var uses: [String: Int] = [:]
-            for (step, entry) in resolved {
-                guard let entry else { continue }
-                objectsIn[entry.name, default: []].insert(step.3)
-                uses[entry.name, default: 0] += 1
-            }
-            var read: [String: [String: PartObject]] = [:]
-            for ((_, placement, itemPlate, object), entry) in resolved {
-                guard let entry else { continue }
-                plate = itemPlate
-                if sharingParts, uses[entry.name, default: 0] > 1 {
-                    if read[entry.name] == nil {
-                        inflated?(entry.name)
-                        read[entry.name] = try readPartObjects(entry, in: url,
-                                                               wanted: objectsIn[entry.name] ?? [])
-                    }
-                    read[entry.name]?[object]?.emit(placement: placement, body: sink)
-                } else {
-                    inflated?(entry.name)
-                    try streamModelPart(entry, in: url, placement: placement, only: object, body: sink)
-                }
-            }
+            try eachPlanned(plan, entries, in: url, sharingParts: sharingParts, inflated: inflated,
+                            starting: { plate = plan[$0].2 }, body: sink)
             if emitted > 0 { return emitted }
             // A build that named nothing this could find. Fall through and
             // read the parts rather than report an empty model.
@@ -459,6 +435,103 @@ enum Mesh {
             try streamModelPart(entry, in: url, placement: Placement(), body: sink)
         }
         return emitted
+    }
+
+    /// The plan's triangles, step by step; `starting` is told which step's come next.
+    private static func eachPlanned(_ plan: [PlanStep], _ entries: [Zip.Entry], in url: URL,
+                                    sharingParts: Bool = true, inflated: ((String) -> Void)? = nil,
+                                    starting: (Int) -> Void, skipped: () -> Void = {},
+                                    body: (Double, Double, Double, Double, Double,
+                                           Double, Double, Double, Double) -> Void) throws {
+        let resolved = plan.map { step in
+            (step, entries.first(where: { equalPath($0.name, step.0) }))
+        }
+        var objectsIn: [String: Set<String>] = [:]
+        var uses: [String: Int] = [:]
+        for (step, entry) in resolved {
+            guard let entry else { continue }
+            objectsIn[entry.name, default: []].insert(step.3)
+            uses[entry.name, default: 0] += 1
+        }
+        var read: [String: [String: PartObject]] = [:]
+        for (at, ((_, placement, _, object, _), entry)) in resolved.enumerated() {
+            guard let entry else { continue }
+            starting(at)
+            if sharingParts, uses[entry.name, default: 0] > 1 {
+                if read[entry.name] == nil {
+                    inflated?(entry.name)
+                    read[entry.name] = try readPartObjects(entry, in: url,
+                                                           wanted: objectsIn[entry.name] ?? [])
+                }
+                if read[entry.name]?[object]?.torn == true { skipped() }
+                read[entry.name]?[object]?.emit(placement: placement, body: body)
+            } else {
+                inflated?(entry.name)
+                try streamModelPart(entry, in: url, placement: placement, only: object, skipped: skipped, body: body)
+            }
+        }
+    }
+
+    /// What the centring rule asks of an app that keeps a big mesh to itself
+    /// (`lib/mf-convert.js` `centrePlates`, `root.boxes` and `root.unit`).
+    struct BuildLayout: Equatable, Sendable {
+        /// One `[x0, y0, x1, y1]` in mm per `<item>`, in the build's order, as placed in the file.
+        /// Nil for an item that can't be measured WHOLE: a box round half a model would centre it wrong.
+        var boxes: [[Double]?]
+        /// The `<model>` tag's own word; nil when it has none, which is millimetre.
+        var unit: String?
+    }
+
+    /// The units a 3MF may name, in mm (`UNIT_MM`).
+    private static let unitMM: [String: Double] = [
+        "micron": 0.001, "micrometer": 0.001, "millimeter": 1, "centimeter": 10,
+        "meter": 1000, "inch": 25.4, "foot": 304.8,
+    ]
+
+    /// The `<item>`s of the build block, as the shared rule counts them (`/<item\b/` in `<build>`): an
+    /// element that only begins with the word would shift every box after it.
+    private static func buildItems(_ all: [String]) -> [String] {
+        func named(_ tag: String, _ name: String) -> Bool {
+            guard tag.hasPrefix("<" + name) else { return false }
+            guard let next = tag.dropFirst(name.count + 1).unicodeScalars.first else { return true }
+            return next.properties.isWhitespace || next == "/"
+        }
+        guard let open = all.firstIndex(where: { named($0, "build") }) else { return [] }
+        return all[(open + 1)...].prefix { !$0.hasPrefix("</build") }.filter { named($0, "item") }
+    }
+
+    /// Where every build item stands. Nil when the file has no build to read.
+    /// Streams the meshes, like the measurement: blocking, off the main thread.
+    static func buildLayout(_ url: URL) throws -> BuildLayout? {
+        let entries = try Zip.entries(of: url)
+        guard let root = entries.first(where: { equalPath($0.name, "3D/3dmodel.model") }),
+              let xml = try? structuralTags(of: root, in: url) else { return nil }
+        let all = tags(in: xml)
+        let items = buildItems(all).count
+        guard items > 0, let plan = try buildPlan(entries, in: url, itemPaths: true) else { return nil }
+        let unit = all.first { $0.hasPrefix("<model") }.flatMap { value(of: "unit", in: $0) }
+        guard let mm = unitMM[(unit ?? "millimeter").lowercased()] else {
+            return BuildLayout(boxes: Array(repeating: nil, count: items), unit: unit)
+        }
+
+        var found = Array(repeating: Measurement(), count: plan.count)
+        var at = 0
+        var torn = Set<Int>()
+        // A corner or a triangle nobody could read: the box would be smaller than the model.
+        try eachPlanned(plan, entries, in: url, starting: { at = $0 }, skipped: { torn.insert(plan[at].4) }) { ax, ay, az, bx, by, bz, cx, cy, cz in
+            found[at].add(ax, ay, az, bx, by, bz, cx, cy, cz)
+        }
+        var boxes = [[Double]?](repeating: nil, count: items)
+        for (step, box) in zip(plan, found) {
+            // A component that gave nothing (a part that isn't there, a group in a group).
+            guard box.triangleCount > 0 else { torn.insert(step.4); continue }
+            let new = [box.minX * mm, box.minY * mm, box.maxX * mm, box.maxY * mm]
+            if let old = boxes[step.4] {
+                boxes[step.4] = [min(old[0], new[0]), min(old[1], new[1]), max(old[2], new[2]), max(old[3], new[3])]
+            } else { boxes[step.4] = new }
+        }
+        for item in torn { boxes[item] = nil }
+        return BuildLayout(boxes: boxes, unit: unit)
     }
 
     // MARK: - The second pass
@@ -538,10 +611,15 @@ enum Mesh {
         }
     }
 
-    /// `[(part path, placement)]` from the root part's `<build>`, or nil when
-    /// there is no root or no build in it.
-    private static func buildPlan(_ entries: [Zip.Entry], in url: URL)
-        throws -> [(String, Placement, Int, String)]? {
+    /// One object to read: its part's path, where it goes, its plate, its id in the part, and
+    /// which `<item>` of the build (from 0) it belongs to.
+    private typealias PlanStep = (String, Placement, Int, String, Int)
+
+    /// The steps of the root part's `<build>`, or nil when there is no root or
+    /// no build in it. `itemPaths`: an `<item>` that names a part of its own is
+    /// looked up there, as the converter does.
+    private static func buildPlan(_ entries: [Zip.Entry], in url: URL, itemPaths: Bool = false)
+        throws -> [PlanStep]? {
         guard let root = entries.first(where: { equalPath($0.name, "3D/3dmodel.model") })
         else { return nil }
         // ── STREAMED, NOT READ WHOLE ────────────────────────────────────────
@@ -600,17 +678,20 @@ enum Mesh {
 
         let plateOf = plateMembership(entries, in: url)
 
-        var plan: [(String, Placement, Int, String)] = []
-        for tag in tags(in: xml) where tag.hasPrefix("<item") {
+        var plan: [PlanStep] = []
+        for (nth, tag) in buildItems(tags(in: xml)).enumerated() {
             guard let object = value(of: "objectid", in: tag) else { continue }
             let item = value(of: "transform", in: tag).flatMap(Placement.init) ?? Placement()
             let plate = plateOf[object] ?? 1
-            if let comps = componentsOf[object] {
+            if itemPaths, let path = value(of: "p:path", in: tag) ?? value(of: "path", in: tag),
+               !equalPath(path, "3D/3dmodel.model") {
+                plan.append((path, item, plate, object, nth))
+            } else if let comps = componentsOf[object] {
                 for (path, target, inner) in comps {
-                    plan.append((path, item.composed(with: inner), plate, target))
+                    plan.append((path, item.composed(with: inner), plate, target, nth))
                 }
             } else if inlineMesh.contains(object) {
-                plan.append(("3D/3dmodel.model", item, plate, object))
+                plan.append(("3D/3dmodel.model", item, plate, object, nth))
             }
         }
         return plan
@@ -747,6 +828,7 @@ enum Mesh {
     private static func streamModelPart(_ entry: Zip.Entry, in url: URL,
                                         placement: Placement,
                                         only: String? = nil,
+                                        skipped: () -> Void = {},
                                         body: (Double, Double, Double, Double, Double,
                                                Double, Double, Double, Double) -> Void) throws {
         // Vertices, flat: x,y,z,x,y,z… Reserved generously because growing a
@@ -794,7 +876,7 @@ enum Mesh {
                     if let x = attribute("x", in: tag), let y = attribute("y", in: tag),
                        let z = attribute("z", in: tag) {
                         vertices.append(contentsOf: [x, y, z])
-                    }
+                    } else { skipped() }
                 } else if starts(tag, with: "<triangle") {
                     if let a = attribute("v1", in: tag), let b = attribute("v2", in: tag),
                        let c = attribute("v3", in: tag),
@@ -814,8 +896,8 @@ enum Mesh {
                                 let r = placement.apply(vertices[ic], vertices[ic + 1], vertices[ic + 2])
                                 body(p.0, p.1, p.2, q.0, q.1, q.2, r.0, r.1, r.2)
                             }
-                        }
-                    }
+                        } else { skipped() }
+                    } else { skipped() }
                 }
                 i = close + 1
                 lastComplete = i
@@ -841,6 +923,8 @@ enum Mesh {
         /// Where the current `<mesh>` starts in `vertices`: a mesh numbers
         /// its vertices from zero, as `streamModelPart`'s reset says.
         var base = 0
+        /// A corner or a triangle of it couldn't be read.
+        var torn = false
 
         func emit(placement: Placement,
                   body: (Double, Double, Double, Double, Double,
@@ -905,7 +989,7 @@ enum Mesh {
                     if let x = attribute("x", in: tag), let y = attribute("y", in: tag),
                        let z = attribute("z", in: tag) {
                         current.vertices.append(contentsOf: [x, y, z])
-                    }
+                    } else { current.torn = true }
                 } else if starts(tag, with: "<triangle") {
                     if let a = attribute("v1", in: tag), let b = attribute("v2", in: tag),
                        let c = attribute("v3", in: tag),
@@ -918,8 +1002,8 @@ enum Mesh {
                             current.triangles.append(contentsOf: [
                                 UInt32(first + ia / 3), UInt32(first + ib / 3),
                                 UInt32(first + ic / 3)])
-                        }
-                    }
+                        } else { current.torn = true }
+                    } else { current.torn = true }
                 }
                 i = close + 1
                 lastComplete = i

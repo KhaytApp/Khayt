@@ -1,0 +1,1 @@
+- Mac: "Make quote…" and "Make job…" in the calculator always use the quantity and figures on screen, also when pressed right after changing one.

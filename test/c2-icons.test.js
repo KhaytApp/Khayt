@@ -37,7 +37,7 @@ const CEILING = {
   'renderer/dashboard.js': 5,
   'renderer/expenses.js': 10,
   'renderer/icons.js': 5,
-  'renderer/index.html': 15,
+  'renderer/index.html': 14,
   'renderer/integrations.js': 36,
   'renderer/internet-use.js': 6,
   'renderer/inventory.js': 4,
@@ -49,7 +49,7 @@ const CEILING = {
   'renderer/logs.js': 6,
   'renderer/machines.js': 9,
   'renderer/model-viewer.js': 1,
-  'renderer/notifications.js': 14,
+  'renderer/notifications.js': 13,
   'renderer/online.js': 6,
   'renderer/operations-extras.js': 1,
   'renderer/ops-locations.js': 1,
@@ -59,7 +59,7 @@ const CEILING = {
   'renderer/quote-form-auto-import.js': 4,
   'renderer/quote-form-embed.js': 4,
   'renderer/send-checks-dialog.js': 2,
-  'renderer/settings.js': 98,
+  'renderer/settings.js': 97,
   'renderer/shell.js': 8,
   'renderer/slice-choice-sheet.js': 4,
   'renderer/themes/command/screens.js': 3,
@@ -113,7 +113,7 @@ test('the ceilings are tight: a file that dropped emoji has its ceiling lowered 
 test('the top bar, the sidebar collapse and the toolbars in this step draw line icons, not emoji', () => {
   const html = read('renderer/index.html');
   for (const id of ['btnGlobalSearch', 'btnNotifBell', 'btnNavSwitchOp', 'btnSidebarCollapse', 'btnExecSummary', 'btnReportBuilder',
-    'btnAnPnlCsv', 'btnAnOrdersCsv', 'btnAnExpensesCsv', 'btnExportInventoryCsv', 'btnSpoolLabels', 'btnBrowseCatalog', 'btnScanLabel']) {
+    'btnAnPnlCsv', 'btnAnOrdersCsv', 'btnAnExpensesCsv', 'btnBrowseCatalog', 'btnScanLabel']) {
     const m = html.match(new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)</button>`));
     assert.ok(m, id);
     assert.doesNotMatch(m[1], /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}‹›]/u, `${id} still has an emoji or typed glyph`);

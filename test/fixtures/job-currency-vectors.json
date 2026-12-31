@@ -1,0 +1,166 @@
+{
+ "about": "A price kept in the shop's currency (shopPrice) becoming a new job's typed price. product: a catalogue product's own price; web: a web order's total, which the buyer was shown in the shop's currency. want.typed: priceOverride for lib/order-new.js newOrder. want.write: the currency to pass it (null: none). want.currency, price, fxRate: on the job (null: absent).",
+ "settings": {
+  "currency": "SAR",
+  "exchangeRates": {
+   "USD": 3.75
+  }
+ },
+ "clients": [
+  {
+   "id": "US",
+   "nameEn": "Ann",
+   "currency": "USD"
+  },
+  {
+   "id": "SA",
+   "nameEn": "Nora"
+  }
+ ],
+ "cases": [
+  {
+   "kind": "product",
+   "why": "no customer",
+   "shopPrice": 50,
+   "clientId": null,
+   "want": {
+    "typed": 50,
+    "write": null,
+    "currency": null,
+    "price": 50,
+    "fxRate": null
+   }
+  },
+  {
+   "kind": "product",
+   "why": "a customer in the shop currency",
+   "shopPrice": 50,
+   "clientId": "SA",
+   "want": {
+    "typed": 50,
+    "write": null,
+    "currency": null,
+    "price": 50,
+    "fxRate": null
+   }
+  },
+  {
+   "kind": "product",
+   "why": "a customer kept in dollars",
+   "shopPrice": 50,
+   "clientId": "US",
+   "want": {
+    "typed": 13.33,
+    "write": null,
+    "currency": "USD",
+    "price": 13.33,
+    "fxRate": 3.75
+   }
+  },
+  {
+   "kind": "product",
+   "why": "another rate",
+   "shopPrice": 50,
+   "clientId": "US",
+   "settings": {
+    "currency": "SAR",
+    "exchangeRates": {
+     "USD": 4
+    }
+   },
+   "want": {
+    "typed": 12.5,
+    "write": null,
+    "currency": "USD",
+    "price": 12.5,
+    "fxRate": 4
+   }
+  },
+  {
+   "kind": "product",
+   "why": "no rate for dollars: the price stays, in the shop currency",
+   "shopPrice": 50,
+   "clientId": "US",
+   "settings": {
+    "currency": "SAR",
+    "exchangeRates": {}
+   },
+   "want": {
+    "typed": 50,
+    "write": null,
+    "currency": "SAR",
+    "price": 50,
+    "fxRate": null
+   }
+  },
+  {
+   "kind": "product",
+   "why": "a price of 0",
+   "shopPrice": 0,
+   "clientId": "US",
+   "want": {
+    "typed": 0,
+    "write": null,
+    "currency": "USD",
+    "price": 0,
+    "fxRate": 3.75
+   }
+  },
+  {
+   "kind": "web",
+   "why": "a buyer not in the book",
+   "shopPrice": 50,
+   "clientId": null,
+   "want": {
+    "typed": 50,
+    "write": null,
+    "currency": null,
+    "price": 50,
+    "fxRate": null
+   }
+  },
+  {
+   "kind": "web",
+   "why": "a buyer matched to a customer in the shop currency",
+   "shopPrice": 50,
+   "clientId": "SA",
+   "want": {
+    "typed": 50,
+    "write": null,
+    "currency": null,
+    "price": 50,
+    "fxRate": null
+   }
+  },
+  {
+   "kind": "web",
+   "why": "a buyer matched to a customer kept in dollars: the job stays in what the store showed",
+   "shopPrice": 50,
+   "clientId": "US",
+   "want": {
+    "typed": 50,
+    "write": "SAR",
+    "currency": "SAR",
+    "price": 50,
+    "fxRate": null
+   }
+  },
+  {
+   "kind": "web",
+   "why": "the same, with no rate for dollars",
+   "shopPrice": 50,
+   "clientId": "US",
+   "settings": {
+    "currency": "SAR",
+    "exchangeRates": {}
+   },
+   "want": {
+    "typed": 50,
+    "write": "SAR",
+    "currency": "SAR",
+    "price": 50,
+    "fxRate": null
+   }
+  }
+ ]
+}

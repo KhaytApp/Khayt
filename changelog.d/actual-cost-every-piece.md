@@ -1,0 +1,1 @@
+- **The actual cost of a finished job counts every piece.** With a quantity above 1, the job editor counted labour, machine time and the failure allowance for one piece only, so the actual cost was too low and the profit too high. Prices and saved figures don't change.

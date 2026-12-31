@@ -1,0 +1,1 @@
+- Mac: when a shop's book is too large for Khayt Cloud, sync stops and says so, with the book's size and whether a larger plan can help. It no longer sends the whole book again every few minutes. Your changes stay on the Mac, changes from your other devices still come in, and Khayt tries again after your next change, when you sync by hand, or when your plan changes.

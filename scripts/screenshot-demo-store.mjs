@@ -70,10 +70,10 @@ export function buildScreenshotDemoStore() {
   ];
 
   const inventory = [
-    { id: 'S1', material: 'PLA+ Black', brand: 'Polymaker', weight: 2840, cost: 75, reorderPoint: 500, color: '#1a1a1a' },
-    { id: 'S2', material: 'PETG White', brand: 'eSUN', weight: 640, cost: 82, reorderPoint: 400, color: '#f0f0f0' },
-    { id: 'S3', material: 'PLA Silk Gold', brand: 'SUNLU', weight: 210, cost: 95, reorderPoint: 300, color: '#c9a227' },
-    { id: 'S4', material: 'ASA Black', brand: 'Prusament', weight: 1450, cost: 110, reorderPoint: 400, color: '#222222' },
+    { id: 'S1', material: 'PLA+ Black', brand: 'Polymaker', weight: 2840, spoolWeight: 1000, cost: 75, reorderPoint: 500, color: '#1a1a1a' },
+    { id: 'S2', material: 'PETG White', brand: 'eSUN', weight: 640, spoolWeight: 1000, cost: 82, reorderPoint: 400, color: '#f0f0f0' },
+    { id: 'S3', material: 'PLA Silk Gold', brand: 'SUNLU', weight: 210, spoolWeight: 1000, cost: 95, reorderPoint: 300, color: '#c9a227' },
+    { id: 'S4', material: 'ASA Black', brand: 'Prusament', weight: 1450, spoolWeight: 1000, cost: 110, reorderPoint: 400, color: '#222222' },
     { id: 'S5', material: 'TPU 95A', brand: 'Polymaker', weight: 380, cost: 130, reorderPoint: 250, color: '#2a2a2a' },
     { id: 'S6', material: 'Resin Grey 8K', brand: 'Siraya Tech', weight: 1100, cost: 145, reorderPoint: 500, color: '#8a8f99' },
   ];
@@ -98,7 +98,7 @@ export function buildScreenshotDemoStore() {
 
   const printLog = [
     mkOrder('O-1042', 'Gearbox housing batch', 'C1', 'printing', 1, { machineId: 'M1', price: 480, printTime: 6.1 }),
-    mkOrder('O-1041', 'Figurine batch ×12', 'C2', 'printing', 2, { machineId: 'M1', price: 1240, material: 'PETG White' }),
+    mkOrder('O-1041', 'Figurine batch ×12', 'C2', 'printing', 2, { machineId: 'M2', price: 1240, material: 'PETG White' }),
     mkOrder('O-1040', 'Ring masters (resin)', 'C3', 'printing', 1, { machineId: 'M4', price: 720, material: 'Resin Grey 8K', printTime: 5.2 }),
     mkOrder('O-1039', 'Drone arm prototype', 'C4', 'pending', 3, { machineId: 'M3', price: 360 }),
     mkOrder('O-1038', 'Cable clip set', 'C5', 'pending', 4, { machineId: 'M2', price: 95, printTime: 1.6 }),

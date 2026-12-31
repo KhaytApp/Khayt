@@ -61,6 +61,9 @@ public enum CloudWriter {
         /// A 423 `shop-deleting` (cloud #268): the shop waits to be deleted and writes are refused
         /// until `deleteAfter`. Read by `CloudShopDeletionRule`; nothing local is cleared.
         case shopDeleting(deleteAfter: String?)
+        /// A 413 on the whole book: the cloud won't take it at this size. Trying again with the same
+        /// book cannot help, so the app stops and says it.
+        case tooLarge(TooLarge)
 
         public var description: String {
             switch self {
@@ -84,7 +87,40 @@ public enum CloudWriter {
                 return "Khayt Cloud's answer was not the shape this app expects: \(what)"
             case .shopDeleting:
                 return "This shop is waiting to be deleted, so it is read-only."
+            case .tooLarge:
+                return "The book is larger than Khayt Cloud accepts for this shop."
             }
+        }
+    }
+
+    /// Why a book was refused for its size, and how large what was sent was.
+    public struct TooLarge: Equatable, Sendable {
+        public enum Reason: Equatable, Sendable {
+            /// Over the plan's size: a larger plan can help.
+            case plan
+            /// Over what the service takes in one request, whatever the plan.
+            case body
+            /// Over what this server accepts (a self-hosted one's own limit).
+            case server
+            /// A bare 413: today's cloud, and an older self-hosted one. Or a reason this app doesn't know.
+            case unsaid
+        }
+        public let reason: Reason
+        public let bytes: Int
+
+        public init(reason: Reason, bytes: Int) { self.reason = reason; self.bytes = bytes }
+
+        /// By the status and the `reason` field, never by the sentence.
+        static func read(_ data: Data, bytes: Int) -> TooLarge {
+            struct Body: Decodable { let reason: String? }
+            let said = (try? JSONDecoder().decode(Body.self, from: data))?.reason
+            let reason: Reason = switch said {
+            case "plan-size": .plan
+            case "body-size": .body
+            case "server-size": .server
+            default: .unsaid
+            }
+            return TooLarge(reason: reason, bytes: bytes)
         }
     }
 
@@ -145,6 +181,9 @@ public enum CloudWriter {
             throw Failure.moved(head)
         case 423 where CloudShopDeletion.deletingSince(status: 423, body: data).isDeleting:
             throw Failure.shopDeleting(deleteAfter: CloudShopDeletion.deletingSince(status: 423, body: data).deleteAfter)
+        // The CHANGES are too large for one request. The whole book may still fit, and is what a full
+        // chain sends too: tried once, by the same road.
+        case 413: throw Failure.chainFull(baseRev)
         case let code:
             throw Failure.http(code, Self.said(data))
         }
@@ -194,10 +233,11 @@ public enum CloudWriter {
             throw Failure.moved(head)
         case 423 where CloudShopDeletion.deletingSince(status: 423, body: data).isDeleting:
             throw Failure.shopDeleting(deleteAfter: CloudShopDeletion.deletingSince(status: 423, body: data).deleteAfter)
+        case 413: throw Failure.tooLarge(TooLarge.read(data, bytes: request.httpBody?.count ?? 0))
         case let code:
-            // 413 (over the plan's size) and 412 both answer with a sentence
-            // written for a person. Showing them 200 bytes of raw JSON instead
-            // was showing the shop the envelope rather than the letter.
+            // A 412 answers with a sentence written for a person. Showing 200
+            // bytes of raw JSON instead was showing the shop the envelope
+            // rather than the letter.
             throw Failure.http(code, Self.said(data))
         }
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data), let rev = reply.rev else {

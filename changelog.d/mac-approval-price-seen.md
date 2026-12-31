@@ -1,0 +1,1 @@
+- Mac: a customer's approval counts only for the price they saw. If the job asks for more now, or in another currency, it stays a quote, and Today and the job say what it waits for. This is so on the customer's page and on the quote page on your own Wi-Fi, which now also uses the job's own currency and the customer's language.

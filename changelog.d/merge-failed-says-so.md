@@ -1,0 +1,1 @@
+- **When Khayt can't combine the cloud's data with this computer's, it says so in your language.** Settings then show that the cloud copy isn't being updated and why, instead of a technical message in English.

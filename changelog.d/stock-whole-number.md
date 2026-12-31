@@ -1,0 +1,1 @@
+- Online store: a number "In stock" can't be, like 3.5 or -1, is now refused with the name of the piece. Before, the count was left out and the piece went up as made to order.

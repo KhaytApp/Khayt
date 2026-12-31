@@ -291,7 +291,7 @@ test('L1: the save that signs someone in spends the verification', () => {
   P.guardSave(edit(disk, (c) => { c.settings.activeOperatorId = 'OWN'; }), disk, { verified: () => false, consume: (id) => none.push(id) });
   assert.deepEqual(none, []);
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-  assert.match(main, /guardSave\(merged, guardDisk, \{ verified: operatorVerified, consume: consumeVerified \}\)/);
+  assert.match(main, /guardSave\(merged, guardDisk, \{ verified: operatorVerified, consume: consumeVerified, people: /);
 });
 
 test('L3: operators are compared as sets of ids: a duplicate, a missing id or a swap is a different list', () => {
@@ -322,7 +322,9 @@ test('L5: hub:verify-pin notes only the operator the screen named, never every h
   const pre = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
   assert.match(pre, /verifyPin: \(plain, stored, forOperatorId\) => ipcRenderer\.invoke\('hub:verify-pin', plain, stored, forOperatorId\)/);
   const sec = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-security.js'), 'utf8');
-  assert.match(sec, /\}, admin\.id\);/);
+  assert.match(sec, /verifySecret\(String\(pin \|\| ''\), owners\[0\]\.pinHash, [^;]*, id\);/);
+  // Several owners: each hash with the id it is of, so the one noted is whose PIN it was.
+  assert.match(sec, /owners\.map\(o => \(\{ id: o\.id, hash: o\.pinHash \}\)\)/);
 });
 
 /* ── Every book from the window is guarded; restores are the owner's (#2592) ── */
@@ -334,7 +336,7 @@ test('guardWindowStore: settings-less books refused, both guards, main\'s copy w
   const g = fnBody(mainSrc(), 'guardWindowStore');
   assert.match(g, /if \(!guardDisk \|\| !guardDisk\.settings\) guardDisk = \(lanServerStore && lanServerStore\.settings\) \? lanServerStore : guardDisk;/);
   assert.match(g, /return \{ error: 'settings_missing' \};/);
-  assert.ok(g.indexOf('guardTokenSave(merged, guardDisk)') !== -1 && g.indexOf('guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified })') !== -1);
+  assert.ok(g.indexOf('guardTokenSave(merged, guardDisk)') !== -1 && g.indexOf('guardSave(merged, guardDisk, { verified: operatorVerified, consume: consumeVerified, people: ') !== -1);
   assert.match(g, /token guard failed[\s\S]{0,80}return \{ error: 'token_guard_failed' \}/);
   assert.match(g, /role guard failed[\s\S]{0,80}return \{ error: 'role_guard_failed' \}/);
   assert.ok(g.indexOf("'settings_missing'") < g.indexOf('guardTokenSave('), 'settings checked first');

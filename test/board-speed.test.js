@@ -50,6 +50,7 @@ test('Pending: the card loop reads its position and hours from the column\'s map
 });
 
 test('Inventory: the reserved index agrees with getSpoolReservedGrams for every spool', () => {
+  require('../lib/reorder.js');
   require('../renderer/util.js');
   require('../renderer/format.js');
   require('../lib/order-status.js');

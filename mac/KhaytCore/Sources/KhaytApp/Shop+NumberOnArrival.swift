@@ -43,17 +43,15 @@ extension Shop {
 
     nonisolated static let numberingLog = Logger(subsystem: "app.khayt.mac", category: "invoice-numbering")
 
-    /// What gives one phone job its number: the one rule (`KhaytEngine.ensureInvoiceNumber`),
+    /// What gives one phone job its number: the one door (`askForInvoiceNumber`),
     /// for this computer's own jobs on arrival (`computer`) or the shop's choice to number
-    /// another computer's here (`adopt`, `Shop+Adopt.swift`).
-    nonisolated static func invoiceNumberer(_ engine: KhaytEngine, computer: String? = nil,
-                                            adopt: Bool = false, now: Date? = nil,
+    /// another computer's here (`adopted`, `Shop+Adopt.swift`).
+    nonisolated static func invoiceNumberer(_ engine: KhaytEngine, road: NumberRoad, computer: String? = nil,
+                                            now: Date,
                                             by: String? = nil) -> InvoiceNumberOwed.Numberer {
         { order, settings, year, orders, clients in
-            try await engine.ensureInvoiceNumber(order: order, settings: settings,
-                                                 year: year, orders: orders,
-                                                 clients: clients, computer: computer, adopt: adopt,
-                                                 now: now, by: by)
+            try await askForInvoiceNumber(road, order: order, settings: settings, orders: orders, clients: clients,
+                                          engine: engine, computer: computer, by: by, year: year, now: now)
         }
     }
 
@@ -103,7 +101,7 @@ extension Shop {
         // computer had adopted and numbered meanwhile. `now` dates the number and gives its year.
         out.given = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer, only: only, failed: { id in
             Self.numberingLog.error("job \(id, privacy: .public) not numbered on arrival; left for the next pass")
-        }, number: Self.invoiceNumberer(engine, computer: computer, now: now))
+        }, number: Self.invoiceNumberer(engine, road: .arrived, computer: computer, now: now))
         let stamp = Set(out.stamped)
         if !stamp.isEmpty, case .array(var log)? = book["printLog"] {
             for i in log.indices {

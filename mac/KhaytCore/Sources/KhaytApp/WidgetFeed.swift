@@ -106,15 +106,14 @@ final class WidgetFeed {
             .sorted { $0.gramsLeft != $1.gramsLeft ? $0.gramsLeft < $1.gramsLeft : $0.name < $1.name }
     }
 
-    /// The jobs waiting for a printer — the board's waiting column, in the
-    /// board's order (`Shop.boardOrder`). Title only: never the customer.
+    /// The jobs waiting for a printer (pending or queued), in the one job
+    /// order (`Shop.boardSorted`). Title only: never the customer.
     static func upNext(_ orders: [Order], now: Date) -> [ShopWidgetSnapshot.QueuedJob] {
-        orders.filter { Stage.of($0) == .pending }
-            .sorted(by: Shop.boardOrder) // few jobs; `boardSorted` reads each once
+        Shop.boardSorted(orders.filter(\.forOrder.waits), now: now)
             .map { o in
                 ShopWidgetSnapshot.QueuedJob(id: o.id, title: o.project.isEmpty ? o.reference : o.project,
                                              due: Order.day(o.dueDate), late: o.isOverdue(now: now),
-                                             urgent: o.priority)
+                                             urgent: o.level == .urgent)
             }
     }
 
