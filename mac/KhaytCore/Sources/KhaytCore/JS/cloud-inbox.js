@@ -109,6 +109,8 @@
     // The host's record of what the server held (the pull's baseRevs), for an overwrite judged
     // after a relaunch: passed through only when given.
     const applyOpts = stampTies ? { appendOnly: APPEND_ONLY.slice(), stampTies: true } : { appendOnly: APPEND_ONLY.slice() };
+    // Another device's edit that this book's newer copy beats is named in `conflicts` (lib/sync.js replacedByOurs).
+    applyOpts.saysReplaced = true;
     if (opts && opts.baseRevs && typeof opts.baseRevs === 'object') applyOpts.baseRevs = opts.baseRevs;
     // THE LEDGER DOOR (Mac audit M3): stock rows from the cloud are judged by the ledger's own record
     // rules before they are kept. The pull is the server's whole book every round, so nothing here can

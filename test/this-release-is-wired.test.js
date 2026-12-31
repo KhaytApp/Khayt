@@ -67,7 +67,7 @@ const SEAMS = [
   {
     what: 'a successful push records the synced baseline',
     where: 'renderer/cloud-sync.js',
-    needs: /KhaytSync\.markSynced\(deps\.buildSnapshot\(\)\)/,
+    needs: /KhaytSync\.markSynced\(withoutHeldBack\(deps\.buildSnapshot\(\)\)[,)]/,
     why: 'without a baseline every merge reports nothing — the detection is off',
   },
   {

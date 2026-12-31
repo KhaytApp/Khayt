@@ -1139,6 +1139,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         toast(t('inv.twice_toast', { where: t('set.inv_num_title') }), 'warning', 12000);
         if (typeof renderVoidedBlock === 'function') renderVoidedBlock();
       }
+      // A payment on a phone's older copy, which the book's newer one replaced (lib/lan-store-deltas.js):
+      // main kept the phone's copy; said here, once, like a cloud merge's.
+      if (typeof reportReplacedOverWifi === 'function') reportReplacedOverWifi(payload && payload.replaced);
     } catch (e) { console.error('lan-book-updated:', e); }
   });
 

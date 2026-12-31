@@ -1,0 +1,139 @@
+'use strict';
+/**
+ * Khayt doesn't slice for a Bambu Lab printer unless Bambu Studio saved the project itself (Dec 24
+ * 2026). On 4.17.1 a model without settings came out with a bare "G28", or with one start code for
+ * every Bambu, and a 3MF signed by Bambu Studio 1.x could be sent and started without a question.
+ * main.js's own runSlice, with made-up presets and a stand-in for the slicer.
+ */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { EventEmitter } = require('node:events');
+const SlicerProject = require('../lib/slicer-project.js');
+const { writeZip } = require('../lib/zip-write.js');
+const { openZip } = require('../lib/zip-read.js');
+const plates = require('../lib/plates.js');
+const { buildMultiPlate3mf } = require('./helpers/multi-plate-3mf');
+
+const ROOT = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+const MODEL = (app) => `<?xml version="1.0"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">${app ? `<metadata name="Application">${app}</metadata>` : ''}`
+  + '<resources><object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="9" y="0" z="0"/><vertex x="0" y="9" z="0"/><vertex x="0" y="0" z="9"/></vertices>'
+  + '<triangles><triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="1" v3="3"/><triangle v1="1" v2="2" v3="3"/><triangle v1="2" v2="0" v3="3"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
+const STL = 'solid a\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 9 0\nvertex 9 0 0\nendloop\nendfacet\nendsolid a\n';
+const OWN = { printer_model: 'Bambu Lab P1S', printer_settings_id: 'Bambu Lab P1S 0.4 nozzle', print_settings_id: 'p', print_compatible_printers: ['Bambu Lab P1S 0.4 nozzle'], machine_start_gcode: 'G28\nM620 S0A' };
+
+/** A shop's home with Bambu Studio's and another slicer's folder in it, and main.js's runSlice looking there. */
+function shop(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-bambu-stop-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const put = (f, data) => { const p = path.join(dir, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data); return p; };
+  const base = { darwin: 'Library/Application Support', win32: 'AppData/Roaming' }[process.platform] || '.config';
+  const models = ['Bambu Lab P1S', 'Bambu Lab A1', 'Bambu Lab H2D', 'Bambu Lab H2C', 'Bambu Lab X2D', 'Bambu Lab H3C', 'Bambu Lab H2S', 'Snapmaker U1'];
+  for (const app of ['BambuStudio', 'OrcaSlicer']) {
+    put(`${base}/${app}/${app}.conf`, JSON.stringify({ presets: { machine: 'Snapmaker U1 0.4 nozzle' } }));
+    for (const model of models) {
+      const name = `${model} 0.4 nozzle`, at = `${base}/${app}/system/V`;
+      put(`${at}/machine/${name}.json`, JSON.stringify({ type: 'machine', name, printer_model: model, machine_start_gcode: 'G28', printable_area: ['0x0', '256x0', '256x256', '0x256'], nozzle_diameter: ['0.4'] }));
+      put(`${at}/process/0.20mm Standard @${model}.json`, JSON.stringify({ type: 'process', name: `0.20mm Standard @${model}`, compatible_printers: [name] }));
+      put(`${at}/filament/PLA @${model}.json`, JSON.stringify({ type: 'filament', name: `PLA @${model}`, filament_type: ['PLA'], compatible_printers: [name] }));
+    }
+  }
+  const ran = [];
+  const src = read('main.js');
+  const code = src.slice(src.indexOf('const { isAllowedSlicerBinary, sliceArgv'), src.indexOf("ipcMain.handle('hub:slice',"));
+  const spawn = (bin, argv, opts) => {
+    ran.push(argv);
+    const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
+    fs.writeFileSync(path.join(opts.cwd, 'plate_1.gcode'), '; printer_model = X\nG28\nG1 X1 Y1 E1\n; total filament weight [g] : 2.00\n');
+    setImmediate(() => child.emit('close', 0, null));
+    return child;
+  };
+  const env = Object.assign({}, process.env, { APPDATA: path.join(dir, 'AppData/Roaming'), XDG_CONFIG_HOME: path.join(dir, '.config') });
+  const req = (m) => (m === 'node:child_process' ? { spawn }
+    : m === 'os' ? Object.assign({}, os, { homedir: () => dir })
+      : m.startsWith('./') ? require(path.join(ROOT, m)) : require(m));
+  const runSlice = new Function('require', 'fs', 'path', 'process', 'parseGcodeText', `${code}\nreturn runSlice;`)(
+    req, fs, path, { platform: process.platform, env }, require('../lib/gcode-parse').parseGcodeText);
+  const zip = (app, config) => writeZip([{ name: '3D/3dmodel.model', data: MODEL(app) }].concat(config ? [{ name: 'Metadata/project_settings.config', data: JSON.stringify(config) }] : []));
+  const pick = (app, machine) => put(`${base}/${app}/${app}.conf`, JSON.stringify({ presets: { machine } }));
+  return { put, pick, ran, zip, studio: put('bin/BambuStudio', ''), orca: put('bin/OrcaSlicer', ''),
+    slice: async (o) => { const r = await runSlice(Object.assign({ args: '', heads: null }, o)); if (r.outDir) fs.rmSync(r.outDir, { recursive: true, force: true }); return r; } };
+}
+const keys = (r) => (r.ok ? 'sliced' : (r.said || []).map((s) => s.key || s.text).join());
+
+test('the shared cases', () => {
+  for (const c of require('./fixtures/bambu-slice-stop-vectors.json').cases) assert.equal(SlicerProject.bambuSliceStop(c.in), c.stop, c.why);
+});
+
+test('a model without settings of its own is never sliced for a Bambu, whoever signed it, for a send or a quote', async (t) => {
+  const s = shop(t);
+  // One plate out of a project, whose settings were not in the file: it keeps the signature.
+  const src = buildMultiPlate3mf(), z = openZip(src);
+  const bare = writeZip(z.entries.filter((e) => !/project_settings\.config$/i.test(e.name)).map((e) => ({ name: e.name,
+    data: e.name === '3D/3dmodel.model' ? z.file(e.name).toString('utf8').replace(/(<metadata name="Application">)[^<]*/, '$1BambuStudio-01.10.02.76') : z.file(e.name) })));
+  const plate = plates.extractPlate(bare, 1);
+  assert.ok(plate.ok, plate.error);
+  const plateBytes = plate.buffer || plate.data || plate.out;
+  assert.ok(Buffer.isBuffer(plateBytes));
+  const files = {
+    stl: s.put('m.stl', STL),
+    unsigned: s.put('plain.3mf', s.zip('')),
+    'signed by Bambu Studio 1.10': s.put('old.3mf', s.zip('BambuStudio-01.10.02.76')),
+    'signed by Bambu Studio 2.9': s.put('new.3mf', s.zip('BambuStudio-02.09.02.65')),
+    'settings Khayt would swap': s.put('swap.3mf', s.zip('BambuStudio-01.10.02.76', Object.assign({}, OWN, { print_compatible_printers: ['Bambu Lab H2D 0.4 nozzle'] }))),
+    'a plate split off': s.put('plate.3mf', plateBytes),
+    'settings that cannot be read': s.put('broken.3mf', writeZip([{ name: '3D/3dmodel.model', data: MODEL('BambuStudio-02.09.02.65') }, { name: 'Metadata/project_settings.config', data: '{"a":' }])),
+  };
+  for (const [what, modelPath] of Object.entries(files)) {
+    // With its presets found, by the bare model name that finds none, and as a quote.
+    for (const jobPrinter of ['Bambu Lab P1S 0.4 nozzle', 'Bambu Lab A1 0.4 nozzle', 'Bambu Lab P1S', undefined]) {
+      const r = await s.slice({ send: !!jobPrinter, modelPath, slicerPath: s.studio, jobPrinter });
+      assert.equal(keys(r), 'slicer.bambu_model', `${what}, ${jobPrinter || 'a quote'}`);
+    }
+  }
+  for (const m of ['H2D', 'H2C', 'X2D', 'H3C', 'H2S', 'P1S']) for (const slicerPath of [s.studio, s.orca]) {
+    assert.equal(keys(await s.slice({ send: true, modelPath: files.stl, slicerPath, jobPrinter: `Bambu Lab ${m} 0.4 nozzle` })), 'slicer.bambu_model', m);
+  }
+  assert.equal(keys(await s.slice({ modelPath: s.put('notazip.3mf', 'not a 3MF'), slicerPath: s.studio })), 'slicer.bambu_model', 'a file nobody can open');
+  // Another slicer: the job's printer when no profile fits it, and the printer picked in that slicer.
+  assert.equal(keys(await s.slice({ send: true, modelPath: files.stl, slicerPath: s.orca, jobPrinter: 'Bambu Lab P9X' })), 'slicer.bambu_model');
+  s.pick('OrcaSlicer', 'Bambu Lab P1S 0.4 nozzle');
+  assert.equal(keys(await s.slice({ modelPath: files.stl, slicerPath: s.orca })), 'slicer.bambu_model');
+  assert.equal(s.ran.length, 0, 'the slicer never ran');
+});
+
+test('a project whose settings Bambu Studio would drop is not sliced there; its own, and other printers, as before', async (t) => {
+  const s = shop(t);
+  const orcaMade = s.put('orca.3mf', s.zip('OrcaSlicer-2.3.0', OWN)), own = s.put('own.3mf', s.zip('BambuStudio-02.09.02.65', OWN));
+  assert.equal(keys(await s.slice({ send: true, modelPath: orcaMade, slicerPath: s.studio, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' })), 'slicer.bambu_project');
+  assert.equal(keys(await s.slice({ modelPath: orcaMade, slicerPath: s.studio })), 'slicer.bambu_project');
+  assert.equal(s.ran.length, 0);
+  assert.equal(keys(await s.slice({ send: true, modelPath: own, slicerPath: s.studio, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' })), 'sliced');
+  assert.equal(keys(await s.slice({ send: true, modelPath: orcaMade, slicerPath: s.orca, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' })), 'sliced');
+  assert.equal(keys(await s.slice({ send: true, modelPath: s.put('u1.stl', STL), slicerPath: s.orca, jobPrinter: 'Snapmaker U1 0.4 nozzle' })), 'sliced');
+  assert.equal(keys(await s.slice({ modelPath: s.put('q.stl', STL), slicerPath: s.orca })), 'sliced');
+  assert.equal(s.ran.length, 4);
+});
+
+test('a quote whose slice gives no weight changes nothing and never says it was applied', async () => {
+  const src = read('renderer/wire-events.js');
+  const from = src.indexOf("$('#btnSliceQuote')?.addEventListener('click', "), end = src.indexOf('\n  });\n', from);
+  const quote = async (answer) => {
+    const el = () => ({ value: 'old', textContent: 'old', style: {}, dispatchEvent() {} });
+    const page = { '#btnSliceQuote': Object.assign(el(), { addEventListener(_, f) { this.go = f; } }), '#printWeight': el(), '#printTime': el(), '#stlEstimateNote': el() };
+    const said = [];
+    new Function('$', 'settings', 'toast', 't', 'window', 'Event', 'sliceFailureText', 'console', `${src.slice(from, end)}\n});`)(
+      (q) => page[q], { slicer: { path: '/x' } }, (m) => said.push(m), (k) => k, { hubAPI: { pickFile: async () => '/m.stl', slice: async () => answer } },
+      class { }, (_, m) => m, { error() {} });
+    await page['#btnSliceQuote'].go();
+    return { said, weight: page['#printWeight'].value, time: page['#printTime'].value, note: page['#stlEstimateNote'].textContent, busy: page['#btnSliceQuote'].disabled };
+  };
+  for (const filamentGrams of [null, undefined, 0]) {
+    assert.deepEqual(await quote({ ok: true, filamentGrams, printTimeMins: 16 }), { said: ['slicer.no_weight'], weight: 'old', time: 'old', note: 'old', busy: false });
+  }
+  const good = await quote({ ok: true, filamentGrams: 12.34, printTimeMins: 90, slicer: 'OrcaSlicer' });
+  assert.deepEqual([good.said, good.weight, good.time], [['slicer.applied'], 12.3, 1.5]);
+});

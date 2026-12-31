@@ -281,6 +281,8 @@
         case 'syncing':  return { ...seg('wb-dim', 'workbench.status.syncing', false), dot: 'var(--wb-blue)' };
         case 'offline':  return { ...seg('wb-warn', 'workbench.status.offline', false), dot: 'var(--wb-amber)' };
         case 'locked':   return { ...seg('wb-warn', 'workbench.status.locked', false), dot: 'var(--wb-amber)' };
+        // One job (or more) this computer could not send yet, by name.
+        case 'held':     return { html: `<span class="wb-warn">${escapeHtml(typeof syncHeldText === 'function' ? syncHeldText('workbench.status.held') : state)}</span>`, dot: 'var(--wb-amber)', state };
         case 'conflict': return { ...seg('wb-warn', 'workbench.status.conflict', false), dot: 'var(--wb-amber)' };
         default:         return { ...seg('wb-bad', 'workbench.status.sync_error', false), dot: 'var(--wb-red)' };
       }
