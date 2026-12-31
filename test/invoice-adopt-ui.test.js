@@ -14,6 +14,8 @@ const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const invoicing = read('renderer/invoicing.js');
 const N = require('../lib/order-new.js');
+/** Main numbers by the real clock, and a new year starts again at 1: the made-up book is in this year's. */
+const YEAR = new Date().getFullYear();
 
 const start = invoicing.indexOf('let _adoptSelf;');
 const end = invoicing.indexOf('/* ============================================================\n   Feature 8: Quote revision history');
@@ -47,7 +49,7 @@ function setup({ role = true, lock = false, signedIn = true, self = 'pc-this', l
   const host = page();
   const ctx = {
     host, asked: [], mains: [], saves: 0, renders: 0,
-    settings: { invNumPrefix: 'INV', invNumNext: 42, invNumFormat: '{prefix}-{year}-{seq4}', invNumYear: 2026,
+    settings: { invNumPrefix: 'INV', invNumNext: 42, invNumFormat: '{prefix}-{year}-{seq4}', invNumYear: YEAR,
       operatorLockEnabled: lock, activeOperatorId: signedIn ? 'op1' : null,
       printLibrary: { linked: [{ path: 'C:\\Prints', computer: 'pc-a', label: 'Workshop PC' }] } },
     clients: [],
@@ -146,7 +148,7 @@ test('the ask names the computer, the count and the numbers, always warns, and d
   const ctx = setup({ answer: false });
   assert.equal(await ctx.adoptFrom('pc-a'), 0);
   const { message, opts } = ctx.modal;
-  const range = 'inv.adopt_range' + JSON.stringify({ first: 'INV-2026-0042', last: 'INV-2026-0043' });
+  const range = 'inv.adopt_range' + JSON.stringify({ first: `INV-${YEAR}-0042`, last: `INV-${YEAR}-0043` });
   assert.ok(message.startsWith('inv.adopt_ask_body' + JSON.stringify({ n: '2', computer: 'Workshop PC', numbers: range })), message);
   assert.match(message, /\n\ninv\.adopt_ask_warn\{"computer":"Workshop PC"\}$/, 'the warning line is always there (Dev Hub: B)');
   assert.equal(opts.title, 'inv.adopt_ask_title');
@@ -159,20 +161,20 @@ test('the ask names the computer, the count and the numbers, always warns, and d
 test('one job: the ask names its one number', async () => {
   const ctx = setup({ answer: false });
   await ctx.adoptFrom('k7f2a9c3e1');
-  assert.match(ctx.modal.message, /"computer":"inv\.adopt_unknown\{\\"id\\":\\"k7f2a9\\"\}","numbers":"INV-2026-0042"/);
+  assert.match(ctx.modal.message, new RegExp(String.raw`"computer":"inv\.adopt_unknown\{\\"id\\":\\"k7f2a9\\"\}","numbers":"INV-${YEAR}-0042"`));
 });
 
 test('yes: main numbers the jobs shown, the window takes them, the row says which', async () => {
   const ctx = setup();
   await ctx.renderAdoptBlock();
   assert.equal(await ctx.adoptFrom('pc-a'), 2);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains)), [{ op: 'adopt', computer: 'pc-a', ids: ['P1', 'P2'], expect: ['INV-2026-0042', 'INV-2026-0043'] }],
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains)), [{ op: 'adopt', computer: 'pc-a', ids: ['P1', 'P2'], expect: [`INV-${YEAR}-0042`, `INV-${YEAR}-0043`] }],
     'the numbers the shop was told go with the request');
   const p1 = ctx.printLog.find((o) => o.id === 'P1');
   const p2 = ctx.printLog.find((o) => o.id === 'P2');
-  assert.equal(p1.invoiceNumber, 'INV-2026-0042');
-  assert.equal(p1.invoiceNum, 'INV-2026-0042');
-  assert.equal(p2.invoiceNumber, 'INV-2026-0043');
+  assert.equal(p1.invoiceNumber, `INV-${YEAR}-0042`);
+  assert.equal(p1.invoiceNum, `INV-${YEAR}-0042`);
+  assert.equal(p2.invoiceNumber, `INV-${YEAR}-0043`);
   assert.equal(p1.numberedOnArrival, true, 'the window keeps the flag main set, so the paper prints the number (#3493)');
   assert.equal(p2.numberedOnArrival, true);
   assert.equal(ctx.printLog.find((o) => o.id === 'Y').numberedOnArrival, undefined);
@@ -207,20 +209,20 @@ test('the gate is this computer\'s first sight: a job seen an hour ago is not of
 test('main says the numbers changed: the shop is asked again with the numbers as they are now', async () => {
   const ctx = setup();
   // Between the first ask and the press, another job takes INV-2026-0042 on this computer.
-  ctx.onAsk = (n) => { if (n === 1) ctx.printLog.push({ id: 'Z', status: 'completed', invoiceNumber: 'INV-2026-0042', invoiceNum: 'INV-2026-0042' }); };
+  ctx.onAsk = (n) => { if (n === 1) ctx.printLog.push({ id: 'Z', status: 'completed', invoiceNumber: `INV-${YEAR}-0042`, invoiceNum: `INV-${YEAR}-0042` }); };
   ctx.settingsBefore = ctx.settings.invNumNext;
   assert.equal(await ctx.adoptFrom('pc-a'), 2);
   assert.equal(ctx.asks, 2, 'asked twice');
   assert.equal(ctx.mains.length, 2);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains[0].expect)), ['INV-2026-0042', 'INV-2026-0043']);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains[1].expect)), ['INV-2026-0043', 'INV-2026-0044']);
-  assert.match(ctx.modal.message, /INV-2026-0043[^]*INV-2026-0044/, 'the second ask names the new numbers');
-  assert.equal(ctx.printLog.find((o) => o.id === 'P1').invoiceNumber, 'INV-2026-0043');
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains[0].expect)), [`INV-${YEAR}-0042`, `INV-${YEAR}-0043`]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains[1].expect)), [`INV-${YEAR}-0043`, `INV-${YEAR}-0044`]);
+  assert.match(ctx.modal.message, new RegExp(`INV-${YEAR}-0043[^]*INV-${YEAR}-0044`), 'the second ask names the new numbers');
+  assert.equal(ctx.printLog.find((o) => o.id === 'P1').invoiceNumber, `INV-${YEAR}-0043`);
 });
 
 test('asked again and Cancel: nothing numbered, nothing saved', async () => {
   const ctx = setup({ answers: [true, false] });
-  ctx.onAsk = (n) => { if (n === 1) ctx.printLog.push({ id: 'Z', status: 'completed', invoiceNumber: 'INV-2026-0042', invoiceNum: 'INV-2026-0042' }); };
+  ctx.onAsk = (n) => { if (n === 1) ctx.printLog.push({ id: 'Z', status: 'completed', invoiceNumber: `INV-${YEAR}-0042`, invoiceNum: `INV-${YEAR}-0042` }); };
   assert.equal(await ctx.adoptFrom('pc-a'), 0);
   assert.equal(ctx.asks, 2);
   assert.equal(ctx.saves, 0);
@@ -230,7 +232,7 @@ test('asked again and Cancel: nothing numbered, nothing saved', async () => {
 test('the numbers keep changing: after three asks it stops and says nothing was numbered', async () => {
   const ctx = setup();
   let k = 41;
-  ctx.onAsk = () => { k++; ctx.printLog.push({ id: 'Z' + k, status: 'completed', invoiceNumber: `INV-2026-00${k}`, invoiceNum: `INV-2026-00${k}` }); };
+  ctx.onAsk = () => { k++; ctx.printLog.push({ id: 'Z' + k, status: 'completed', invoiceNumber: `INV-${YEAR}-00${k}`, invoiceNum: `INV-${YEAR}-00${k}` }); };
   assert.equal(await ctx.adoptFrom('pc-a'), 0);
   assert.equal(ctx.asks, 3);
   assert.equal(ctx.saves, 0);
