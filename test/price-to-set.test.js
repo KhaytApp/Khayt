@@ -17,6 +17,7 @@ const E = globalThis.KhaytOrderEdit;
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const settings = { currency: 'SAR', defaultMargin: 30 };
 const now = Date.parse('2026-12-24T09:00:30Z');
+const nowIso = new Date(now).toISOString();   // the quote's own day: by the real clock it has expired
 const book = () => ({ settings: clone(settings), printLog: [], clients: [] });
 const lid = { name: 'Lid', material: 'PLA', qty: 1 };
 const imported = (extra) => REST.orderImport(book(), Object.assign({ id: 'aaaa1111-2222-3333-4444-555555555555', project: 'Lamp', status: 'quote', parts: [lid] }, extra), { nowMs: now });
@@ -69,9 +70,9 @@ test('no quote link and no acceptance until the price is set', () => {
   const store = imported().store, id = store.printLog[0].id;
   const r = REST.orderQuoteUrl(store, id, 'http://x', { today: '2026-12-24' });
   assert.deepEqual([r.status, r.body.code, r.body.parts], [409, 'price_to_set', ['Lid']]);
-  assert.equal(QP.applyQuoteApprovalToStore(clone(store), id).error, 'cannot_approve');
+  assert.equal(QP.applyQuoteApprovalToStore(clone(store), id, nowIso).error, 'cannot_approve');
   E.applyJobEdit(store.printLog[0], { price: 0 }, ctx());
-  assert.equal(QP.applyQuoteApprovalToStore(store, id).order.status, 'pending');
+  assert.equal(QP.applyQuoteApprovalToStore(store, id, nowIso).order.status, 'pending');
 });
 
 test('the desktop refuses and says why, before it writes or sends anything', () => {

@@ -219,8 +219,11 @@ test('hub:owed-seen refuses without an id of its own or a book', async () => {
 
 test('hub:numbers adopt reads the record, numbers, and saves what it newly saw', async () => {
   const old = Date.now() - 3 * DAY;
-  const { handlers, state } = wired({ seen: { P1: old } });
+  // This handler reads the real clock, and a new year starts its numbers again: the book is in this year's.
   const year = new Date().getFullYear();
+  const disk = book();
+  disk.settings.invNumYear = year;
+  const { handlers, state } = wired({ seen: { P1: old }, disk });
   const r = await handlers['hub:numbers'](null, { op: 'adopt', computer: 'pc-a', ids: ['P1', 'P2'], expect: [`INV-${year}-0042`] });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.given.map((g) => g.id), ['P1']);
