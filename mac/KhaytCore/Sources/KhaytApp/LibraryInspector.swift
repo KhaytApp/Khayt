@@ -43,6 +43,13 @@ struct LibraryInspector: View {
         let floor: Double?
     }
 
+    /// What the papers beside a linked model depend on: another model chosen,
+    /// or a folder trusted or no longer trusted, asks again.
+    private struct PapersKey: Equatable {
+        let id: String
+        let question: PapersBeside.Question?
+    }
+
     var body: some View {
         if shop.selectedFiles.count > 1 {
             ManyModels(shop: shop)
@@ -68,6 +75,12 @@ struct LibraryInspector: View {
                 setups = await shop.setups(for: file.id)
                 versions = await shop.versions(for: file.id)
                 parts = await shop.parts(for: file.id)
+            }
+            // The PDFs beside a linked model. Here, on a view that is always
+            // drawn: the Guides section is absent until there are some, and a
+            // task on an absent view never runs.
+            .task(id: PapersKey(id: file.id, question: shop.papersQuestion(for: file))) {
+                await shop.loadPapersBeside(file)
             }
             .task(id: SummaryKey(file: file, products: shop.catalogueRows, shelf: shop.consumableRows.count,
                                      floor: Shop.plainNumber(shop.settingsDict["minMarginPct"]))) {

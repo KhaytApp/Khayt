@@ -2431,6 +2431,14 @@ final class Shop {
     @ObservationIgnored var linkedTrustCache: (book: String, trust: LinkedTrust)?
     /// Bumped on every write of that file, so a view showing it draws again.
     var linkedTrustRevision = 0
+    /// The PDFs beside the linked model on show (`PapersBeside`), and the
+    /// question last asked: an answer to any other is late, and dropped.
+    var papersBeside: PapersBeside?
+    @ObservationIgnored var papersAsked: PapersBeside.Question?
+    /// The read, off the main actor. Replaced in tests, to be slow.
+    @ObservationIgnored var readPapersBeside: @Sendable (LibraryFile, PapersBeside.Gate) -> [URL] = {
+        Shop.papersBeside($0, gate: $1)
+    }
     /// When THIS Mac first saw each phone job waiting on another computer (adopt,
     /// `OwedAdopt.markSeen`), as read beside the book on load; `Shop+Adopt.swift`.
     var owedSeen: [String: Double] = [:]
