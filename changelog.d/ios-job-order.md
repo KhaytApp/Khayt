@@ -1,0 +1,1 @@
+- **iPhone and Mac: one order for open jobs, ready for the apps to use.** Late first, then due today, next and no date; inside each, urgent, high, then normal. No screen uses it yet.
